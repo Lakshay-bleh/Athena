@@ -125,6 +125,19 @@ class T(unittest.TestCase):
         try:
             for app, kind in (("com.whatsapp", "site"), ("com.instagram.android", "front"), ("com.google.android.keep", "site"), ("com.google.android.calendar", "site"), ("com.google.android.apps.photos", None), ("some.bank.app", None)): self.assertEqual((bring.find({"app": app, "label": "x"}) or [None])[0], kind, app)
         finally: bring.laptop_app = keep
+    def test_a_private_screen(self):
+        """Only the app's name comes from a private screen: it opens the app, never a picture."""
+        import bring
+        import tempfile; from pathlib import Path
+        keep, asked = bring.laptop_app, bring.ASKED; bring.laptop_app = lambda *a: None; bring.ASKED = Path(tempfile.mkdtemp()) / "offered.json"
+        try:
+            self.assertEqual(bring.find({"app": "com.whatsapp", "label": "WhatsApp", "private": True})[0], "site"); self.assertIsNone(bring.find({"app": "com.android.chrome", "label": "Chrome", "private": True}))
+            self.assertNotIn("picture", (bring.offer(("front", "x"), {"app": "com.instagram.android", "label": "Instagram", "private": True}, __file__) or ("", {}))[1])
+        finally: bring.laptop_app, bring.ASKED = keep, asked
+    def test_another_makers_app(self):
+        """Gmail on the phone opens Gmail's website, not whatever mail program is here."""
+        import bring
+        self.assertNotIn("thunderbird", str(bring.find({"app": "com.google.android.gm", "label": "Gmail"})).lower())
     def test_same_place(self):
         """The phone turns some website addresses into the app's own, so the same chat opens."""
         import pick, re
