@@ -20,6 +20,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 ### Fixed
 
 - Apps that are still starting are recognised. Chrome, Maps, Gmail and others sometimes came as a picture.
+- The phone never waits more than half a second for an app that is slow to start.
+- When Android has lost its line to the phone app, the message says how to fix it.
 - A private screen, such as a sign-in or an incognito tab, shows only the app's icon. Nothing on it is sent; the app opens on the laptop if there is one.
 - Gmail opens Gmail on the laptop, not another mail program. The phone's Settings open the laptop's.
 - On tablets and open foldables the card keeps its shape and size. It used to be stretched and far too big.
