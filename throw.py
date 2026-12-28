@@ -104,18 +104,41 @@ def note(what, **more):
     old = f.read_text().splitlines()[-299:] if f.exists() else []
     f.write_text("\n".join(old + [time.strftime("%d %b %H:%M:%S ") + what + " " + json.dumps(more, default=str)]) + "\n")
 
+class Cancelled(BaseException):
+    """The shortcut was pressed again. Not an Exception, so nothing on the way swallows it."""
+
+def cancel_other(lock):
+    """A second press of the shortcut stops the first, whatever it is doing. If it hangs, it is ended; the desktop then puts the window back by itself."""
+    lock.seek(0); pid = lock.read().strip()
+    if not pid: return
+    for sig, wait in ((signal.SIGUSR1, 1), (signal.SIGKILL, 1)):
+        try: os.kill(int(pid), sig)
+        except ProcessLookupError: return
+        end = time.time() + wait
+        while time.time() < end:
+            try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB); break
+            except OSError: time.sleep(.02)
+            if sig == signal.SIGUSR1 and os.fstat(lock.fileno()).st_size == 0 and end - time.time() < .5 and wait < 9: end += 6; wait = 9   # it heard, and is putting things away
+        else: continue
+        if sig == signal.SIGKILL: subprocess.run(["pkill", "-f", f"v4l2-sink=/dev/video10 --time-limit={HARD_LIMIT}"])   # it could not switch its camera off itself
+        return
+
 def main():
     pick.RUN.mkdir(mode=0o700, exist_ok=True)
     lock = open(pick.RUN / "lock", "a+")
     try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:  # already watching: a second press means "next choice"
-        clean(json.loads(sys.stdin.read() or "{}"), None); lock.seek(0); pid = lock.read().strip()
-        if pid: os.kill(int(pid), signal.SIGUSR1)
-        return "next choice"
-    skip = [0]; signal.signal(signal.SIGUSR1, lambda *_: skip.__setitem__(0, skip[0] + 1))
+    except OSError:  # already watching: a second press cancels
+        cancel_other(lock)
+        try: clean(json.loads(sys.stdin.read() or "{}"), None)
+        except ValueError: pass
+        return "cancelled by the shortcut"
+    busy = [True]   # off once it is finishing, so a cancel cannot disturb the clean-up
+    def cancelled(*_):
+        if busy[0]: busy[0] = False; lock.truncate(0); raise Cancelled
+    signal.signal(signal.SIGUSR1, cancelled)
     for p in pick.RUN.glob("*.txt"): p.unlink(missing_ok=True)   # text thrown earlier
     lock.truncate(0); lock.write(str(os.getpid())); lock.flush()
-    ctx, box, cam, cap, rec, close, sent, going, line, going_was = {}, {}, None, None, None, None, None, None, None, None
+    ctx, box, cam, cap, rec, close, sent, going, line, going_was, held = {}, {}, None, None, None, None, None, None, None, None, None
     webcam_on = subprocess.run(["systemctl", "--user", "-q", "is-active", "redmi-cam"]).returncode == 0
     beeped = []  # the "off" sound plays only after an "on" sound, once the camera has really stopped
     def stop():
@@ -150,11 +173,11 @@ def main():
         os.environ["OPENCV_LOG_LEVEL"] = "OFF"
         import cv2, mediapipe as mp
         from mediapipe.tasks.python import BaseOptions, vision
-        options = lambda mode: vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(HERE / "hand_landmarker.task")), running_mode=mode,
-            num_hands=2, min_hand_detection_confidence=0.3, min_hand_presence_confidence=0.3, min_tracking_confidence=0.3)
-        rec, close = vision.HandLandmarker.create_from_options(options(vision.RunningMode.VIDEO)), vision.HandLandmarker.create_from_options(options(vision.RunningMode.IMAGE))
+        options = lambda mode, sure=0.3: vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(HERE / "hand_landmarker.task")), running_mode=mode,
+            num_hands=2, min_hand_detection_confidence=sure, min_hand_presence_confidence=sure, min_tracking_confidence=sure)
+        rec = vision.HandLandmarker.create_from_options(options(vision.RunningMode.VIDEO)); close = [vision.HandLandmarker.create_from_options(options(vision.RunningMode.IMAGE, 0.12)) for _ in range(4)]
         rgb = lambda f: mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
-        sight = eyes.Eyes(lambda f, ms: rec.detect_for_video(rgb(f), ms), lambda f: close.detect(rgb(f)))
+        sight = eyes.Eyes(lambda f, ms: rec.detect_for_video(rgb(f), ms), [lambda f, c=c: c.detect(rgb(f)) for c in close])
         look = vision.FaceDetector.create_from_options(vision.FaceDetectorOptions(base_options=BaseOptions(model_asset_path=str(HERE / "face.tflite")), running_mode=vision.RunningMode.VIDEO))
         ok = False; retried = False; unstuck = False; began = time.time()
         told = False
@@ -177,13 +200,13 @@ def main():
         g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge(usual=carry.usual()) if carry else None; there = Gesture(); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0
         while going or time.time() < end:
             ok, f = cap.read()
-            for _ in range(20):   # a second press of the shortcut interrupts one picture; that is no reason to stop
+            for _ in range(20):   # one lost picture is no reason to stop
                 if ok: break
                 time.sleep(.02); ok, f = cap.read()
             if not ok: return problem("The Redmi's camera stopped. Press Win+G again.")
             ms = int((time.time() - T0) * 1000); seen = sight.look(f, ms)
             if seen and not true(*palm(seen[0]), time.time()): seen = None
-            if seen and going and going.at == "phone" and sight.moving.resting(): seen = None   # the other hand, lying on the desk
+            if seen and going and (sight.moving.thing() or going.at == "phone" and sight.moving.resting()): seen = None   # some object, or the other hand lying on the desk
             n += 1; H, W = f.shape[:2]
             if going and n % 4 == 0:   # a face turns slowly, so now and then is enough
                 d = look.detect_for_video(rgb(f), ms).detections
@@ -198,6 +221,7 @@ def main():
                 at = fx(sx(at[0], time.time(), .045)), fy(sy(at[1], time.time(), .045))
             steady = shape.feed(seen_now)
             if going:
+                if seen and steady == "none": steady = "fist" if seen_now == "fist" else "between"   # a single find is better than none
                 how = going.hand(steady, shape.gone, *at, points, raw)
                 if how is None:
                     if going.opening and cam: cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
@@ -210,11 +234,11 @@ def main():
                 print(marks, how, "%.2f" % (time.time() - T0), held["kind"]); return how if how in ("back", "opened") else problem(how)
             else:
                 now = g.feed(seen_now); t = time.time()
-                if judge and seen and not (sight.moving.resting() and g.stage == "show"): judge.feed("laptop", steady, points, t)
+                if judge and seen and not (sight.moving.resting() and g.stage == "show"): judge.feed("laptop", steady, points, t, raw)
                 while line and (e := line.event()):
                     state = e["t"] if e.get("t") in ("ready", "locked", "nocamera", "gone", "left") else state
                     if e.get("t") != "see": continue
-                    judge.feed("phone", e["shape"], e["score"], t); was = there.stage
+                    judge.feed("phone", e["shape"], e["score"], t, e.get("x")); was = there.stage
                     if there.feed(e["shape"]) != was: end = t + WAIT; was == "show" and sound("seen")
                 if line and there.stage == "grabbed" and judge.owner(t) == "phone" and judge.shape("phone", t) == "fist":
                     if not carry.Card().new: return problem("Log out of the laptop and back in once, then this works.")   # the desktop still runs an older version
@@ -226,12 +250,12 @@ def main():
             if now in ("grabbed", "thrown") and not held:
                 brain.join(3); items = box.get("items") or []
                 if not items: note("nothing to throw", why=box.get("error"), heard=heard.is_set(), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), chrome=len(pick.chrome_tabs())); return problem("Nothing to throw")
-                held = items[skip[0] % len(items)]
+                held = items[0]
                 if now == "grabbed" and carry and carry.CARD_SOCK.exists() and held["send"] != "none":
                     if held["send"] == "files": held["value"] = [zipped(f) if os.path.isdir(f) else f for f in held["value"]]
                     try:
                         if not line or line.over or state in ("locked", "nocamera", "gone", "left"): line = call()   # it was locked or away a moment ago
-                        judge.now = "laptop"; judge.s.get("laptop") and carry.learn("laptop", judge); going = carry.Carry(held, ctx, *at, line, judge); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
+                        judge.now = "laptop"; judge.s.get("laptop") and carry.learn("laptop", judge); going = carry.Carry(held, ctx, *at, line, judge); sight.moving.grabbed(); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
                     except OSError as e: note("no floating window", why=repr(e))
             if now == "thrown":
                 if held["send"] == "none": return problem(held["why"])
@@ -247,16 +271,19 @@ def main():
         note("no throw", stage=g.stage, pictures=dict(count), marks=marks, light=round(float(f.mean())))
         return problem("I couldn't see your hand. Hold it up in front of the Redmi or the S26, about an arm's length away." if n - count["none"] < 6 else
                        "I saw your hand, but not open. Show an open palm first, then make a fist." if g.stage == "show" else "I saw your open hand, but no fist after it. Close your hand fully.")
+    except Cancelled:
+        beeped.clear(); sound("off"); note("cancelled", held=held and held["kind"], at=going.at if going else None)   # heard at once, before anything is put away
+        return "cancelled"
     finally:
+        busy[0] = False
         if going_was: going_was.keep_side()
         if going: going.back()   # something failed on the way: the window goes home
         elif line and not line.over: line.stop(cancel=True)
         stop(); dog.cancel(); clean(ctx, sent)
         if cap: cap.release()
-        if rec: rec.close(); close.close()
 
 if __name__ == "__main__":
     os.chdir(HERE)
     try: end = main()
     except Exception as e: note("crash", why=repr(e)); raise
-    note("end", how=end); print(end)
+    note("end", how=end); print(end, flush=True); os._exit(0)   # at once, without waiting for the hand finders to close
