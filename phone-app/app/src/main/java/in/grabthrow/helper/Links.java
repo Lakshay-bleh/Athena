@@ -8,12 +8,19 @@ import android.os.Build;
 final class Links {
     /** site (and optional path start), app, "app" when its website's address means nothing to the app, so the app itself opens. From assets/apps.json, which the laptop reads too. */
     private static java.util.List<String[]> known;
+    /** Website addresses the app understands only in its own words, such as one chat: {pattern, address for the app, app}. */
+    private static final java.util.List<String[]> inside = new java.util.ArrayList<>();
+    private static boolean place(Context c, String url) {
+        apps(c); for (String[] a : inside) { var m = java.util.regex.Pattern.compile(a[0]).matcher(url); if (m.matches() && c.getPackageManager().getLaunchIntentForPackage(a[2]) != null && go(c, view(Uri.parse(m.replaceFirst(a[1]))).setPackage(a[2]))) return true; }
+        return false;
+    }
     static synchronized java.util.List<String[]> apps(Context c) {
         if (known != null) return known;
         java.util.List<String[]> l = new java.util.ArrayList<>();
         try (java.io.InputStream in = c.getAssets().open("apps.json")) {
             var all = new org.json.JSONArray(new String(in.readAllBytes(), "UTF-8"));
-            for (int i = 0; i < all.length(); i++) { var o = all.getJSONObject(i); var sites = o.optJSONArray("sites"); var ids = o.getJSONArray("android");
+            for (int i = 0; i < all.length(); i++) { var o = all.getJSONObject(i);
+                var same = o.optJSONArray("links"); for (int n = 0; same != null && n < same.length(); n++) for (int k = 0; k < o.getJSONArray("android").length(); k++) inside.add(new String[]{same.getJSONArray(n).getString(0), same.getJSONArray(n).getString(1), o.getJSONArray("android").getString(k)}); var sites = o.optJSONArray("sites"); var ids = o.getJSONArray("android");
                 for (int s = 0; sites != null && s < sites.length(); s++) for (int k = 0; k < ids.length(); k++) l.add(new String[]{sites.getString(s), ids.getString(k), o.optString("open"), o.optString("web"), o.getString("name")}); }
         } catch (Exception e) { android.util.Log.e(Catch.TAG, "apps", e); }
         return known = l;
@@ -55,6 +62,7 @@ final class Links {
     static String open(Context c, String url, String title) {
         Uri u = Uri.parse(url); String mail = subject(u, title);
         if (mail != null && go(c, new Intent("com.google.android.gms.actions.SEARCH_ACTION").setPackage("com.google.android.gm").putExtra("query", "subject:\"" + mail + "\"").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return "mail";
+        if (place(c, url)) return "same place";
         for (String[] a : apps(c)) {
             if (!matches(a[0], u)) continue;
             Intent home = c.getPackageManager().getLaunchIntentForPackage(a[1]); if (home == null) continue;   // not on this phone
