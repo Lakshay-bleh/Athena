@@ -31,18 +31,17 @@ You need:
 
 - Ubuntu 24.04 with GNOME 46 on Wayland, Python 3.12 and Chrome
 - An Android 11+ phone, paired with the laptop in [KDE Connect](https://kdeconnect.kde.org/)
-- For now, a second Android phone as the laptop's camera, connected with `adb` over Wi-Fi and [scrcpy](https://github.com/Genymobile/scrcpy) through `v4l2loopback`
+- A webcam. A second Android phone can be the camera too, connected with `adb` over Wi-Fi and [scrcpy](https://github.com/Genymobile/scrcpy) through `v4l2loopback`
 
 **1. The laptop**
 
 ```sh
-sudo apt install python3-venv python3-gi gir1.2-atspi-2.0 libglib2.0-bin kdeconnect adb ffmpeg v4l2loopback-dkms
-git clone https://github.com/Lakshay-bleh/Athena ~/code/grab-throw
-cd ~/code/grab-throw && ./install.sh
-sudo ./webcam-driver.sh
+sudo apt install python3-venv python3-gi gir1.2-atspi-2.0 libglib2.0-bin kdeconnect
+git clone https://github.com/Lakshay-bleh/Athena
+cd Athena && ./install.sh
 ```
 
-The folder has to be `~/code/grab-throw`, because the shortcut looks for it there. Log out and in once, then run `gnome-extensions enable grab-throw@local`.
+Any folder works; run `install.sh` again if you move it. Log out and in once, then run `gnome-extensions enable grab-throw@local`.
 
 **2. Chrome.** Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `chrome-addon` folder.
 
@@ -53,18 +52,23 @@ cd phone-app && gradle :app:assembleRelease
 adb install app/build/outputs/apk/release/app-release.apk
 ```
 
-Open it once and allow the camera. To grab things from the phone too, turn on its accessibility service. The camera phone needs the small app in `redmi-wake/`, which wakes its screen before the camera opens. That one has no build file yet ([help wanted](https://github.com/Lakshay-bleh/Athena/issues)).
+Open it once and allow the camera. To grab things from the phone too, turn on its accessibility service.
+
+Using a second phone as the camera? It needs three more things: `sudo apt install adb ffmpeg v4l2loopback-dkms`, then `sudo ./webcam-driver.sh`, and the small app in `redmi-wake/` (built the same way), which wakes its screen before the camera opens.
 
 **4. Your devices.** Fill in `~/.config/grab-throw/config.json`:
 
 | Setting | What goes there |
 |---|---|
 | `phone` | The phone's id, from `kdeconnect-cli -a --id-only` |
-| `camera_ip`, `camera_mac` | The camera phone's Wi-Fi address and hardware address |
+| `phone_name` | What messages call it, such as `the S26`. Optional. |
+| `camera` | Your webcam, such as `/dev/video0`. Leave it empty to use a second phone. |
+| `camera_name` | What messages call the camera. Optional. |
+| `camera_ip`, `camera_mac` | Only for a camera phone: its Wi-Fi address and hardware address |
 | `home` | The start of your home network's addresses, such as `192.168.1.` |
-| `scrcpy` | Where scrcpy is installed |
+| `scrcpy` | Only for a camera phone: where scrcpy is installed |
 
-Run `python3 ready.py` to connect both phones and keep them connected.
+Run `python3 ready.py` to connect your devices and keep them connected.
 
 ## How it works
 
@@ -97,11 +101,12 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
 | `phone-app/` | The Android app: camera, floating window, opening and grabbing |
-| `redmi.py`, `redmi-wake/`, `ready.py` | The second phone that acts as the laptop's camera |
+| `redmi.py`, `redmi-wake/` | A second phone that acts as the laptop's camera |
+| `ready.py` | Connects the devices and keeps them connected |
+| `apps.json` | The apps Athena knows by name; [how to add one](docs/apps.md) |
 
 ## Where it's going
 
-- Use the laptop's own webcam, so no second phone is needed
 - Any device to any device, without KDE Connect
 - KDE Plasma and newer GNOME versions
 
