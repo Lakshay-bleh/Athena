@@ -6,10 +6,15 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- If the app isn't on the other device, Athena offers to install it. Nothing is installed without a tap.
+- Phone apps that have a website open it on the laptop, with the picture one click away.
+- 72 more known apps, 166 in all.
 - Athena and the desktop go before background jobs while something is in your hand.
 
 ### Fixed
 
+- The card on the phone shows the app's name instead of plain white when there is no picture.
+- Grabbing from the phone works on phones that refuse the first picture of the screen.
 - The window follows the hand smoothly on a busy laptop or on battery. It used to follow where the hand was up to 0.7 seconds ago.
 - The real window lifts off even when the desktop can't take its picture or read the clipboard. It used to turn into a plain white card.
 
