@@ -64,14 +64,18 @@ export default class Settings extends ExtensionPreferences {
     fill(eye, eyes, conf.camera ?? '', (c) => { keep({camera: c || undefined}); show(); }); camera.add(eye); other.forEach((r) => camera.add(r)); show();
 
     const more = new Adw.PreferencesGroup({title: 'Start and sound'}); page.add(more);
-    more.add(this._shortcut(window, settings));
+    more.add(this._shortcut(window, settings, 'grab-throw-start', 'Shortcut', 'Press it again to cancel'));
+    const how = new Adw.ComboRow({title: 'Grab with'}); more.add(how);
+    fill(how, [['', 'A fist'], ['pinch', 'A pinch']], conf.grab === 'pinch' ? 'pinch' : '', (g) => keep({grab: g || undefined}));
+    const keys = new Adw.PreferencesGroup({title: 'Without a hand', description: 'One press does the whole throw. No camera is used.'}); page.add(keys);
+    keys.add(this._shortcut(window, settings, 'grab-throw-send', 'Throw to the phone', '')); keys.add(this._shortcut(window, settings, 'grab-throw-fetch', 'Fetch from the phone', ''));
     const beep = new Adw.SwitchRow({title: 'Sounds', subtitle: 'When off, a small sign shows that the camera is on', active: conf.sounds !== false});
     beep.connect('notify::active', () => keep({sounds: beep.active ? undefined : false})); more.add(beep);
   }
 
-  _shortcut(window, settings) {
-    const KEY = 'grab-throw-start', row = new Adw.ActionRow({title: 'Shortcut', subtitle: 'Press it again to cancel', activatable: true});
-    const label = new Gtk.ShortcutLabel({valign: Gtk.Align.CENTER, disabled_text: 'Not set'}), reset = new Gtk.Button({icon_name: 'edit-undo-symbolic', tooltip_text: 'Back to Super+G', valign: Gtk.Align.CENTER, css_classes: ['flat']});
+  _shortcut(window, settings, KEY, title, subtitle) {
+    const row = new Adw.ActionRow({title, subtitle, activatable: true});
+    const label = new Gtk.ShortcutLabel({valign: Gtk.Align.CENTER, disabled_text: 'Not set'}), reset = new Gtk.Button({icon_name: 'edit-undo-symbolic', tooltip_text: 'As it was', valign: Gtk.Align.CENTER, css_classes: ['flat']});
     const draw = () => { label.accelerator = settings.get_strv(KEY)[0] ?? ''; reset.visible = settings.get_user_value(KEY) !== null; };
     settings.connect(`changed::${KEY}`, draw); draw(); reset.connect('clicked', () => settings.reset(KEY)); row.add_suffix(label); row.add_suffix(reset);
     row.connect('activated', () => {

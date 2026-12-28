@@ -32,13 +32,13 @@ def my_address(peer):
 
 class Phone(threading.Thread):
     """Invites the S26 with a KDE Connect ping (address and a key for this one throw), then talks to its app directly."""
-    def __init__(self, device, peer, invite=None):
+    def __init__(self, device, peer, invite=None, keys=False):
         super().__init__(daemon=True)
         self.state, self.events, self.key = "", queue.Queue(), secrets.token_bytes(32)
         self.eyes = self.tells = False   # its camera sees now
         self.box, self.sent, self.got, self.lock, self.conn, self.over = AESGCM(self.key), 0, 0, threading.Lock(), None, False
         self.srv = socket.create_server((my_address(peer), 0)); self.srv.settimeout(12)
-        self.call = "GT1 %s %d %s" % (*self.srv.getsockname(), base64.urlsafe_b64encode(self.key).decode())
+        self.call = "GT1 %s %d %s" % (*self.srv.getsockname(), base64.urlsafe_b64encode(self.key).decode()) + (" K" if keys else "")   # K: no hand this time, so the phone leaves its camera off
         self.invite = invite or (lambda text: subprocess.run(["kdeconnect-cli", "-d", device, "--ping-msg", text], capture_output=True, timeout=8))
     def _send(self, kind, body):
         with self.lock:
@@ -65,7 +65,7 @@ class Phone(threading.Thread):
                     c.close(); self.conn = None; self.got = 0
                     if time.time() > end: raise OSError("nobody came")
             self.srv.close(); self.conn.settimeout(None); self.conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            self.say(t="hello"); self.tells = bool(first.get("tells")); self.state = first.get("t", ""); self.events.put(first)
+            self.say(t="hello", grab="pinch" if own.PINCH else "fist"); self.tells = bool(first.get("tells")); self.state = first.get("t", ""); self.events.put(first)
             while True:
                 e = self._read()
                 if e.get("t") == "looking": self.eyes = time.time(); continue
@@ -264,6 +264,22 @@ class Held:
             self.card.ask(do="off", side=self.side); self.soon = [(now + self.GAP, lambda: self.phone.say(t="hold", side=self.side))]
         if now - self.since > self.WAIT[self.at]: return self.back(None if self.answered else own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))
         return self.back() if now - self.start > self.WHOLE else None
+    def by_itself(self):
+        """The whole way without a hand. It waits until the other side is ready, then goes there and opens."""
+        new = "phone" if self.at == "laptop" else "laptop"; began = time.time()
+        while not (self.phone.state == "ready" and self.can_leave() and time.time() - began > .35):
+            if (how := self.hand("none", 0, .5, .45)) is not None: return how
+            time.sleep(.02)
+        self.way(new); self.at = new
+        if new == "phone": self.card.ask(do="off", side=self.side); time.sleep(self.GAP); self.phone.say(t="hold", side=self.side)
+        else: self.phone.say(t="drop", side=self.side); time.sleep(self.GAP); self.arrive()
+        end = time.time() + .55   # long enough to see it arrive
+        while time.time() < end:
+            if (how := self.hand("none", 0, .5, .45)) is not None: return how
+            time.sleep(.02)
+        how = self.land_phone() if new == "phone" else self.land_laptop()
+        while how is None: time.sleep(.02); how = self.hand("none", 0, .5, .5)
+        return how
     def can_leave(self): return True
     def arrive(self): self.card.ask(do="on"); self.card.move(self.x, self.y)
 
@@ -319,7 +335,7 @@ class Bring(Held):
     item, look = {"kind": "from the phone"}, "phone"
     def __init__(self, phone, judge, card=None):
         self.card = card or Card(); self.y, self.what, self.shot, self.card_pic, self.made, self.found, self.ready = .5, None, None, None, False, None, threading.Event()
-        self.begin("phone", .5, phone, judge); phone.say(t="grab")
+        self.begin("phone", .5, phone, judge); self.asked = phone.state == "ready"; self.asked and phone.say(t="grab")
     def heard(self, e):
         if e.get("t") == "what":
             self.what = e; threading.Thread(target=self._find, daemon=True).start()
@@ -333,7 +349,9 @@ class Bring(Held):
         try: self.found = bring.find(self.what)
         except Exception: self.found = None
         self.ready.set()
-    def can_leave(self): return self.card_pic is not None
+    def can_leave(self):
+        if not self.asked and self.phone.state == "ready": self.asked = True; self.phone.say(t="grab")   # it was still connecting
+        return self.card_pic is not None
     def arrive(self):
         if self.made: return super().arrive()
         self.made = self.card.ask(do="grab", picture=str(self.card_pic), side="left" if self.side == "left" else "right", x=self.x, y=self.y)
