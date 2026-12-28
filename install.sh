@@ -6,9 +6,10 @@ cd "$(dirname "$0")"; here=$(pwd -P)
 [ -x .venv/bin/python ] || python3 -m venv .venv
 .venv/bin/pip install -q -r requirements.txt
 
+settings="${XDG_CONFIG_HOME:-$HOME/.config}/grab-throw"
 ext="$HOME/.local/share/gnome-shell/extensions/grab-throw@local"
-mkdir -p "$ext/schemas" "$HOME/.config/grab-throw"
-printf '%s\n' "$here" > "$HOME/.config/grab-throw/folder"   # where the shortcut looks
+mkdir -p "$ext/schemas" "$settings"
+printf '%s\n' "$here" > "$settings/folder"   # where the shortcut looks
 cp shell-ext/*.js shell-ext/metadata.json "$ext/"
 cp shell-ext/schemas/*.xml "$ext/schemas/"
 glib-compile-schemas "$ext/schemas"
@@ -22,12 +23,13 @@ for b in google-chrome chromium BraveSoftware/Brave-Browser microsoft-edge vival
 J
 done
 
-conf="$HOME/.config/grab-throw/config.json"
+conf="$settings/config.json"
 if [ ! -e "$conf" ]; then
   mkdir -p "$(dirname "$conf")"
   cat > "$conf" <<'J'
 {"phone": "", "camera": "/dev/video0"}
 J
-  chmod 600 "$conf"; echo "Fill in your devices: $conf"
+  chmod 600 "$conf"
 fi
 echo "Done. Log out and in once, then run: gnome-extensions enable grab-throw@local"
+echo "Pick your phone and camera with: gnome-extensions prefs grab-throw@local"
