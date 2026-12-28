@@ -77,7 +77,7 @@ def show(found, w, shot):
     else:
         if not shot or not Path(shot).exists(): return False, True
         box = Path.home() / "Pictures/Grab and Throw"; box.mkdir(parents=True, exist_ok=True)
-        f = box / time.strftime("S26 %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); order = ["xdg-open", str(f)]
+        f = box / time.strftime("Phone %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); order = ["xdg-open", str(f)]
     p = subprocess.Popen(order, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     try: return p.wait(1.2) == 0, not kind
     except subprocess.TimeoutExpired: return True, not kind   # it runs on by itself
