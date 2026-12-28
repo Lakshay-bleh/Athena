@@ -19,6 +19,9 @@ export const visible = () => global.display.get_tab_list(Meta.TabList.NORMAL_ALL
 /** The window in front. Clicking the desktop, a panel or a notification leaves no focused window, but there is still one in front of you. */
 export const front = () => { const w = global.display.focus_window; return real(w) ? w : visible()[0] ?? null; };
 
+/** The screen this window is on; without one, the screen you are working on. */
+const screen = (win) => Main.layoutManager.monitors[win?.get_monitor() ?? global.display.get_current_monitor()] ?? Main.layoutManager.primaryMonitor;
+
 export class Card {
   constructor(path) {
     this._path = path; this._win = null; this._box = null; this._conn = null;
@@ -94,7 +97,7 @@ export class Card {
     if (this._box) this._finish();
     if (m.title) this._win = visible().find((w) => w.get_title() === m.title) ?? visible().find((w) => w.get_title()?.startsWith(m.title)) ?? this._win;
     if (m.shot && this._win) this._picture(this._win, m.shot);
-    const area = Main.layoutManager.primaryMonitor, actor = m.item || m.tab || m.picture ? null : this._win?.get_compositor_private();
+    const area = screen(m.picture ? null : this._win), actor = m.item || m.tab || m.picture ? null : this._win?.get_compositor_private();
     let w, h, x, y, child;
     if (actor) {
       [x, y, w, h] = [actor.x, actor.y, actor.width, actor.height];
@@ -142,7 +145,7 @@ export class Card {
   /** The other way: a photo of the screen where the window is. */
   _photo(win, path) {
     if (this._box) return Promise.resolve(false);   // the screen shows the card now, not the window
-    const f = win.get_frame_rect(), a = Main.layoutManager.primaryMonitor, x = Math.max(a.x, f.x), y = Math.max(a.y, f.y), w = Math.min(a.x + a.width, f.x + f.width) - x, h = Math.min(a.y + a.height, f.y + f.height) - y;
+    const f = win.get_frame_rect(), a = screen(win), x = Math.max(a.x, f.x), y = Math.max(a.y, f.y), w = Math.min(a.x + a.width, f.x + f.width) - x, h = Math.min(a.y + a.height, f.y + f.height) - y;
     if (w < 1 || h < 1) return Promise.resolve(false);
     const part = Gio.File.new_for_path(`${path}.part`), out = part.replace(null, false, Gio.FileCreateFlags.PRIVATE, null), s = new Shell.Screenshot();
     return new Promise((done) => s.screenshot_area(x, y, w, h, out, (_o, r) => {

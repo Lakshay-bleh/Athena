@@ -19,6 +19,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- With several monitors, the window stays on its own screen while you carry it. It used to jump to the main one.
 - The card on the phone shows the app's name instead of plain white when there is no picture.
 - Grabbing from the phone works on phones that refuse the first picture of the screen.
 - The window follows the hand smoothly on a busy laptop or on battery. It used to follow where the hand was up to 0.7 seconds ago.
