@@ -2,7 +2,7 @@
 import base64, json, math, os, queue, secrets, socket, struct, subprocess, threading, time
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-import pick
+import own, pick
 
 SIDE = Path.home() / ".cache/grab-throw/s26-side"
 CARD_SOCK = pick.RUN / "card.sock"
@@ -232,12 +232,12 @@ class Held:
             t = e.get("t")
             if t == "see": self.judge.feed("phone", e["shape"], e["score"], now, e.get("x")); self.far = e.get("x")
             elif t == "ready": self.answered = True
-            elif t == "locked": return self.back("The S26 is locked. Unlock it, then grab again.")
-            elif t == "nocamera": return self.back("Allow the camera in the Grab and Throw app on the S26.")
-            elif t in ("left", "gone") and self.answered: return self.back("The S26 let go of it, so it is back here.")
+            elif t == "locked": return self.back(own.words("{phone} is locked. Unlock it, then grab again."))
+            elif t == "nocamera": return self.back(own.words("Allow the camera in the Grab and Throw app on {phone}."))
+            elif t in ("left", "gone") and self.answered: return self.back(own.words("{phone} let go of it, so it is back here."))
             elif (how := self.heard(e)): return how
         while self.soon and now >= self.soon[0][0]: self.soon.pop(0)[1]()
-        if self.opening: return None if now - self.start < 380 else self.back("The S26 took too long.")
+        if self.opening: return None if now - self.start < 380 else self.back(own.words("{phone} took too long."))
         if not gone and shape != "none":
             self.judge.feed("laptop", shape, score, now, raw); self.x, self.y, self.raw = x, y, raw
             if raw is not None: o = self.places[self.at]; self.places[self.at] = raw if o is None else o + (raw - o) * .1
@@ -256,7 +256,7 @@ class Held:
         elif who == "phone" and self.at == "laptop" and (self.judge.holds("phone", now) or self.judge.opened("phone", now)):
             self.way("phone"); self.at = "phone"
             self.card.ask(do="off", side=self.side); self.soon = [(now + self.GAP, lambda: self.phone.say(t="hold", side=self.side))]
-        if now - self.since > self.WAIT[self.at]: return self.back(None if self.answered else "The S26 didn't answer. Unlock it and check its Wi-Fi.")
+        if now - self.since > self.WAIT[self.at]: return self.back(None if self.answered else own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))
         return self.back() if now - self.start > self.WHOLE else None
     def can_leave(self): return True
     def arrive(self): self.card.ask(do="on"); self.card.move(self.x, self.y)
@@ -278,7 +278,7 @@ class Carry(Held):
         if e.get("t") == "opened":
             if e.get("how") == "picture": self.item = dict(self.item, kind="screenshot")   # so the app stays here
             return self.opened()
-        if e.get("t") == "failed": return self.back(e.get("why") or "The S26 could not open it.")
+        if e.get("t") == "failed": return self.back(e.get("why") or own.words("{phone} could not open it."))
     def land_laptop(self): return self.back()
     def land_phone(self): self.opening = True; self.phone.say(t="open")
     def back(self, why=None):
@@ -310,7 +310,7 @@ def rounded(jpg):
 
 class Bring(Held):
     """From the S26 to the laptop. The card is a picture of the S26's screen; the real thing opens here."""
-    item, look = {"kind": "from the S26"}, "phone"
+    item, look = {"kind": "from the phone"}, "phone"
     def __init__(self, phone, judge, card=None):
         self.card = card or Card(); self.y, self.what, self.shot, self.card_pic, self.made, self.found, self.ready = .5, None, None, None, False, None, threading.Event()
         self.begin("phone", .5, phone, judge); phone.say(t="grab")
@@ -319,7 +319,7 @@ class Bring(Held):
             self.what = e; threading.Thread(target=self._find, daemon=True).start()
         elif e.get("t") == "picture":
             self.shot = pick.RUN / "from-phone.jpg"; self.shot.touch(0o600); self.shot.write_bytes(e["data"]); self.card_pic = rounded(self.shot)
-        elif e.get("t") == "blind": return self.back("Turn on step 4 in the Grab and Throw app on the S26, so it can see its own screen.")
+        elif e.get("t") == "blind": return self.back(own.words("Turn on step 4 in the Grab and Throw app on {phone}, so it can see its own screen."))
     def _find(self):
         import bring
         try: self.found = bring.find(self.what)
@@ -335,7 +335,7 @@ class Bring(Held):
         import bring
         self.ready.wait(3); self.card.ask(do="land")
         good, picture = bring.show(self.found, self.what or {}, self.shot)
-        self.item = {"kind": "from the S26" + (", picture" if picture else "")}
+        self.item = {"kind": "from the phone" + (", picture" if picture else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); time.sleep(.45); self.phone.stop(); self.card.leave()
         return "opened" if good else "The laptop could not open it."
     def back(self, why=None):
