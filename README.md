@@ -1,4 +1,4 @@
-# Grab and Throw
+# Athena
 
 Grab a window with your hand, carry it through the air to another screen, and open your hand to drop it there. It works from a Linux laptop to an Android phone and back.
 
@@ -33,7 +33,7 @@ Both cameras watch only after the shortcut and stop at the end. No video is save
 ## Setup
 
 ```sh
-git clone https://github.com/Lakshay-bleh/grab-throw ~/code/grab-throw && cd ~/code/grab-throw
+git clone https://github.com/Lakshay-bleh/Athena ~/code/grab-throw && cd ~/code/grab-throw
 python3 -m venv .venv && .venv/bin/pip install mediapipe opencv-contrib-python cryptography numpy
 ```
 
