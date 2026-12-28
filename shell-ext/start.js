@@ -58,6 +58,7 @@ export default class GrabThrow {
     try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed before the folder was noted */ }
     const p = Gio.Subprocess.new([...this._first, `${home}/.venv/bin/python`, `${home}/throw.py`],
       Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
+    this._running = (this._running ?? 0) + 1; p.wait_async(null, () => { if (--this._running === 0) this._card?.sign(''); });   // no program, no camera, no sign
     // In three parts, so a slow clipboard or a failed picture never hides what is in front.
     const tell = (m) => { try { p.get_stdin_pipe().write_all(`${JSON.stringify(m)}\n`, null); } catch { /* it was cancelled */ } };
     let bad = null; const all = async (f) => { try { return await f(); } catch (e) { logError(e, 'grab-throw'); bad = String(e); return {}; } };

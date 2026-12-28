@@ -34,19 +34,24 @@ export class Card {
 
   destroy() {
     this._service.stop(); this._service.close(); GLib.unlink(this._path);
-    this._conn?.close(null); this._conn = null; this._finish();
+    this._conn?.close(null); this._conn = null; this._finish(); this.sign('');
   }
 
   _serve(conn) {
-    this._conn?.close(null); this._conn = conn;
+    let taken = false;   // a line that only shows a sign never takes the window from another
     const input = new Gio.DataInputStream({base_stream: conn.get_input_stream()});
     const next = () => input.read_line_async(GLib.PRIORITY_DEFAULT, null, (s, r) => {
       let line = null;
       try { [line] = s.read_line_finish_utf8(r); } catch { /* closed */ }
-      if (this._conn !== conn) return;
-      if (line === null) { this._conn = null; this.back(); return; }
-      let ok = false;
-      try { ok = this._do(JSON.parse(line)); } catch (e) { logError(e, 'grab-throw card'); }
+      if (line === null) { if (this._conn === conn) { this._conn = null; this.back(); } return; }
+      let ok = false, m = {};
+      try { m = JSON.parse(line); } catch { /* answered with false */ }
+      if (m.do === 'sign') ok = this.sign(m.text);
+      else {
+        if (!taken) { taken = true; this._conn?.close(null); this._conn = conn; }
+        if (this._conn !== conn) return;
+        try { ok = this._do(m); } catch (e) { logError(e, 'grab-throw card'); }
+      }
       if (ok !== undefined) try { conn.get_output_stream().write(`${JSON.stringify({ok, motion: this._motion()})}\n`, null); } catch { /* gone */ }
       next();
     });
@@ -65,6 +70,19 @@ export class Card {
       case 'close': return this.close(m.window, m.key);
     }
     return false;
+  }
+
+  /** With the sounds off, this shows that the camera is on. No text takes it away; so does the end of the throw, see start.js. */
+  sign(text) {
+    if (!text) { this._sign?.destroy(); this._sign = null; return true; }
+    if (!this._sign) {
+      this._sign = new St.BoxLayout({style: 'background-color: rgba(28,26,23,.92); border-radius: 20px; padding: 9px 18px; spacing: 10px;'});
+      this._sign.add_child(new St.Widget({style: 'background-color: #ff5a4d; border-radius: 5px; width: 10px; height: 10px;', y_align: Clutter.ActorAlign.CENTER}));
+      this._sign._words = new St.Label({style: 'color: white; font-size: 14px;', y_align: Clutter.ActorAlign.CENTER}); this._sign.add_child(this._sign._words);
+      Main.layoutManager.addTopChrome(this._sign, {affectsInputRegion: false});
+    }
+    this._sign._words.text = text; const m = Main.layoutManager.primaryMonitor, [, w] = this._sign.get_preferred_width(-1);
+    this._sign.set_position(Math.round(m.x + (m.width - w) / 2), m.y + Main.panel.height + 14); return true;
   }
 
   _motion() {   // how evenly it was drawn, for the diary: pictures, the middle and the slowest gap between them, in ms

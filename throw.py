@@ -46,7 +46,10 @@ def classify(pts):
     out = sum(d(0, tip) > 1.15 * d(0, pip) for tip, pip in ((8, 6), (12, 10), (16, 14), (20, 18)))
     return "open" if out >= 3 else "fist" if out == 0 else "between"
 
+SIGNS = {"wait": "Starting the camera", "on": "Show your open hand", "seen": "I see your hand", "off": ""}
 def sound(name):
+    """The camera is never on without a beep or a sign: when the sign can't be shown, it beeps after all."""
+    if not own.SOUNDS and (name == "problem" or carry and carry.sign(SIGNS[name])) or name == "wait": return
     try: subprocess.Popen(["pw-play", str(HERE / "sounds" / f"{name}.wav")], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError: pass
 
@@ -165,7 +168,7 @@ def main():
     try:
         if not os.path.exists(own.CAMERA or "/dev/video10"): return problem(f"There is no camera at {own.CAMERA}. Check \"camera\" in the settings file." if own.CAMERA else "Webcam driver is not loaded")
         if not webcam_on and not own.CAMERA: cam = start_camera()   # first, so it wakes while everything else loads
-        first_in_line(True); link = {}
+        first_in_line(True); link = {}; sound("wait")
         if not own.CAMERA: threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True).start()
         def call():   # the S26 opens its eyes too, so the hand can also start there
             p = carry.Phone(S26, phone.address()); p.start(); return p
