@@ -54,6 +54,13 @@ def problem(text):
     sound("problem")
     subprocess.run(["notify-send", "-a", "Grab and Throw", "Grab and Throw", text]); return text
 
+def open_camera(cv2):
+    """The webcam from config.json, or the camera phone's picture on /dev/video10."""
+    if not own.CAMERA: return cv2.VideoCapture(10, cv2.CAP_V4L2)
+    cap = cv2.VideoCapture(own.CAMERA, cv2.CAP_V4L2 if own.CAMERA.startswith("/dev/") else cv2.CAP_ANY)
+    for k, v in ((cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG")), (cv2.CAP_PROP_FRAME_WIDTH, 640), (cv2.CAP_PROP_FRAME_HEIGHT, 480), (cv2.CAP_PROP_FPS, 30)): cap.set(k, v)
+    return cap
+
 def start_camera():
     cmd = [str(SCRCPY), "-s", REDMI, "--video-source=camera", "--camera-id=0", "--camera-size=640x480", "--camera-fps=30",
            "--video-bit-rate=2M", "--no-audio", "--no-window", "--v4l2-sink=/dev/video10", f"--time-limit={HARD_LIMIT}"]
@@ -146,13 +153,15 @@ def main():
             cam.terminate()
             try: cam.wait(3)
             except subprocess.TimeoutExpired: cam.kill(); cam.wait()
-        if cam and beeped: beeped.clear(); sound("off")
+        if own.CAMERA and cap: cap.release()
+        if (cam or own.CAMERA) and beeped: beeped.clear(); sound("off")
     def too_long(): stop(); os._exit(3)
     dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start()
     try:
-        if not os.path.exists("/dev/video10"): return problem("Webcam driver is not loaded")
-        if not webcam_on: cam = start_camera()   # first, so it wakes while everything else loads
-        link = {}; waker = threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True); waker.start()
+        if not os.path.exists(own.CAMERA or "/dev/video10"): return problem(f"There is no camera at {own.CAMERA}. Check \"camera\" in the settings file." if own.CAMERA else "Webcam driver is not loaded")
+        if not webcam_on and not own.CAMERA: cam = start_camera()   # first, so it wakes while everything else loads
+        link = {}
+        if not own.CAMERA: threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True).start()
         def call():   # the S26 opens its eyes too, so the hand can also start there
             p = carry.Phone(S26, phone.address()); p.start(); return p
         if carry and carry.CARD_SOCK.exists():
@@ -181,7 +190,7 @@ def main():
         look = vision.FaceDetector.create_from_options(vision.FaceDetectorOptions(base_options=BaseOptions(model_asset_path=str(HERE / "face.tflite")), running_mode=vision.RunningMode.VIDEO))
         ok = False; retried = False; unstuck = False; began = time.time()
         told = False
-        while not ok and time.time() - T0 < PATIENCE:
+        while not ok and time.time() - T0 < (8 if own.CAMERA else PATIENCE):
             if cam and not retried and (cam.poll() is not None or link.get("ok") is False):
                 retried = True; stop()
                 if not redmi.relink(): return problem("Can't reach the Redmi. Turn on its Wireless debugging once.")
@@ -192,9 +201,9 @@ def main():
                 if not told:
                     told = True; subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Grab and Throw", "The Redmi's camera is restarting. Wait for the beep."])
                 stop(); time.sleep(1.5); cam = start_camera(); began = time.time()
-            cap = cv2.VideoCapture(10, cv2.CAP_V4L2); ok = cap.isOpened() and cap.read()[0]
+            cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
             if not ok: cap.release(); time.sleep(0.03)
-        if not ok: return problem("The Redmi's camera is stuck. Restart the Redmi, then turn on its Wireless debugging.")
+        if not ok: return problem("The webcam gives no picture. Another app may be using it." if own.CAMERA else "The Redmi's camera is stuck. Restart the Redmi, then turn on its Wireless debugging.")
         # The beep means "now": both cameras see. The phone's may need a moment more than this one, or never come (locked, away).
         mine, end = time.time(), time.time() + 2.5
         while line and not line.eyes and time.time() < end and (line.tells and line.state == "ready" or not line.state and time.time() - mine < 1.2): cap.read()
@@ -206,7 +215,7 @@ def main():
             for _ in range(20):   # one lost picture is no reason to stop
                 if ok: break
                 time.sleep(.02); ok, f = cap.read()
-            if not ok: return problem("The Redmi's camera stopped. Press Win+G again.")
+            if not ok: return problem(f"The {'webcam' if own.CAMERA else "Redmi's camera"} stopped. Press Win+G again.")
             ms = int((time.time() - T0) * 1000); seen = sight.look(f, ms)
             if seen and not true(*palm(seen[0]), time.time()): seen = None
             if seen and going and (sight.moving.thing() or going.at == "phone" and sight.moving.resting()): seen = None   # some object, or the other hand lying on the desk
@@ -272,7 +281,7 @@ def main():
                 if held["kind"] == "song": pick.pause_music()
                 return "thrown"
         note("no throw", stage=g.stage, pictures=dict(count), marks=marks, light=round(float(f.mean())))
-        return problem("I couldn't see your hand. Hold it up in front of the Redmi or the S26, about an arm's length away." if n - count["none"] < 6 else
+        return problem("I couldn't see your hand. Hold it up in front of either screen, about an arm's length away." if n - count["none"] < 6 else
                        "I saw your hand, but not open. Show an open palm first, then make a fist." if g.stage == "show" else "I saw your open hand, but no fist after it. Close your hand fully.")
     except Cancelled:
         beeped.clear(); sound("off"); note("cancelled", held=held and held["kind"], at=going.at if going else None)   # heard at once, before anything is put away
