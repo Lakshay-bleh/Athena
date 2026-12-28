@@ -97,6 +97,16 @@ class T(unittest.TestCase):
         tab = {"url": "https://web.whatsapp.com/", "title": "WhatsApp", "active": True, "focused": True, "id": 1, "alone": True}
         ctx = {"wm_class": "crx_hnpfjngllnobngcgfapefoaidbinmjnm", "title": "WhatsApp Web - WhatsApp", "windows": ["WhatsApp Web - WhatsApp"]}
         for title in ("WhatsApp Web - WhatsApp", "WhatsApp"): self.assertEqual(carry.style({"kind": "page", "tab": tab}, dict(ctx, title=title, windows=[title])), "window")
+    def test_silent_desktop(self):
+        """The desktop told nothing: Chrome's own word is enough to lift the window instead of a plain card."""
+        tab = {"url": "https://web.whatsapp.com/", "title": "(3) WhatsApp", "active": True, "focused": True, "id": 1, "alone": True}
+        self.assertEqual(carry.style({"kind": "page", "tab": tab}, {}), "window")
+        self.assertEqual(carry.style({"kind": "page", "tab": dict(tab, focused=False)}, {}), "item")
+    def test_window_titles(self):
+        import pick
+        t = lambda s: {"title": s}
+        self.assertTrue(pick.shows("(434) YouTube - Google Chrome", t("(435) YouTube"))); self.assertTrue(pick.shows("Gmail - Inbox (3) - Gmail", t("Inbox (3) - Gmail")))
+        self.assertFalse(pick.shows("Notes - Google Chrome", t("YouTube"))); self.assertFalse(pick.shows("Notes", t("")))
     def test_app_list(self):
         import pick, bring
         for a in pick.KNOWN: self.assertTrue(a["name"] and a["android"] and all("/" not in p and "." in p for p in a["android"]), a); self.assertTrue(all("://" not in s for s in a.get("sites", ())), a)
