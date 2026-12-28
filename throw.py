@@ -67,6 +67,11 @@ def start_camera():
     first = ["sh", "-c", 'timeout 5 adb -s "$1" shell "$2" >/dev/null 2>&1; shift 2; exec "$@"', "_", REDMI, redmi.SCREEN_ON % 15]
     return subprocess.Popen(first + cmd, env={**os.environ, "ADB": "/usr/bin/adb"}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+def first_in_line(on):
+    """While something is in the hand, the desktop's drawing goes before background jobs. Athena itself runs in athena.slice, see start.js."""
+    try: subprocess.Popen(["systemctl", "--user", "set-property", "--runtime", "session.slice", f"CPUWeight={2000 if on else 100}"], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError: pass
+
 def zipped(folder):
     """A folder can't be sent as it is, so it goes as a zip. Old zips are cleared a day later."""
     import shutil, tempfile
@@ -160,7 +165,7 @@ def main():
     try:
         if not os.path.exists(own.CAMERA or "/dev/video10"): return problem(f"There is no camera at {own.CAMERA}. Check \"camera\" in the settings file." if own.CAMERA else "Webcam driver is not loaded")
         if not webcam_on and not own.CAMERA: cam = start_camera()   # first, so it wakes while everything else loads
-        link = {}
+        first_in_line(True); link = {}
         if not own.CAMERA: threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True).start()
         def call():   # the S26 opens its eyes too, so the hand can also start there
             p = carry.Phone(S26, phone.address()); p.start(); return p
@@ -206,6 +211,7 @@ def main():
                 stop(); time.sleep(1.5); cam = start_camera(); began = time.time()
             cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
             if not ok: cap.release(); time.sleep(0.03)
+            else: cap = eyes.Newest(cap)
         if not ok: return problem("The webcam gives no picture. Another app may be using it." if own.CAMERA else own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
         # The beep means "now": both cameras see. The phone's may need a moment more than this one, or never come (locked, away).
         mine, end = time.time(), time.time() + 2.5
@@ -241,7 +247,7 @@ def main():
                 if how is None:
                     if going.opening and cam: cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
                     else: continue
-                note("carried", both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], look=going.look, front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
+                note("carried", both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], look=going.look, cost=round(sight.cost * 1000), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
                 going_was, going = going, None
                 if how == "opened":
                     sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx)
@@ -267,6 +273,7 @@ def main():
                 if not items: note("nothing to throw", why=box.get("error"), heard=heard.is_set(), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), chrome=len(pick.chrome_tabs())); return problem("Nothing to throw")
                 held = items[0]
                 if now == "grabbed" and carry and carry.CARD_SOCK.exists() and held["send"] != "none":
+                    if held["send"] == "app": held["shot"] = ctx.get("shot")
                     if held["send"] == "files": held["value"] = [zipped(f) if os.path.isdir(f) else f for f in held["value"]]
                     try:
                         if not line or line.over or state in ("locked", "nocamera", "gone", "left"): line = call()   # it was locked or away a moment ago
@@ -290,7 +297,7 @@ def main():
         beeped.clear(); sound("off"); note("cancelled", held=held and held["kind"], at=going.at if going else None)   # heard at once, before anything is put away
         return "cancelled"
     finally:
-        busy[0] = False
+        busy[0] = False; first_in_line(False)
         if going_was: going_was.keep_side()
         if going: going.back()   # something failed on the way: the window goes home
         elif line and not line.over: line.stop(cancel=True)

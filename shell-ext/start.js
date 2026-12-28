@@ -22,6 +22,13 @@ export default class GrabThrow {
     } catch (e) { logError(e, 'grab-throw'); }
     this._card = new this._cards.Card(GLib.build_filenamev([GLib.get_user_runtime_dir(), 'grab-throw', 'card.sock']));
     this._selection = global.display.get_selection();
+    // Its own place in the queue for the processor, before background jobs. Only while a throw runs, and only where systemd is there.
+    this._first = [];
+    const first = ['systemd-run', '--user', '--scope', '--quiet', '--collect', '--slice=athena.slice'], quiet = Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE;
+    try {
+      Gio.Subprocess.new([...first, 'systemctl', '--user', 'set-property', '--runtime', 'athena.slice', 'CPUWeight=10000'], quiet)
+        .wait_check_async(null, (p, r) => { try { if (p.wait_check_finish(r) && this._settings) this._first = first; } catch { /* then it waits its turn like the rest */ } });
+    } catch { /* no systemd here */ }
     this._ownerId = this._selection.connect('owner-changed', (_s, type) => {
       if (type === Meta.SelectionType.SELECTION_CLIPBOARD) this._copiedAt = now();
     });
@@ -49,7 +56,7 @@ export default class GrabThrow {
     const win = this._cards.front(); this._card?.target(win);
     let home = `${GLib.get_home_dir()}/code/grab-throw`;
     try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed before the folder was noted */ }
-    const p = Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/throw.py`],
+    const p = Gio.Subprocess.new([...this._first, `${home}/.venv/bin/python`, `${home}/throw.py`],
       Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
     // In three parts, so a slow clipboard or a failed picture never hides what is in front.
     const tell = (m) => { try { p.get_stdin_pipe().write_all(`${JSON.stringify(m)}\n`, null); } catch { /* it was cancelled */ } };
