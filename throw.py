@@ -1,4 +1,4 @@
-"""Grab and throw to the S26. No window: a rising sound means the camera is on, a falling one means it is off. No video is saved."""
+"""Grab and throw to the phone. No window: a rising sound means the camera is on, a falling one means it is off. No video is saved."""
 import collections, fcntl, json, math, os, signal, subprocess, sys, threading, time
 from pathlib import Path
 import eyes, hand, phone, pick, redmi, own
@@ -59,6 +59,13 @@ def start_camera():
            "--video-bit-rate=2M", "--no-audio", "--no-window", "--v4l2-sink=/dev/video10", f"--time-limit={HARD_LIMIT}"]
     first = ["sh", "-c", 'timeout 5 adb -s "$1" shell "$2" >/dev/null 2>&1; shift 2; exec "$@"', "_", REDMI, redmi.SCREEN_ON % 15]
     return subprocess.Popen(first + cmd, env={**os.environ, "ADB": "/usr/bin/adb"}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+def webcam():
+    """An ordinary webcam, small and fast: most give 30 pictures a second only as MJPG."""
+    import cv2
+    c = cv2.VideoCapture(own.WEBCAM, cv2.CAP_V4L2)
+    for k, v in ((cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG")), (cv2.CAP_PROP_FRAME_WIDTH, 640), (cv2.CAP_PROP_FRAME_HEIGHT, 480), (cv2.CAP_PROP_FPS, 30), (cv2.CAP_PROP_BUFFERSIZE, 1)): c.set(k, v)
+    return c
 
 def zipped(folder):
     """A folder can't be sent as it is, so it goes as a zip. Old zips are cleared a day later."""
@@ -146,13 +153,14 @@ def main():
             cam.terminate()
             try: cam.wait(3)
             except subprocess.TimeoutExpired: cam.kill(); cam.wait()
-        if cam and beeped: beeped.clear(); sound("off")
+        if (cam or own.WEBCAM) and beeped: beeped.clear(); sound("off")
     def too_long(): stop(); os._exit(3)
     dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start()
     try:
-        if not os.path.exists("/dev/video10"): return problem("Webcam driver is not loaded")
-        if not webcam_on: cam = start_camera()   # first, so it wakes while everything else loads
-        link = {}; waker = threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True); waker.start()
+        if not os.path.exists(own.CAMERA): return problem(own.words("I can't find {camera}. Check \"camera\" in config.json.") if own.WEBCAM else "Webcam driver is not loaded")
+        if not webcam_on and not own.WEBCAM: cam = start_camera()   # first, so it wakes while everything else loads
+        link = {}
+        if not own.WEBCAM: threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True).start()
         def call():   # the S26 opens its eyes too, so the hand can also start there
             p = carry.Phone(S26, phone.address()); p.start(); return p
         if carry and carry.CARD_SOCK.exists():
@@ -181,20 +189,20 @@ def main():
         look = vision.FaceDetector.create_from_options(vision.FaceDetectorOptions(base_options=BaseOptions(model_asset_path=str(HERE / "face.tflite")), running_mode=vision.RunningMode.VIDEO))
         ok = False; retried = False; unstuck = False; began = time.time()
         told = False
-        while not ok and time.time() - T0 < PATIENCE:
+        while not ok and time.time() - T0 < (8 if own.WEBCAM else PATIENCE):
             if cam and not retried and (cam.poll() is not None or link.get("ok") is False):
                 retried = True; stop()
-                if not redmi.relink(): return problem("Can't reach the Redmi. Turn on its Wireless debugging once.")
+                if not redmi.relink(): return problem(own.words("Can't reach {camera}. Turn on its Wireless debugging once."))
                 redmi.wake(); cam = start_camera(); began = time.time()
             elif cam and not unstuck and time.time() - began > 6:  # connected, but the camera gives no picture
                 unstuck = True; stop(); redmi.unstick(); redmi.wake(); cam = start_camera()
             elif cam and (cam.poll() is not None or time.time() - began > 11):  # still nothing: the Redmi's camera itself is restarting
                 if not told:
-                    told = True; subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Grab and Throw", "The Redmi's camera is restarting. Wait for the beep."])
+                    told = True; subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Grab and Throw", own.words("The camera of {camera} is restarting. Wait for the beep.")])
                 stop(); time.sleep(1.5); cam = start_camera(); began = time.time()
-            cap = cv2.VideoCapture(10, cv2.CAP_V4L2); ok = cap.isOpened() and cap.read()[0]
+            cap = webcam() if own.WEBCAM else cv2.VideoCapture(10, cv2.CAP_V4L2); ok = cap.isOpened() and cap.read()[0]
             if not ok: cap.release(); time.sleep(0.03)
-        if not ok: return problem("The Redmi's camera is stuck. Restart the Redmi, then turn on its Wireless debugging.")
+        if not ok: return problem(own.words("{camera} gives no picture. Close other apps that use it, or check \"camera\" in config.json." if own.WEBCAM else "The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
         # The beep means "now": both cameras see. The phone's may need a moment more than this one, or never come (locked, away).
         mine, end = time.time(), time.time() + 2.5
         while line and not line.eyes and time.time() < end and (line.tells and line.state == "ready" or not line.state and time.time() - mine < 1.2): cap.read()
@@ -206,7 +214,7 @@ def main():
             for _ in range(20):   # one lost picture is no reason to stop
                 if ok: break
                 time.sleep(.02); ok, f = cap.read()
-            if not ok: return problem("The Redmi's camera stopped. Press Win+G again.")
+            if not ok: return problem(own.words("{camera} stopped. Press Win+G again."))
             ms = int((time.time() - T0) * 1000); seen = sight.look(f, ms)
             if seen and not true(*palm(seen[0]), time.time()): seen = None
             if seen and going and (sight.moving.thing() or going.at == "phone" and sight.moving.resting()): seen = None   # some object, or the other hand lying on the desk
@@ -227,13 +235,13 @@ def main():
                 if seen and steady == "none": steady = "fist" if seen_now == "fist" else "between"   # a single find is better than none
                 how = going.hand(steady, shape.gone, *at, points, raw)
                 if how is None:
-                    if going.opening and cam: cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
+                    if going.opening and (cam or own.WEBCAM): cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
                     else: continue
                 note("carried", both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], look=going.look, tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
                 going_was, going = going, None
                 if how == "opened":
                     sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx)
-                    if going_was.item["kind"] == "screenshot": subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Sent as a picture", "The S26 has no app for this window."])
+                    if going_was.item["kind"] == "screenshot": subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Sent as a picture", own.words("{phone} has no app for this window.")])
                 print(marks, how, "%.2f" % (time.time() - T0), held["kind"]); return how if how in ("back", "opened") else problem(how)
             else:
                 now = g.feed(seen_now); t = time.time()
@@ -245,7 +253,7 @@ def main():
                     if there.feed(e["shape"]) != was: end = t + WAIT; was == "show" and sound("seen")
                 if line and there.stage == "grabbed" and judge.owner(t) == "phone" and judge.shape("phone", t) == "fist":
                     if not carry.Card().new: return problem("Log out of the laptop and back in once, then this works.")   # the desktop still runs an older version
-                    judge.now = "phone"; held = {"kind": "from the S26", "send": "none", "value": []}
+                    judge.now = "phone"; held = {"kind": "from the phone", "send": "none", "value": []}
                     carry.learn("phone", judge); going = carry.Bring(line, judge); marks["phone"] = round(t - T0, 2); continue
                 if judge and (there.stage == "thrown" or there.stage == "grabbed" and judge.shape("phone", t) == "none"): there = Gesture()
                 if now == "grabbed" and judge and judge.owner(t) == "phone": g = Gesture(); now = "show"   # the hand is at the S26
@@ -266,13 +274,13 @@ def main():
                 try: good = deliver(held)
                 except subprocess.TimeoutExpired: good = False
                 except (OSError, ValueError) as e: return problem(str(e))
-                if not good: return problem("The S26 didn't take it. Check it is unlocked and on the same Wi-Fi.")
+                if not good: return problem(own.words("{phone} didn't take it. Check it is unlocked and on the same Wi-Fi."))
                 sent = held; print(marks, "sent by %.2f" % (time.time() - T0), held["kind"])
                 remember(held, ctx)
                 if held["kind"] == "song": pick.pause_music()
                 return "thrown"
         note("no throw", stage=g.stage, pictures=dict(count), marks=marks, light=round(float(f.mean())))
-        return problem("I couldn't see your hand. Hold it up in front of the Redmi or the S26, about an arm's length away." if n - count["none"] < 6 else
+        return problem(own.words("I couldn't see your hand. Hold it up in front of {camera} or {phone}, about an arm's length away.") if n - count["none"] < 6 else
                        "I saw your hand, but not open. Show an open palm first, then make a fist." if g.stage == "show" else "I saw your open hand, but no fist after it. Close your hand fully.")
     except Cancelled:
         beeped.clear(); sound("off"); note("cancelled", held=held and held["kind"], at=going.at if going else None)   # heard at once, before anything is put away
