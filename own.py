@@ -1,12 +1,14 @@
 """This laptop's own devices. They live in ~/.config/grab-throw/config.json, never in the code:
 {"phone": "KDE Connect id of the phone", "camera": "/dev/video0", "camera_ip": "...", "camera_mac": "...", "home": "192.168.1.", "scrcpy": "/usr/bin/scrcpy"}
-"camera" is an ordinary webcam. Leave it out to use a second Android phone as the camera; only that needs camera_ip, camera_mac and scrcpy."""
+"camera" is an ordinary webcam. Leave it out to use a second Android phone as the camera; only that needs camera_ip, camera_mac and scrcpy.
+"sounds": false shows a small sign on the screen instead of the beeps."""
 import json, os, re
 from pathlib import Path
-try: _all = json.loads(Path(os.environ.get("ATHENA_CONFIG") or Path.home() / ".config/grab-throw/config.json").read_text())
+try: _all = json.loads(Path(os.environ.get("ATHENA_CONFIG") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "grab-throw/config.json").read_text())
 except (OSError, ValueError): _all = {}
 PHONE, CAMERA_IP, CAMERA_MAC, HOME = (_all.get(k, "") for k in ("phone", "camera_ip", "camera_mac", "home"))
 CAMERA = _all.get("camera", "")
+SOUNDS = _all.get("sounds", True) is not False   # false: a sign on the screen instead
 SCRCPY = Path(_all.get("scrcpy") or "/usr/bin/scrcpy").expanduser()
 NAMES = {"phone": _all.get("phone_name") or "your phone", "camera": _all.get("camera_name") or ("the webcam" if CAMERA else "the camera phone")}
 

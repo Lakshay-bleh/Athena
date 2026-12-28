@@ -8,6 +8,12 @@ SIDE = Path.home() / ".cache/grab-throw/s26-side"
 CARD_SOCK = pick.RUN / "card.sock"
 JSON, CARD, DATA = 0, 1, 2
 
+def sign(text):
+    """A small sign on the laptop's screen, for people who turned the sounds off. False when the desktop can't show it."""
+    try:
+        with socket.socket(socket.AF_UNIX) as s: s.settimeout(1); s.connect(str(CARD_SOCK)); s.sendall((json.dumps({"do": "sign", "text": text}) + "\n").encode()); return bool(json.loads(s.makefile("r").readline() or "{}").get("ok"))
+    except (OSError, ValueError): return False
+
 class Card:
     """The floating window drawn by the desktop add-on. If this program dies, the add-on puts the window back by itself."""
     stats = None   # how evenly the desktop drew the last carry
