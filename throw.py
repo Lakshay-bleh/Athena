@@ -41,8 +41,9 @@ class Gesture:
             elif self.stage == "grabbed" and top == "open": self.stage = "thrown"
         return self.stage
 
-def classify(pts):
+def classify(pts, pinch=own.PINCH):
     d = lambda a, b: sum((x - y) ** 2 for x, y in zip(pts[a], pts[b])) ** .5
+    if pinch: gap = d(4, 8) / (d(0, 9) or 1); return "fist" if gap < .28 else "open" if gap > .42 else "between"   # thumb tip to finger tip, against the length of the palm
     out = sum(d(0, tip) > 1.15 * d(0, pip) for tip, pip in ((8, 6), (12, 10), (16, 14), (20, 18)))
     return "open" if out >= 3 else "fist" if out == 0 else "between"
 
@@ -103,6 +104,23 @@ def wait_for(going):
     """The hand has opened over the S26. The camera is off; a big file may still be on its way."""
     while (how := going.hand("none", 0, .5, .5)) is None: time.sleep(.02)
     return how
+
+def by_key(way, ctx, items, note):
+    """Without a hand and without a camera: "send" throws what is in front to the phone, "fetch" brings what the phone shows."""
+    if not carry or not carry.CARD_SOCK.exists(): return problem("Log out of the laptop and back in once, then this works."), None
+    held = {"kind": "from the phone", "send": "none", "value": []}
+    if way == "send":
+        found = items()
+        if not found: return problem("Nothing to throw"), None
+        held = found[0]
+        if held["send"] == "none": return problem(held["why"]), None
+        if held["send"] == "app": held["shot"] = ctx.get("shot")
+        if held["send"] == "files": held["value"] = [zipped(f) if os.path.isdir(f) else f for f in held["value"]]
+    line = carry.Phone(S26, phone.address(), keys=True); line.start(); judge = carry.Judge()
+    going = carry.Carry(held, ctx, .5, .45, line, judge) if way == "send" else carry.Bring(line, judge)
+    how = going.by_itself(); note("by key", way=way, kind=going.item["kind"], look=going.look, end=how if how in ("back", "opened") else "problem")
+    if how == "opened" and way == "send": remember(held, ctx)
+    return (how if how in ("back", "opened") else problem(how)), held
 
 def clean(ctx, sent):
     """Temporary pictures live in memory only; a sent one stays 3 minutes so it can be sent again if the Wi-Fi drops."""
@@ -166,15 +184,6 @@ def main():
     def too_long(): stop(); os._exit(3)
     dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start()
     try:
-        if not os.path.exists(own.CAMERA or "/dev/video10"): return problem(f"There is no camera at {own.CAMERA}. Check \"camera\" in the settings file." if own.CAMERA else "Webcam driver is not loaded")
-        if not webcam_on and not own.CAMERA: cam = start_camera()   # first, so it wakes while everything else loads
-        first_in_line(True); link = {}; sound("wait")
-        if not own.CAMERA: threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True).start()
-        def call():   # the S26 opens its eyes too, so the hand can also start there
-            p = carry.Phone(S26, phone.address()); p.start(); return p
-        if carry and carry.CARD_SOCK.exists():
-            try: line = call()
-            except OSError as e: note("no line", why=repr(e))
         heard = threading.Event()
         def hear():   # the desktop may be slow to answer, and Chrome can still say what is in front
             try:
@@ -184,10 +193,20 @@ def main():
             except ValueError as e: box["error"] = repr(e)
             heard.set()
         threading.Thread(target=hear, daemon=True).start()
+        def items(): heard.wait(1.6); used = pick.RUN / "thrown-copy"; return pick.choices(ctx, pick.chrome_tabs(), pick.players(), used.read_text() if used.exists() else None)
+        way = next((a for a in sys.argv[1:] if a in ("send", "fetch")), None)
+        if way: first_in_line(True); how, sent = by_key(way, ctx, items, note); return how
+        if not os.path.exists(own.CAMERA or "/dev/video10"): return problem(f"There is no camera at {own.CAMERA}. Check \"camera\" in the settings file." if own.CAMERA else "Webcam driver is not loaded")
+        if not webcam_on and not own.CAMERA: cam = start_camera()   # first, so it wakes while everything else loads
+        first_in_line(True); link = {}; sound("wait")
+        if not own.CAMERA: threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True).start()
+        def call():   # the S26 opens its eyes too, so the hand can also start there
+            p = carry.Phone(S26, phone.address()); p.start(); return p
+        if carry and carry.CARD_SOCK.exists():
+            try: line = call()
+            except OSError as e: note("no line", why=repr(e))
         def think():
-            try:
-                heard.wait(1.6); used = pick.RUN / "thrown-copy"
-                box["items"] = pick.choices(ctx, pick.chrome_tabs(), pick.players(), used.read_text() if used.exists() else None)
+            try: box["items"] = items()
             except Exception as e: box["items"] = []; box["error"] = repr(e)
         brain = threading.Thread(target=think, daemon=True); brain.start()
         os.environ["OPENCV_LOG_LEVEL"] = "OFF"

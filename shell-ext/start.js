@@ -33,13 +33,14 @@ export default class GrabThrow {
       if (type === Meta.SelectionType.SELECTION_CLIPBOARD) this._copiedAt = now();
     });
     // the name must be unique: Ubuntu's dock also has one called 'shortcut'
-    Main.wm.addKeybinding('grab-throw-start', this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-      Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._press().catch((e) => logError(e, 'grab-throw')));
+    this._keys = Object.entries({'grab-throw-start': null, 'grab-throw-send': 'send', 'grab-throw-fetch': 'fetch'}).filter(([k]) => this._settings.settings_schema.has_key(k));   // GNOME stops altogether on a key it doesn't know
+    for (const [k, way] of this._keys) Main.wm.addKeybinding(k, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+      Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._press(way).catch((e) => logError(e, 'grab-throw')));
   }
 
   disable() {
     this._card.destroy(); this._card = null;
-    Main.wm.removeKeybinding('grab-throw-start');
+    this._keys.forEach(([k]) => Main.wm.removeKeybinding(k));
     this._selection.disconnect(this._ownerId);
     this._selection = this._settings = null;
   }
@@ -52,11 +53,12 @@ export default class GrabThrow {
     return new Promise((ok) => St.Clipboard.get_default().get_content(CLIP, mime, (_c, b) => ok(b?.get_data() ?? null)));
   }
 
-  async _press() {
+  /** way: send or fetch without a hand; else the camera watches for one. */
+  async _press(way) {
     const win = this._cards.front(); this._card?.target(win);
     let home = `${GLib.get_home_dir()}/code/grab-throw`;
     try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed before the folder was noted */ }
-    const p = Gio.Subprocess.new([...this._first, `${home}/.venv/bin/python`, `${home}/throw.py`],
+    const p = Gio.Subprocess.new([...this._first, `${home}/.venv/bin/python`, `${home}/throw.py`, ...way ? [way] : []],
       Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
     this._running = (this._running ?? 0) + 1; p.wait_async(null, () => { if (--this._running === 0) this._card?.sign(''); });   // no program, no camera, no sign
     // In three parts, so a slow clipboard or a failed picture never hides what is in front.

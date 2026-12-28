@@ -14,10 +14,10 @@ public class Opener extends NotificationListenerService {
     @Override public void onNotificationPosted(StatusBarNotification n) {
         if (!"org.kde.kdeconnect_tp".equals(n.getPackageName())) return;
         CharSequence said = n.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT);
-        if (said != null && said.toString().matches("GT1 \\d+\\.\\d+\\.\\d+\\.\\d+ \\d{4,5} [\\w=-]{43,44}") && Settings.canDrawOverlays(this)) {   // the laptop has grabbed something
+        if (said != null && said.toString().matches("GT1 \\d+\\.\\d+\\.\\d+\\.\\d+ \\d{4,5} [\\w=-]{43,44}( K)?") && Settings.canDrawOverlays(this)) {   // the laptop has grabbed something
             cancelNotification(n.getKey());
             String call = said.toString();
-            Warm.up(this); androidx.camera.lifecycle.ProcessCameraProvider.getInstance(this);   // both take a moment, so they start before anything else
+            if (!call.endsWith(" K")) { Warm.up(this); androidx.camera.lifecycle.ProcessCameraProvider.getInstance(this); }   // both take a moment, so they start before anything else
             Grabber.look(this, () -> { try { Catch.start(this, call); } catch (RuntimeException e) { android.util.Log.e(Catch.TAG, "start", e); } });
             return;
         }
