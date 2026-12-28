@@ -56,6 +56,26 @@ class T(unittest.TestCase):
     def test_phone_blinks(self):
         """The S26 loses the hand for a second while the laptop sees it ten times worse. The window must stay on the S26."""
         self.go([("fist", .015, "fist", .14, 1.5), ("fist", .012, "none", 0, 1.2), ("fist", .012, "fist", .14, 1)]); self.assertEqual(self.c.card.log.count("on"), 0); self.assertEqual(self.c.at, "phone")
+    def test_leaves_the_phone_while_it_still_sees(self):
+        """The hand is at the laptop, but the phone, close by, still sees it bigger. Each camera is judged by what it usually sees."""
+        real = carry.Judge
+        with mock.patch.object(carry, "Judge", lambda now="laptop": real(now, {"laptop": .06, "phone": .14})), mock.patch("bring.show", return_value=(True, False)):
+            self.assertEqual(self.go([("fist", .017, "fist", .15, 1), ("fist", .061, "fist", .09, .5), ("open", .06, "fist", .09, .4)], bring=True), "opened")
+    def test_leaves_the_phone_view(self):
+        with mock.patch("bring.show", return_value=(True, False)):
+            self.go([("none", 0, "fist", .3, .6), ("between", .25, "none", 0, .4)], bring=True); self.assertEqual(self.c.at, "laptop")   # blurred by the movement
+    def test_things_that_keep_still(self):
+        import eyes
+        def find(x, y, size): return ([(x, y - size / 2 if i == 9 else y + size / 2 if i == 0 else y) for i in range(21)], size)
+        m = eyes.Moving(); cloth, desk = find(.04, .6, .035), find(.4, .8, .12)
+        for i in range(60): got = m.pick([cloth], i / 30)
+        self.assertIsNone(got)
+        for i in range(60, 100): got = m.pick([cloth, desk], i / 30)
+        self.assertIs(got, desk)   # the only real hand, though it rests
+        for i in range(100, 130): hand_ = find(.9 - (i - 100) * .01, .5, .07); got = m.pick([desk, cloth, hand_], i / 30)
+        self.assertIs(got, hand_)
+        for i in range(130, 220): got = m.pick([desk, cloth, hand_], i / 30)
+        self.assertIs(got, hand_)   # it stopped moving, but it is the one that carries
     def test_range_follows_the_hand(self):
         for start in (.12, .5, .9):
             f = hand.Follow(.5); f(start); a = [f(start + d) for d in (0, .1, .3, .2, .1, 0, -.1)]
