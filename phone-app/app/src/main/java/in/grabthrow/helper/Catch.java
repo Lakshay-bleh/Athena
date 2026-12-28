@@ -128,7 +128,8 @@ public class Catch extends ComponentActivity {
     private long asked;
     private void lift() {
         Grabber.What w = Grabber.seen;
-        if (w != null && w.shot == null && Grabber.on != null && SystemClock.uptimeMillis() - (asked == 0 ? asked = SystemClock.uptimeMillis() : asked) < 1500) { ui.postDelayed(this::lift, 40); return; }   // the hand was quicker than the picture
+        if (w != null && w.shot == null && !w.secret && Grabber.on != null && SystemClock.uptimeMillis() - (asked == 0 ? asked = SystemClock.uptimeMillis() : asked) < 1500) { ui.postDelayed(this::lift, 40); return; }   // the hand was quicker than the picture
+        if (w != null && w.shot == null && Grabber.on != null && w.said.has("app")) { var m = card.getWidth() > 0 ? new android.util.Size(card.getWidth(), card.getHeight()) : new android.util.Size(1080, 2340); w.plain(this, m.getWidth() / 2, m.getHeight() / 2); }
         if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
         have = true; buzz(18); card.lift(w.shot, () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))); card.hold(hx, hy);
         talk.execute(() -> { try {
