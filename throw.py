@@ -251,7 +251,7 @@ def main():
                 going_was, going = going, None
                 if how == "opened":
                     sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx)
-                    if going_was.item["kind"] == "screenshot": subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Sent as a picture", own.words("{phone} has no app for this window.")])
+                    if going_was.item["kind"] == "screenshot" and not getattr(going_was, "missing", False): subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Sent as a picture", own.words("{phone} has no app for this window.")])
                 print(marks, how, "%.2f" % (time.time() - T0), held["kind"]); return how if how in ("back", "opened") else problem(how)
             else:
                 now = g.feed(seen_now); t = time.time()
