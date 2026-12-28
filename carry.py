@@ -106,11 +106,11 @@ class Phone(threading.Thread):
 def style(item, ctx):
     """What lifts off the screen: the real window, or a small card when the item has no window that can be seen."""
     tab, cls = item.get("tab"), (ctx.get("wm_class") or "").lower()
-    if tab and tab.get("active") and ((pick.is_browser(cls) and (tab.get("focused") or same(ctx.get("title"), tab))) or window_of(tab, ctx)): return "window"
+    if tab and tab.get("active") and ((pick.is_browser(cls) and (tab.get("focused") or same(ctx.get("title"), tab))) or window_of(tab, ctx) or not cls and tab.get("focused")): return "window"   # without a word from the desktop, Chrome still knows its window is in front
     if item["kind"] in ("open file", "screenshot", "app", "text", "page in app") or (item["kind"] == "song" and "spotify" in cls): return "window"
     return "item"
 
-def same(title, tab): return bool(tab.get("title")) and pick.bare(title).startswith(pick.bare(tab["title"]))
+def same(title, tab): return pick.shows(title, tab)
 
 def window_of(tab, ctx):
     """The full title of the visible window that shows this tab, also when another window is in front."""
@@ -268,7 +268,7 @@ class Carry(Held):
         self.card = card or Card(); self.y = y
         m = {"do": "grab", "x": x, "y": y}
         now = None
-        if self.look == "window" and ctx.get("fresh"):
+        if self.look == "window":
             now = m["shot"] = str(pick.RUN / f"grab-{time.time_ns()}.png")
             if item.get("tab") and (w := window_of(item["tab"], ctx)): m["title"] = w
         if self.look == "item": m["item"] = {"label": item.get("label") or item["kind"], **({"path": item["value"][0]} if item["send"] == "files" else {})}

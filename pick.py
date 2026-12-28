@@ -31,6 +31,10 @@ def link(url, title, kind=None, tab=None):
     return {"tab": tab, "kind": kind or ("song" if is_media(url) else "page"), "send": "link", "value": url,
             "label": short(title) or short(urlsplit(url).hostname)}
 
+def shows(title, tab):
+    """Whether a window's title belongs to this tab. An installed web app puts its own name in front: "Mail - Inbox (3)"."""
+    a, b = bare(title), bare(tab.get("title")); return bool(b) and (a.startswith(b) or page_name(title).endswith(" - " + tab["title"]) or a.endswith(" - " + b))
+
 def page_name(title):
     """The page title inside a Chrome window title."""
     return bare(re.sub(r" [-\u2013\u2014] (Google Chrome|Chromium)( [-\u2013\u2014] .*)?$", "", title or ""))
@@ -187,7 +191,7 @@ def choices(ctx, tabs, players, thrown_copy=None):
     if is_browser(cls):
         ok = lambda u: web(u) or (u or "").startswith("file://")
         act = [t for t in tabs if t.get("active") and ok(t.get("url"))]
-        hit = [t for t in act if t.get("title") and bare(title).startswith(bare(t["title"]))] or [t for t in [from_history(title)] if t] or [t for t in act if t.get("focused")]
+        hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if shows(title, t)] or [t for t in [from_history(title)] if t] or [t for t in act if t.get("focused")]
         if hit: add(page(hit[0], players))
     elif cls:
         said = inside(ctx); url = said.get("url") or ""
