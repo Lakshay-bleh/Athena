@@ -74,7 +74,7 @@ export class Card {
   grab(m) {
     this._gaps = [];
     if (this._box) this._finish();
-    if (m.title) this._win = visible().find((w) => w.get_title()?.startsWith(m.title)) ?? this._win;
+    if (m.title) this._win = visible().find((w) => w.get_title() === m.title) ?? visible().find((w) => w.get_title()?.startsWith(m.title)) ?? this._win;
     if (m.shot && this._win) this._picture(this._win, m.shot);
     const area = Main.layoutManager.primaryMonitor, actor = m.item || m.tab || m.picture ? null : this._win?.get_compositor_private();
     let w, h, x, y, child;
@@ -115,9 +115,28 @@ export class Card {
   }
 
   // How the window looks at this moment, for the phone. Written beside the target first, so a half picture is never read.
-  _picture(win, path) {
-    const actor = win.get_compositor_private(); if (!actor) return Promise.resolve(false);
-    const f = win.get_frame_rect(), content = actor.paint_to_content(null), t = content.get_texture(), k = t.get_width() / actor.width;
+  async _picture(win, path) {
+    if (!win.get_compositor_private()) return false;
+    try { if (await this._paint(win, path)) return true; } catch (e) { logError(e, 'grab-throw picture'); }
+    return this._photo(win, path);
+  }
+
+  /** The other way: a photo of the screen where the window is. */
+  _photo(win, path) {
+    if (this._box) return Promise.resolve(false);   // the screen shows the card now, not the window
+    const f = win.get_frame_rect(), a = Main.layoutManager.primaryMonitor, x = Math.max(a.x, f.x), y = Math.max(a.y, f.y), w = Math.min(a.x + a.width, f.x + f.width) - x, h = Math.min(a.y + a.height, f.y + f.height) - y;
+    if (w < 1 || h < 1) return Promise.resolve(false);
+    const part = Gio.File.new_for_path(`${path}.part`), out = part.replace(null, false, Gio.FileCreateFlags.PRIVATE, null), s = new Shell.Screenshot();
+    return new Promise((done) => s.screenshot_area(x, y, w, h, out, (_o, r) => {
+      try { s.screenshot_area_finish(r); out.close(null); part.move(Gio.File.new_for_path(path), Gio.FileCopyFlags.OVERWRITE, null, null); done(true); }
+      catch (e) { logError(e, 'grab-throw photo'); done(false); }
+    }));
+  }
+
+  _paint(win, path) {
+    const actor = win.get_compositor_private();
+    const f = win.get_frame_rect(), content = actor.paint_to_content(null), t = content?.get_texture(); if (!t || !(actor.width > 0)) return Promise.resolve(false);
+    const k = t.get_width() / actor.width;
     const part = Gio.File.new_for_path(`${path}.part`), out = part.replace(null, false, Gio.FileCreateFlags.PRIVATE, null);
     return new Promise((done) => Shell.Screenshot.composite_to_stream(t, Math.round((f.x - actor.x) * k), Math.round((f.y - actor.y) * k), Math.round(f.width * k), Math.round(f.height * k), k,
       null, 0, 0, 1, out, (_o, r) => {
@@ -216,7 +235,7 @@ export class Card {
     if (!this._box) return false;
     const a = this._area, before = global.display.focus_window; this._mode = 'land'; this._from = null;
     Object.assign(this._goal, {x: a.x + a.width / 2, y: a.y + a.height / 2, scale: 1});
-    const take = (w, front) => { if (this._mode === 'land' && real(w) && w.get_compositor_private()) { if (front) w.activate(global.get_current_time()); this._become(w.get_compositor_private()); } };
+    const take = (w, front) => { if (this._mode === 'land' && real(w) && w.get_compositor_private()?.width > 0) { if (front) w.activate(global.get_current_time()); this._become(w.get_compositor_private()); } };
     this._watch = [[global.window_manager, global.window_manager.connect('map', (_m, actor) => take(actor.meta_window, true))],
       [global.display, global.display.connect('window-demands-attention', (_d, w) => take(w, true))],   // it was open already
       [global.display, global.display.connect('notify::focus-window', () => { const w = global.display.focus_window; if (w && w !== before) take(w); })]];

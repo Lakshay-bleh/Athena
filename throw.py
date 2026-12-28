@@ -136,7 +136,7 @@ def main():
     try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:  # already watching: a second press cancels
         cancel_other(lock)
-        try: clean(json.loads(sys.stdin.read() or "{}"), None)
+        try: clean({k: v for part in sys.stdin for k, v in json.loads(part).items()}, None)
         except ValueError: pass
         return "cancelled by the shortcut"
     busy = [True]   # off once it is finishing, so a cancel cannot disturb the clean-up
@@ -169,7 +169,10 @@ def main():
             except OSError as e: note("no line", why=repr(e))
         heard = threading.Event()
         def hear():   # the desktop may be slow to answer, and Chrome can still say what is in front
-            try: ctx.update(json.loads(sys.stdin.read() or "{}"))
+            try:
+                for part in sys.stdin:
+                    ctx.update(json.loads(part))
+                    if ctx.get("told"): heard.set()   # the picture may still be on its way
             except ValueError as e: box["error"] = repr(e)
             heard.set()
         threading.Thread(target=hear, daemon=True).start()
@@ -238,7 +241,7 @@ def main():
                 if how is None:
                     if going.opening and cam: cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
                     else: continue
-                note("carried", both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], look=going.look, tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
+                note("carried", both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], look=going.look, front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
                 going_was, going = going, None
                 if how == "opened":
                     sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx)
