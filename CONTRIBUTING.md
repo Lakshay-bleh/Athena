@@ -23,7 +23,7 @@ After changing `shell-ext/`, run `./shell-ext/update.sh` to reload it without lo
 
 - It does one thing, and the description says what a person will notice.
 - The tests pass. A change to how Athena decides who holds the window comes with a test in `test_judge.py`.
-- `hand.py` and `phone-app/.../Hand.java` score hands with the same rules. Change both together.
+- `hand.py` and `phone-app/.../Hand.java` judge hands with the same rules. Change both together. A test compares their answers on `hands-test/hands.json` when Java is installed.
 - If it touches the camera, the hand or the animation, say which devices you tried it on.
 - Changes people will notice are added to `CHANGELOG.md` under "Unreleased".
 
