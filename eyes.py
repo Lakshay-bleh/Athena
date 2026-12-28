@@ -18,10 +18,14 @@ class Moving:
             k = .5; s["x"] += (x - s["x"]) * k; s["y"] += (y - s["y"]) * k; s["size"] += (size - s["size"]) * .2; s["t"] = t
             s["low"] = min(s["low"][0], s["x"]), min(s["low"][1], s["y"]); s["high"] = max(s["high"][0], s["x"]), max(s["high"][1], s["y"])
             if math.dist(s["low"], s["high"]) > .06: s["alive"], s["rest"] = True, False
+            if t - s["t0"] > 3:   # looks again every 3 seconds: a hand that was put down rests too
+                if s["alive"] and math.dist(s["low"], s["high"]) < .02: s["alive"], s["rest"] = False, True
+                s["t0"], s["low"], s["high"] = t, (s["x"], s["y"]), (s["x"], s["y"])
             elif not s["alive"] and t - s["t0"] > self.STILL: s["rest"] = True
-            if s["alive"] or size > self.SMALL: good.append((s["alive"], s is self.mine and not s["rest"], not s["rest"], size, id(s), f, s))
+            if s["alive"] or size > self.SMALL: good.append((s["alive"], s is self.mine and not s["rest"], not s["rest"], s is self.mine, size, id(s), f, s))
         if not good: return None
-        best = max(good, key=lambda g: g[:4]); self.mine = best[6]; return best[5]
+        best = max(good, key=lambda g: g[:5]); self.mine = best[7]; return best[6]
+    def resting(self): return bool(self.mine and self.mine["rest"])
 
 class Eyes:
     """video: follows the hands it has found, quickly. still: looks once at a close-up. Both take a BGR picture and give a MediaPipe result."""
@@ -30,7 +34,7 @@ class Eyes:
         """Returns (landmarks as (x, y), 0..1 of the whole picture; world landmarks as (x, y, z)), or None."""
         im = cv2.LUT(frame, SHADOWS); H, W = im.shape[:2]
         finds = self.read(self.video(im, ms), 0, 0, W, H, W, H); found = self.moving.pick(finds, ms / 1000)
-        if not found or self.moving.mine["rest"]:   # nothing, or only something resting: look closer
+        if not found or self.moving.resting():   # nothing, or only something resting: look closer
             spots = []
             if self.last and self.lost < 10: spots.append(self.last)
             grid = [(x, y, W // 2, H * 5 // 8) for x in (W // 4, 0, W // 2) for y in (0, H * 3 // 8)]
@@ -38,7 +42,7 @@ class Eyes:
             for x, y, w, h in spots:
                 if (more := self.read(self.still(self.cut(im, x, y, w, h)), x, y, w, h, W, H)):
                     found = self.moving.pick(finds + more, ms / 1000) or found
-                    if found and not self.moving.mine["rest"]: break
+                    if found and not self.moving.resting(): break
         if found:
             xs, ys = [p[0] * W for p in found[0]], [p[1] * H for p in found[0]]; side = int(max(120, 2.6 * max(max(xs) - min(xs), max(ys) - min(ys))))
             self.last = (int((max(xs) + min(xs) - side) / 2), int((max(ys) + min(ys) - side) / 2), side, side); self.lost = 0
