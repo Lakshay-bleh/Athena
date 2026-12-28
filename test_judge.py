@@ -136,6 +136,24 @@ class T(unittest.TestCase):
         import pick
         p = [{"name": "totem", "at": 61.5, "url": "", "title": ""}, {"name": "vlc", "at": 9, "url": "file:///home/a/My%20film.mp4", "title": "x"}]
         self.assertEqual(pick.moment("/home/a/b.mp4", p, "totem"), 61.5); self.assertEqual(pick.moment("/home/a/My film.mp4", p, "vlc"), 9); self.assertEqual(pick.moment("/home/a/c.pdf", p, "evince"), 0)
+    def test_phone_has_the_same_rules(self):
+        """Hand.java on the phone and hand.py here must judge the same hands alike, or the two cameras fight over them."""
+        import hand, json, math, shutil, subprocess, tempfile, throw
+        from pathlib import Path
+        if not shutil.which("javac"): self.skipTest("needs Java")
+        here = Path(__file__).parent; ex = json.loads((here / "hands-test/hands.json").read_text()); ask, mine = [], []
+        for h in ex["hands"]:
+            p = h["image"]; x, y = throw.palm(p); x = 1 - x; size = math.hypot((p[0][0] - p[9][0]) * 640, (p[0][1] - p[9][1]) * 480) / 640
+            ask.append(["hand", *sum(h["world"], []), *sum(p, []), h["face"]]); mine.append([{"between": 1, "fist": 2, "open": 3}[throw.classify(h["world"])], x, y, size, hand.score(size, x, y, hand.facing(h["world"]), h["face"])])
+        for f in ex["faces"]: ask.append(["face", *f]); mine.append([hand.face(f[:2], f[2:4], f[4:])])
+        smooth, follow, real = hand.Smooth(), hand.Follow(.5), hand.Real()
+        for ms, x, y in ex["path"]: ask.append(["path", ms, x, y]); mine.append([int(real(x, y, ms / 1000)), follow(smooth(x, ms / 1000, .045))])
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["javac", "-d", d, str(here / "phone-app/app/src/main/java/in/grabthrow/helper/Hand.java"), *map(str, (here / "hands-test").rglob("*.java"))], check=True)
+            out = subprocess.run(["java", "-cp", d, "in.grabthrow.helper.Check"], input="\n".join(" ".join(map(str, a)) for a in ask), capture_output=True, text=True, check=True).stdout.splitlines()
+        self.assertEqual(len(out), len(mine)); self.assertEqual({m[0] for m in mine[:len(ex["hands"])]}, {1, 2, 3})   # every shape is among the examples
+        for a, line, m in zip(ask, out, mine):
+            for p, q in zip(map(float, line.split()), m, strict=True): self.assertAlmostEqual(p, q, delta=.002, msg=f"{a[:4]}: the phone says {line}, the laptop {m}")
     def test_range_follows_the_hand(self):
         for start in (.12, .5, .9):
             f = hand.Follow(.5); f(start); a = [f(start + d) for d in (0, .1, .3, .2, .1, 0, -.1)]
