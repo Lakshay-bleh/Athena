@@ -49,7 +49,7 @@ Any folder works; run `./install.sh` again if you move it. Log out and in once, 
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 
-**4. Your devices.** Put your phone's id in `~/.config/grab-throw/config.json`. `kdeconnect-cli -a --id-only` shows it. Change `camera` if your webcam isn't `/dev/video0`. Add `"phone_name": "the Pixel"` if you want messages to use your phone's name.
+**4. Your devices.** Run `gnome-extensions prefs grab-throw@local` and pick your phone and your camera from the lists. The shortcut and the sounds can be changed there too. It is all kept in `~/.config/grab-throw/config.json`.
 
 ```json
 {"phone": "your phone's id", "camera": "/dev/video0"}
