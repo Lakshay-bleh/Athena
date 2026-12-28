@@ -29,6 +29,7 @@ class Phone(threading.Thread):
     def __init__(self, device, peer, invite=None):
         super().__init__(daemon=True)
         self.state, self.events, self.key = "", queue.Queue(), secrets.token_bytes(32)
+        self.eyes = self.tells = False   # its camera sees now
         self.box, self.sent, self.got, self.lock, self.conn, self.over = AESGCM(self.key), 0, 0, threading.Lock(), None, False
         self.srv = socket.create_server((my_address(peer), 0)); self.srv.settimeout(12)
         self.call = "GT1 %s %d %s" % (*self.srv.getsockname(), base64.urlsafe_b64encode(self.key).decode())
@@ -58,8 +59,11 @@ class Phone(threading.Thread):
                     c.close(); self.conn = None; self.got = 0
                     if time.time() > end: raise OSError("nobody came")
             self.srv.close(); self.conn.settimeout(None); self.conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            self.say(t="hello"); self.state = first.get("t", ""); self.events.put(first)
-            while True: self.events.put(self._read())
+            self.say(t="hello"); self.tells = bool(first.get("tells")); self.state = first.get("t", ""); self.events.put(first)
+            while True:
+                e = self._read()
+                if e.get("t") == "looking": self.eyes = time.time(); continue
+                self.events.put(e)
         except Exception as e:
             self.state = "gone"
             if not self.over: self.events.put({"t": "gone", "why": repr(e)})
@@ -102,7 +106,7 @@ class Phone(threading.Thread):
 def style(item, ctx):
     """What lifts off the screen: the real window, or a small card when the item has no window that can be seen."""
     tab, cls = item.get("tab"), (ctx.get("wm_class") or "").lower()
-    if tab and tab.get("active") and (("chrom" in cls and (tab.get("focused") or same(ctx.get("title"), tab))) or window_of(tab, ctx)): return "window"
+    if tab and tab.get("active") and ((pick.is_browser(cls) and (tab.get("focused") or same(ctx.get("title"), tab))) or window_of(tab, ctx)): return "window"
     if item["kind"] in ("open file", "screenshot", "app", "text", "page in app") or (item["kind"] == "song" and "spotify" in cls): return "window"
     return "item"
 
@@ -110,7 +114,7 @@ def same(title, tab): return bool(tab.get("title")) and pick.bare(title).startsw
 
 def window_of(tab, ctx):
     """The full title of the visible window that shows this tab, also when another window is in front."""
-    return next((w for w in ctx.get("windows") or [] if "Chrom" in w and same(w, tab)), None)
+    return next((w for w in ctx.get("windows") or [] if ("Chrom" in w or w == ctx.get("title") and pick.is_browser((ctx.get("wm_class") or "").lower())) and same(w, tab)), None)
 
 def picture(item, ctx, look, now=None):
     """A small JPEG for the phone's card. `now` is the picture made at the grab, newer than the one from the shortcut."""
