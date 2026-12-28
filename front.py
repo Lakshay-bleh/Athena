@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Asks the app in front, whatever it is, what it shows: a page or file address, else its text. Prints JSON. Reads only; changes nothing.
 Usage: front.py PID TITLE WM_CLASS"""
-import json, os, sys, time
+import json, os, re, sys, time
 import gi; gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi, Gio
 S, END = Atspi.StateType, time.time() + 2.2
@@ -24,6 +24,7 @@ def address(o):
         if u and u.startswith(("http://", "https://", "file://")): return u
     return None
 
+PAGE = [None]   # of a document, as its viewer counts
 def look(top):
     """Breadth first, so the page itself comes before frames and adverts inside it."""
     line, url, best = [(top, 0)], None, (0, "")
@@ -35,6 +36,11 @@ def look(top):
         if role.startswith("document"):
             u = address(o)
             if u: return u, ""
+        if o.get_name() == "page-label-entry":   # Evince: "3", and beside it "of 5" or "(7 of 9)" when pages have other names
+            try:
+                p = o.get_parent(); near = [Atspi.Text.get_text(p.get_child_at_index(i), 0, 30) for i in range(p.get_child_count())]
+                n = next((re.search(r"\((\d+) ", t) for t in near if re.search(r"\((\d+) ", t)), None) or re.fullmatch(r"\d+", near[0].strip()); PAGE[0] = int(n[n.re.groups]) if n else None
+            except Exception: pass
         if role in ("terminal", "text", "document text") and st.contains(S.MULTI_LINE) or role == "terminal":
             try:
                 t = Atspi.Text.get_text(o, 0, min(Atspi.Text.get_character_count(o), 200000)).strip("\n ")
@@ -59,6 +65,6 @@ def main(pid, title, cls):
         frames += [(same, f) for f in kids(a) if same or (title and f.get_name() == title)]
     hit = [f for _, f in frames if title and f.get_name() == title] or [f for s, f in frames if s and f.get_state_set().contains(S.ACTIVE)] or ([f for s, f in frames if s] if len([1 for s, _ in frames if s]) == 1 else [])
     url, text = look(hit[0]) if hit else (None, "")
-    return {"url": url, "text": text, "app": app_name(cls), "seen": bool(hit)}
+    return {"url": url, "text": text, "app": app_name(cls), "page": PAGE[0], "seen": bool(hit)}
 
 if __name__ == "__main__": print(json.dumps(main(int(sys.argv[1] or 0), sys.argv[2], sys.argv[3])))
