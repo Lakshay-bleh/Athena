@@ -1,7 +1,7 @@
 [
  {"name": "WhatsApp", "android": ["com.whatsapp", "com.whatsapp.w4b"], "sites": ["web.whatsapp.com"], "laptop": ["whatsapp"], "web": "https://web.whatsapp.com/", "open": "app", "links": [["^https://web\\.whatsapp\\.com/send/?\\?(?:.*&)?phone=\\+?(\\d{6,15}).*$", "https://wa.me/$1"]]},
  {"name": "Telegram", "android": ["org.telegram.messenger"], "sites": ["web.telegram.org"], "laptop": ["telegram"], "web": "https://web.telegram.org/", "open": "app", "install": {"snap": "telegram-desktop", "flatpak": "org.telegram.desktop"}, "links": [["^https://web\\.telegram\\.org/[akz]/?(?:\\?[^#]*)?#@(\\w{4,})$", "tg://resolve?domain=$1"]]},
- {"name": "Gmail", "android": ["com.google.android.gm"], "sites": ["mail.google.com"], "laptop": ["thunderbird"]},
+ {"name": "Gmail", "android": ["com.google.android.gm"], "sites": ["mail.google.com"], "laptop": ["thunderbird"], "web": "https://mail.google.com/mail/u/0/"},
  {"name": "Google Calendar", "android": ["com.google.android.calendar"], "sites": ["calendar.google.com"], "web": "https://calendar.google.com/"},
  {"name": "Google Keep", "android": ["com.google.android.keep"], "sites": ["keep.google.com"], "web": "https://keep.google.com/"},
  {"name": "Google Tasks", "android": ["com.google.android.apps.tasks"], "sites": ["tasks.google.com"], "web": "https://tasks.google.com/", "open": "app"},
@@ -164,5 +164,7 @@
  {"name": "TickTick", "android": ["com.ticktick.task"], "sites": ["ticktick.com"], "laptop": ["ticktick"], "web": "https://ticktick.com/webapp/"},
  {"name": "Zoho Mail", "android": ["com.zoho.mail"], "sites": ["mail.zoho.in", "mail.zoho.com"], "web": "https://mail.zoho.in/", "open": "app"},
  {"name": "Yahoo Mail", "android": ["com.yahoo.mobile.client.android.mail"], "sites": ["mail.yahoo.com"], "web": "https://mail.yahoo.com/", "open": "app"},
- {"name": "Webex", "android": ["com.cisco.wx2.android"], "sites": ["web.webex.com"], "laptop": ["webex"], "web": "https://web.webex.com/"}
+ {"name": "Webex", "android": ["com.cisco.wx2.android"], "sites": ["web.webex.com"], "laptop": ["webex"], "web": "https://web.webex.com/"},
+ {"name": "Settings", "android": ["com.android.settings"], "laptop": ["org.gnome.settings"], "store": false},
+ {"name": "Google", "android": ["com.google.android.googlequicksearchbox"], "web": "https://www.google.com/"}
 ]

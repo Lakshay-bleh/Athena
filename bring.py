@@ -38,12 +38,16 @@ def youtube(title, who, at, site="www"):
 NOT_HERE = {"settings", "camera", "gallery", "phone", "contacts", "chrome", "firefox", "brave", "internet", "edge", "opera", "clock"}   # the laptop's own is something else
 def laptop_app(name, known=None):
     """The app with this name on the laptop: WhatsApp also finds "WhatsApp Web". known: its entry in the list, whose laptop names count too."""
-    known = known or {}; want = clean(known.get("name") or name); marks = [k for k in known.get("laptop", ()) if len(k) > 3]
+    known = known or {}; want = clean(known.get("name") or name); marks = [k for k in known.get("laptop", ()) if len(k) > 3 and ("web" not in known or want and (want in clean(k) or clean(k) in want))]   # its own website is better than another maker's app
     if not want or known.get("local") or want in NOT_HERE and not marks: return None
+    second = None
     for d in (Path.home() / ".local/share/applications", Path("/usr/share/applications"), Path("/var/lib/snapd/desktop/applications"), Path("/var/lib/flatpak/exports/share/applications"), Path.home() / ".local/share/flatpak/exports/share/applications"):
         for f in sorted(d.glob("*.desktop")) if d.is_dir() else ():
             head = f.read_text(errors="ignore").split("\n[", 1)[0]; n = re.search(r"^Name=(.+)$", head, re.M)
-            if n and not re.search(r"^(NoDisplay|Hidden)=true", head, re.M) and (want not in NOT_HERE and clean(n[1]) in (want, want + " web", want + " desktop") or any(k in f.stem.lower() for k in marks)): return str(f)
+            if not n or re.search(r"^(NoDisplay|Hidden)=true", head, re.M): continue
+            if want not in NOT_HERE and clean(n[1]) in (want, want + " web", want + " desktop"): return str(f)
+            if not second and any(k in f.stem.lower() for k in marks): second = str(f)
+    return second
 
 def find(w):
     """w: what the S26's app says it shows. Returns (kind, what): page, site (a whole app that is a website), app or address of the laptop's own app. None: only a picture."""
@@ -74,7 +78,7 @@ def offer(found, w, shot):
     if get.get("snap") and shutil.which("snap"): acts["install"] = ("Install", ["xdg-open", f"snap://{get['snap']}"])
     elif get.get("flatpak"): acts["install"] = ("Install", ["xdg-open", f"https://flathub.org/apps/{get['flatpak']}"])
     elif not kind and re.fullmatch(r"[\w.]+", app) and "." in app and not known.get("local") and clean(name) not in NOT_HERE: acts["about"] = ("What is it?", window(f"https://play.google.com/store/apps/details?id={app}"))
-    if kind == "front" and shot and Path(shot).exists(): acts["picture"] = ("Show the picture", None)
+    if kind == "front" and not w.get("private") and shot and Path(shot).exists(): acts["picture"] = ("Show the picture", None)
     f = ASKED
     try: seen = json.loads(f.read_text())
     except (OSError, ValueError): seen = {}

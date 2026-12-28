@@ -325,6 +325,7 @@ class Bring(Held):
             self.what = e; threading.Thread(target=self._find, daemon=True).start()
         elif e.get("t") == "picture":
             self.shot = pick.RUN / "from-phone.jpg"; self.shot.touch(0o600); self.shot.write_bytes(e["data"]); self.card_pic = rounded(self.shot)
+        elif e.get("t") == "failed": return self.back(own.words("{phone} couldn't see what is open there. Try again."))
         elif e.get("t") == "blind": return self.back(own.words("Turn on step 4 in the Grab and Throw app on {phone}, so it can see its own screen."))
     def _find(self):
         import bring
@@ -339,7 +340,9 @@ class Bring(Held):
     def land_phone(self): return self.back()
     def land_laptop(self):
         import bring
-        self.ready.wait(3); self.card.ask(do="land")
+        self.ready.wait(3)
+        if not self.found and (self.what or {}).get("private"): return self.back(own.words(f"{self.what.get('label') or 'This app'} keeps this screen private, and there is nothing like it on the laptop. It stays on {{phone}}."))
+        self.card.ask(do="land")
         good, picture = bring.show(self.found, self.what or {}, self.shot)
         self.item = {"kind": "from the phone" + (", picture" if picture else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
