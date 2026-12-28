@@ -195,7 +195,10 @@ def main():
             cap = cv2.VideoCapture(10, cv2.CAP_V4L2); ok = cap.isOpened() and cap.read()[0]
             if not ok: cap.release(); time.sleep(0.03)
         if not ok: return problem("The Redmi's camera is stuck. Restart the Redmi, then turn on its Wireless debugging.")
-        sound("on"); beeped.append(1)
+        # The beep means "now": both cameras see. The phone's may need a moment more than this one, or never come (locked, away).
+        mine, end = time.time(), time.time() + 2.5
+        while line and not line.eyes and time.time() < end and (line.tells and line.state == "ready" or not line.state and time.time() - mine < 1.2): cap.read()
+        sound("on"); beeped.append(1); note("ready", laptop=round(mine - T0, 2), phone=round(line.eyes - T0, 2) if line and line.eyes else None, beep=round(time.time() - T0, 2))
         print(f"watching after {time.time() - T0:.2f}s", flush=True)
         g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge(usual=carry.usual()) if carry else None; there = Gesture(); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0
         while going or time.time() < end:
