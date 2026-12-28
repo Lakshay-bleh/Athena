@@ -9,6 +9,10 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - If the app isn't on the other device, Athena offers to install it. Nothing is installed without a tap.
 - Phone apps that have a website open it on the laptop, with the picture one click away.
 - 72 more known apps, 166 in all.
+- A PDF opens on the phone at the page you were on, in a small reader of Athena's own.
+- A video or song file continues at the same second on the phone.
+- Telegram chats with a public name, WhatsApp chats opened by number, and Slack channels open as the same chat (not tested with the real apps yet).
+- Files on a USB stick or a network folder can be thrown, and so can a single file open in VS Code.
 - Athena and the desktop go before background jobs while something is in your hand.
 
 ### Fixed
