@@ -111,6 +111,20 @@ class T(unittest.TestCase):
         import pick, bring
         for a in pick.KNOWN: self.assertTrue(a["name"] and a["android"] and all("/" not in p and "." in p for p in a["android"]), a); self.assertTrue(all("://" not in s for s in a.get("sites", ())), a)
         names = [a["name"] for a in pick.KNOWN]; self.assertEqual(len(names), len(set(names))); self.assertEqual(bring.SITES["com.whatsapp"], "https://web.whatsapp.com/")
+    def test_offer(self):
+        """An app that isn't on the laptop is offered, once a month, and only from its own maker's page."""
+        import bring, tempfile, pathlib
+        with tempfile.TemporaryDirectory() as d:
+            bring.ASKED = pathlib.Path(d) / "offered.json"; sig = {"app": "org.thoughtcrime.securesms", "label": "Signal"}; shot = pathlib.Path(d) / "a.jpg"; shot.write_bytes(b"x")
+            text, acts = bring.offer(None, sig, shot); self.assertIn("install", acts); self.assertIn("Signal", text); self.assertIsNone(bring.offer(None, sig, shot))
+            self.assertIsNone(bring.offer(("app", "x"), sig, shot)); self.assertEqual(list(bring.offer(("front", "https://instagram.com/"), {"app": "com.instagram.android", "label": "Instagram"}, shot)[1]), ["picture"])
+            self.assertIsNone(bring.offer(None, {"app": "com.sec.android.app.camera", "label": "Camera"}, None))
+    def test_phone_apps_on_the_laptop(self):
+        import bring
+        keep = bring.laptop_app; bring.laptop_app = lambda *a: None
+        try:
+            for app, kind in (("com.whatsapp", "site"), ("com.instagram.android", "front"), ("com.google.android.keep", "site"), ("com.google.android.calendar", "site"), ("com.google.android.apps.photos", None), ("some.bank.app", None)): self.assertEqual((bring.find({"app": app, "label": "x"}) or [None])[0], kind, app)
+        finally: bring.laptop_app = keep
     def test_range_follows_the_hand(self):
         for start in (.12, .5, .9):
             f = hand.Follow(.5); f(start); a = [f(start + d) for d in (0, .1, .3, .2, .1, 0, -.1)]
