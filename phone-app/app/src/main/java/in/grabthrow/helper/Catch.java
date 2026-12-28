@@ -176,13 +176,13 @@ public class Catch extends ComponentActivity {
         float d = getResources().getDisplayMetrics().density; int pad = (int) (22 * d);
         var sheet = new android.widget.LinearLayout(this); sheet.setOrientation(android.widget.LinearLayout.VERTICAL); sheet.setPadding(pad, pad, pad, (int) (34 * d));
         var paper = new android.graphics.drawable.GradientDrawable(); paper.setColor(0xFFF7F5F0); float R = 28 * d; paper.setCornerRadii(new float[]{R, R, R, R, 0, 0, 0, 0}); sheet.setBackground(paper); sheet.setElevation(24 * d);
-        var t = new android.widget.TextView(this); t.setText(name + " isn't on this phone"); t.setTextSize(20); t.setTextColor(0xFF23211D); t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); t.setPadding(0, 0, 0, (int) (14 * d)); sheet.addView(t);
+        var t = new android.widget.TextView(this); t.setText(name + (getResources().getConfiguration().smallestScreenWidthDp >= 600 ? " isn't on this device" : " isn't on this phone")); t.setTextSize(20); t.setTextColor(0xFF23211D); t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); t.setPadding(0, 0, 0, (int) (14 * d)); sheet.addView(t);
         if (!app.isEmpty() || saved.isEmpty()) button(sheet, app.isEmpty() ? "Find it in the store" : "Install", true, () -> Links.store(this, app, name));
         if (page != null) button(sheet, "Open the website", false, () -> Links.open(this, page));
         if (!saved.isEmpty()) button(sheet, "See the picture", app.isEmpty(), this::view);
         if (app.isEmpty() && !saved.isEmpty()) button(sheet, "Find it in the store", false, () -> Links.store(this, app, name));   // most likely an app only laptops have
         button(sheet, "Not now", false, () -> {});
-        var at = new android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM); addContentView(sheet, at); sheet.setTranslationY(400 * d); sheet.animate().translationY(0).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
+        var at = new android.widget.FrameLayout.LayoutParams((int) Math.min(getResources().getDisplayMetrics().widthPixels, 520 * d), -2, android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL); addContentView(sheet, at); sheet.setTranslationY(400 * d); sheet.animate().translationY(0).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
         ui.postDelayed(this::end, 120_000);
     }
     private void button(android.widget.LinearLayout in, String text, boolean main, Runnable go) {

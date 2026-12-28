@@ -56,7 +56,7 @@ final class CardView extends View implements Choreographer.FrameCallback {
     }
     private void window(Canvas c, float x, float y, float turn, float round, float nod, float e, float see, boolean real) {
         float W = getWidth(), H = getHeight(), d = getResources().getDisplayMetrics().density;
-        float ratio = pic == null ? 1.5f : pic.getWidth() / (float) pic.getHeight(), w = W * (ratio > 1 ? .8f : .54f), h = Math.min(H * .5f, w / ratio);
+        float ratio = pic == null ? 1.5f : pic.getWidth() / (float) pic.getHeight(), w = Math.min(Math.min(W * (ratio > 1 ? .8f : .54f), (ratio > 1 ? 460 : 300) * d), H * .5f * ratio), h = w / ratio;   // a card on a tablet too, never a wall
         w += (W - w) * e; h += (H - h) * e; float cx = x * W + (W / 2 - x * W) * e, cy = y * H + (H / 2 - y * H) * e, s = .6f + .4f * show, on = show * see, corner = 22 * d * (1 - e);
         float sx = 1 + Math.min(.1f, Math.abs(vx) * .02f) * (1 - e), sy = 1 + Math.min(.1f, Math.abs(vy) * .02f) * (1 - e);
         lens.save(); lens.setLocation(0, 0, -14 * d / 2.6f); lens.rotateX(-nod * (1 - e)); lens.rotateY(round * (1 - e)); lens.getMatrix(bend); lens.restore();
