@@ -19,6 +19,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- A tab whose page keeps changing its own address, such as a map, closes on the laptop too. It used to stay on both screens.
 - Apps that are still starting are recognised. Chrome, Maps, Gmail and others sometimes came as a picture.
 - The phone never waits more than half a second for an app that is slow to start.
 - When Android has lost its line to the phone app, the message says how to fix it.

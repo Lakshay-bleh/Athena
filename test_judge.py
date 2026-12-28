@@ -138,6 +138,18 @@ class T(unittest.TestCase):
         """Gmail on the phone opens Gmail's website, not whatever mail program is here."""
         import bring
         self.assertNotIn("thunderbird", str(bring.find({"app": "com.google.android.gm", "label": "Gmail"})).lower())
+    def test_the_right_tab_closes(self):
+        import pick
+        keep = pick.chrome_do, pick.chrome_tabs; now, done = {}, []
+        def do(sock, **o):
+            if o["do"] == "close" and o["url"] == now.get("url"): done.append(o["url"]); return True
+            return o["do"] == "back"
+        pick.chrome_do, pick.chrome_tabs = do, lambda: [{"id": 7, "sock": "a", "url": now["url"]}, {"id": 7, "sock": "other Chrome", "url": "https://x.com/"}] if now else []
+        try:
+            for url, closes in (("https://maps.com/@1", True), ("https://maps.com/@2?z=3#k", True), ("https://bank.com/@1", False)):
+                now["url"] = url; done.clear(); self.assertEqual(pick.close_tab({"id": 7, "sock": "a"}, "https://maps.com/@1"), closes, url); self.assertEqual(done, [url] if closes else [])
+            now.clear(); self.assertFalse(pick.close_tab({"id": 7, "sock": "a"}, "https://maps.com/@1"))
+        finally: pick.chrome_do, pick.chrome_tabs = keep
     def test_same_place(self):
         """The phone turns some website addresses into the app's own, so the same chat opens."""
         import pick, re
