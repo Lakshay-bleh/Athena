@@ -10,14 +10,16 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 - An ordinary webcam works as the laptop's camera, so no second phone is needed. Set `camera` in `config.json`.
 - The Android app is attached to the release, ready to install.
-- Pressing Super+G again cancels a throw at any moment.
-
-### Added
-
-- Super+G again cancels a throw at any moment, even if it hangs.
+- Pressing Super+G again cancels a throw at any moment, even if it hangs.
+- One list of 94 known apps for the laptop and the phone, and a [guide for adding more](docs/apps.md).
+- Athena can live in any folder, and messages use your devices' own names.
+- A build file for the camera phone's app.
+- The installer also sets up Brave, Edge and Vivaldi (not tested yet).
 
 ### Fixed
 
+- Installed web apps, such as WhatsApp Web, lift off as their real window instead of a white card, and open the phone's own app.
+- The beep waits until the phone's camera sees too.
 - The window no longer stays on the phone when the hand is already at the laptop.
 - An open hand that is held up always counts, and a fast-moving fist is no longer taken for an open hand.
 - Still objects and a hand resting on the desk are no longer followed.
