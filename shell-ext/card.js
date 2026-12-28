@@ -180,9 +180,9 @@ export class Card {
     if (!this._box || this._mode !== 'carry') return;
     const a = this._area, w = this._box.width * this._small * 0.4, h = this._box.height * this._small * 0.4;   // at the very edge a little of it hangs over
     const to = {x: Number.isFinite(x) ? a.x + w + (a.width - 2 * w) * clamp(x, 0, 1) : this._goal.x, y: Number.isFinite(y) ? a.y + h + (a.height - 2 * h) * clamp(y, 0, 1) : this._goal.y};
-    // The camera speaks 30 times a second, the screen draws 144: between two words the goal glides instead of jumping.
-    const t = GLib.get_monotonic_time(), took = this._heard ? clamp((t - this._heard) / 1e6, 0.02, 0.07) : 0.033; this._heard = t;
-    this._pace = 0.7 * (this._pace ?? 0.033) + 0.3 * took; this._from = {x: this._goal.x, y: this._goal.y, to, age: 0};
+    // The camera speaks 30 times a second, or 5 when the laptop is busy, and the screen draws 144: between two words the goal glides instead of jumping.
+    const t = GLib.get_monotonic_time(), took = this._heard ? clamp((t - this._heard) / 1e6, 0.02, 0.25) : 0.033; this._heard = t;
+    this._pace = 0.6 * (this._pace ?? 0.033) + 0.4 * took; this._from = {x: this._goal.x, y: this._goal.y, to, age: 0};
   }
 
   _frame() {
