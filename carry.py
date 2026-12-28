@@ -325,6 +325,7 @@ class Bring(Held):
             self.what = e; threading.Thread(target=self._find, daemon=True).start()
         elif e.get("t") == "picture":
             self.shot = pick.RUN / "from-phone.jpg"; self.shot.touch(0o600); self.shot.write_bytes(e["data"]); self.card_pic = rounded(self.shot)
+        elif e.get("t") == "asleep": return self.back(own.words("{phone} can't see its own screen. In the Athena app there, turn step 4 off and on."))
         elif e.get("t") == "failed": return self.back(own.words("{phone} couldn't see what is open there. Try again."))
         elif e.get("t") == "blind": return self.back(own.words("Turn on step 4 in the Grab and Throw app on {phone}, so it can see its own screen."))
     def _find(self):
