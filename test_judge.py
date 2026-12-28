@@ -76,6 +76,8 @@ class T(unittest.TestCase):
         self.assertIs(got, hand_)
         for i in range(130, 220): got = m.pick([desk, cloth, hand_], i / 30)
         self.assertIs(got, hand_)   # it stopped moving, but it is the one that carries
+        for i in range(220, 420): m.pick([desk], i / 30)
+        self.assertTrue(m.resting())   # so it cannot take the window from the phone
     def test_range_follows_the_hand(self):
         for start in (.12, .5, .9):
             f = hand.Follow(.5); f(start); a = [f(start + d) for d in (0, .1, .3, .2, .1, 0, -.1)]
