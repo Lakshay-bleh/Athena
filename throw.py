@@ -151,7 +151,7 @@ def main():
         import cv2, mediapipe as mp
         from mediapipe.tasks.python import BaseOptions, vision
         options = lambda mode: vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(HERE / "hand_landmarker.task")), running_mode=mode,
-            num_hands=1, min_hand_detection_confidence=0.3, min_hand_presence_confidence=0.3, min_tracking_confidence=0.3)
+            num_hands=2, min_hand_detection_confidence=0.3, min_hand_presence_confidence=0.3, min_tracking_confidence=0.3)
         rec, close = vision.HandLandmarker.create_from_options(options(vision.RunningMode.VIDEO)), vision.HandLandmarker.create_from_options(options(vision.RunningMode.IMAGE))
         rgb = lambda f: mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
         sight = eyes.Eyes(lambda f, ms: rec.detect_for_video(rgb(f), ms), lambda f: close.detect(rgb(f)))
@@ -174,7 +174,7 @@ def main():
         if not ok: return problem("The Redmi's camera is stuck. Restart the Redmi, then turn on its Wireless debugging.")
         sound("on"); beeped.append(1)
         print(f"watching after {time.time() - T0:.2f}s", flush=True)
-        g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge() if carry else None; there = Gesture(); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0
+        g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge(usual=carry.usual()) if carry else None; there = Gesture(); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0
         while going or time.time() < end:
             ok, f = cap.read()
             for _ in range(20):   # a second press of the shortcut interrupts one picture; that is no reason to stop
@@ -218,7 +218,7 @@ def main():
                 if line and there.stage == "grabbed" and judge.owner(t) == "phone" and judge.shape("phone", t) == "fist":
                     if not carry.Card().new: return problem("Log out of the laptop and back in once, then this works.")   # the desktop still runs an older version
                     judge.now = "phone"; held = {"kind": "from the S26", "send": "none", "value": []}
-                    going = carry.Bring(line, judge); marks["phone"] = round(t - T0, 2); continue
+                    carry.learn("phone", judge); going = carry.Bring(line, judge); marks["phone"] = round(t - T0, 2); continue
                 if judge and (there.stage == "thrown" or there.stage == "grabbed" and judge.shape("phone", t) == "none"): there = Gesture()
                 if now == "grabbed" and judge and judge.owner(t) == "phone": g = Gesture(); now = "show"   # the hand is at the S26
             if now != prev: end = time.time() + WAIT; marks[now] = round(time.time() - T0, 2); prev = now; now == "ready" and sound("seen")
@@ -230,7 +230,7 @@ def main():
                     if held["send"] == "files": held["value"] = [zipped(f) if os.path.isdir(f) else f for f in held["value"]]
                     try:
                         if not line or line.over or state in ("locked", "nocamera", "gone", "left"): line = call()   # it was locked or away a moment ago
-                        judge.now = "laptop"; going = carry.Carry(held, ctx, *at, line, judge); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
+                        judge.now = "laptop"; judge.s.get("laptop") and carry.learn("laptop", judge); going = carry.Carry(held, ctx, *at, line, judge); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
                     except OSError as e: note("no floating window", why=repr(e))
             if now == "thrown":
                 if held["send"] == "none": return problem(held["why"])
