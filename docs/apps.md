@@ -12,7 +12,12 @@ Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../
 | `android` | Its Android package names, best first. It is the `id=` in the app's Play Store address. |
 | `sites` | Its websites, without `https://`. A path is allowed: `docs.google.com/document` |
 | `laptop` | Part of its window class on Linux, in small letters |
-| `web` | Its website, when that is the same thing as the app. The laptop opens it if the app isn't installed there. Leave it out for apps like Instagram, where the front page is not what you were looking at. |
+| `web` | Its website, when that is the same thing as the app. The laptop opens it if the app isn't installed there. Leave it out for apps like Instagram, where the front page is not what you were looking at: then the front page opens with the picture one click away. |
 | `open` | `"app"` if the app shows a blank or wrong page for its website's address, so the app itself opens instead |
+
+| `install` | Its official package for Linux: `{"snap": "...", "flatpak": "..."}`. The laptop offers it when the app is missing. Only packages from the app's own maker or the store's verified team. |
+| `picture` | `true` when a picture of the screen says more than the website's front page, as with photos |
+| `store` | `false` when the app isn't in the Play Store |
+| `local` | `true` when the laptop's own app of this kind shows something else, like the camera |
 
 Every field except `name` and `android` can be left out. More specific sites go first. Check it with `python -m unittest test_judge`, and try a throw if you have the app.
