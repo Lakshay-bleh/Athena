@@ -1,0 +1,13 @@
+name: Idea
+description: Something Athena should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want to be able to do?
+      description: Describe the moment you'd use it. How to build it can come later.
+    validations: {required: true}
+  - type: textarea
+    id: how
+    attributes: {label: Any thoughts on how?}

@@ -11,7 +11,8 @@ ConditionPathExists=!/dev/video10
 Type=oneshot
 RemainAfterExit=yes
 ExecStartPre=/sbin/modprobe videodev
-ExecStart=/bin/sh -c 'exec /sbin/insmod /lib/modules/$(uname -r)/ubuntu/dkms/v4l2loopback/v4l2loopback.ko.zst video_nr=10 card_label=Redmi exclusive_caps=1'
+# Ubuntu's own signed copy first (Secure Boot accepts it), otherwise the one from v4l2loopback-dkms
+ExecStart=/bin/sh -c 'f=/lib/modules/$(uname -r)/ubuntu/dkms/v4l2loopback/v4l2loopback.ko.zst; o="video_nr=10 card_label=Redmi exclusive_caps=1"; if [ -e $f ]; then exec /sbin/insmod $f $o; else exec /sbin/modprobe v4l2loopback $o; fi'
 
 [Install]
 WantedBy=multi-user.target

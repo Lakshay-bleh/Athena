@@ -1,44 +1,122 @@
-# Athena
+<p align="center">
+  <img src="docs/athena.svg" alt="Animation: a hand grabs a window on a laptop, carries it across and drops it on a phone" width="100%">
+</p>
 
-Grab a window with your hand, carry it through the air to another screen, and open your hand to drop it there. It works from a Linux laptop to an Android phone and back.
+<p align="center">
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-1A1614?style=flat-square"></a>
+  <a href="https://github.com/Lakshay-bleh/Athena/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Lakshay-bleh/Athena?include_prereleases&style=flat-square&color=F4401F&label=release"></a>
+  <a href="CONTRIBUTING.md"><img alt="Contributions welcome" src="https://img.shields.io/badge/contributions-welcome-2546E8?style=flat-square"></a>
+</p>
+
+Athena lets you pick up what's on one screen with your bare hand and put it down on another. It works from a Linux laptop to an Android phone, and back.
 
 1. Press **Super+G** and wait for the beep.
 2. Show an open palm to either screen, then make a fist. The window shrinks into your hand and follows it.
-3. Carry it to the other screen and open your hand. It opens there: the same web page, the same second of the video, the file itself, or the matching app. A picture of the screen is only the last resort.
+3. Carry it to the other screen and open your hand.
 
-Open your hand where you started and it goes back.
+What lands is the real thing: the same web page, the same second of the video, the file itself, or the matching app. A picture of the screen is only the last resort. Changed your mind? Open your hand where you started and it goes back.
+
+> [!NOTE]
+> This is an early version, built around one desk: one laptop, one Galaxy S26 and an old Redmi phone as the laptop's camera. Expect rough edges on other setups, and please [say what broke](https://github.com/Lakshay-bleh/Athena/issues/new/choose).
+
+## Private by design
+
+- The cameras run only after the shortcut, and stop when the throw ends.
+- Hands are found on your own devices. No camera picture is saved or sent.
+- The laptop and the phone talk directly over your Wi-Fi, encrypted with a new key for each throw. There is no server and no account.
+
+## Set it up
+
+You need:
+
+- Ubuntu 24.04 with GNOME 46 on Wayland, Python 3.12 and Chrome
+- An Android 11+ phone, paired with the laptop in [KDE Connect](https://kdeconnect.kde.org/)
+- For now, a second Android phone as the laptop's camera, connected with `adb` over Wi-Fi and [scrcpy](https://github.com/Genymobile/scrcpy) through `v4l2loopback`
+
+**1. The laptop**
+
+```sh
+sudo apt install python3-venv python3-gi gir1.2-atspi-2.0 libglib2.0-bin kdeconnect adb ffmpeg v4l2loopback-dkms
+git clone https://github.com/Lakshay-bleh/Athena ~/code/grab-throw
+cd ~/code/grab-throw && ./install.sh
+sudo ./webcam-driver.sh
+```
+
+The folder has to be `~/code/grab-throw`, because the shortcut looks for it there. Log out and in once, then run `gnome-extensions enable grab-throw@local`.
+
+**2. Chrome.** Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `chrome-addon` folder.
+
+**3. The phones.** Build the main phone's app with Gradle 9.3 or newer and the Android SDK, then install it:
+
+```sh
+cd phone-app && gradle :app:assembleRelease
+adb install app/build/outputs/apk/release/app-release.apk
+```
+
+Open it once and allow the camera. To grab things from the phone too, turn on its accessibility service. The camera phone needs the small app in `redmi-wake/`, which wakes its screen before the camera opens. That one has no build file yet ([help wanted](https://github.com/Lakshay-bleh/Athena/issues)).
+
+**4. Your devices.** Fill in `~/.config/grab-throw/config.json`:
+
+| Setting | What goes there |
+|---|---|
+| `phone` | The phone's id, from `kdeconnect-cli -a --id-only` |
+| `camera_ip`, `camera_mac` | The camera phone's Wi-Fi address and hardware address |
+| `home` | The start of your home network's addresses, such as `192.168.1.` |
+| `scrcpy` | Where scrcpy is installed |
+
+Run `python3 ready.py` to connect both phones and keep them connected.
 
 ## How it works
+
+```mermaid
+flowchart LR
+  subgraph Laptop
+    K[Super+G] --> P[What is in front?]
+    C1[Camera] --> H1[Find the hand]
+    H1 --> J{Which screen is<br/>the hand facing?}
+    J --> W1[Floating window]
+    P --> W1
+  end
+  subgraph Phone
+    C2[Camera] --> H2[Find the hand]
+    W2[Floating window] --> O[Open the real thing]
+  end
+  H2 -- encrypted --> J
+  J -- encrypted --> W2
+```
+
+Both cameras see the hand, so one judge on the laptop compares them and gives the window to the screen the hand is facing.
 
 | Part | What it does |
 |---|---|
 | `throw.py` | One throw from start to end on the laptop |
 | `eyes.py`, `hand.py` | Find the hand and turn its path into smooth movement |
 | `carry.py` | Holds the window, talks to the phone, decides which screen the hand is facing |
-| `pick.py`, `front.py` | Work out what is in front on the laptop |
+| `pick.py`, `front.py`, `selected.py` | Work out what is in front on the laptop |
 | `bring.py` | Finds the thing the phone was showing and opens it on the laptop |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
-| `phone-app/` | The Android app: camera, floating card, opening and grabbing |
-| `redmi.py`, `redmi-wake/`, `ready.py` | A second Android phone used as the laptop's wireless camera |
+| `phone-app/` | The Android app: camera, floating window, opening and grabbing |
+| `redmi.py`, `redmi-wake/`, `ready.py` | The second phone that acts as the laptop's camera |
 
-Both cameras watch only after the shortcut and stop at the end. No video is saved or sent. The laptop and the phone talk directly over the local Wi-Fi, encrypted with a new key for each throw.
+## Where it's going
 
-## Needs
+- Use the laptop's own webcam, so no second phone is needed
+- Any device to any device, without KDE Connect
+- KDE Plasma and newer GNOME versions
 
-- Ubuntu 24.04 with GNOME 46 on Wayland, Python 3.12, KDE Connect, `adb`, scrcpy, and v4l2loopback at `/dev/video10` (`webcam-driver.sh`)
-- An Android 11+ phone, paired in KDE Connect
-- A camera at `/dev/video10`. Here it is an old Android phone through scrcpy.
+The [open issues](https://github.com/Lakshay-bleh/Athena/issues) have the details.
 
-## Setup
+## Join in
+
+Bug reports, new devices and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); the tests run without a phone or a camera:
 
 ```sh
-git clone https://github.com/Lakshay-bleh/Athena ~/code/grab-throw && cd ~/code/grab-throw
-python3 -m venv .venv && .venv/bin/pip install mediapipe opencv-contrib-python cryptography numpy
+.venv/bin/python -m unittest test_judge
 ```
 
-Put your own devices in `~/.config/grab-throw/config.json` (the format is in `own.py`). Install `shell-ext/` as `grab-throw@local`, load `chrome-addon/` in Chrome with `host.py` as the native host `in.grabthrow.host`, and build the phone app with `gradle :app:assembleRelease` in `phone-app/`.
+Found a security problem? [Report it privately](SECURITY.md).
 
-Tests: `.venv/bin/python -m unittest test_judge`
+## Licence
 
-This is an early version built around one desk; expect rough edges. The hand and face models are Google's MediaPipe models.
+[MIT](LICENSE) © Lakshay Jain. The hand and face models are Google's MediaPipe models, under Apache 2.0. See [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -1,0 +1,32 @@
+name: Something doesn't work
+description: A throw failed, landed wrong, or setup broke
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations: {required: true}
+  - type: dropdown
+    id: way
+    attributes:
+      label: Which way?
+      options: [Laptop to phone, Phone to laptop, Setup, Something else]
+    validations: {required: true}
+  - type: input
+    id: laptop
+    attributes: {label: Laptop, placeholder: "Ubuntu 24.04, GNOME 46, Wayland"}
+    validations: {required: true}
+  - type: input
+    id: phone
+    attributes: {label: Phone, placeholder: "Model and Android version"}
+  - type: input
+    id: camera
+    attributes: {label: Laptop camera, placeholder: "USB webcam, or an old phone through scrcpy"}
+  - type: textarea
+    id: diary
+    attributes:
+      label: Diary
+      description: The last lines of ~/.cache/grab-throw/diary.log. It never holds page titles, links or file names.
+      render: text

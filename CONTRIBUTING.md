@@ -1,0 +1,36 @@
+# Contributing to Athena
+
+Thanks for helping. Bug reports, fixes, new devices and better docs are all welcome.
+
+## Before you start
+
+- **Small fix?** Open a pull request straight away.
+- **Bigger change?** Open an issue first, so we can agree on the shape before you spend time on it.
+- **Looking for something?** Try the [good first issues](https://github.com/Lakshay-bleh/Athena/labels/good%20first%20issue).
+
+## Set up
+
+Follow the setup steps in the [README](README.md#set-it-up). You can run the tests without a phone, a camera or GNOME:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m unittest test_judge
+```
+
+After changing `shell-ext/`, run `./shell-ext/update.sh` to reload it without logging out.
+
+## What a good pull request looks like
+
+- It does one thing, and the description says what a person will notice.
+- The tests pass. A change to how Athena decides who holds the window comes with a test in `test_judge.py`.
+- `hand.py` and `phone-app/.../Hand.java` score hands with the same rules. Change both together.
+- If it touches the camera, the hand or the animation, say which devices you tried it on.
+- Changes people will notice are added to `CHANGELOG.md` under "Unreleased".
+
+## Rules that don't bend
+
+- The cameras run only after the shortcut, and stop at the end of the throw.
+- Camera pictures are never saved or sent anywhere.
+- Your own device addresses, ids and signing keys stay out of the repository. They belong in `~/.config/grab-throw/config.json`.
+
+By contributing, you agree that your work is released under the [MIT licence](LICENSE), and to follow the [code of conduct](CODE_OF_CONDUCT.md).

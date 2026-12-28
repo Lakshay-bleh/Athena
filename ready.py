@@ -21,7 +21,7 @@ def find_redmi():
     """The Redmi's address can change after a long break; look for its Wi-Fi number and remember where it is."""
     if pings(redmi.IP): return True
     with ThreadPoolExecutor(64) as x: list(x.map(lambda n: run("ping", "-c1", "-W1", f"{own.HOME}{n}"), range(2, 255)))
-    m = re.search(r"(192\.168\.29\.\d+) .*lladdr " + redmi.MAC, run("ip", "neigh").stdout)
+    m = re.search(rf"({re.escape(own.HOME)}\d+) .*lladdr {re.escape(redmi.MAC)}", run("ip", "neigh").stdout)
     if m and m[1] != redmi.IP:
         redmi.SEEN.parent.mkdir(mode=0o700, parents=True, exist_ok=True); redmi.SEEN.write_text(m[1])
         print("Redmi moved to", m[1], flush=True); os.execv(sys.executable, [sys.executable, *sys.argv])
