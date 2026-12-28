@@ -47,7 +47,8 @@ export default class GrabThrow {
 
   async _press() {
     const win = this._cards.front(); this._card?.target(win);
-    const home = `${GLib.get_home_dir()}/code/grab-throw`;
+    let home = `${GLib.get_home_dir()}/code/grab-throw`;
+    try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed before the folder was noted */ }
     const p = Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/throw.py`],
       Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
     let ctx = {};
