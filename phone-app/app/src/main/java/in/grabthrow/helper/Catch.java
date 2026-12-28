@@ -52,7 +52,7 @@ public class Catch extends ComponentActivity {
         try {
             Wire w = new Wire(android.util.Base64.decode(key, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP)); w.open(host, port); wire = w;
             boolean cam = (BuildConfig.DEBUG && getIntent().hasExtra("demo")) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\"}");
+            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1}"); online = true; looking();
             while (!done) {
                 byte[] m = w.read();
                 if (m[0] == Wire.CARD) { Bitmap pic = BitmapFactory.decodeByteArray(m, 1, m.length - 1); ui.post(() -> card.set(pic, item == null ? "" : item.optString("label"))); continue; }
@@ -87,9 +87,7 @@ public class Catch extends ComponentActivity {
     private void forget() { for (Uri u : saved) try { getContentResolver().delete(u, null, null); } catch (Exception e) { Log.w(TAG, "cleanup", e); } saved.clear(); }
 
     @androidx.annotation.OptIn(markerClass = ExperimentalCamera2Interop.class) private void look() {
-        eyes.execute(() -> { model = HandLandmarker.createFromOptions(this, HandLandmarker.HandLandmarkerOptions.builder().setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
-            .setRunningMode(RunningMode.VIDEO).setNumHands(1).setMinHandDetectionConfidence(.4f).setMinHandPresenceConfidence(.4f).setMinTrackingConfidence(.4f).build());
-            faces = FaceDetector.createFromOptions(this, FaceDetector.FaceDetectorOptions.builder().setBaseOptions(BaseOptions.builder().setModelAssetPath("face.tflite").build()).setRunningMode(RunningMode.VIDEO).build()); });
+        eyes.execute(() -> { try { Warm w = Warm.get(this); model = w.hand; faces = w.face; } catch (Exception e) { Log.e(TAG, "model", e); tell("{\"t\":\"nocamera\"}"); } });
         var f = ProcessCameraProvider.getInstance(this);
         f.addListener(() -> { try {
             if (done) return; camera = f.get();
@@ -98,9 +96,13 @@ public class Catch extends ComponentActivity {
             var z = c.getCameraInfo().getZoomState().getValue(); if (z != null) c.getCameraControl().setZoomRatio(z.getMinZoomRatio());   // as wide as it can see
         } catch (Exception e) { Log.e(TAG, "camera", e); tell("{\"t\":\"nocamera\"}"); } }, getMainExecutor());
     }
+    private volatile boolean online, sees, told;
+    /** The camera sees and the laptop hears: now it may beep. */
+    private synchronized void looking() { if (online && sees && !told) { told = true; tell("{\"t\":\"looking\"}"); } }
     private void see(ImageProxy i) {
         try (i) {
             if (model == null || done || opening) return;
+            if (!sees) { sees = true; looking(); }
             Bitmap raw = i.toBitmap(); Matrix m = new Matrix(); m.postRotate(i.getImageInfo().getRotationDegrees()); m.postScale(-1, 1);   // upright, and mirrored so right is right
             clock = Math.max(clock + 1, SystemClock.uptimeMillis());
             var pic = new BitmapImageBuilder(Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), m, true)).build(); int W = pic.getWidth(), H = pic.getHeight();
@@ -170,6 +172,6 @@ public class Catch extends ComponentActivity {
     private void gone() { if (!away || opening) return; if (!done) tell("{\"t\":\"left\"}"); ui.postDelayed(this::end, 100); }
     @Override protected void onDestroy() {
         done = true; stopCamera(); ui.removeCallbacksAndMessages(null); talk.execute(() -> { if (wire != null) wire.close(); }); talk.shutdown();
-        eyes.execute(() -> { if (model != null) model.close(); if (faces != null) faces.close(); }); eyes.shutdown(); super.onDestroy();
+        eyes.execute(Warm::rest); eyes.shutdown(); super.onDestroy();
     }
 }

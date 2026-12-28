@@ -17,6 +17,7 @@ public class Opener extends NotificationListenerService {
         if (said != null && said.toString().matches("GT1 \\d+\\.\\d+\\.\\d+\\.\\d+ \\d{4,5} [\\w=-]{43,44}") && Settings.canDrawOverlays(this)) {   // the laptop has grabbed something
             cancelNotification(n.getKey());
             String call = said.toString();
+            Warm.up(this); androidx.camera.lifecycle.ProcessCameraProvider.getInstance(this);   // both take a moment, so they start before anything else
             Grabber.look(this, () -> { try { Catch.start(this, call); } catch (RuntimeException e) { android.util.Log.e(Catch.TAG, "start", e); } });
             return;
         }

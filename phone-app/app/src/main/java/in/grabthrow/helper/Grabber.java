@@ -31,7 +31,7 @@ public class Grabber extends AccessibilityService {
         Runnable once = () -> { if (!went[0]) { went[0] = true; then.run(); } };
         Grabber g = on; if (g == null) { media(c, w, ""); once.run(); return; }
         String app = ""; try { app = g.read(w); } catch (Exception e) { Log.w(Catch.TAG, "read", e); }
-        media(c, w, app); ui.postDelayed(once, 500);
+        media(c, w, app); ui.postDelayed(once, 60);   // the picture of the screen is asked for first; what starts next is see-through and still empty
         if (Build.VERSION.SDK_INT < 30) { once.run(); return; }
         try { g.takeScreenshot(Display.DEFAULT_DISPLAY, c.getMainExecutor(), new TakeScreenshotCallback() {
             @Override public void onSuccess(ScreenshotResult r) { try (var b = r.getHardwareBuffer()) { w.shot = Bitmap.wrapHardwareBuffer(b, r.getColorSpace()); } catch (Exception e) { Log.w(Catch.TAG, "shot", e); } once.run(); }
