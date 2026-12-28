@@ -1,0 +1,305 @@
+"""The carry: the card on the laptop, the encrypted line to the S26, and who holds the window right now."""
+import base64, json, math, os, queue, secrets, socket, struct, subprocess, threading, time
+from pathlib import Path
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+import pick
+
+SIDE = Path.home() / ".cache/grab-throw/s26-side"
+CARD_SOCK = pick.RUN / "card.sock"
+JSON, CARD, DATA = 0, 1, 2
+
+class Card:
+    """The floating window drawn by the desktop add-on. If this program dies, the add-on puts the window back by itself."""
+    stats = None   # how evenly the desktop drew the last carry
+    def __init__(self):
+        self.s = socket.socket(socket.AF_UNIX); self.s.settimeout(1.5); self.s.connect(str(CARD_SOCK)); self.f = self.s.makefile("r"); self.ask(do="hello")
+    def ask(self, **m):
+        try: self.s.sendall((json.dumps(m) + "\n").encode()); r = json.loads(self.f.readline() or "{}"); self.new = "motion" in r; self.stats = r.get("motion") or self.stats; return bool(r.get("ok"))
+        except (OSError, ValueError): return False
+    def move(self, x, y):
+        try: self.s.sendall((json.dumps({"do": "move", "x": round(x, 4), "y": round(y, 4)}) + "\n").encode())
+        except OSError: pass
+    def leave(self): self.s.close()
+
+def my_address(peer):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s: s.connect((peer or "8.8.8.8", 9)); return s.getsockname()[0]
+
+class Phone(threading.Thread):
+    """Invites the S26 with a KDE Connect ping (address and a key for this one throw), then talks to its app directly."""
+    def __init__(self, device, peer, invite=None):
+        super().__init__(daemon=True)
+        self.state, self.events, self.key = "", queue.Queue(), secrets.token_bytes(32)
+        self.box, self.sent, self.got, self.lock, self.conn, self.over = AESGCM(self.key), 0, 0, threading.Lock(), None, False
+        self.srv = socket.create_server((my_address(peer), 0)); self.srv.settimeout(12)
+        self.call = "GT1 %s %d %s" % (*self.srv.getsockname(), base64.urlsafe_b64encode(self.key).decode())
+        self.invite = invite or (lambda text: subprocess.run(["kdeconnect-cli", "-d", device, "--ping-msg", text], capture_output=True, timeout=8))
+    def _send(self, kind, body):
+        with self.lock:
+            c = self.box.encrypt(struct.pack(">IQ", 0, self.sent), bytes([kind]) + body, None); self.sent += 1
+            self.conn.sendall(struct.pack(">I", len(c)) + c)
+    def say(self, **m):
+        if self.conn and not self.over:
+            try: self._send(JSON, json.dumps(m).encode())
+            except OSError: pass
+    def _exact(self, n):
+        b = b""
+        while len(b) < n:
+            p = self.conn.recv(n - len(b))
+            if not p: raise OSError("closed")
+            b += p
+        return b
+    def run(self):
+        try:
+            self.invite(self.call); end = time.time() + 12
+            while self.conn is None:  # someone else knocking on the port fails the key check and is dropped
+                c, _ = self.srv.accept(); c.settimeout(5); self.conn = c
+                try: first = self._read()
+                except Exception:
+                    c.close(); self.conn = None; self.got = 0
+                    if time.time() > end: raise OSError("nobody came")
+            self.srv.close(); self.conn.settimeout(None); self.conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            self.say(t="hello"); self.state = first.get("t", ""); self.events.put(first)
+            while True: self.events.put(self._read())
+        except Exception as e:
+            self.state = "gone"
+            if not self.over: self.events.put({"t": "gone", "why": repr(e)})
+        finally: self.srv.close()
+    def _read(self):
+        n, = struct.unpack(">I", self._exact(4))
+        if not 17 <= n <= 1 << 23: raise OSError("bad size")
+        p = self.box.decrypt(struct.pack(">IQ", 1, self.got), self._exact(n), None); self.got += 1
+        return json.loads(p[1:]) if p[0] == JSON else {"t": "picture", "data": p[1:]}
+    def give(self, item, picture):
+        self.item, self.picture = item, picture; threading.Thread(target=self._upload, daemon=True).start()
+    def _upload(self):
+        """Starts at the grab, so the item is usually there before the hand is."""
+        try:
+            while not self.conn or not self.state:   # still connecting
+                if self.over or self.state == "gone": return
+                time.sleep(.01)
+            i = self.item; files = i["value"] if i["send"] == "files" else [i["shot"]] if i["send"] == "app" and i.get("shot") else []   # the picture, in case the S26 has no such app
+            self._send(JSON, json.dumps({"t": "item", "judge": 1, "send": i["send"], "label": i.get("label") or "", "size": sum(os.path.getsize(f) for f in files),
+                                         **({"url": i["value"], "title": i.get("title") or ""} if i["send"] == "link" else {"app": i["value"], "name": i["name"]} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {})}).encode())
+            pic = self.picture() if callable(self.picture) else self.picture
+            if pic: self._send(CARD, pic)
+            for f in files:
+                self._send(JSON, json.dumps({"t": "file", "name": os.path.basename(f)}).encode())
+                with open(f, "rb") as h:
+                    while (part := h.read(1 << 18)): self._send(DATA, part)
+                self._send(JSON, b'{"t": "endfile"}')
+            self._send(JSON, b'{"t": "all"}')
+        except (OSError, AttributeError): pass   # the reader reports it
+    def event(self):
+        try: return self.events.get_nowait()
+        except queue.Empty: return None
+    def stop(self, cancel=False):
+        if cancel: self.say(t="cancel")
+        self.over = True
+        if self.conn:
+            try: self.conn.shutdown(socket.SHUT_WR)
+            except OSError: pass
+
+def style(item, ctx):
+    """What lifts off the screen: the real window, or a small card when the item has no window that can be seen."""
+    tab, cls = item.get("tab"), (ctx.get("wm_class") or "").lower()
+    if tab and tab.get("active") and (("chrom" in cls and (tab.get("focused") or same(ctx.get("title"), tab))) or window_of(tab, ctx)): return "window"
+    if item["kind"] in ("open file", "screenshot", "app", "text", "page in app") or (item["kind"] == "song" and "spotify" in cls): return "window"
+    return "item"
+
+def same(title, tab): return bool(tab.get("title")) and pick.bare(title).startswith(pick.bare(tab["title"]))
+
+def window_of(tab, ctx):
+    """The full title of the visible window that shows this tab, also when another window is in front."""
+    return next((w for w in ctx.get("windows") or [] if "Chrom" in w and same(w, tab)), None)
+
+def picture(item, ctx, look, now=None):
+    """A small JPEG for the phone's card. `now` is the picture made at the grab, newer than the one from the shortcut."""
+    import cv2
+    if now:
+        end = time.time() + 1
+        while not os.path.exists(now) and time.time() < end: time.sleep(.01)
+        if os.path.exists(now): ctx = {**ctx, "shot": now}
+    src = item["value"][0] if item["send"] == "files" and look == "item" and str(item["value"][0]).lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".bmp")) else ctx.get("shot") if look != "item" else None
+    im = cv2.imread(src) if src else None
+    if im is None: return None
+    if look == "window" and item.get("tab"): im = im[top(item["tab"], im.shape[0]):]
+    if now: Path(now).unlink(missing_ok=True)
+    k = 900 / max(im.shape[:2])
+    if k < 1: im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    ok, j = cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 82]); return j.tobytes() if ok else None
+
+def top(tab, height=None):
+    """Height of the tab strip and address bar: in window units, or in pixels of a picture that is `height` tall."""
+    whole = tab.get("windowHeight") or 0; t = max(0, whole - (tab.get("height") or whole))
+    return int(t * height / whole) if height and whole else t
+
+class Judge:
+    """Which camera the hand is really facing. Each side sends a score (hand.score): size, how straight the hand and the face look at it."""
+    AWAY, FAR = .65, 2   # the hand often hides for a moment while it opens; a camera that only sees it from the side waits this long before it takes over, and longer when it sees it much worse
+    LOST, BETTER, SURE = .3, 1.15, .08   # seconds without a hand; how much better the other must be; and for how long
+    FIST, OPEN = .15, .12   # a hand counts as opened only after this long as a clear fist, and this long open
+    def __init__(self, now="laptop"): self.s, self.now, self.lead, self.moved = {}, now, None, 0
+    def feed(self, side, shape, score, t):
+        o = self.s.get(side)
+        if shape == "none": return
+        if o is None or t - o["t"] > self.LOST: o = self.s[side] = {"t": t, "shape": shape, "score": score, "armed": False, "since": t}
+        if shape != o["shape"]: o["since"] = t
+        if shape == "fist":
+            k = 1 - math.exp(-(t - o["t"]) / .1); o["score"] += (score - o["score"]) * k   # an opening hand looks bigger, so it no longer counts
+            if t - o["since"] >= self.FIST: o["armed"] = True
+        o["t"], o["shape"] = t, shape
+    def opened(self, side, t):
+        """A hand that comes into view half seen or blurred can look open for a moment; only a real fist that then opens counts."""
+        o = self.s.get(side); return bool(o) and self.shape(side, t) == "open" and o["armed"] and t - o["since"] >= self.OPEN
+    def grabbed(self, side, t): o = self.s.get(side); return bool(o) and self.shape(side, t) == "fist" and o["armed"]
+    def shape(self, side, t): o = self.s.get(side); return o["shape"] if o and t - o["t"] <= self.LOST else "none"
+    def owner(self, t):
+        on = [k for k in ("laptop", "phone") if self.shape(k, t) != "none"]
+        if len(on) < 2:
+            self.lead = None
+            if not on: return None
+            if self.now and on[0] != self.now and (o := self.s.get(self.now)) and self.s[on[0]]["score"] < .6 * o["score"] and t - o["t"] < (self.FAR if self.s[on[0]]["score"] < .3 * o["score"] else self.AWAY): return self.now
+            self.now = on[0]; return self.now
+        if self.now is None: self.now = max(on, key=lambda k: self.s[k]["score"])
+        other = "phone" if self.now == "laptop" else "laptop"
+        if self.shape(other, t) == "open" or self.shape(self.now, t) == "open" or self.s[other]["score"] < self.BETTER * self.s[self.now]["score"]: self.lead = None
+        elif self.lead is None: self.lead = t
+        elif t - self.lead >= self.SURE and (t - self.moved > .35 or self.s[other]["score"] > 2 * self.s[self.now]["score"]): self.now, self.lead, self.moved = other, None, t
+        return self.now
+
+class Held:
+    """A window in the hand, between the two screens. It is in one place only: the other screen shows it after it has left this one."""
+    WAIT, WHOLE, GAP = {"laptop": 12, "phone": 90}, 200, .1   # seconds without any hand (time to walk to another room); at all; and to fly off one screen
+    opening = False
+    def begin(self, at, x, phone, judge):
+        self.at, self.x, self.phone, self.judge, self.side, self.soon = at, x, phone, judge, "right", []; self.places = {"laptop": None, "phone": None}; self.raw = self.far = None
+        try: self.where = float(SIDE.read_text())
+        except (OSError, ValueError): self.where = 0
+        self.since = self.start = time.time(); self.answered = phone.state == "ready"; self.trace = []
+    def heard(self, e): return None
+    def way(self, new):
+        """Which side of the laptop the S26 stands on, from where the hand is when each of them holds the window. Learned once, kept for next time."""
+        old = self.places["phone" if new == "laptop" else "laptop"]
+        if self.raw is not None and old is not None:
+            d = (self.raw - old) * (1 if new == "phone" else -1)
+            if abs(d) > .06: self.where += (max(-1, min(1, d * 5)) - self.where) * .6
+        self.side = "left" if self.where < 0 else "right"
+    def keep_side(self):
+        try: SIDE.write_text(f"{self.where:.2f}")
+        except OSError: pass
+    def hand(self, shape, gone, x, y, score=0, raw=None):
+        """Called for every camera picture. Returns None while carrying, else how it ended: back, opened, or a problem text."""
+        now = time.time()
+        while (e := self.phone.event()):
+            t = e.get("t")
+            if t == "see": self.judge.feed("phone", e["shape"], e["score"], now); self.far = e.get("x")
+            elif t == "ready": self.answered = True
+            elif t == "locked": return self.back("The S26 is locked. Unlock it, then grab again.")
+            elif t == "nocamera": return self.back("Allow the camera in the Grab and Throw app on the S26.")
+            elif t in ("left", "gone") and self.answered: return self.back("The S26 let go of it, so it is back here.")
+            elif (how := self.heard(e)): return how
+        while self.soon and now >= self.soon[0][0]: self.soon.pop(0)[1]()
+        if self.opening: return None if now - self.start < 380 else self.back("The S26 took too long.")
+        if not gone and shape != "none":
+            self.judge.feed("laptop", shape, score, now); self.x, self.y, self.raw = x, y, raw
+            if raw is not None: o = self.places[self.at]; self.places[self.at] = raw if o is None else o + (raw - o) * .1
+            if self.at == "laptop": self.card.move(x, y)
+        # Both cameras tell what they see; the one the hand is really facing has the window, and only its open hand counts.
+        who = self.judge.owner(now); mine, theirs = self.judge.shape("laptop", now), self.judge.shape("phone", now)
+        if mine != "none" and theirs != "none" and len(self.trace) < 40 and (not self.trace or now - self.trace[-1][0] > .25):
+            self.trace.append((now, round(self.judge.s["laptop"]["score"], 3), round(self.judge.s["phone"]["score"], 3), who, raw and round(raw, 2), self.far and round(self.far, 2)))   # the last two must grow and shrink together
+        if who: self.since = now   # nobody sees the hand: the window simply waits where it is
+        if who == self.at and not self.soon:
+            other = "phone" if who == "laptop" else "laptop"
+            if self.judge.opened(who, now) or (self.judge.opened(other, now) and self.judge.shape(who, now) in ("between", "none")):
+                return self.land_laptop() if who == "laptop" else self.land_phone()
+        if who == "laptop" and self.at == "phone" and self.judge.grabbed("laptop", now) and self.can_leave():
+            self.way("laptop"); self.at = "laptop"; self.phone.say(t="drop", side=self.side); self.soon = [(now + self.GAP, self.arrive)]
+        elif who == "phone" and self.at == "laptop" and self.judge.grabbed("phone", now):
+            self.way("phone"); self.at = "phone"
+            self.card.ask(do="off", side=self.side); self.soon = [(now + self.GAP, lambda: self.phone.say(t="hold", side=self.side))]
+        if now - self.since > self.WAIT[self.at]: return self.back(None if self.answered else "The S26 didn't answer. Unlock it and check its Wi-Fi.")
+        return self.back() if now - self.start > self.WHOLE else None
+    def can_leave(self): return True
+    def arrive(self): self.card.ask(do="on"); self.card.move(self.x, self.y)
+
+class Carry(Held):
+    """From the laptop to the S26."""
+    def __init__(self, item, ctx, x, y, phone, judge=None, card=None):
+        self.item, self.ctx, self.look = item, ctx, style(item, ctx)
+        self.card = card or Card(); self.y = y
+        m = {"do": "grab", "x": x, "y": y}
+        now = None
+        if self.look == "window" and ctx.get("fresh"):
+            now = m["shot"] = str(pick.RUN / f"grab-{time.time_ns()}.png")
+            if item.get("tab") and (w := window_of(item["tab"], ctx)): m["title"] = w
+        if self.look == "item": m["item"] = {"label": item.get("label") or item["kind"], **({"path": item["value"][0]} if item["send"] == "files" else {})}
+        if not self.card.ask(**m): raise OSError("no card")
+        self.begin("laptop", x, phone, judge or Judge()); phone.give(item, lambda: picture(item, ctx, self.look, now))
+    def heard(self, e):
+        if e.get("t") == "opened":
+            if e.get("how") == "picture": self.item = dict(self.item, kind="screenshot")   # so the app stays here
+            return self.opened()
+        if e.get("t") == "failed": return self.back(e.get("why") or "The S26 could not open it.")
+    def land_laptop(self): return self.back()
+    def land_phone(self): self.opening = True; self.phone.say(t="open")
+    def back(self, why=None):
+        self.phone.stop(cancel=True)
+        self.card.ask(do="back"); time.sleep(.4); self.card.leave(); return why or "back"
+    def opened(self):
+        """Only now does it leave the laptop. Files themselves are never touched."""
+        self.phone.stop(); tab, kind = self.item.get("tab"), self.item["kind"]
+        if kind in ("screenshot", "text", "page in app") or self.item.get("stay"): self.card.ask(do="back"); time.sleep(.4)   # a laptop-only app: the phone got a picture, the app stays
+        else:
+            by_key = bool(tab) and "id" not in tab   # the add-on is silent, so the window gets Ctrl+W
+            others = bool(tab) and not tab.get("alone")   # the tab goes, and the window comes back with the others
+            if others and "id" in tab: pick.chrome_do(tab["sock"], do="close", id=tab["id"], url=self.item.get("page", self.item["value"]))
+            self.card.ask(do="close", window=self.look == "window" and not others, **({"key": tab["title"]} if by_key and self.look == "window" else {}))
+            if tab and "id" in tab and not others and self.look != "window": pick.chrome_do(tab["sock"], do="close", id=tab["id"], url=self.item.get("page", self.item["value"]))
+        if kind == "song": pick.pause_music()
+        self.card.leave(); return "opened"
+
+def rounded(jpg):
+    """The phone's screen as a card: smaller, so the desktop loads it at once, and with round corners like the phone's own."""
+    import cv2, numpy as np
+    im = cv2.imread(str(jpg))
+    if im is None: return jpg
+    k = 1100 / im.shape[0]; im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); h, w = im.shape[:2]; r = int(w * .085)
+    mask = np.zeros((h * 2, w * 2), np.uint8); R = 2 * r
+    cv2.rectangle(mask, (R, 0), (2 * w - R, 2 * h), 255, -1); cv2.rectangle(mask, (0, R), (2 * w, 2 * h - R), 255, -1)
+    for c in ((R, R), (2 * w - R, R), (R, 2 * h - R), (2 * w - R, 2 * h - R)): cv2.circle(mask, c, R, 255, -1)
+    out = jpg.with_name("from-phone.png"); cv2.imwrite(str(out), np.dstack([im, cv2.resize(mask, (w, h), interpolation=cv2.INTER_AREA)]), [cv2.IMWRITE_PNG_COMPRESSION, 1]); out.chmod(0o600); return out
+
+class Bring(Held):
+    """From the S26 to the laptop. The card is a picture of the S26's screen; the real thing opens here."""
+    item, look = {"kind": "from the S26"}, "phone"
+    def __init__(self, phone, judge, card=None):
+        self.card = card or Card(); self.y, self.what, self.shot, self.card_pic, self.made, self.found, self.ready = .5, None, None, None, False, None, threading.Event()
+        self.begin("phone", .5, phone, judge); phone.say(t="grab")
+    def heard(self, e):
+        if e.get("t") == "what":
+            self.what = e; threading.Thread(target=self._find, daemon=True).start()
+        elif e.get("t") == "picture":
+            self.shot = pick.RUN / "from-phone.jpg"; self.shot.touch(0o600); self.shot.write_bytes(e["data"]); self.card_pic = rounded(self.shot)
+        elif e.get("t") == "blind": return self.back("Turn on step 4 in the Grab and Throw app on the S26, so it can see its own screen.")
+    def _find(self):
+        import bring
+        try: self.found = bring.find(self.what)
+        except Exception: self.found = None
+        self.ready.set()
+    def can_leave(self): return self.card_pic is not None
+    def arrive(self):
+        if self.made: return super().arrive()
+        self.made = self.card.ask(do="grab", picture=str(self.card_pic), side="left" if self.side == "left" else "right", x=self.x, y=self.y)
+        if not self.made: self.card.ask(do="back")
+    def land_phone(self): return self.back()
+    def land_laptop(self):
+        import bring
+        self.ready.wait(3); self.card.ask(do="land")
+        good, picture = bring.show(self.found, self.what or {}, self.shot)
+        self.item = {"kind": "from the S26" + (", picture" if picture else "")}
+        self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); time.sleep(.45); self.phone.stop(); self.card.leave()
+        return "opened" if good else "The laptop could not open it."
+    def back(self, why=None):
+        if self.at == "laptop" and self.made: self.card.ask(do="off", side=self.side); time.sleep(.15)
+        self.phone.say(t="stay"); time.sleep(.05); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); return why or "back"

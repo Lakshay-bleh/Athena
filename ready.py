@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Runs from login. Connects the Redmi and the S26, checks the Redmi's camera once, then keeps both connected:
+after sleep, a Wi-Fi drop or a long break it reconnects by itself. The camera is not left on."""
+import os, re, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import own, phone, redmi
+
+HERE, S26, EVERY = Path(__file__).resolve().parent, own.PHONE, 45
+SCRCPY = own.SCRCPY
+
+def say(text): print(text, flush=True); subprocess.run(["notify-send", "-e", "-a", "Phones", "Phones", text], capture_output=True)
+def run(*a, t=6):
+    try: return subprocess.run(a, capture_output=True, text=True, timeout=t)
+    except subprocess.TimeoutExpired: return subprocess.CompletedProcess(a, 124, "", "")
+def home(): return bool(own.HOME) and own.HOME in run("ip", "-4", "-o", "addr", "show", "scope", "global").stdout
+def pings(ip): return run("ping", "-c2", "-i0.3", "-W1", ip).returncode == 0
+def busy(): return run("pgrep", "-f", "grab-throw/throw.py|video-source=camera").returncode == 0
+
+def find_redmi():
+    """The Redmi's address can change after a long break; look for its Wi-Fi number and remember where it is."""
+    if pings(redmi.IP): return True
+    with ThreadPoolExecutor(64) as x: list(x.map(lambda n: run("ping", "-c1", "-W1", f"{own.HOME}{n}"), range(2, 255)))
+    m = re.search(r"(192\.168\.29\.\d+) .*lladdr " + redmi.MAC, run("ip", "neigh").stdout)
+    if m and m[1] != redmi.IP:
+        redmi.SEEN.parent.mkdir(mode=0o700, parents=True, exist_ok=True); redmi.SEEN.write_text(m[1])
+        print("Redmi moved to", m[1], flush=True); os.execv(sys.executable, [sys.executable, *sys.argv])
+    return bool(m)
+
+def redmi_ok(): return redmi.adb("-s", redmi.REDMI, "shell", "true", t=4)[0]
+def link_redmi(): return redmi_ok() or (find_redmi() and redmi.relink())
+
+def finish_setup():
+    """Xiaomi allows this only once "USB debugging (Security settings)" is on; then the Redmi can reopen wireless debugging itself."""
+    sh = lambda c: redmi.adb("-s", redmi.REDMI, "shell", c, t=6)[1]
+    sh("for op in 10008 10020; do appops set in.grabthrow.wake $op allow; done")
+    look = "dumpsys package in.grabthrow.wake | grep -c 'WRITE_SECURE_SETTINGS: granted=true'"
+    if sh(look).strip() == "1": return True
+    sh("pm grant in.grabthrow.wake android.permission.WRITE_SECURE_SETTINGS")
+    if sh(look).strip() != "1": return False
+    redmi.wake(1); say("The Redmi can now switch wireless debugging back on by itself."); return True
+
+def s26_ok():
+    try: return phone.reachable(S26)
+    except subprocess.TimeoutExpired: return False
+def link_s26(hard):
+    if s26_ok(): return True
+    run("kdeconnect-cli", "--refresh"); end = time.time() + 6
+    while time.time() < end:
+        if s26_ok(): return True
+        time.sleep(1)
+    return hard and not phone.ports()[1] and phone.restart(S26)   # never during a transfer
+
+def camera_ok():
+    """Takes a short look through the camera, so a jam is found now and not in a meeting."""
+    if not os.path.exists("/dev/video10"): return False
+    if busy(): return True
+    for _ in range(3):
+        if not redmi.wake(12): return False
+        p = subprocess.Popen([str(SCRCPY), "-s", redmi.REDMI, "--video-source=camera", "--camera-id=0", "--camera-size=640x480", "--no-audio",
+                              "--no-window", "--v4l2-sink=/dev/video10", "--time-limit=12"], env={**os.environ, "ADB": "/usr/bin/adb"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        time.sleep(3); ok = False
+        if p.poll() is None: ok = run("ffmpeg", "-v", "error", "-f", "v4l2", "-i", "/dev/video10", "-frames:v", "3", "-f", "null", "-", t=6).returncode == 0
+        p.terminate()
+        try: p.wait(4)
+        except subprocess.TimeoutExpired: p.kill()
+        if ok: return True
+        time.sleep(12)
+    return False
+
+def main():
+    start, told, bad, cam, whole = time.time(), False, {"r": 0, "s": 0}, None, False
+    clock = lambda: time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()   # grows only while the laptop sleeps
+    slept = clock()
+    while True:
+        if home():
+            r = link_redmi() if bad["r"] < 4 or bad["r"] % 4 == 0 else redmi_ok()   # when it is away, look less often
+            s = link_s26(bad["s"] in (2, 8))
+            if r != (bad["r"] == 0) or s != (bad["s"] == 0): print("Redmi", r, "S26", s, flush=True)
+            bad["r"], bad["s"] = (0 if r else bad["r"] + 1), (0 if s else bad["s"] + 1)
+            if r and not whole: whole = finish_setup()
+            if r and cam is None and not told: cam = camera_ok(); print("camera", cam, flush=True)
+            if not told and ((r and s) or time.time() - start > 100):
+                told = True
+                no = [n for n, ok in (("Redmi", r), ("Redmi's camera", cam or not r), ("S26", s)) if not ok]
+                say(f"Not connected yet: {', '.join(no)}. I'll keep trying." if no else "Redmi, camera and S26 are ready.")
+        wait = EVERY if told and not bad["r"] and not bad["s"] else 5 if not told else 60
+        for _ in range(wait):
+            time.sleep(1)
+            if clock() - slept > 5: slept = clock(); bad = {"r": 0, "s": 0}; time.sleep(4); break   # just woke up: check now
+
+if __name__ == "__main__": main()

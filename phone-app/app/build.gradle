@@ -1,0 +1,21 @@
+plugins { id "com.android.application" version "9.1.0" }
+android {
+  namespace "in.grabthrow.helper"
+  compileSdk 36
+  defaultConfig { applicationId "in.grabthrow.helper"; minSdk 29; targetSdk 35; versionCode 7; versionName "3.1"; ndk { abiFilters "arm64-v8a" } }
+  // Your own signing key: phone-helper/key.jks and its password in key.pass. Neither is in the repository; without them the debug key is used.
+  def key = file("../../phone-helper/key.jks"), pass = file("../../phone-helper/key.pass")
+  if (key.exists()) signingConfigs { own { storeFile key; storePassword pass.text.trim(); keyPassword pass.text.trim()
+    keyAlias java.security.KeyStore.getInstance(key, pass.text.trim().toCharArray()).aliases().nextElement() } }
+  def sign = key.exists() ? signingConfigs.own : signingConfigs.debug
+  buildTypes { debug { signingConfig sign; ndk { abiFilters "x86_64" } }; release { signingConfig sign; minifyEnabled false } }
+  buildFeatures { buildConfig true }
+  androidResources { noCompress "task", "tflite" }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+  implementation "com.google.mediapipe:tasks-vision:1.5.0"
+  implementation "androidx.camera:camera-camera2:1.6.1"
+  implementation "androidx.camera:camera-lifecycle:1.6.1"
+  implementation "androidx.activity:activity:1.10.1"
+}

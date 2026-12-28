@@ -1,0 +1,31 @@
+package in.grabthrow.helper;
+import java.io.*;
+import java.net.*;
+import java.nio.ByteBuffer;
+import javax.crypto.Cipher;
+import javax.crypto.spec.*;
+
+/** The private line to the laptop. Every message is sealed with a key that is used for one throw only, and numbered. */
+final class Wire implements Closeable {
+    static final int JSON = 0, CARD = 1, DATA = 2;
+    private final Socket s = new Socket(); private final SecretKeySpec key; private DataInputStream in; private DataOutputStream out; private long sent, got;
+    Wire(byte[] key) { this.key = new SecretKeySpec(key, "AES"); }
+    void open(String host, int port) throws IOException {
+        s.connect(new InetSocketAddress(host, port), 4000); s.setTcpNoDelay(true);
+        in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 1 << 16)); out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
+    }
+    private Cipher cipher(int mode, int side, long n) throws Exception {
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(mode, key, new GCMParameterSpec(128, ByteBuffer.allocate(12).putInt(side).putLong(n).array())); return c;
+    }
+    void send(String json) throws Exception { send(JSON, json.getBytes("UTF-8")); }
+    synchronized void send(int kind, byte[] b) throws Exception {
+        byte[] p = new byte[b.length + 1]; p[0] = (byte) kind; System.arraycopy(b, 0, p, 1, b.length);
+        byte[] c = cipher(Cipher.ENCRYPT_MODE, 1, sent++).doFinal(p); out.writeInt(c.length); out.write(c); out.flush();
+    }
+    /** First byte is the type. */
+    byte[] read() throws Exception {
+        int n = in.readInt(); if (n < 17 || n > 1 << 21) throw new IOException("bad size");
+        byte[] c = new byte[n]; in.readFully(c); return cipher(Cipher.DECRYPT_MODE, 0, got++).doFinal(c);
+    }
+    @Override public void close() { try { s.close(); } catch (IOException e) { /* closed */ } }
+}

@@ -1,0 +1,175 @@
+package in.grabthrow.helper;
+import android.app.KeyguardManager;
+import android.content.*;
+import android.graphics.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.MediaStore;
+import android.util.*;
+import android.view.WindowManager;
+import android.webkit.MimeTypeMap;
+import android.widget.Toast;
+import androidx.activity.ComponentActivity;
+import androidx.camera.camera2.interop.*;
+import androidx.camera.core.*;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import com.google.mediapipe.framework.image.BitmapImageBuilder;
+import com.google.mediapipe.tasks.core.BaseOptions;
+import com.google.mediapipe.tasks.vision.core.RunningMode;
+import com.google.mediapipe.tasks.vision.facedetector.FaceDetector;
+import com.google.mediapipe.tasks.vision.handlandmarker.*;
+import java.io.OutputStream;
+import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
+
+/** Catches what the laptop throws. See-through; the front camera runs only while this is on screen, 4 minutes at most, for walking to another room. */
+public class Catch extends ComponentActivity {
+    static final String TAG = "GrabCatch";
+    private final ExecutorService eyes = Executors.newSingleThreadExecutor(), talk = Executors.newSingleThreadExecutor();
+    private final Handler ui = new Handler(Looper.getMainLooper()); private final Hand.Steady steady = new Hand.Steady();
+    private CardView card; private Wire wire; private HandLandmarker model; private FaceDetector faces; private float face; private int looks; private final Hand.Smooth sx = new Hand.Smooth(), sy = new Hand.Smooth(); private final Hand.Follow fx = new Hand.Follow(.52f), fy = new Hand.Follow(.42f); private final Hand.Real real = new Hand.Real(); private ProcessCameraProvider camera; private long clock;
+    private volatile float hx = .5f, hy = .5f; private volatile boolean judged, have, opening, done; private JSONObject item; private final List<Uri> saved = new ArrayList<>(); private long want, arrived; private boolean ready;
+
+    static void start(Context c, String text) {
+        String[] a = text.trim().split(" "); if (a.length != 4) return;
+        c.startActivity(new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+    }
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+        WindowManager.LayoutParams fast = getWindow().getAttributes(); fast.preferredRefreshRate = 120; fast.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; getWindow().setAttributes(fast);
+        setContentView(card = new CardView(this)); Intent i = getIntent();
+        ui.postDelayed(() -> { if (!opening) end(); }, 240_000);
+        Thread t = new Thread(() -> listen(i.getStringExtra("host"), i.getIntExtra("port", 0), i.getStringExtra("key"))); t.setDaemon(true); t.start();
+        String demo = BuildConfig.DEBUG ? i.getStringExtra("demo") : null;
+        if (demo != null) pretend(demo);
+        else if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) look();
+    }
+    private void tell(String json) { talk.execute(() -> { try { if (wire != null) wire.send(json); } catch (Exception e) { Log.w(TAG, "send", e); } }); }
+
+    private void listen(String host, int port, String key) {
+        OutputStream out = null; Uri now = null;
+        try {
+            Wire w = new Wire(android.util.Base64.decode(key, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP)); w.open(host, port); wire = w;
+            boolean cam = (BuildConfig.DEBUG && getIntent().hasExtra("demo")) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\"}");
+            while (!done) {
+                byte[] m = w.read();
+                if (m[0] == Wire.CARD) { Bitmap pic = BitmapFactory.decodeByteArray(m, 1, m.length - 1); ui.post(() -> card.set(pic, item == null ? "" : item.optString("label"))); continue; }
+                if (m[0] == Wire.DATA) { if (out != null) out.write(m, 1, m.length - 1); arrived += m.length - 1; float v = want > 0 ? arrived / (float) want : 0; if (opening) ui.post(() -> card.progress(v)); continue; }
+                JSONObject j = new JSONObject(new String(m, 1, m.length - 1, "UTF-8"));
+                switch (j.getString("t")) {
+                    case "item": item = j; want = j.optLong("size"); ui.post(() -> card.set(null, j.optString("label"))); break;
+                    case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
+                    case "drop": have = false; boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
+                    case "open": ui.post(this::openHand); break;
+                    case "hello": judged = true; break;
+                    case "grab": ui.post(this::lift); break;
+                    case "stay": ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
+                    case "landed": done = true; ui.post(() -> { stopCamera(); if (home) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
+                    case "file": now = create(j.getString("name")); saved.add(now); out = getContentResolver().openOutputStream(now); break;
+                    case "endfile": if (out != null) { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(now, v, null, null); } break;
+                    case "all": ready = true; if (opening) ui.post(this::openNow); break;
+                    case "cancel": forget(); ui.post(this::end); return;
+                }
+            }
+        } catch (Exception e) { if (!done) { Log.w(TAG, "line closed", e); if (!ready) forget(); ui.post(this::end); } }
+        finally { try { if (out != null) out.close(); } catch (Exception e) { /* closed */ } }
+    }
+    private Uri create(String name) {
+        String safe = name.replaceAll("[/\\\\\\p{Cntrl}]", "_"), ext = safe.contains(".") ? safe.substring(safe.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
+        String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext); ContentValues v = new ContentValues();
+        v.put(MediaStore.Downloads.DISPLAY_NAME, safe); v.put(MediaStore.Downloads.MIME_TYPE, type == null ? "application/octet-stream" : type);
+        v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Grab and Throw"); v.put(MediaStore.Downloads.IS_PENDING, 1);
+        return getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+    }
+    /** The window went back to the laptop, so nothing of it stays here. Only files made for this throw. */
+    private void forget() { for (Uri u : saved) try { getContentResolver().delete(u, null, null); } catch (Exception e) { Log.w(TAG, "cleanup", e); } saved.clear(); }
+
+    @androidx.annotation.OptIn(markerClass = ExperimentalCamera2Interop.class) private void look() {
+        eyes.execute(() -> { model = HandLandmarker.createFromOptions(this, HandLandmarker.HandLandmarkerOptions.builder().setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
+            .setRunningMode(RunningMode.VIDEO).setNumHands(1).setMinHandDetectionConfidence(.4f).setMinHandPresenceConfidence(.4f).setMinTrackingConfidence(.4f).build());
+            faces = FaceDetector.createFromOptions(this, FaceDetector.FaceDetectorOptions.builder().setBaseOptions(BaseOptions.builder().setModelAssetPath("face.tflite").build()).setRunningMode(RunningMode.VIDEO).build()); });
+        var f = ProcessCameraProvider.getInstance(this);
+        f.addListener(() -> { try {
+            if (done) return; camera = f.get();
+            ImageAnalysis a = new ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setTargetResolution(new Size(480, 640)).build();
+            a.setAnalyzer(eyes, this::see); var c = camera.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, a);
+            var z = c.getCameraInfo().getZoomState().getValue(); if (z != null) c.getCameraControl().setZoomRatio(z.getMinZoomRatio());   // as wide as it can see
+        } catch (Exception e) { Log.e(TAG, "camera", e); tell("{\"t\":\"nocamera\"}"); } }, getMainExecutor());
+    }
+    private void see(ImageProxy i) {
+        try (i) {
+            if (model == null || done || opening) return;
+            Bitmap raw = i.toBitmap(); Matrix m = new Matrix(); m.postRotate(i.getImageInfo().getRotationDegrees()); m.postScale(-1, 1);   // upright, and mirrored so right is right
+            clock = Math.max(clock + 1, SystemClock.uptimeMillis());
+            var pic = new BitmapImageBuilder(Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), m, true)).build(); int W = pic.getWidth(), H = pic.getHeight();
+            HandLandmarkerResult r = model.detectForVideo(pic, clock);
+            if (looks++ % 4 == 0) {   // a face turns slowly, so now and then is enough
+                float best = 0, now = 0;
+                for (var d : faces.detectForVideo(pic, clock).detections()) { var k = d.keypoints().orElse(null); if (k == null || k.size() < 3 || d.boundingBox().width() <= best) continue;
+                    best = d.boundingBox().width(); now = Hand.face(k.get(0).x() * W, k.get(0).y() * H, k.get(1).x() * W, k.get(1).y() * H, k.get(2).x() * W, k.get(2).y() * H); }
+                face += (now - face) * .5f;
+            }
+            hand(Hand.of(r.worldLandmarks(), r.landmarks(), W, H));
+        } catch (Exception e) { Log.w(TAG, "see", e); }
+    }
+    /** One look at the hand. A fist takes the card, an open hand opens it. */
+    void hand(Hand h) {
+        long t = SystemClock.uptimeMillis(); if (!real.is(h, t)) h = Hand.NOTHING;
+        int s = steady.add(h.shape); if (h.shape != Hand.NONE) { if (!have && s != Hand.FIST) { fx.again(); fy.again(); } hx = fx.to(sx.add(h.x, t, .045f)); hy = fy.to(sy.add(h.y, t, .045f)); }
+        if (!judged) return;   // the laptop compares both cameras and decides who has it
+        if (h.shape != Hand.NONE && s != Hand.NONE) tell("{\"t\":\"see\",\"shape\":\"" + (s == Hand.FIST ? "fist" : s == Hand.OPEN ? "open" : "between") + "\",\"score\":" + h.score(face) + ",\"x\":" + h.x + "}");
+        if (have && h.shape != Hand.NONE) ui.post(() -> { if (have) card.hold(hx, hy); });
+    }
+    /** The hand took this phone's own screen: its picture shrinks into the hand, and the laptop hears what it is. */
+    private void lift() {
+        Grabber.What w = Grabber.seen;
+        if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
+        have = true; buzz(18); card.lift(w.shot, () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))); card.hold(hx, hy);
+        talk.execute(() -> { try {
+            if (wire == null) return; wire.send(w.said.put("t", "what").toString());
+            var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); float k = Math.min(1, 1080f / soft.getWidth());
+            (k < 1 ? Bitmap.createScaledBitmap(soft, 1080, Math.round(soft.getHeight() * k), true) : soft).compress(Bitmap.CompressFormat.JPEG, 88, out); wire.send(Wire.CARD, out.toByteArray());
+        } catch (Exception e) { Log.w(TAG, "what", e); } });
+    }
+    /** Puts another screen right behind this see-through one, while the card still covers everything. */
+    private boolean home; private long moving;
+    private void under(Intent i) {
+        Grabber.What w = Grabber.seen; if (i == null || w == null || getPackageManager().getLaunchIntentForPackage(w.said.optString("app")) == null) return;   // an app that could not be brought back stays where it is
+        home = i.hasCategory(Intent.CATEGORY_HOME); moving = SystemClock.uptimeMillis(); if (home) w.pause();   // before home, so a video does not turn into a small player
+        try { startActivities(new Intent[]{i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED | Intent.FLAG_ACTIVITY_NO_ANIMATION), new Intent(this, Catch.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)}, android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()); }
+        catch (RuntimeException e) { home = false; Log.w(TAG, "under", e); }
+        card.bare(home);
+    }
+    private void putBack() { Grabber.What w = Grabber.seen; if (w == null) return; if (home) under(getPackageManager().getLaunchIntentForPackage(w.said.optString("app"))); w.play(); }
+    private void openHand() { if (opening || done) return; opening = true; buzz(30); stopCamera(); if (ready) openNow(); else card.progress(0); }
+    /** Test builds only: plays a made-up hand, like N30,F60,O5 (30 pictures of nothing, 60 of a fist, 5 of an open hand). */
+    private void pretend(String demo) { new Thread(() -> { int n = 0; for (String part : demo.split(",")) for (int k = Integer.parseInt(part.substring(1)); k > 0 && !done && !opening; k--) {
+        int shape = "NBFO".indexOf(part.charAt(0)); hand(shape == 0 ? Hand.NOTHING : new Hand(shape, .5f + .3f * (float) Math.sin(n++ / 12f), .5f, .35f, 1)); SystemClock.sleep(33); } }).start(); }
+    private void buzz(int ms) { try { getSystemService(Vibrator.class).vibrate(VibrationEffect.createOneShot(ms, 120)); } catch (Exception e) { /* silent */ } }
+
+    private void view() { if (saved.isEmpty()) throw new ActivityNotFoundException(); Uri u = saved.get(0); String type = getContentResolver().getType(u);
+        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivity(i); } catch (ActivityNotFoundException e) { startActivity(i.setDataAndType(u, "text/plain".equals(type) ? "text/html" : "*/*")); } }   // e.g. code files, which no app names as its own
+    private void openNow() { card.progress(-1); card.open(() -> {
+        String kind = item.optString("send"), why = null, how = "itself";
+        try {
+            if (kind.equals("link")) Links.open(this, item.getString("url"), item.optString("title"));
+            else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name"))); if (app != null) startActivity(app); else { how = "picture"; view(); } }
+            else if (kind.equals("text")) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Thrown", item.getString("text"))); Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show(); }
+            else view();
+        } catch (ActivityNotFoundException e) { why = kind.equals("files") ? "No app on the S26 opens this. It is saved in Downloads." : "The S26 doesn't have this app."; } catch (Exception e) { Log.e(TAG, "open", e); why = "The S26 could not open it."; }
+        tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); done = true; ui.postDelayed(this::end, 350);
+    }); }
+    private void stopCamera() { if (camera != null) { camera.unbindAll(); camera = null; } }
+    private void end() { if (isFinishing()) return; done = true; Grabber.seen = null; stopCamera(); finish(); overridePendingTransition(0, 0); }
+    private boolean away;
+    @Override protected void onStart() { super.onStart(); away = false; }
+    @Override protected void onStop() { super.onStop(); away = true; if (SystemClock.uptimeMillis() - moving < 4000) ui.postDelayed(this::gone, 2500); else gone(); }   // while the home screen slides in behind, it may be out of sight for a moment
+    private void gone() { if (!away || opening) return; if (!done) tell("{\"t\":\"left\"}"); ui.postDelayed(this::end, 100); }
+    @Override protected void onDestroy() {
+        done = true; stopCamera(); ui.removeCallbacksAndMessages(null); talk.execute(() -> { if (wire != null) wire.close(); }); talk.shutdown();
+        eyes.execute(() -> { if (model != null) model.close(); if (faces != null) faces.close(); }); eyes.shutdown(); super.onDestroy();
+    }
+}

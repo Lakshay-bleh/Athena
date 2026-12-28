@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+build/
+.gradle/
+local.properties
+*.jks
+*.pass
+*.apk
+phone-helper/
+docs/superpowers/
+gesture_recognizer.task
+hand_check.py
+hand_free.py
+now.py

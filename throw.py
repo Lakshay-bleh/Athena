@@ -1,0 +1,261 @@
+"""Grab and throw to the S26. No window: a rising sound means the camera is on, a falling one means it is off. No video is saved."""
+import collections, fcntl, json, math, os, signal, subprocess, sys, threading, time
+from pathlib import Path
+import eyes, hand, phone, pick, redmi, own
+try: import carry
+except ImportError: carry = None   # then it throws the old way, without the floating window
+
+HERE = Path(__file__).resolve().parent
+REDMI, S26 = redmi.REDMI, own.PHONE
+SCRCPY = own.SCRCPY
+WAIT, HARD_LIMIT, PATIENCE = 10, 260, 45  # a frozen Redmi camera needs about 30 seconds to restart itself
+BIGGEST = 2_000_000_000  # largest folder to zip
+T0 = time.time()
+
+class Shape:
+    """For the floating window: two of the last three pictures must agree."""
+    def __init__(self): self.recent = collections.deque(maxlen=3); self.gone = 0; self.now = "none"
+    def feed(self, s):
+        self.recent.append(s); self.gone = self.gone + 1 if s == "none" else 0
+        top, k = collections.Counter(self.recent).most_common(1)[0]
+        if k >= 2: self.now = top
+        return self.now
+
+def palm(p):
+    """Middle of the palm, 0..1. The Redmi faces the person, so left and right are swapped."""
+    p = [p[i] for i in (0, 5, 9, 13, 17)]
+    return 1 - sum(q[0] for q in p) / 5, sum(q[1] for q in p) / 5
+
+class Gesture:
+    """open -> fist = grab. Throw = the fist leaves the picture (carried to the phone), or opens in view.
+    Two of the last three frames must agree; GONE frames without a hand mean it really left."""
+    GONE = 5
+    def __init__(self): self.recent = collections.deque(maxlen=3); self.stage = "show"; self.gone = 0
+    def feed(self, s):
+        self.recent.append(s); self.gone = self.gone + 1 if s == "none" else 0
+        top, k = collections.Counter(self.recent).most_common(1)[0]
+        if self.stage == "grabbed" and self.gone >= self.GONE: self.stage = "thrown"
+        elif k >= 2:
+            if self.stage == "show" and top == "open": self.stage = "ready"
+            elif self.stage == "ready" and top == "fist": self.stage = "grabbed"
+            elif self.stage == "grabbed" and top == "open": self.stage = "thrown"
+        return self.stage
+
+def classify(pts):
+    d = lambda a, b: sum((x - y) ** 2 for x, y in zip(pts[a], pts[b])) ** .5
+    out = sum(d(0, tip) > 1.15 * d(0, pip) for tip, pip in ((8, 6), (12, 10), (16, 14), (20, 18)))
+    return "open" if out >= 3 else "fist" if out == 0 else "between"
+
+def sound(name):
+    try: subprocess.Popen(["pw-play", str(HERE / "sounds" / f"{name}.wav")], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError: pass
+
+def problem(text):
+    sound("problem")
+    subprocess.run(["notify-send", "-a", "Grab and Throw", "Grab and Throw", text]); return text
+
+def start_camera():
+    cmd = [str(SCRCPY), "-s", REDMI, "--video-source=camera", "--camera-id=0", "--camera-size=640x480", "--camera-fps=30",
+           "--video-bit-rate=2M", "--no-audio", "--no-window", "--v4l2-sink=/dev/video10", f"--time-limit={HARD_LIMIT}"]
+    first = ["sh", "-c", 'timeout 5 adb -s "$1" shell "$2" >/dev/null 2>&1; shift 2; exec "$@"', "_", REDMI, redmi.SCREEN_ON % 15]
+    return subprocess.Popen(first + cmd, env={**os.environ, "ADB": "/usr/bin/adb"}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+def zipped(folder):
+    """A folder can't be sent as it is, so it goes as a zip. Old zips are cleared a day later."""
+    import shutil, tempfile
+    box = Path.home() / ".cache/grab-throw"; box.mkdir(mode=0o700, parents=True, exist_ok=True)
+    for old in box.glob("zip-*"):
+        if time.time() - old.stat().st_mtime > 86400: shutil.rmtree(old, ignore_errors=True)
+    size = sum(f.stat().st_size for f in Path(folder).rglob("*") if f.is_file())
+    if size > BIGGEST: raise ValueError(f"That folder is too big to throw ({size / 1e9:.1f} GB, most is {BIGGEST / 1e9:.0f} GB)")
+    d = Path(folder); return shutil.make_archive(tempfile.mkdtemp(prefix="zip-", dir=box) + "/" + d.name, "zip", d.parent, d.name)
+
+def deliver(item):
+    if item["send"] == "files": item["value"] = [zipped(f) if os.path.isdir(f) else f for f in item["value"]]
+    if item["send"] == "files":
+        if not phone.send(S26, item["value"]): return False
+        subprocess.Popen(["/usr/bin/python3", str(HERE / "phone.py"), S26, *item["value"]], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    if item["send"] == "app": return False
+    base = ["kdeconnect-cli", "-d", S26]
+    jobs = {"link": lambda v: [["--share", v]], "text": lambda v: [["--share-text", v]]}[item["send"]](item["value"])
+    return all(subprocess.run(base + j, capture_output=True, timeout=10).returncode == 0 for j in jobs)
+
+def remember(item, ctx):
+    if item["kind"].startswith("copied"): (pick.RUN / "thrown-copy").write_text(str(ctx.get("copy_id")))
+
+def wait_for(going):
+    """The hand has opened over the S26. The camera is off; a big file may still be on its way."""
+    while (how := going.hand("none", 0, .5, .5)) is None: time.sleep(.02)
+    return how
+
+def clean(ctx, sent):
+    """Temporary pictures live in memory only; a sent one stays 3 minutes so it can be sent again if the Wi-Fi drops."""
+    for p in [*pick.RUN.glob("grab-*.png*"), *pick.RUN.glob("from-phone.*")]: p.unlink(missing_ok=True)
+    for f in {ctx.get("shot"), ctx.get("clip_image")} - {None}:
+        p = Path(f)
+        if p.parent != pick.RUN: continue
+        if sent and f in sent["value"]: subprocess.Popen(["sh", "-c", 'sleep 180; rm -f -- "$1"', "_", f], start_new_session=True)
+        else: p.unlink(missing_ok=True)
+
+def note(what, **more):
+    """A short diary for finding faults: what happened, never page titles, links or file names. The last 300 lines are kept."""
+    f = Path.home() / ".cache/grab-throw/diary.log"; f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    old = f.read_text().splitlines()[-299:] if f.exists() else []
+    f.write_text("\n".join(old + [time.strftime("%d %b %H:%M:%S ") + what + " " + json.dumps(more, default=str)]) + "\n")
+
+def main():
+    pick.RUN.mkdir(mode=0o700, exist_ok=True)
+    lock = open(pick.RUN / "lock", "a+")
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:  # already watching: a second press means "next choice"
+        clean(json.loads(sys.stdin.read() or "{}"), None); lock.seek(0); pid = lock.read().strip()
+        if pid: os.kill(int(pid), signal.SIGUSR1)
+        return "next choice"
+    skip = [0]; signal.signal(signal.SIGUSR1, lambda *_: skip.__setitem__(0, skip[0] + 1))
+    for p in pick.RUN.glob("*.txt"): p.unlink(missing_ok=True)   # text thrown earlier
+    lock.truncate(0); lock.write(str(os.getpid())); lock.flush()
+    ctx, box, cam, cap, rec, close, sent, going, line, going_was = {}, {}, None, None, None, None, None, None, None, None
+    webcam_on = subprocess.run(["systemctl", "--user", "-q", "is-active", "redmi-cam"]).returncode == 0
+    beeped = []  # the "off" sound plays only after an "on" sound, once the camera has really stopped
+    def stop():
+        if cam and cam.poll() is None:
+            cam.terminate()
+            try: cam.wait(3)
+            except subprocess.TimeoutExpired: cam.kill(); cam.wait()
+        if cam and beeped: beeped.clear(); sound("off")
+    def too_long(): stop(); os._exit(3)
+    dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start()
+    try:
+        if not os.path.exists("/dev/video10"): return problem("Webcam driver is not loaded")
+        if not webcam_on: cam = start_camera()   # first, so it wakes while everything else loads
+        link = {}; waker = threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True); waker.start()
+        def call():   # the S26 opens its eyes too, so the hand can also start there
+            p = carry.Phone(S26, phone.address()); p.start(); return p
+        if carry and carry.CARD_SOCK.exists():
+            try: line = call()
+            except OSError as e: note("no line", why=repr(e))
+        heard = threading.Event()
+        def hear():   # the desktop may be slow to answer, and Chrome can still say what is in front
+            try: ctx.update(json.loads(sys.stdin.read() or "{}"))
+            except ValueError as e: box["error"] = repr(e)
+            heard.set()
+        threading.Thread(target=hear, daemon=True).start()
+        def think():
+            try:
+                heard.wait(1.6); used = pick.RUN / "thrown-copy"
+                box["items"] = pick.choices(ctx, pick.chrome_tabs(), pick.players(), used.read_text() if used.exists() else None)
+            except Exception as e: box["items"] = []; box["error"] = repr(e)
+        brain = threading.Thread(target=think, daemon=True); brain.start()
+        os.environ["OPENCV_LOG_LEVEL"] = "OFF"
+        import cv2, mediapipe as mp
+        from mediapipe.tasks.python import BaseOptions, vision
+        options = lambda mode: vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(HERE / "hand_landmarker.task")), running_mode=mode,
+            num_hands=1, min_hand_detection_confidence=0.3, min_hand_presence_confidence=0.3, min_tracking_confidence=0.3)
+        rec, close = vision.HandLandmarker.create_from_options(options(vision.RunningMode.VIDEO)), vision.HandLandmarker.create_from_options(options(vision.RunningMode.IMAGE))
+        rgb = lambda f: mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
+        sight = eyes.Eyes(lambda f, ms: rec.detect_for_video(rgb(f), ms), lambda f: close.detect(rgb(f)))
+        look = vision.FaceDetector.create_from_options(vision.FaceDetectorOptions(base_options=BaseOptions(model_asset_path=str(HERE / "face.tflite")), running_mode=vision.RunningMode.VIDEO))
+        ok = False; retried = False; unstuck = False; began = time.time()
+        told = False
+        while not ok and time.time() - T0 < PATIENCE:
+            if cam and not retried and (cam.poll() is not None or link.get("ok") is False):
+                retried = True; stop()
+                if not redmi.relink(): return problem("Can't reach the Redmi. Turn on its Wireless debugging once.")
+                redmi.wake(); cam = start_camera(); began = time.time()
+            elif cam and not unstuck and time.time() - began > 6:  # connected, but the camera gives no picture
+                unstuck = True; stop(); redmi.unstick(); redmi.wake(); cam = start_camera()
+            elif cam and (cam.poll() is not None or time.time() - began > 11):  # still nothing: the Redmi's camera itself is restarting
+                if not told:
+                    told = True; subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Grab and Throw", "The Redmi's camera is restarting. Wait for the beep."])
+                stop(); time.sleep(1.5); cam = start_camera(); began = time.time()
+            cap = cv2.VideoCapture(10, cv2.CAP_V4L2); ok = cap.isOpened() and cap.read()[0]
+            if not ok: cap.release(); time.sleep(0.03)
+        if not ok: return problem("The Redmi's camera is stuck. Restart the Redmi, then turn on its Wireless debugging.")
+        sound("on"); beeped.append(1)
+        print(f"watching after {time.time() - T0:.2f}s", flush=True)
+        g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge() if carry else None; there = Gesture(); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0
+        while going or time.time() < end:
+            ok, f = cap.read()
+            for _ in range(20):   # a second press of the shortcut interrupts one picture; that is no reason to stop
+                if ok: break
+                time.sleep(.02); ok, f = cap.read()
+            if not ok: return problem("The Redmi's camera stopped. Press Win+G again.")
+            ms = int((time.time() - T0) * 1000); seen = sight.look(f, ms)
+            if seen and not true(*palm(seen[0]), time.time()): seen = None
+            n += 1; H, W = f.shape[:2]
+            if going and n % 4 == 0:   # a face turns slowly, so now and then is enough
+                d = look.detect_for_video(rgb(f), ms).detections
+                k = [(q.x * W, q.y * H) for q in max(d, key=lambda q: q.bounding_box.width).keypoints[:3]] if d else None; you += ((hand.face(*k) if k else 0) - you) * .5
+            seen_now = classify(seen[1]) if seen else "none"; count[seen_now] += 1
+            points = 0
+            if seen:
+                p, w = seen; at = palm(p)
+                points = hand.score(math.hypot((p[0][0] - p[9][0]) * W, (p[0][1] - p[9][1]) * H) / max(W, H), *at, hand.facing(w), you)
+                raw = at[0]
+                if not going and seen_now != "fist": fx.low = fy.low = None   # the range starts where the hand closes
+                at = fx(sx(at[0], time.time(), .045)), fy(sy(at[1], time.time(), .045))
+            steady = shape.feed(seen_now)
+            if going:
+                how = going.hand(steady, shape.gone, *at, points, raw)
+                if how is None:
+                    if going.opening and cam: cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
+                    else: continue
+                note("carried", both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], look=going.look, tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
+                going_was, going = going, None
+                if how == "opened":
+                    sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx)
+                    if going_was.item["kind"] == "screenshot": subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Sent as a picture", "The S26 has no app for this window."])
+                print(marks, how, "%.2f" % (time.time() - T0), held["kind"]); return how if how in ("back", "opened") else problem(how)
+            else:
+                now = g.feed(seen_now); t = time.time()
+                if judge and seen: judge.feed("laptop", steady, points, t)
+                while line and (e := line.event()):
+                    state = e["t"] if e.get("t") in ("ready", "locked", "nocamera", "gone", "left") else state
+                    if e.get("t") != "see": continue
+                    judge.feed("phone", e["shape"], e["score"], t); was = there.stage
+                    if there.feed(e["shape"]) != was: end = t + WAIT; was == "show" and sound("seen")
+                if line and there.stage == "grabbed" and judge.owner(t) == "phone" and judge.shape("phone", t) == "fist":
+                    if not carry.Card().new: return problem("Log out of the laptop and back in once, then this works.")   # the desktop still runs an older version
+                    judge.now = "phone"; held = {"kind": "from the S26", "send": "none", "value": []}
+                    going = carry.Bring(line, judge); marks["phone"] = round(t - T0, 2); continue
+                if judge and (there.stage == "thrown" or there.stage == "grabbed" and judge.shape("phone", t) == "none"): there = Gesture()
+                if now == "grabbed" and judge and judge.owner(t) == "phone": g = Gesture(); now = "show"   # the hand is at the S26
+            if now != prev: end = time.time() + WAIT; marks[now] = round(time.time() - T0, 2); prev = now; now == "ready" and sound("seen")
+            if now in ("grabbed", "thrown") and not held:
+                brain.join(3); items = box.get("items") or []
+                if not items: note("nothing to throw", why=box.get("error"), heard=heard.is_set(), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), chrome=len(pick.chrome_tabs())); return problem("Nothing to throw")
+                held = items[skip[0] % len(items)]
+                if now == "grabbed" and carry and carry.CARD_SOCK.exists() and held["send"] != "none":
+                    if held["send"] == "files": held["value"] = [zipped(f) if os.path.isdir(f) else f for f in held["value"]]
+                    try:
+                        if not line or line.over or state in ("locked", "nocamera", "gone", "left"): line = call()   # it was locked or away a moment ago
+                        judge.now = "laptop"; going = carry.Carry(held, ctx, *at, line, judge); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
+                    except OSError as e: note("no floating window", why=repr(e))
+            if now == "thrown":
+                if held["send"] == "none": return problem(held["why"])
+                cap.release(); stop(); dog.cancel()  # the camera is off before anything slow starts
+                try: good = deliver(held)
+                except subprocess.TimeoutExpired: good = False
+                except (OSError, ValueError) as e: return problem(str(e))
+                if not good: return problem("The S26 didn't take it. Check it is unlocked and on the same Wi-Fi.")
+                sent = held; print(marks, "sent by %.2f" % (time.time() - T0), held["kind"])
+                remember(held, ctx)
+                if held["kind"] == "song": pick.pause_music()
+                return "thrown"
+        note("no throw", stage=g.stage, pictures=dict(count), marks=marks, light=round(float(f.mean())))
+        return problem("I couldn't see your hand. Hold it up in front of the Redmi or the S26, about an arm's length away." if n - count["none"] < 6 else
+                       "I saw your hand, but not open. Show an open palm first, then make a fist." if g.stage == "show" else "I saw your open hand, but no fist after it. Close your hand fully.")
+    finally:
+        if going_was: going_was.keep_side()
+        if going: going.back()   # something failed on the way: the window goes home
+        elif line and not line.over: line.stop(cancel=True)
+        stop(); dog.cancel(); clean(ctx, sent)
+        if cap: cap.release()
+        if rec: rec.close(); close.close()
+
+if __name__ == "__main__":
+    os.chdir(HERE)
+    try: end = main()
+    except Exception as e: note("crash", why=repr(e)); raise
+    note("end", how=end); print(end)

@@ -1,0 +1,3 @@
+<schemalist><schema id="org.gnome.shell.extensions.grab-throw" path="/org/gnome/shell/extensions/grab-throw/">
+<key name="shortcut" type="as"><default>['&lt;Super&gt;g']</default><summary>Start</summary></key>
+<key name="grab-throw-start" type="as"><default>['&lt;Super&gt;g']</default><summary>Start (the old name stays so a running copy does not break)</summary></key></schema></schemalist>

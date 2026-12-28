@@ -1,0 +1,55 @@
+// Works only when the shortcut asks: tells which tabs are in front or playing, and lifts out, puts back or closes the thrown tab.
+let port;
+const say = (m) => port?.postMessage(m);
+
+async function tabs() {
+  const focused = (await chrome.windows.getLastFocused()).id;
+  const all = (await chrome.tabs.query({})).filter((t) => !t.incognito), size = {};
+  for (const w of await chrome.windows.getAll()) size[w.id] = w;
+  const count = (id) => all.filter((t) => t.windowId === id).length;
+  return all.filter((t) => t.active || t.audible).map((t) => ({ id: t.id, url: t.url, title: t.title, active: t.active, audible: !!t.audible,
+    focused: t.windowId === focused, alone: count(t.windowId) === 1, width: t.width, height: t.height, windowWidth: size[t.windowId]?.width, windowHeight: size[t.windowId]?.height }));
+}
+// The tab stays where it is; the window just shows its neighbour while the page is being carried.
+async function lift(id) {
+  const t = await chrome.tabs.get(id), rest = (await chrome.tabs.query({ windowId: t.windowId })).filter((o) => o.id !== id);
+  if (!rest.length) return false;
+  const near = rest.find((o) => o.id === t.openerTabId) ?? rest.find((o) => o.index === t.index + 1) ?? rest.find((o) => o.index === t.index - 1) ?? rest[0];
+  await chrome.tabs.update(near.id, { active: true }); return true;
+}
+async function putBack(id) { await chrome.tabs.update(id, { active: true }); return true; }
+async function close(id, url) {   // only the very page that was thrown, never one opened since
+  const t = await chrome.tabs.get(id); if (t.url !== url) return false;
+  await chrome.tabs.remove(id); return true;
+}
+async function open(url) {
+  const t = await chrome.tabs.create({ url, active: true }); await chrome.windows.update(t.windowId, { focused: true }); return true;
+}
+
+function connect() {
+  if (port) return;
+  port = chrome.runtime.connectNative("in.grabthrow.host");
+  port.onMessage.addListener(async (m) => {
+    try {
+      if (m === "tabs") say(await tabs());
+      else if (m.do === "lift") say({ ok: await lift(m.id) });
+      else if (m.do === "back") say({ ok: await putBack(m.id) });
+      else if (m.do === "close") say({ ok: await close(m.id, m.url) });
+      else if (m.do === "open" && /^https?:\/\//.test(m.url)) say({ ok: await open(m.url) });
+      else say({ ok: false });
+    } catch (e) { say(m === "tabs" ? [] : { ok: false, why: String(e) }); }
+  });
+  port.onDisconnect.addListener(() => { void chrome.runtime.lastError; port = undefined; setTimeout(connect, 1000); });
+}
+chrome.runtime.onStartup.addListener(connect);
+chrome.runtime.onInstalled.addListener(connect);
+// Whatever happens in Chrome brings a lost link back, and so does the clock.
+chrome.tabs.onActivated.addListener(connect); chrome.tabs.onUpdated.addListener(connect); chrome.windows.onFocusChanged.addListener(connect);
+chrome.alarms.create("link", { periodInMinutes: 0.5 });
+chrome.alarms.onAlarm.addListener(async () => {
+  connect();   // and a newer version on the disk replaces this one; Chrome alone keeps running the old one
+  const disk = await (await fetch(chrome.runtime.getURL("manifest.json"), { cache: "no-store" })).json();
+  if (disk.version !== chrome.runtime.getManifest().version) chrome.runtime.reload();
+});
+self.addEventListener("install", () => self.skipWaiting());
+connect();

@@ -1,0 +1,30 @@
+package in.grabthrow.helper;
+import android.app.Notification;
+import android.provider.Settings;
+import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
+
+/** Starts the catch screen, or opens a web link, the moment KDE Connect announces it. Every other notification is ignored. */
+public class Opener extends NotificationListenerService {
+    static String link(String pkg, CharSequence title) {
+        if (!"org.kde.kdeconnect_tp".equals(pkg) || title == null) return null;
+        String t = title.toString().trim();
+        return t.length() < 1000 && t.matches("(?i)https?://\\S+") ? t : null;
+    }
+    @Override public void onNotificationPosted(StatusBarNotification n) {
+        if (!"org.kde.kdeconnect_tp".equals(n.getPackageName())) return;
+        CharSequence said = n.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT);
+        if (said != null && said.toString().matches("GT1 \\d+\\.\\d+\\.\\d+\\.\\d+ \\d{4,5} [\\w=-]{43,44}") && Settings.canDrawOverlays(this)) {   // the laptop has grabbed something
+            cancelNotification(n.getKey());
+            String call = said.toString();
+            Grabber.look(this, () -> { try { Catch.start(this, call); } catch (RuntimeException e) { android.util.Log.e(Catch.TAG, "start", e); } });
+            return;
+        }
+        String url = link(n.getPackageName(), n.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE));
+        if (url == null || !Settings.canDrawOverlays(this)) return;
+        try {
+            Links.open(this, url);
+            cancelNotification(n.getKey());
+        } catch (RuntimeException e) { /* the notification stays, so it can still be tapped */ }
+    }
+}

@@ -1,0 +1,91 @@
+import hand
+"""Run: .venv/bin/python -m unittest test_judge"""
+import time, unittest
+from unittest import mock
+import carry, pick
+class FakeCard:
+    stats = None
+    def __init__(self): self.log = []
+    def ask(self, **m): self.log.append(m["do"] + (" window" if m.get("window") else "")); return True
+    def move(self, x, y): pass
+    def leave(self): pass
+class FakePhone:
+    def __init__(self, *a): self.said, self.queue, self.over, self.state = [], [], False, "ready"
+    def give(self, item, picture): pass
+    def say(self, **m): self.said.append(m["t"])
+    def event(self): return self.queue.pop(0) if self.queue else None
+    def stop(self, cancel=False): self.said.append("cancel" if cancel else "bye")
+TAB = {"id": 4, "url": "https://www.youtube.com/", "title": "(434) YouTube", "active": True, "audible": False, "focused": True, "alone": False, "sock": "x"}
+CTX = {"wm_class": "google-chrome", "title": "(435) YouTube - Google Chrome", "windows": ["(435) YouTube - Google Chrome"], "fresh": True}
+class T(unittest.TestCase):
+    def go(self, frames, item=None, ctx={}, bring=False):
+        """frames: (laptop shape, score, phone shape, score, seconds)"""
+        t = [1000.0]
+        with mock.patch.object(carry.time, "time", lambda: t[0]), mock.patch.object(carry.time, "sleep", lambda s: None):
+            j = carry.Judge("phone" if bring else "laptop"); c = carry.Bring(FakePhone(), j, FakeCard()) if bring else carry.Carry(item or {"kind": "file", "send": "text", "value": "x"}, ctx, .5, .5, FakePhone(), j, FakeCard()); gone = 0; self.c = c
+            if bring: c.shot = c.card_pic = "x"; c.ready.set()
+            c.phone.queue.append({"t": "ready"})
+            for ls, lp, ps, pp, secs in frames:
+                for _ in range(int(secs * 30)):
+                    t[0] += 1 / 30; gone = gone + 1 if ls == "none" else 0
+                    if ps != "none": c.phone.queue.append({"t": "see", "shape": ps, "score": pp})
+                    end = c.hand(ls, gone, .5, .5, lp)
+                    if end: return end
+                    if c.opening: return "phone"
+        return c.at
+    def test_both_facing_phone(self): self.assertEqual(self.go([("fist", .2, "none", 0, 1), ("fist", .1, "fist", .3, 1), ("open", .3, "open", .3, .3)]), "phone")
+    def test_both_facing_laptop(self): self.assertEqual(self.go([("fist", .2, "none", 0, 1), ("fist", .3, "fist", .1, 1), ("open", .3, "open", .4, .3)]), "back")
+    def test_laptop_sees_open_first(self): self.assertEqual(self.go([("fist", .1, "fist", .3, 1), ("open", .3, "fist", .3, .2), ("open", .3, "open", .3, .2)]), "phone")
+    def test_phone_sees_open_first(self): self.assertEqual(self.go([("fist", .3, "fist", .1, 1), ("fist", .3, "open", .5, .2), ("open", .3, "open", .5, .2)]), "back")
+    def test_no_flicker(self):
+        self.go([("fist", .2, "fist", .21, 1), ("fist", .2, "fist", .19, 1), ("fist", .2, "fist", .22, 1)]); self.assertEqual(self.c.phone.said, [])
+    def test_turning_moves_it(self): self.assertEqual(self.go([("fist", .3, "fist", .1, 1), ("fist", .1, "fist", .3, .7)]), "phone")
+    def test_and_back(self):
+        self.assertEqual(self.go([("fist", .1, "fist", .3, 1), ("fist", .3, "fist", .1, 1)]), "laptop"); self.assertEqual(self.c.phone.said, ["hold", "drop"])
+    def test_only_phone(self): self.assertEqual(self.go([("fist", .3, "none", 0, 1), ("none", 0, "none", 0, .6), ("none", 0, "fist", .1, .5), ("none", 0, "open", .1, .3)]), "phone")
+    def test_closed_fist_never_opens(self): self.assertEqual(self.go([("fist", .1, "fist", .3, 1), ("open", .1, "fist", .3, .8)]), "phone"); self.assertNotIn("open", self.c.phone.said)
+    def test_coming_back_half_seen(self):
+        """Walks back from another room: the first pictures of the hand look open, but it is a fist."""
+        self.assertEqual(self.go([("fist", .3, "fist", .1, .5), ("none", 0, "fist", .3, 20), ("none", 0, "none", 0, 30), ("open", .3, "none", 0, .3), ("fist", .3, "none", 0, 1), ("open", .3, "none", 0, .07), ("fist", .3, "none", 0, .5)]), "laptop")
+        self.assertEqual(self.c.card.log, ["grab", "off", "on"])
+    def test_one_screen_at_a_time(self):
+        self.go([("fist", .3, "fist", .1, 1), ("fist", .1, "fist", .3, .2)]); self.assertEqual((self.c.card.log[-1], self.c.phone.said), ("off", []))   # still flying off here
+    def test_opening_hides_the_hand_from_the_phone(self):
+        """The phone loses the hand just as it opens; the laptop sees it from the side. It must open on the phone, not jump back."""
+        self.assertEqual(self.go([("fist", .02, "fist", .15, 2), ("fist", .02, "none", 0, .15), ("open", .02, "none", 0, .3)]), "phone")
+    def test_phone_blinks(self):
+        """The S26 loses the hand for a second while the laptop sees it ten times worse. The window must stay on the S26."""
+        self.go([("fist", .015, "fist", .14, 1.5), ("fist", .012, "none", 0, 1.2), ("fist", .012, "fist", .14, 1)]); self.assertEqual(self.c.card.log.count("on"), 0); self.assertEqual(self.c.at, "phone")
+    def test_range_follows_the_hand(self):
+        for start in (.12, .5, .9):
+            f = hand.Follow(.5); f(start); a = [f(start + d) for d in (0, .1, .3, .2, .1, 0, -.1)]
+            self.assertTrue(a[1] >= a[0] and a[3] < a[2] and a[4] < a[3] and a[5] < a[4] and all(-1e-9 <= v <= 1 + 1e-9 for v in a), a)
+    def test_wrong_find_is_skipped(self):
+        r = hand.Real(); self.assertTrue(r(.2, .5, 0)); self.assertFalse(r(.8, .5, .03)); self.assertTrue(r(.22, .5, .06)); self.assertEqual([r(.8, .5, .1 + i / 30) for i in range(5)][-1], True)
+    def test_side_is_learned(self):
+        c = carry.Held(); c.begin("laptop", .5, FakePhone(), carry.Judge()); c.where = 0; c.places["laptop"], c.raw = .4, .15; c.way("phone"); self.assertEqual(c.side, "left")
+        c.places["phone"], c.raw = .1, .4; c.way("laptop"); self.assertEqual(c.side, "left")
+    def test_bring_to_laptop(self):
+        with mock.patch("bring.show", return_value=(True, False)): self.assertEqual(self.go([("none", 0, "fist", .3, .5), ("fist", .3, "none", 0, 1), ("open", .3, "none", 0, .4)], bring=True), "opened")
+        self.assertEqual(self.c.card.log, ["grab", "land"]); self.assertEqual(self.c.phone.said, ["grab", "drop", "landed", "bye"])
+    def test_bring_and_put_back(self):
+        self.assertEqual(self.go([("none", 0, "fist", .3, .5), ("fist", .3, "none", 0, 1), ("none", 0, "fist", .3, 1), ("none", 0, "open", .3, .4)], bring=True), "back"); self.assertEqual(self.c.phone.said, ["grab", "drop", "hold", "stay", "bye"])
+    def test_lost(self): self.assertEqual(self.go([("fist", .3, "fist", .1, 1), ("none", 0, "none", 0, 14)]), "back")
+    def test_front_tab_is_real_window(self):
+        item = pick.choices(CTX, [TAB], [])[0]; self.assertEqual((item["value"], carry.style(item, CTX)), (TAB["url"], "window"))
+        with mock.patch.object(pick, "chrome_do") as do: self.go([("fist", .3, "none", 0, .1)], item, CTX); self.c.opened()
+        self.assertEqual(do.call_args.kwargs["do"], "close"); self.assertEqual(self.c.card.log, ["grab", "close"])
+    def test_last_tab_closes_window(self):
+        item = pick.choices(CTX, [dict(TAB, alone=True)], [])[0]; self.go([("fist", .3, "none", 0, .1)], item, CTX); self.c.opened(); self.assertEqual(self.c.card.log, ["grab", "close window"])
+    def test_desktop_silent(self): self.assertEqual(pick.choices({}, [TAB], [])[0]["value"], TAB["url"])
+    def test_song_in_window_behind(self):
+        c = dict(CTX, wm_class="kitty", title="~"); i = pick.choices(c, [dict(TAB, audible=True, focused=False)], [])[0]; self.assertEqual(carry.style(i, c), "window")
+    def test_out_of_view_stays(self): self.assertEqual(self.go([("fist", .3, "none", 0, .5), ("none", 0, "none", 0, 5)]), "laptop"); self.assertEqual(self.c.card.log, ["grab"])
+    def test_no_addon(self):
+        t = {"url": TAB["url"], "title": "YouTube", "active": True, "focused": True}
+        with mock.patch.object(pick, "from_history", lambda *_: t): i = pick.choices(CTX, [], [])[0]
+        self.assertEqual((i["value"], carry.style(i, CTX)), (TAB["url"], "window"))
+    def test_video_goes_on(self):
+        t = dict(TAB, url="https://www.youtube.com/watch?v=abc&t=3s", title="(4) A film - YouTube"); i = pick.choices(dict(CTX, title="A film - YouTube - Google Chrome"), [t], [{"title": "A film", "at": 450.7}])[0]
+        self.assertEqual((i["value"], i["page"]), ("https://www.youtube.com/watch?v=abc&t=450s", t["url"]))
+if __name__ == "__main__": unittest.main()
