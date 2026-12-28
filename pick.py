@@ -96,14 +96,23 @@ def at_moment(url, title, players):
         if p.get("at", 0) > 5 and p.get("title") and bare(title).startswith(p["title"]): return re.sub(r"&t=[^&#]*", "", url).split("#")[0] + f"&t={int(p['at'])}s"
     return url
 
+def moment(path, players, cls=""):
+    """Seconds into a video or song that is a file here."""
+    name = os.path.basename(path)
+    return next((p["at"] for p in players if p.get("at") and (not p.get("url") and not p.get("title") and p.get("name", "-") in cls or os.path.basename(unquote(urlsplit(p.get("url") or "").path)) == name or p.get("title") in (name, Path(name).stem))), 0)
+
 def code_file(ctx, store=Path.home() / ".config/Code/User/globalStorage/state.vscdb"):
     """The file open in VS Code, found by the file and folder names in its title."""
     m = re.match(r"^\u25cf?\s*(.+?) - (.+?) - Visual Studio Code", ctx.get("title") or "")
-    if not m: return None
+    alone = None if m else re.match(r"^\u25cf?\s*(.+?) - Visual Studio Code", ctx.get("title") or "")
+    if not m and not alone: return None
     try:
         db = sqlite3.connect(f"file:{store}?mode=ro", uri=True); r = db.execute("select value from ItemTable where key='history.recentlyOpenedPathsList'").fetchone(); db.close()
-        near = [unquote(urlsplit(e.get("folderUri") or "").path) for e in json.loads(r[0])["entries"]] if r else []
+        old = json.loads(r[0])["entries"] if r else []
     except (sqlite3.Error, ValueError, KeyError): return None
+    if alone:   # one file, without a folder
+        f = next((f for e in old if os.path.basename(f := unquote(urlsplit(e.get("fileUri") or "").path)) == alone[1]), None); i = f and file_item("open file", [f]); return i and dict(i, stay=True)
+    near = [unquote(urlsplit(e.get("folderUri") or "").path) for e in old]
     for d in near:
         if not d or os.path.basename(d.rstrip("/")) != m[2].split(" ")[0]: continue
         for n, (at, dirs, files) in enumerate(os.walk(d)):
@@ -141,12 +150,13 @@ def clip_item(ctx):
     if web(t): return dict(link(t.strip(), ""), kind="copied link")
     return {"kind": "copied text", "send": "text", "value": t[:100000], "label": f"{len(t)} characters"}
 
+SYSTEM = tuple(f"/{d}/" for d in "bin boot dev etc lib lib32 lib64 opt proc root sbin snap sys usr var".split())   # never something of the system; a USB stick or a network folder is fine
 def open_document(ctx):
     """The file shown in the front window (PDF, photo, video, document), matched by its name in the title."""
     title, found = ctx.get("title") or "", {}
     def look(path, when=0):
         name = os.path.basename(path); stem = os.path.splitext(name)[0]
-        if len(stem) > 3 and (name in title or (len(stem) > 7 and stem in title)) and path.startswith(str(Path.home())) and "/." not in path and os.path.isfile(path):
+        if len(stem) > 3 and (name in title or (len(stem) > 7 and stem in title)) and not path.startswith(SYSTEM) and "/." not in path and os.path.isfile(path):
             found[path] = (name in title, len(name), when)
     try:
         for fd in os.scandir(f"/proc/{int(ctx.get('pid') or 0)}/fd"):
@@ -197,7 +207,9 @@ def choices(ctx, tabs, players, thrown_copy=None):
         if url.startswith("file://"): add(file_item("open file", [unquote(urlsplit(url).path)]))
         elif web(url) and lan(url): add(dict(link(lan(url), title), kind="page in app"))
         if "code" in cls: add(code_file(ctx))
-        add(open_document(ctx))
+        doc = open_document(ctx)
+        if doc: doc = dict(doc, at=moment(doc["value"][0], players, cls), page=said.get("page"))
+        add(doc)
         for p in players:
             if (p.get("url") or "").startswith("file://") and p.get("name", "-") in cls: add(file_item("open file", [unquote(urlsplit(p["url"]).path)]))
         if "spotify" in cls:
@@ -205,7 +217,7 @@ def choices(ctx, tabs, players, thrown_copy=None):
                 if web(p.get("url")): add(link(p["url"], p.get("title"), "song"))
         text = (said.get("text") or "").strip()
         if len(text) > 1: add({"kind": "text", "send": "files", "value": [text_file(text, said.get("app") or title)], "label": short(said.get("app") or title)})
-        name = said.get("app") or (ctx.get("wm_class") or "").split(".")[-1]
+        name = next((n for n in (ctx.get("app"), said.get("app"), title.split(" - ")[-1]) if n and not re.search(r"[_.]\w*\d|\w\.\w+\.", n)), (ctx.get("wm_class") or "").split(".")[-1])
         known = next((a for a in KNOWN if any(k in cls for k in a.get("laptop", ()))), {})
         add({"kind": "app", "send": "app", "value": " ".join(known.get("android", ())), "store": known.get("store", True), "name": known.get("name") or name, "label": short(name), "shot": ctx.get("shot")})
     else:   # the desktop could not say what is in front
