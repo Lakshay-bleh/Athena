@@ -49,7 +49,7 @@ Any folder works; run `./install.sh` again if you move it. Log out and in once, 
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 
-**4. Your devices.** Run `gnome-extensions prefs grab-throw@local` and pick your phone and your camera from the lists. The shortcut and the sounds can be changed there too. It is all kept in `~/.config/grab-throw/config.json`.
+**4. Your devices.** Run `gnome-extensions prefs grab-throw@local` and pick your phone and your camera from the lists. The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
 
 ```json
 {"phone": "your phone's id", "camera": "/dev/video0"}
