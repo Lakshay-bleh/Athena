@@ -183,6 +183,7 @@ def main():
             if not ok: return problem("The Redmi's camera stopped. Press Win+G again.")
             ms = int((time.time() - T0) * 1000); seen = sight.look(f, ms)
             if seen and not true(*palm(seen[0]), time.time()): seen = None
+            if seen and going and going.at == "phone" and sight.moving.resting(): seen = None   # the other hand, lying on the desk
             n += 1; H, W = f.shape[:2]
             if going and n % 4 == 0:   # a face turns slowly, so now and then is enough
                 d = look.detect_for_video(rgb(f), ms).detections
@@ -209,7 +210,7 @@ def main():
                 print(marks, how, "%.2f" % (time.time() - T0), held["kind"]); return how if how in ("back", "opened") else problem(how)
             else:
                 now = g.feed(seen_now); t = time.time()
-                if judge and seen: judge.feed("laptop", steady, points, t)
+                if judge and seen and not (sight.moving.resting() and g.stage == "show"): judge.feed("laptop", steady, points, t)
                 while line and (e := line.event()):
                     state = e["t"] if e.get("t") in ("ready", "locked", "nocamera", "gone", "left") else state
                     if e.get("t") != "see": continue
