@@ -4,6 +4,15 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+### Added
+
+- Athena and the desktop go before background jobs while something is in your hand.
+
+### Fixed
+
+- The window follows the hand smoothly on a busy laptop or on battery. It used to follow where the hand was up to 0.7 seconds ago.
+- The real window lifts off even when the desktop can't take its picture or read the clipboard. It used to turn into a plain white card.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
