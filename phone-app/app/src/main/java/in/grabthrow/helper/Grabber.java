@@ -14,7 +14,7 @@ import org.json.*;
 /** Knows what this phone is showing. It looks only when the laptop's shortcut was pressed; the picture stays in memory and is sent only if a hand grabs it. */
 public class Grabber extends AccessibilityService {
     static volatile Grabber on; static volatile What seen;
-    static final class What { Bitmap shot; int window = -1; boolean secret; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
+    static final class What { Bitmap shot; int window = -1; boolean secret, read; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
         /** Without a picture of the screen, the card shows only the app's icon. A private screen (a sign-in, a bank) sends nothing it says, just which app it is. */
         void plain(Context c, int wide, int tall) {
             String app = said.optString("app"), own = said.optString("label");
@@ -38,16 +38,18 @@ public class Grabber extends AccessibilityService {
         What w = seen = new What(); Handler ui = new Handler(Looper.getMainLooper()); boolean[] went = {false};
         Runnable once = () -> { if (!went[0]) { went[0] = true; then.run(); } };
         Grabber g = on; if (g == null) { media(c, w, ""); once.run(); return; }
-        String app = ""; try { app = g.read(w); } catch (Exception e) { Log.w(Catch.TAG, "read", e); }
-        media(c, w, app); ui.postDelayed(once, 60);   // the picture of the screen is asked for first; what starts next is see-through and still empty
-        if (Build.VERSION.SDK_INT < 30) { once.run(); return; }
-        g.shoot(w, once, 0); g.again(w, 0);
+        boolean[] pic = {Build.VERSION.SDK_INT < 30}; Runnable both = () -> { if (w.read && pic[0]) once.run(); }; ui.postDelayed(once, 500);
+        ui.postDelayed(() -> { pic[0] = true; both.run(); }, 60);   // the picture of the screen is asked for first; what starts next is see-through and still empty
+        new Thread(() -> {   // an app that is still starting answers late, or not at all the first time
+            JSONObject said = new JSONObject(); int[] window = {-1}; long end = SystemClock.uptimeMillis() + 450;
+            do { try { if (!g.read(said, window).isEmpty()) break; Thread.sleep(50); } catch (Exception e) { Log.w(Catch.TAG, "read", e); break; } } while (SystemClock.uptimeMillis() < end);
+            ui.post(() -> { try { for (var k = said.keys(); k.hasNext(); ) { String n = k.next(); w.said.put(n, said.get(n)); } } catch (JSONException e) { /* cannot be */ }
+                w.window = window[0]; media(c, w, said.optString("app")); w.read = true; both.run(); });
+        }, "look").start();
+        if (Build.VERSION.SDK_INT >= 30) g.shoot(w, () -> { pic[0] = true; both.run(); }, 0);
     }
-    /** An app that is still starting has no answer yet, so it is asked a few more times. */
-    private void again(What w, int turn) {
-        if (turn > 8 || w.said.has("app") && w.window >= 0) return;
-        new Handler(Looper.getMainLooper()).postDelayed(() -> { if (seen != w || on != this || w.shot != null && w.said.has("private")) return; try { String a = read(w); if (!a.isEmpty()) media(this, w, a); } catch (Exception e) { Log.w(Catch.TAG, "read", e); } again(w, turn + 1); }, 120);
-    }
+    /** Android can lose its line to this service, for example in the middle of an update. Then not a single window is known. */
+    static boolean asleep() { Grabber g = on; try { return g == null || g.getWindows().isEmpty(); } catch (RuntimeException e) { return true; } }
     /** The app in front. Our own see-through screen, the keyboard and the bars don't count. */
     private AccessibilityNodeInfo front() {
         AccessibilityNodeInfo r = getRootInActiveWindow(); if (theirs(r)) return r;
@@ -72,10 +74,10 @@ public class Grabber extends AccessibilityService {
 
     private static final Set<String> ADDRESS = Set.of("url_bar", "location_bar_edit_text", "mozac_browser_toolbar_url_view", "ADDRESSBAR_URL_VIEW", "url_field", "addressbarEdit", "omnibarTextInput", "url_bar_title");
     private static final Set<String> SUBJECT = Set.of("subject_and_folder_view", "conversation_subject", "subject");
-    private String read(What w) throws JSONException {
+    private String read(JSONObject said, int[] window) throws JSONException {
         AccessibilityNodeInfo root = front(); if (root == null) return "";
-        String app = root.getPackageName().toString(); w.said.put("app", app); w.window = root.getWindowId();
-        for (AccessibilityWindowInfo i : getWindows()) if (i.getId() == root.getWindowId() && i.getTitle() != null) w.said.put("window", i.getTitle().toString());
+        String app = root.getPackageName().toString(); said.put("app", app); window[0] = root.getWindowId();
+        for (AccessibilityWindowInfo i : getWindows()) if (i.getId() == root.getWindowId() && i.getTitle() != null) said.put("window", i.getTitle().toString());
         ArrayDeque<AccessibilityNodeInfo> line = new ArrayDeque<>(); line.add(root);
         for (AccessibilityWindowInfo i : getWindows()) { AccessibilityNodeInfo o = i.getRoot(); if (o != null && app.contentEquals(o.getPackageName() == null ? "" : o.getPackageName()) && !o.equals(root)) line.add(o); }   // a pop-up must not hide the page behind it
         int n = 0; long end = SystemClock.uptimeMillis() + 250;
@@ -83,11 +85,11 @@ public class Grabber extends AccessibilityService {
             AccessibilityNodeInfo o = line.poll(); if (o.isPassword()) continue;
             String id = o.getViewIdResourceName(); CharSequence t = o.getText() != null ? o.getText() : o.getContentDescription();
             if (id != null && t != null && t.length() > 0) { id = id.substring(id.lastIndexOf('/') + 1);
-                if (ADDRESS.contains(id) && !w.said.has("url") && t.toString().matches("(?i)(https?://)?[\\w-]+(\\.[\\w-]+)+(:\\d+)?([/?#]\\S*)?")) w.said.put("url", t.toString());
-                if (SUBJECT.contains(id) && !w.said.has("subject")) w.said.put("subject", t.toString().replaceAll("\\s+(Inbox|External)\\s*$", "").trim()); }
+                if (ADDRESS.contains(id) && !said.has("url") && t.toString().matches("(?i)(https?://)?[\\w-]+(\\.[\\w-]+)+(:\\d+)?([/?#]\\S*)?")) said.put("url", t.toString());
+                if (SUBJECT.contains(id) && !said.has("subject")) said.put("subject", t.toString().replaceAll("\\s+(Inbox|External)\\s*$", "").trim()); }
             for (int i = 0; i < o.getChildCount(); i++) { AccessibilityNodeInfo k = o.getChild(i); if (k != null && k.isVisibleToUser()) line.add(k); }
         }
-        String title = w.said.optString("window"), own = label(app); w.said.put("label", own); if (!title.isEmpty() && !title.equals(own)) w.said.put("name", title);
+        String title = said.optString("window"), own = label(app); said.put("label", own); if (!title.isEmpty() && !title.equals(own)) said.put("name", title);
         return app;
     }
     private String label(String app) { try { return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(app, 0)).toString(); } catch (Exception e) { return ""; } }
