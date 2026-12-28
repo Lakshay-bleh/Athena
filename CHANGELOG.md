@@ -6,6 +6,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- A settings window for the phone, the camera, the shortcut and the sounds: `gnome-extensions prefs grab-throw@local`.
+- With the sounds off, a small sign on the screen shows that the camera is on.
 - If the app isn't on the other device, Athena offers to install it. Nothing is installed without a tap.
 - Phone apps that have a website open it on the laptop, with the picture one click away.
 - 72 more known apps, 166 in all.
