@@ -1,10 +1,12 @@
 """Finds on the laptop the very thing the S26 was showing, and opens it."""
-import json, re, shutil, subprocess, time, urllib.request
+import json, re, shutil, subprocess, sys, time, urllib.request
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 import pick
 
-SITES = {p: a["web"] for a in pick.KNOWN if "web" in a for p in a["android"]}   # apps that are the same thing as their website
+KNOWN = {p: a for a in reversed(pick.KNOWN) for p in a["android"]}   # the first entry with this app counts
+SITES = {p: a["web"] for p, a in KNOWN.items() if "web" in a}   # apps that are the same thing as their website
+FRONT = {p: "https://" + a["sites"][0] + "/" for p, a in KNOWN.items() if a.get("sites") and "web" not in a and not a.get("picture")}   # apps with a website, where the exact page can't be known from outside
 clean = lambda s: re.sub(r"[^\w]+", " ", (s or "").lower()).strip()
 
 def ask(url):
@@ -34,14 +36,14 @@ def youtube(title, who, at, site="www"):
     return f"https://{site}.youtube.com/watch?v={hits[0][0]}" + (f"&t={int(at)}s" if at > 5 and site == "www" else "")
 
 NOT_HERE = {"settings", "camera", "gallery", "phone", "contacts", "chrome", "firefox", "brave", "internet", "edge", "opera", "clock"}   # the laptop's own is something else
-def laptop_app(name):
-    """The app with this name on the laptop: WhatsApp also finds "WhatsApp Web"."""
-    want = clean(name)
-    if not want or want in NOT_HERE: return None
+def laptop_app(name, known=None):
+    """The app with this name on the laptop: WhatsApp also finds "WhatsApp Web". known: its entry in the list, whose laptop names count too."""
+    known = known or {}; want = clean(known.get("name") or name); marks = [k for k in known.get("laptop", ()) if len(k) > 3]
+    if not want or known.get("local") or want in NOT_HERE and not marks: return None
     for d in (Path.home() / ".local/share/applications", Path("/usr/share/applications"), Path("/var/lib/snapd/desktop/applications"), Path("/var/lib/flatpak/exports/share/applications"), Path.home() / ".local/share/flatpak/exports/share/applications"):
         for f in sorted(d.glob("*.desktop")) if d.is_dir() else ():
             head = f.read_text(errors="ignore").split("\n[", 1)[0]; n = re.search(r"^Name=(.+)$", head, re.M)
-            if n and not re.search(r"^(NoDisplay|Hidden)=true", head, re.M) and clean(n[1]) in (want, want + " web", want + " desktop"): return str(f)
+            if n and not re.search(r"^(NoDisplay|Hidden)=true", head, re.M) and (want not in NOT_HERE and clean(n[1]) in (want, want + " web", want + " desktop") or any(k in f.stem.lower() for k in marks)): return str(f)
 
 def find(w):
     """w: what the S26's app says it shows. Returns (kind, what): page, site (a whole app that is a website), app or address of the laptop's own app. None: only a picture."""
@@ -50,7 +52,7 @@ def find(w):
     if u:
         u = u if re.match(r"https?://", u) else "https://" + u
         if pick.web(u): return "page", u
-    ours, own = title and m.get("app") == app, laptop_app(w.get("label"))
+    ours, own = title and m.get("app") == app, laptop_app(w.get("label"), KNOWN.get(app))
     if app == "com.google.android.youtube" and ours: return "page", youtube(title, who, at)
     if app == "com.google.android.apps.youtube.music" and ours: return "page", youtube(title, who, 0, "music")
     if app == "com.spotify.music" and ours:
@@ -60,7 +62,46 @@ def find(w):
     if app == "com.google.android.gm" and w.get("subject"): return "page", "https://mail.google.com/mail/u/0/#search/" + quote_plus(f'subject:"{w["subject"]}"')
     if app.startswith("com.google.android.apps.docs") and w.get("name"): return "page", "https://drive.google.com/drive/search?q=" + quote(f'title:"{w["name"]}"')
     if own: return "app", own
-    return ("site", SITES[app]) if app in SITES else None
+    if app in SITES: return "site", SITES[app]
+    if app in FRONT: return "front", FRONT[app]
+
+ASKED = Path.home() / ".cache/grab-throw/offered.json"
+def offer(found, w, shot):
+    """After it landed: where to get the app for this laptop, or the picture when only the website's front page could be opened. Asked once a month for each app; nothing is installed without a click."""
+    app, name = w.get("app") or "", w.get("label") or "this app"; kind = found[0] if found else None; known = KNOWN.get(app, {}); get = known.get("install", {})
+    if kind in ("page", "app", "address"): return None
+    acts = {}
+    if get.get("snap") and shutil.which("snap"): acts["install"] = ("Install", ["xdg-open", f"snap://{get['snap']}"])
+    elif get.get("flatpak"): acts["install"] = ("Install", ["xdg-open", f"https://flathub.org/apps/{get['flatpak']}"])
+    elif not kind and re.fullmatch(r"[\w.]+", app) and "." in app and not known.get("local") and clean(name) not in NOT_HERE: acts["about"] = ("What is it?", window(f"https://play.google.com/store/apps/details?id={app}"))
+    if kind == "front" and shot and Path(shot).exists(): acts["picture"] = ("Show the picture", None)
+    f = ASKED
+    try: seen = json.loads(f.read_text())
+    except (OSError, ValueError): seen = {}
+    if time.time() - seen.get(app, 0) < 30 * 86400: acts = {k: v for k, v in acts.items() if k == "picture"}
+    if not acts: return None
+    if set(acts) - {"picture"}: seen[app] = int(time.time()); f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(seen))
+    text = f"{name} isn't on this laptop." if "install" in acts else f"There is no {name} for this laptop, so it came as a picture." if not kind else f"{name} opened at its front page. The exact place can't be read from the phone."
+    return text, acts
+
+def ask_later(found, w, shot):
+    """Shows the offer in a small program of its own, so the throw itself is over."""
+    o = offer(found, w, shot)
+    if not o: return
+    keep = ""
+    if "picture" in o[1]: keep = str(Path(shot).with_name("offer.jpg")); shutil.copyfile(shot, keep); Path(keep).chmod(0o600)
+    subprocess.Popen([sys.executable, __file__, json.dumps({"text": o[0], "acts": o[1], "picture": keep})], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+def wait_for_answer(o):
+    cmd = ["notify-send", "-a", "Grab and Throw", "-t", "12000", *[f"--action={k}={v[0]}" for k, v in o["acts"].items()], "Grab and Throw", o["text"]]
+    try: said = subprocess.run(cmd, capture_output=True, text=True, timeout=90).stdout.strip()
+    except subprocess.TimeoutExpired: said = ""
+    if said == "picture": subprocess.Popen(["xdg-open", keep_picture(o["picture"])], start_new_session=True)
+    elif said in o["acts"]: subprocess.Popen(o["acts"][said][1], start_new_session=True)
+    if o["picture"]: Path(o["picture"]).unlink(missing_ok=True)
+
+def keep_picture(shot):
+    box = Path.home() / "Pictures/Grab and Throw"; box.mkdir(parents=True, exist_ok=True); f = box / time.strftime("Phone %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); return str(f)
 
 def window(url, app=False):
     """Always a new window, so nothing that is already open changes. app: without tabs and address bar."""
@@ -73,11 +114,12 @@ def window(url, app=False):
 def show(found, w, shot):
     """Returns (it opened, it is only a picture)."""
     kind, what = found or (None, None)
-    if kind: order = window(what, kind == "site") if kind in ("page", "site") else ["gio", "launch", what] if kind == "app" else ["xdg-open", what]
+    if kind: order = window(what, kind in ("site", "front")) if kind in ("page", "site", "front") else ["gio", "launch", what] if kind == "app" else ["xdg-open", what]
     else:
         if not shot or not Path(shot).exists(): return False, True
-        box = Path.home() / "Pictures/Grab and Throw"; box.mkdir(parents=True, exist_ok=True)
-        f = box / time.strftime("Phone %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); order = ["xdg-open", str(f)]
+        order = ["xdg-open", keep_picture(shot)]
     p = subprocess.Popen(order, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     try: return p.wait(1.2) == 0, not kind
     except subprocess.TimeoutExpired: return True, not kind   # it runs on by itself
+
+if __name__ == "__main__": wait_for_answer(json.loads(sys.argv[1]))

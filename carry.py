@@ -83,7 +83,7 @@ class Phone(threading.Thread):
                 time.sleep(.01)
             i = self.item; files = i["value"] if i["send"] == "files" else [i["shot"]] if i["send"] == "app" and i.get("shot") else []   # the picture, in case the S26 has no such app
             self._send(JSON, json.dumps({"t": "item", "judge": 1, "send": i["send"], "label": i.get("label") or "", "size": sum(os.path.getsize(f) for f in files),
-                                         **({"url": i["value"], "title": i.get("title") or ""} if i["send"] == "link" else {"app": i["value"], "name": i["name"]} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {})}).encode())
+                                         **({"url": i["value"], "title": i.get("title") or ""} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {})}).encode())
             pic = self.picture() if callable(self.picture) else self.picture
             if pic: self._send(CARD, pic)
             for f in files:
@@ -276,7 +276,7 @@ class Carry(Held):
         self.begin("laptop", x, phone, judge or Judge()); phone.give(item, lambda: picture(item, ctx, self.look, now))
     def heard(self, e):
         if e.get("t") == "opened":
-            if e.get("how") == "picture": self.item = dict(self.item, kind="screenshot")   # so the app stays here
+            if e.get("how") in ("picture", "missing"): self.missing = e["how"] == "missing"; self.item = dict(self.item, kind="screenshot")   # so the app stays here
             return self.opened()
         if e.get("t") == "failed": return self.back(e.get("why") or own.words("{phone} could not open it."))
     def land_laptop(self): return self.back()
@@ -336,7 +336,7 @@ class Bring(Held):
         self.ready.wait(3); self.card.ask(do="land")
         good, picture = bring.show(self.found, self.what or {}, self.shot)
         self.item = {"kind": "from the phone" + (", picture" if picture else "")}
-        self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); time.sleep(.45); self.phone.stop(); self.card.leave()
+        self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
         return "opened" if good else "The laptop could not open it."
     def back(self, why=None):
         if self.at == "laptop" and self.made: self.card.ask(do="off", side=self.side); time.sleep(.15)
