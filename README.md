@@ -17,7 +17,7 @@ Athena lets you pick up what's on one screen with your bare hand and put it down
 What lands is the real thing: the same web page, the same second of the video, the file itself, or the matching app. A picture of the screen is only the last resort. Changed your mind? Open your hand where you started and it goes back. Pressing **Super+G** again cancels at any moment.
 
 > [!NOTE]
-> This is an early version, built around one desk: one laptop, one Galaxy S26 and an old Redmi phone as the laptop's camera. Expect rough edges on other setups, and please [say what broke](https://github.com/Lakshay-bleh/Athena/issues/new/choose).
+> This is an early version, built around one desk: one laptop, one Galaxy S26 and an old Redmi phone as the laptop's camera. Ordinary webcams are newly supported and little tested. Expect rough edges, and please [say what broke](https://github.com/Lakshay-bleh/Athena/issues/new/choose).
 
 ## Private by design
 
@@ -31,40 +31,41 @@ You need:
 
 - Ubuntu 24.04 with GNOME 46 on Wayland, Python 3.12 and Chrome
 - An Android 11+ phone, paired with the laptop in [KDE Connect](https://kdeconnect.kde.org/)
-- For now, a second Android phone as the laptop's camera, connected with `adb` over Wi-Fi and [scrcpy](https://github.com/Genymobile/scrcpy) through `v4l2loopback`
+- A webcam. No webcam? An [old Android phone](#use-an-old-phone-as-the-camera) can be the camera
 
 **1. The laptop**
 
 ```sh
-sudo apt install python3-venv python3-gi gir1.2-atspi-2.0 libglib2.0-bin kdeconnect adb ffmpeg v4l2loopback-dkms
+sudo apt install python3-venv python3-gi gir1.2-atspi-2.0 libglib2.0-bin kdeconnect
 git clone https://github.com/Lakshay-bleh/Athena ~/code/grab-throw
 cd ~/code/grab-throw && ./install.sh
-sudo ./webcam-driver.sh
 ```
 
 The folder has to be `~/code/grab-throw`, because the shortcut looks for it there. Log out and in once, then run `gnome-extensions enable grab-throw@local`.
 
 **2. Chrome.** Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `chrome-addon` folder.
 
-**3. The phones.** Build the main phone's app with Gradle 9.3 or newer and the Android SDK, then install it:
+**3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. Open it once and allow the camera. To grab things from the phone too, turn on its accessibility service.
 
-```sh
-cd phone-app && gradle :app:assembleRelease
-adb install app/build/outputs/apk/release/app-release.apk
+To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
+
+**4. Your devices.** Put your phone's id in `~/.config/grab-throw/config.json`. `kdeconnect-cli -a --id-only` shows it. Change `camera` if your webcam isn't `/dev/video0`.
+
+```json
+{"phone": "your phone's id", "camera": "/dev/video0"}
 ```
 
-Open it once and allow the camera. To grab things from the phone too, turn on its accessibility service. The camera phone needs the small app in `redmi-wake/`, which wakes its screen before the camera opens. That one has no build file yet ([help wanted](https://github.com/Lakshay-bleh/Athena/issues)).
+### Use an old phone as the camera
 
-**4. Your devices.** Fill in `~/.config/grab-throw/config.json`:
+This is how Athena was first built, with [scrcpy](https://github.com/Genymobile/scrcpy) and `adb` over Wi-Fi. Install `adb`, `ffmpeg`, scrcpy and `v4l2loopback-dkms`, then run `sudo ./webcam-driver.sh`. In `config.json`, take out `camera` and add:
 
 | Setting | What goes there |
 |---|---|
-| `phone` | The phone's id, from `kdeconnect-cli -a --id-only` |
 | `camera_ip`, `camera_mac` | The camera phone's Wi-Fi address and hardware address |
 | `home` | The start of your home network's addresses, such as `192.168.1.` |
 | `scrcpy` | Where scrcpy is installed |
 
-Run `python3 ready.py` to connect both phones and keep them connected.
+The camera phone also needs the small app in `redmi-wake/`, which wakes its screen before the camera opens. It has no build file yet ([help wanted](https://github.com/Lakshay-bleh/Athena/issues/4)). Run `python3 ready.py` to keep both phones connected.
 
 ## How it works
 
@@ -97,11 +98,10 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
 | `phone-app/` | The Android app: camera, floating window, opening and grabbing |
-| `redmi.py`, `redmi-wake/`, `ready.py` | The second phone that acts as the laptop's camera |
+| `redmi.py`, `redmi-wake/`, `ready.py` | Only for using an old phone as the laptop's camera |
 
 ## Where it's going
 
-- Use the laptop's own webcam, so no second phone is needed
 - Any device to any device, without KDE Connect
 - KDE Plasma and newer GNOME versions
 

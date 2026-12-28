@@ -26,7 +26,7 @@ conf="$HOME/.config/grab-throw/config.json"
 if [ ! -e "$conf" ]; then
   mkdir -p "$(dirname "$conf")"
   cat > "$conf" <<'J'
-{"phone": "", "camera_ip": "", "camera_mac": "", "home": "192.168.1.", "scrcpy": "/usr/bin/scrcpy"}
+{"phone": "", "camera": "/dev/video0"}
 J
   chmod 600 "$conf"; echo "Fill in your devices: $conf"
 fi

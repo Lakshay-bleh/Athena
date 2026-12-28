@@ -4,6 +4,14 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+### Added
+
+- An ordinary webcam works as the laptop's camera, so no second phone is needed. Set `camera` in `config.json`.
+- The Android app is attached to the release, ready to install.
+- Pressing Super+G again cancels a throw at any moment.
+
 ### Added
 
 - Super+G again cancels a throw at any moment, even if it hangs.
@@ -29,5 +37,6 @@ First public version.
 - An encrypted line between laptop and phone, with a new key for each throw.
 - `install.sh` for the laptop side.
 
-[Unreleased]: https://github.com/Lakshay-bleh/Athena/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Lakshay-bleh/Athena/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Lakshay-bleh/Athena/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Lakshay-bleh/Athena/releases/tag/v0.1.0
