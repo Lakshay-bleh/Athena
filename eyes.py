@@ -1,5 +1,5 @@
 """Finds the hand in a camera picture, also when it is dark, small or half out of view."""
-import math
+import math, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import cv2, numpy as np
 SHADOWS = (255 * (np.arange(256) / 255.0) ** .5).astype(np.uint8)   # brightens the dark parts, leaves the light ones
@@ -32,20 +32,50 @@ class Moving:
     def grabbed(self):
         if self.mine: self.mine["ours"] = True
 
+class Newest:
+    """Always the newest camera picture. A camera keeps a few in a queue, so a busy laptop would otherwise follow where the hand was most of a second ago."""
+    def __init__(self, cap):
+        self.cap, self.n, self.seen, self.now, self.off, self.new = cap, 0, 0, (True, None), False, threading.Condition()
+        self.thread = threading.Thread(target=self._run, daemon=True); self.thread.start()
+    def _run(self):
+        while not self.off:
+            got = self.cap.read()
+            with self.new: self.now = got; self.n += 1; self.new.notify_all()
+            if not got[0]: time.sleep(.02)
+    def read(self):
+        with self.new:
+            if not self.new.wait_for(lambda: self.n > self.seen or self.off, 1.5): return False, None
+            self.seen = self.n; return self.now
+    def release(self):
+        self.off = True; self.thread.join(1.5)
+        with self.new: self.new.notify_all()
+        self.cap.release()
+
 class Eyes:
     """video: follows the hands it has found, quickly. stills: several close-up lookers that work at the same time. All take a BGR picture and give a MediaPipe result."""
     def __init__(self, video, stills):
-        self.video, self.stills, self.last, self.lost, self.turn, self.moving = video, stills, None, 99, 0, Moving(); self.pool = ThreadPoolExecutor(len(stills))
+        self.video, self.stills, self.last, self.lost, self.turn, self.moving = video, stills, None, 99, 0, Moving(); self.cost, self.n = 0, 0; self.pool = ThreadPoolExecutor(len(stills))
     def look(self, frame, ms):
         """Returns (landmarks as (x, y), 0..1 of the whole picture; world landmarks as (x, y, z)), or None."""
-        im = cv2.LUT(frame, SHADOWS); H, W = im.shape[:2]
+        began = time.perf_counter()
+        try: return self._look(frame, ms)
+        finally: self.cost += (time.perf_counter() - began - self.cost) * .15
+    SLOW = .05   # seconds a picture; above this the laptop is busy or saving power, and looking often beats looking everywhere
+    def _look(self, frame, ms):
+        im = cv2.LUT(frame, SHADOWS); H, W = im.shape[:2]; self.n += 1; slow = self.cost > self.SLOW
+        if slow and self.last and self.lost < 3 and self.n % 6:   # first only where the hand just was; now and then everywhere, for the other hand
+            finds = self.close(self.stills[0], im, *self.last, 0); found = self.moving.pick(finds, ms / 1000)
+            if found and not self.moving.resting(): return self.keep(found, W, H)
         finds = self.read(self.video(im, ms), 0, 0, W, H, W, H); found = self.moving.pick(finds, ms / 1000)
         if not found or self.moving.resting():   # nothing, or only something resting: look closer. A closed, blurred or dark fist is seldom found at the first look.
             grid = [(x, y, W // 2, H * 5 // 8, 0) for x in (W // 4, 0, W // 2) for y in (0, H * 3 // 8)]
             spots = [(*self.last, 0), (*self.last, 1)] if self.last and self.lost < 20 else []   # where it just was, also turned on its side
-            while len(spots) < len(self.stills): spots.append(grid[self.turn % 6]); self.turn += 1
+            if slow: spots = spots[:1]
+            while len(spots) < (2 if slow else len(self.stills)): spots.append(grid[self.turn % 6]); self.turn += 1
             more = [f for part in self.pool.map(lambda s, q: self.close(s, im, *q), self.stills, spots) for f in part]
             if more: found = self.moving.pick(finds + more, ms / 1000) or found
+        return self.keep(found, W, H)
+    def keep(self, found, W, H):
         if found:
             xs, ys = [p[0] * W for p in found[0]], [p[1] * H for p in found[0]]; side = int(max(120, 2.6 * max(max(xs) - min(xs), max(ys) - min(ys))))
             self.last = (int((max(xs) + min(xs) - side) / 2), int((max(ys) + min(ys) - side) / 2), side, side); self.lost = 0
