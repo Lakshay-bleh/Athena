@@ -135,19 +135,27 @@ def top(tab, height=None):
 
 class Judge:
     """Which camera the hand is really facing. Each side sends a score (hand.score): size, how straight the hand and the face look at it."""
-    AWAY, FAR = .65, 2   # the hand often hides for a moment while it opens; a camera that only sees it from the side waits this long before it takes over, and longer when it sees it much worse
+    AWAY, FAR, LEFT = .5, 1.2, .12   # the hand often hides for a moment while it opens; a camera that only sees it from the side waits this long before it takes over, longer when it sees it much worse, and hardly at all when it sees it well
     LOST, BETTER, SURE = .3, 1.15, .08   # seconds without a hand; how much better the other must be; and for how long
     FIST, OPEN = .15, .12   # a hand counts as opened only after this long as a clear fist, and this long open
-    def __init__(self, now="laptop"): self.s, self.now, self.lead, self.moved = {}, now, None, 0
+    def __init__(self, now="laptop", usual=None):
+        """usual: what each camera scores when the hand really is at it. A phone in front of you sees a hand far bigger than a camera at the side of the desk."""
+        self.usual = usual or {"laptop": 1, "phone": 1}; self.s, self.now, self.lead, self.moved = {}, now, None, 0
     def feed(self, side, shape, score, t):
-        o = self.s.get(side)
+        o = self.s.get(side); score /= self.usual[side]
         if shape == "none": return
-        if o is None or t - o["t"] > self.LOST: o = self.s[side] = {"t": t, "shape": shape, "score": score, "armed": False, "since": t}
+        if o is None or t - o["t"] > self.LOST: o = self.s[side] = {"t": t, "shape": shape, "score": score, "armed": False, "since": t, "closed": t}
         if shape != o["shape"]: o["since"] = t
         if shape == "fist":
             k = 1 - math.exp(-(t - o["t"]) / .1); o["score"] += (score - o["score"]) * k   # an opening hand looks bigger, so it no longer counts
             if t - o["since"] >= self.FIST: o["armed"] = True
+        if shape == "open": o["closed"] = None
+        elif o["closed"] is None: o["closed"] = t
+        elif t - o["closed"] >= .6: o["armed"] = True   # closed for long, though blurred by the movement
         o["t"], o["shape"] = t, shape
+    def holds(self, side, t):
+        """Something is being carried here. A moving fist is often blurred, so it need not be a perfect one."""
+        o = self.s.get(side); return bool(o) and self.shape(side, t) in ("fist", "between") and (o["armed"] or o["closed"] is not None and t - o["closed"] >= .2)
     def opened(self, side, t):
         """A hand that comes into view half seen or blurred can look open for a moment; only a real fist that then opens counts."""
         o = self.s.get(side); return bool(o) and self.shape(side, t) == "open" and o["armed"] and t - o["since"] >= self.OPEN
@@ -155,10 +163,16 @@ class Judge:
     def shape(self, side, t): o = self.s.get(side); return o["shape"] if o and t - o["t"] <= self.LOST else "none"
     def owner(self, t):
         on = [k for k in ("laptop", "phone") if self.shape(k, t) != "none"]
+        if len(on) == 2 and self.now:
+            o, p = self.s[self.now], self.s["phone" if self.now == "laptop" else "laptop"]
+            if t - o["t"] > self.LEFT and t - p["t"] < .1 and p["score"] >= .6 * o["score"] and p["shape"] != "open": on.remove(self.now)
         if len(on) < 2:
             self.lead = None
             if not on: return None
-            if self.now and on[0] != self.now and (o := self.s.get(self.now)) and self.s[on[0]]["score"] < .6 * o["score"] and t - o["t"] < (self.FAR if self.s[on[0]]["score"] < .3 * o["score"] else self.AWAY): return self.now
+            o = self.s.get(self.now) if self.now and on[0] != self.now else None
+            if o:
+                well = self.s[on[0]]["score"] / (o["score"] or 1)
+                if t - o["t"] < (self.FAR if well < .3 else self.AWAY if well < .6 else 0): return self.now
             self.now = on[0]; return self.now
         if self.now is None: self.now = max(on, key=lambda k: self.s[k]["score"])
         other = "phone" if self.now == "laptop" else "laptop"
@@ -166,6 +180,17 @@ class Judge:
         elif self.lead is None: self.lead = t
         elif t - self.lead >= self.SURE and (t - self.moved > .35 or self.s[other]["score"] > 2 * self.s[self.now]["score"]): self.now, self.lead, self.moved = other, None, t
         return self.now
+
+LEVELS = Path.home() / ".cache/grab-throw/levels.json"
+def usual():
+    try: return {"laptop": .06, "phone": .14, **json.loads(LEVELS.read_text())}
+    except (OSError, ValueError): return {"laptop": .06, "phone": .14}
+def learn(side, judge):
+    """At a grab the hand really is at that screen, so this is what its camera usually scores."""
+    u, (low, high) = usual(), {"laptop": (.03, .15), "phone": (.07, .3)}[side]; now = judge.s[side]["score"] * judge.usual[side]
+    u[side] = round(min(high, max(low, u[side] + (now - u[side]) * .3)), 4)
+    try: LEVELS.write_text(json.dumps(u))
+    except OSError: pass
 
 class Held:
     """A window in the hand, between the two screens. It is in one place only: the other screen shows it after it has left this one."""
@@ -206,16 +231,16 @@ class Held:
             if self.at == "laptop": self.card.move(x, y)
         # Both cameras tell what they see; the one the hand is really facing has the window, and only its open hand counts.
         who = self.judge.owner(now); mine, theirs = self.judge.shape("laptop", now), self.judge.shape("phone", now)
-        if mine != "none" and theirs != "none" and len(self.trace) < 40 and (not self.trace or now - self.trace[-1][0] > .25):
-            self.trace.append((now, round(self.judge.s["laptop"]["score"], 3), round(self.judge.s["phone"]["score"], 3), who, raw and round(raw, 2), self.far and round(self.far, 2)))   # the last two must grow and shrink together
+        if len(self.trace) < 80 and (not self.trace or now - self.trace[-1][0] > .25):
+            self.trace.append((now, *(round(self.judge.s[k]["score"], 2) if self.judge.shape(k, now) != "none" else None for k in ("laptop", "phone")), self.at, raw if raw is None else round(raw, 2), self.far and round(self.far, 2)))   # the last two must grow and shrink together
         if who: self.since = now   # nobody sees the hand: the window simply waits where it is
         if who == self.at and not self.soon:
             other = "phone" if who == "laptop" else "laptop"
             if self.judge.opened(who, now) or (self.judge.opened(other, now) and self.judge.shape(who, now) in ("between", "none")):
                 return self.land_laptop() if who == "laptop" else self.land_phone()
-        if who == "laptop" and self.at == "phone" and self.judge.grabbed("laptop", now) and self.can_leave():
+        if who == "laptop" and self.at == "phone" and self.judge.holds("laptop", now) and self.can_leave():
             self.way("laptop"); self.at = "laptop"; self.phone.say(t="drop", side=self.side); self.soon = [(now + self.GAP, self.arrive)]
-        elif who == "phone" and self.at == "laptop" and self.judge.grabbed("phone", now):
+        elif who == "phone" and self.at == "laptop" and self.judge.holds("phone", now):
             self.way("phone"); self.at = "phone"
             self.card.ask(do="off", side=self.side); self.soon = [(now + self.GAP, lambda: self.phone.say(t="hold", side=self.side))]
         if now - self.since > self.WAIT[self.at]: return self.back(None if self.answered else "The S26 didn't answer. Unlock it and check its Wi-Fi.")
