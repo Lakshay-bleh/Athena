@@ -36,7 +36,7 @@ class T(unittest.TestCase):
     def test_both_facing_phone(self): self.assertEqual(self.go([("fist", .2, "none", 0, 1), ("fist", .1, "fist", .3, 1), ("open", .3, "open", .3, .3)]), "phone")
     def test_both_facing_laptop(self): self.assertEqual(self.go([("fist", .2, "none", 0, 1), ("fist", .3, "fist", .1, 1), ("open", .3, "open", .4, .3)]), "back")
     def test_laptop_sees_open_first(self): self.assertEqual(self.go([("fist", .1, "fist", .3, 1), ("open", .3, "fist", .3, .2), ("open", .3, "open", .3, .2)]), "phone")
-    def test_phone_sees_open_first(self): self.assertEqual(self.go([("fist", .3, "fist", .1, 1), ("fist", .3, "open", .5, .2), ("open", .3, "open", .5, .2)]), "back")
+    def test_phone_sees_open_first(self): self.assertEqual(self.go([("fist", .3, "fist", .1, 1), ("fist", .3, "open", .5, .2), ("open", .3, "open", .5, .3)]), "back")
     def test_no_flicker(self):
         self.go([("fist", .2, "fist", .21, 1), ("fist", .2, "fist", .19, 1), ("fist", .2, "fist", .22, 1)]); self.assertEqual(self.c.phone.said, [])
     def test_turning_moves_it(self): self.assertEqual(self.go([("fist", .3, "fist", .1, 1), ("fist", .1, "fist", .3, .7)]), "phone")
@@ -69,7 +69,9 @@ class T(unittest.TestCase):
         def find(x, y, size): return ([(x, y - size / 2 if i == 9 else y + size / 2 if i == 0 else y) for i in range(21)], size)
         m = eyes.Moving(); cloth, desk = find(.04, .6, .035), find(.4, .8, .12)
         for i in range(60): got = m.pick([cloth], i / 30)
-        self.assertIsNone(got)
+        self.assertIsNone(got); v = eyes.Moving()
+        for i in range(0, 90, 7): v.pick([find(.7, .3, .1)], i / 30)   # seen only now and then, always in the same place
+        self.assertTrue(v.thing())
         for i in range(60, 100): got = m.pick([cloth, desk], i / 30)
         self.assertIs(got, desk)   # the only real hand, though it rests
         for i in range(100, 130): hand_ = find(.9 - (i - 100) * .01, .5, .07); got = m.pick([desk, cloth, hand_], i / 30)
@@ -78,6 +80,18 @@ class T(unittest.TestCase):
         self.assertIs(got, hand_)   # it stopped moving, but it is the one that carries
         for i in range(220, 420): m.pick([desk], i / 30)
         self.assertTrue(m.resting())   # so it cannot take the window from the phone
+    def test_open_without_a_clear_fist(self):
+        """The laptop never saw a good fist, only the open hand after it. Holding it open must be enough."""
+        with mock.patch("bring.show", return_value=(True, False)):
+            self.assertEqual(self.go([("none", 0, "fist", .3, .6), ("open", .3, "none", 0, 1.2)], bring=True), "opened")
+        self.assertEqual(self.go([("none", 0, "fist", .3, .6), ("none", 0, "between", .3, .3), ("none", 0, "open", .3, 1)], bring=True), "back")
+    def test_one_glimpse_is_enough(self):
+        self.go([("none", 0, "fist", .3, .6), ("none", 0, "none", 0, .6), ("fist", .3, "none", 0, .04), ("none", 0, "none", 0, .3)], bring=True); self.assertEqual(self.c.at, "laptop")
+    def test_rushing_fist_is_not_open(self):
+        j = carry.Judge(); [j.feed("phone", "fist", 1, i / 30, .2) for i in range(10)]
+        for i in range(10): j.feed("phone", "open", 1, (10 + i) / 30, .2 + i * .05); self.assertFalse(j.opened("phone", (10 + i) / 30))
+        for i in range(12): j.feed("phone", "open", 1, (20 + i) / 30, .65)
+        self.assertTrue(j.opened("phone", 31 / 30))
     def test_range_follows_the_hand(self):
         for start in (.12, .5, .9):
             f = hand.Follow(.5); f(start); a = [f(start + d) for d in (0, .1, .3, .2, .1, 0, -.1)]
