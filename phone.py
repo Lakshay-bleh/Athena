@@ -1,6 +1,7 @@
 """Sends files to the S26 through KDE Connect and makes sure the phone really takes them."""
 import re, subprocess, sys, time
 from pathlib import Path
+import own
 
 NAME, PORTS = "org.kde.kdeconnect", range(1739, 1765)   # the phone fetches files from the laptop on these ports
 
@@ -110,4 +111,4 @@ def follow(device, files, tries=4):
 
 if __name__ == "__main__":  # phone.py DEVICE FILE...
     if not follow(sys.argv[1], sys.argv[2:]):
-        subprocess.run(["notify-send", "-e", "-a", "Grab and Throw", "Grab and Throw", "The S26's Wi-Fi kept cutting out, so the file didn't arrive. Move closer to the router and throw again."])
+        subprocess.run(["notify-send", "-e", "-a", "Grab and Throw", "Grab and Throw", own.words("{phone}'s Wi-Fi kept cutting out, so the file didn't arrive. Move closer to the router and throw again.")])

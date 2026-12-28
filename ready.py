@@ -15,7 +15,7 @@ def run(*a, t=6):
     except subprocess.TimeoutExpired: return subprocess.CompletedProcess(a, 124, "", "")
 def home(): return bool(own.HOME) and own.HOME in run("ip", "-4", "-o", "addr", "show", "scope", "global").stdout
 def pings(ip): return run("ping", "-c2", "-i0.3", "-W1", ip).returncode == 0
-def busy(): return run("pgrep", "-f", "grab-throw/throw.py|video-source=camera").returncode == 0
+def busy(): return run("pgrep", "-f", f"{re.escape(str(HERE))}/throw.py|video-source=camera").returncode == 0
 
 def find_redmi():
     """The Redmi's address can change after a long break; look for its Wi-Fi number and remember where it is."""
@@ -38,7 +38,7 @@ def finish_setup():
     if sh(look).strip() == "1": return True
     sh("pm grant in.grabthrow.wake android.permission.WRITE_SECURE_SETTINGS")
     if sh(look).strip() != "1": return False
-    redmi.wake(1); say("The Redmi can now switch wireless debugging back on by itself."); return True
+    redmi.wake(1); say(own.words("{camera} can now switch wireless debugging back on by itself.")); return True
 
 def s26_ok():
     try: return phone.reachable(S26)
@@ -53,7 +53,8 @@ def link_s26(hard):
 
 def camera_ok():
     """Takes a short look through the camera, so a jam is found now and not in a meeting."""
-    if not os.path.exists("/dev/video10"): return False
+    if not os.path.exists(own.CAMERA or "/dev/video10"): return False
+    if own.CAMERA: return True
     if busy(): return True
     for _ in range(3):
         if not redmi.wake(12): return False
@@ -74,16 +75,16 @@ def main():
     slept = clock()
     while True:
         if home():
-            r = link_redmi() if bad["r"] < 4 or bad["r"] % 4 == 0 else redmi_ok()   # when it is away, look less often
+            r = True if own.CAMERA else link_redmi() if bad["r"] < 4 or bad["r"] % 4 == 0 else redmi_ok()   # when it is away, look less often
             s = link_s26(bad["s"] in (2, 8))
             if r != (bad["r"] == 0) or s != (bad["s"] == 0): print("Redmi", r, "S26", s, flush=True)
             bad["r"], bad["s"] = (0 if r else bad["r"] + 1), (0 if s else bad["s"] + 1)
-            if r and not whole: whole = finish_setup()
+            if r and not whole and not own.CAMERA: whole = finish_setup()
             if r and cam is None and not told: cam = camera_ok(); print("camera", cam, flush=True)
             if not told and ((r and s) or time.time() - start > 100):
                 told = True
-                no = [n for n, ok in (("Redmi", r), ("Redmi's camera", cam or not r), ("S26", s)) if not ok]
-                say(f"Not connected yet: {', '.join(no)}. I'll keep trying." if no else "Redmi, camera and S26 are ready.")
+                no = [n for n, ok in ((own.NAMES["camera"], r), ("the camera", cam or not r), (own.NAMES["phone"], s)) if not ok]
+                say(f"Not connected yet: {', '.join(no)}. I'll keep trying." if no else own.words("{camera} and {phone} are ready."))
         wait = EVERY if told and not bad["r"] and not bad["s"] else 5 if not told else 60
         for _ in range(wait):
             time.sleep(1)
