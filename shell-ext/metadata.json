@@ -1,1 +1,1 @@
-{"uuid":"grab-throw@local","name":"Grab and Throw","description":"Super+G: grab what you are using and throw it to your phone.","shell-version":["46"],"settings-schema":"org.gnome.shell.extensions.grab-throw","version":1}
+{"uuid":"grab-throw@local","name":"Athena","description":"Super+G: grab what you are using and throw it to your phone, or from the phone to here.","shell-version":["46"],"settings-schema":"org.gnome.shell.extensions.grab-throw","version":1}
