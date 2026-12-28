@@ -239,6 +239,13 @@ def chrome_do(sock, **order):
             c.settimeout(2.5); c.connect(sock); c.sendall(json.dumps(order).encode()); return bool(json.loads(c.recv(65536) or b"{}").get("ok"))
     except (OSError, ValueError, AttributeError): return False
 
+def close_tab(tab, url):
+    """Closes the tab that was thrown. Some pages change their own address all the time, such as a map; the add-on only closes the address it is told, so then it is asked again."""
+    if chrome_do(tab["sock"], do="close", id=tab["id"], url=url): return True
+    chrome_do(tab["sock"], do="back", id=tab["id"]); now = next((t["url"] for t in chrome_tabs() if t.get("id") == tab["id"] and t["sock"] == tab["sock"]), None)
+    if not now or now == url or urlsplit(now)[:2] != urlsplit(url)[:2]: return False   # it is gone, or it asks about unsaved work, or it is another site by now
+    return chrome_do(tab["sock"], do="close", id=tab["id"], url=now)
+
 def chrome_tabs():
     tabs = []
     for s in RUN.glob("chrome-*.sock"):

@@ -297,9 +297,9 @@ class Carry(Held):
         else:
             by_key = bool(tab) and "id" not in tab   # the add-on is silent, so the window gets Ctrl+W
             others = bool(tab) and not tab.get("alone")   # the tab goes, and the window comes back with the others
-            if others and "id" in tab: pick.chrome_do(tab["sock"], do="close", id=tab["id"], url=self.item.get("page", self.item["value"]))
+            if others and "id" in tab: pick.close_tab(tab, self.item.get("page", self.item["value"]))
             self.card.ask(do="close", window=self.look == "window" and not others, **({"key": tab["title"]} if by_key and self.look == "window" else {}))
-            if tab and "id" in tab and not others and self.look != "window": pick.chrome_do(tab["sock"], do="close", id=tab["id"], url=self.item.get("page", self.item["value"]))
+            if tab and "id" in tab and not others and self.look != "window": pick.close_tab(tab, self.item.get("page", self.item["value"]))
         if kind == "song": pick.pause_music()
         self.card.leave(); return "opened"
 
