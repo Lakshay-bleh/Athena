@@ -37,11 +37,11 @@ You need:
 
 ```sh
 sudo apt install python3-venv python3-gi gir1.2-atspi-2.0 libglib2.0-bin kdeconnect
-git clone https://github.com/Lakshay-bleh/Athena ~/code/grab-throw
-cd ~/code/grab-throw && ./install.sh
+git clone https://github.com/Lakshay-bleh/Athena
+cd Athena && ./install.sh
 ```
 
-The folder has to be `~/code/grab-throw`, because the shortcut looks for it there. Log out and in once, then run `gnome-extensions enable grab-throw@local`.
+Any folder works; run `./install.sh` again if you move it. Log out and in once, then run `gnome-extensions enable grab-throw@local`.
 
 **2. Chrome.** Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `chrome-addon` folder.
 
@@ -49,7 +49,7 @@ The folder has to be `~/code/grab-throw`, because the shortcut looks for it ther
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 
-**4. Your devices.** Put your phone's id in `~/.config/grab-throw/config.json`. `kdeconnect-cli -a --id-only` shows it. Change `camera` if your webcam isn't `/dev/video0`.
+**4. Your devices.** Put your phone's id in `~/.config/grab-throw/config.json`. `kdeconnect-cli -a --id-only` shows it. Change `camera` if your webcam isn't `/dev/video0`. Add `"phone_name": "the Pixel"` if you want messages to use your phone's name.
 
 ```json
 {"phone": "your phone's id", "camera": "/dev/video0"}
@@ -64,8 +64,9 @@ This is how Athena was first built, with [scrcpy](https://github.com/Genymobile/
 | `camera_ip`, `camera_mac` | The camera phone's Wi-Fi address and hardware address |
 | `home` | The start of your home network's addresses, such as `192.168.1.` |
 | `scrcpy` | Where scrcpy is installed |
+| `camera_name` | What messages call it, such as `the Redmi`. Optional. |
 
-The camera phone also needs the small app in `redmi-wake/`, which wakes its screen before the camera opens. It has no build file yet ([help wanted](https://github.com/Lakshay-bleh/Athena/issues/4)). Run `python3 ready.py` to keep both phones connected.
+The camera phone also needs the small app in `redmi-wake/`, which wakes its screen before the camera opens. Build it like the main one: `cd redmi-wake && gradle :app:assembleRelease`. Run `python3 ready.py` to keep both phones connected.
 
 ## How it works
 
@@ -98,6 +99,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
 | `phone-app/` | The Android app: camera, floating window, opening and grabbing |
+| `apps.json` | The apps Athena knows by name; [how to add yours](docs/apps.md) |
 | `redmi.py`, `redmi-wake/`, `ready.py` | Only for using an old phone as the laptop's camera |
 
 ## Where it's going
