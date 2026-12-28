@@ -1,0 +1,18 @@
+# Adding an app
+
+Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../phone-app/app/src/main/assets/apps.json). The laptop and the phone both read it. An app that isn't in the list still works if it has the same name on both sides; the list makes links open in the right app.
+
+```json
+{"name": "Telegram", "android": ["org.telegram.messenger"], "sites": ["web.telegram.org"], "laptop": ["telegram"], "web": "https://web.telegram.org/", "open": "app"}
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | The app's name |
+| `android` | Its Android package names, best first. It is the `id=` in the app's Play Store address. |
+| `sites` | Its websites, without `https://`. A path is allowed: `docs.google.com/document` |
+| `laptop` | Part of its window class on Linux, in small letters |
+| `web` | Its website, when that is the same thing as the app. The laptop opens it if the app isn't installed there. Leave it out for apps like Instagram, where the front page is not what you were looking at. |
+| `open` | `"app"` if the app shows a blank or wrong page for its website's address, so the app itself opens instead |
+
+Every field except `name` and `android` can be left out. More specific sites go first. Check it with `python -m unittest test_judge`, and try a throw if you have the app.

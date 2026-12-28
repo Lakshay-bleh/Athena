@@ -61,10 +61,9 @@ def page(tab, players=()):
     url = lan(tab["url"])
     return url and dict(link(at_moment(url, tab.get("title") or "", players), tab.get("title"), tab=tab), title=bare(tab.get("title")), page=tab["url"])
 
-# Apps whose phone version has another name. Every other app is looked up on the S26 by its own name.
-APPS = {"spotify": "com.spotify.music", "teams": "com.microsoft.teams", "thunderbird": "com.google.android.gm", "whatsapp": "com.whatsapp", "telegram": "org.telegram.messenger",
-        "calculator": "com.sec.android.app.popupcalculator", "clocks": "com.sec.android.app.clockpackage", "org.gnome.calendar": "com.samsung.android.calendar", "snapshot": "com.sec.android.app.camera", "cheese": "com.sec.android.app.camera",
-        "nautilus": "com.sec.android.app.myfiles", "protonvpn": "ch.protonvpn.android", "rustdesk": "com.carriez.flutter_hbb", "kdeconnect": "org.kde.kdeconnect_tp"}
+# One list for the laptop and the phone, in the phone app's folder: docs/apps.md says how to add one.
+KNOWN = json.loads((Path(__file__).resolve().parent / "phone-app/app/src/main/assets/apps.json").read_text())
+APPS = {w: a["android"] for a in KNOWN for w in a.get("laptop", ())}   # the phone also finds every other app by its own name
 
 def inside(ctx):
     """What the app in front says it shows, whatever app it is."""
@@ -204,7 +203,7 @@ def choices(ctx, tabs, players, thrown_copy=None):
         text = (said.get("text") or "").strip()
         if len(text) > 1: add({"kind": "text", "send": "files", "value": [text_file(text, said.get("app") or title)], "label": short(said.get("app") or title)})
         name = said.get("app") or (ctx.get("wm_class") or "").split(".")[-1]
-        add({"kind": "app", "send": "app", "value": next((v for k, v in APPS.items() if k in cls), ""), "name": name, "label": short(name), "shot": ctx.get("shot")})
+        add({"kind": "app", "send": "app", "value": next((" ".join(v) for k, v in APPS.items() if k in cls), ""), "name": name, "label": short(name), "shot": ctx.get("shot")})
     else:   # the desktop could not say what is in front
         for t in tabs:
             if t.get("active") and t.get("focused") and web(t.get("url")): add(link(t["url"], t.get("title"), tab=t))

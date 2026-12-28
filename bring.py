@@ -4,8 +4,7 @@ from pathlib import Path
 from urllib.parse import quote, quote_plus
 import pick
 
-SITES = {"com.whatsapp": "https://web.whatsapp.com/", "com.whatsapp.w4b": "https://web.whatsapp.com/", "org.telegram.messenger": "https://web.telegram.org/", "com.google.android.apps.messaging": "https://messages.google.com/web/",
-         "com.google.android.calendar": "https://calendar.google.com/", "com.google.android.keep": "https://keep.google.com/", "com.google.android.apps.tachyon": "https://meet.google.com/"}
+SITES = {p: a["web"] for a in pick.KNOWN if "web" in a for p in a["android"]}   # apps that are the same thing as their website
 clean = lambda s: re.sub(r"[^\w]+", " ", (s or "").lower()).strip()
 
 def ask(url):
