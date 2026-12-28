@@ -4,6 +4,10 @@ from concurrent.futures import ThreadPoolExecutor
 import cv2, numpy as np
 SHADOWS = (255 * (np.arange(256) / 255.0) ** .5).astype(np.uint8)   # brightens the dark parts, leaves the light ones
 
+def crisp(im):
+    """Harder edges. This finds other fists than the plain picture does, so the two take turns."""
+    soft = cv2.GaussianBlur(im, (0, 0), 3); return cv2.addWeighted(im, 1.8, soft, -.8, 0)
+
 class Moving:
     """Tells the hand that carries something from things that only look like one: a fold of cloth, a handle, or the other hand resting on the desk. Those keep still."""
     SMALL, STILL = .055, .8   # a find this small must have moved first; and after this many seconds in one place it is resting
@@ -60,6 +64,7 @@ class Eyes:
         began = time.perf_counter()
         try: return self._look(frame, ms)
         finally: self.cost += (time.perf_counter() - began - self.cost) * .15
+    CRISP = True
     SLOW = .05   # seconds a picture; above this the laptop is busy or saving power, and looking often beats looking everywhere
     def _look(self, frame, ms):
         im = cv2.LUT(frame, SHADOWS); H, W = im.shape[:2]; self.n += 1; slow = self.cost > self.SLOW
@@ -72,6 +77,7 @@ class Eyes:
             spots = [(*self.last, 0), (*self.last, 1)] if self.last and self.lost < 20 else []   # where it just was, also turned on its side
             if slow: spots = spots[:1]
             while len(spots) < (2 if slow else len(self.stills)): spots.append(grid[self.turn % 6]); self.turn += 1
+            if self.n % 2 and self.CRISP: im = crisp(im)
             more = [f for part in self.pool.map(lambda s, q: self.close(s, im, *q), self.stills, spots) for f in part]
             if more: found = self.moving.pick(finds + more, ms / 1000) or found
         return self.keep(found, W, H)
