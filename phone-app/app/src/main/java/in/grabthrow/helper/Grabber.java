@@ -14,7 +14,7 @@ import org.json.*;
 /** Knows what this phone is showing. It looks only when the laptop's shortcut was pressed; the picture stays in memory and is sent only if a hand grabs it. */
 public class Grabber extends AccessibilityService {
     static volatile Grabber on; static volatile What seen;
-    static final class What { Bitmap shot; final JSONObject said = new JSONObject(); MediaController media; private boolean paused;
+    static final class What { Bitmap shot; int window = -1; final JSONObject said = new JSONObject(); MediaController media; private boolean paused;
         private boolean own() { return media != null && media.getPackageName().equals(said.optString("app")); }
         void pause() { try { if (own() && media.getPlaybackState() != null && media.getPlaybackState().getState() == PlaybackState.STATE_PLAYING) { paused = true; media.getTransportControls().pause(); } } catch (RuntimeException e) { /* it ended */ } }
         void play() { try { if (paused) media.getTransportControls().play(); paused = false; } catch (RuntimeException e) { /* it ended */ } }
@@ -33,17 +33,24 @@ public class Grabber extends AccessibilityService {
         String app = ""; try { app = g.read(w); } catch (Exception e) { Log.w(Catch.TAG, "read", e); }
         media(c, w, app); ui.postDelayed(once, 60);   // the picture of the screen is asked for first; what starts next is see-through and still empty
         if (Build.VERSION.SDK_INT < 30) { once.run(); return; }
-        try { g.takeScreenshot(Display.DEFAULT_DISPLAY, c.getMainExecutor(), new TakeScreenshotCallback() {
-            @Override public void onSuccess(ScreenshotResult r) { try (var b = r.getHardwareBuffer()) { w.shot = Bitmap.wrapHardwareBuffer(b, r.getColorSpace()); } catch (Exception e) { Log.w(Catch.TAG, "shot", e); } once.run(); }
-            @Override public void onFailure(int code) { Log.w(Catch.TAG, "no picture " + code); once.run(); }
-        }); } catch (RuntimeException e) { Log.w(Catch.TAG, "shot", e); once.run(); }
+        g.shoot(w, once, 0);
+    }
+    /** The phone sometimes refuses the picture when it is busy, and allows only three a second, so it asks again. What covers the screen meanwhile is see-through. */
+    private void shoot(What w, Runnable once, int turn) {
+        Handler ui = new Handler(Looper.getMainLooper()); Runnable again = () -> { once.run(); if (turn < 5) ui.postDelayed(() -> { if (seen == w && w.shot == null && on == this) shoot(w, once, turn + 1); }, 350); };
+        TakeScreenshotCallback got = new TakeScreenshotCallback() {
+            @Override public void onSuccess(ScreenshotResult r) { try (var b = r.getHardwareBuffer()) { w.shot = Bitmap.wrapHardwareBuffer(b, r.getColorSpace()); } catch (Exception e) { Log.w(Catch.TAG, "shot", e); } if (w.shot == null) again.run(); else once.run(); }
+            @Override public void onFailure(int code) { Log.w(Catch.TAG, "no picture " + code + ", try " + turn); again.run(); }
+        };
+        try { if (turn % 2 == 1 && Build.VERSION.SDK_INT >= 34 && w.window >= 0) takeScreenshotOfWindow(w.window, getMainExecutor(), got);   // the other way: only the app's own window
+            else takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), got); } catch (RuntimeException e) { Log.w(Catch.TAG, "shot", e); again.run(); }
     }
 
     private static final Set<String> ADDRESS = Set.of("url_bar", "location_bar_edit_text", "mozac_browser_toolbar_url_view", "ADDRESSBAR_URL_VIEW", "url_field", "addressbarEdit", "omnibarTextInput", "url_bar_title");
     private static final Set<String> SUBJECT = Set.of("subject_and_folder_view", "conversation_subject", "subject");
     private String read(What w) throws JSONException {
         AccessibilityNodeInfo root = getRootInActiveWindow(); if (root == null || root.getPackageName() == null) return "";
-        String app = root.getPackageName().toString(); w.said.put("app", app);
+        String app = root.getPackageName().toString(); w.said.put("app", app); w.window = root.getWindowId();
         for (AccessibilityWindowInfo i : getWindows()) if (i.isActive() && i.getTitle() != null) w.said.put("window", i.getTitle().toString());
         ArrayDeque<AccessibilityNodeInfo> line = new ArrayDeque<>(); line.add(root);
         for (AccessibilityWindowInfo i : getWindows()) { AccessibilityNodeInfo o = i.getRoot(); if (o != null && app.contentEquals(o.getPackageName() == null ? "" : o.getPackageName()) && !o.equals(root)) line.add(o); }   // a pop-up must not hide the page behind it
