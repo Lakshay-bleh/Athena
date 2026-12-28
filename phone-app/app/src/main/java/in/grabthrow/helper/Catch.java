@@ -155,6 +155,8 @@ public class Catch extends ComponentActivity {
 
     private void view() { if (saved.isEmpty()) throw new ActivityNotFoundException(); Uri u = saved.get(0); String type = getContentResolver().getType(u);
         Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if ("application/pdf".equals(type) && item.optInt("page") > 1) { startActivity(new Intent(this, Pages.class).setData(u).putExtra("page", item.optInt("page")).putExtra("name", item.optString("label")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION)); return; }   // other readers always start at page 1
+        if (item.optInt("at") > 5 && type != null && type.matches("(video|audio)/.*")) { startActivity(new Intent(this, Film.class).setData(u).putExtra("at", item.optInt("at")).putExtra("type", type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION)); return; }
         try { startActivity(i); } catch (ActivityNotFoundException e) { startActivity(i.setDataAndType(u, "text/plain".equals(type) ? "text/html" : "*/*")); } }   // e.g. code files, which no app names as its own
     private void openNow() { card.progress(-1); card.open(() -> {
         String kind = item.optString("send"), why = null, how = "itself";
@@ -175,9 +177,10 @@ public class Catch extends ComponentActivity {
         var sheet = new android.widget.LinearLayout(this); sheet.setOrientation(android.widget.LinearLayout.VERTICAL); sheet.setPadding(pad, pad, pad, (int) (34 * d));
         var paper = new android.graphics.drawable.GradientDrawable(); paper.setColor(0xFFF7F5F0); float R = 28 * d; paper.setCornerRadii(new float[]{R, R, R, R, 0, 0, 0, 0}); sheet.setBackground(paper); sheet.setElevation(24 * d);
         var t = new android.widget.TextView(this); t.setText(name + " isn't on this phone"); t.setTextSize(20); t.setTextColor(0xFF23211D); t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); t.setPadding(0, 0, 0, (int) (14 * d)); sheet.addView(t);
-        button(sheet, app.isEmpty() ? "Find it in the store" : "Install", true, () -> Links.store(this, app, name));
+        if (!app.isEmpty() || saved.isEmpty()) button(sheet, app.isEmpty() ? "Find it in the store" : "Install", true, () -> Links.store(this, app, name));
         if (page != null) button(sheet, "Open the website", false, () -> Links.open(this, page));
-        if (!saved.isEmpty()) button(sheet, "See the picture", false, this::view);
+        if (!saved.isEmpty()) button(sheet, "See the picture", app.isEmpty(), this::view);
+        if (app.isEmpty() && !saved.isEmpty()) button(sheet, "Find it in the store", false, () -> Links.store(this, app, name));   // most likely an app only laptops have
         button(sheet, "Not now", false, () -> {});
         var at = new android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM); addContentView(sheet, at); sheet.setTranslationY(400 * d); sheet.animate().translationY(0).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
         ui.postDelayed(this::end, 120_000);
