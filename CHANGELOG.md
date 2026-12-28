@@ -6,6 +6,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Throw and fetch with one key press, without a hand and without any camera. Choose the two shortcuts in the settings window. The phone app must be 3.3 or newer.
+- Grab with a pinch instead of a fist, for hands that can't close fully (not tried by a real hand yet).
 - A settings window for the phone, the camera, the shortcut and the sounds: `gnome-extensions prefs grab-throw@local`.
 - With the sounds off, a small sign on the screen shows that the camera is on.
 - If the app isn't on the other device, Athena offers to install it. Nothing is installed without a tap.
