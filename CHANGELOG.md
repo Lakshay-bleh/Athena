@@ -19,6 +19,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- On tablets and open foldables the card keeps its shape and size. It used to be stretched and far too big.
 - With several monitors, the window stays on its own screen while you carry it. It used to jump to the main one.
 - The card on the phone shows the app's name instead of plain white when there is no picture.
 - Grabbing from the phone works on phones that refuse the first picture of the screen.
