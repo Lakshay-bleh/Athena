@@ -67,7 +67,6 @@ def page(tab, players=()):
 
 # One list for the laptop and the phone, in the phone app's folder: docs/apps.md says how to add one.
 KNOWN = json.loads((Path(__file__).resolve().parent / "phone-app/app/src/main/assets/apps.json").read_text())
-APPS = {w: a["android"] for a in KNOWN for w in a.get("laptop", ())}   # the phone also finds every other app by its own name
 
 def inside(ctx):
     """What the app in front says it shows, whatever app it is."""
@@ -207,7 +206,8 @@ def choices(ctx, tabs, players, thrown_copy=None):
         text = (said.get("text") or "").strip()
         if len(text) > 1: add({"kind": "text", "send": "files", "value": [text_file(text, said.get("app") or title)], "label": short(said.get("app") or title)})
         name = said.get("app") or (ctx.get("wm_class") or "").split(".")[-1]
-        add({"kind": "app", "send": "app", "value": next((" ".join(v) for k, v in APPS.items() if k in cls), ""), "name": name, "label": short(name), "shot": ctx.get("shot")})
+        known = next((a for a in KNOWN if any(k in cls for k in a.get("laptop", ()))), {})
+        add({"kind": "app", "send": "app", "value": " ".join(known.get("android", ())), "store": known.get("store", True), "name": known.get("name") or name, "label": short(name), "shot": ctx.get("shot")})
     else:   # the desktop could not say what is in front
         for t in tabs:
             if t.get("active") and t.get("focused") and web(t.get("url")): add(link(t["url"], t.get("title"), tab=t))
