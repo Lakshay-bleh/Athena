@@ -125,8 +125,10 @@ public class Catch extends ComponentActivity {
         if (have && h.shape != Hand.NONE) ui.post(() -> { if (have) card.hold(hx, hy); });
     }
     /** The hand took this phone's own screen: its picture shrinks into the hand, and the laptop hears what it is. */
+    private long asked;
     private void lift() {
         Grabber.What w = Grabber.seen;
+        if (w != null && w.shot == null && Grabber.on != null && SystemClock.uptimeMillis() - (asked == 0 ? asked = SystemClock.uptimeMillis() : asked) < 1500) { ui.postDelayed(this::lift, 40); return; }   // the hand was quicker than the picture
         if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
         have = true; buzz(18); card.lift(w.shot, () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))); card.hold(hx, hy);
         talk.execute(() -> { try {
@@ -157,13 +159,34 @@ public class Catch extends ComponentActivity {
     private void openNow() { card.progress(-1); card.open(() -> {
         String kind = item.optString("send"), why = null, how = "itself";
         try {
-            if (kind.equals("link")) Links.open(this, item.getString("url"), item.optString("title"));
-            else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name"))); if (app != null) startActivity(app); else { how = "picture"; view(); } }
+            String[] gone = kind.equals("link") ? Links.missing(this, item.getString("url")) : null;
+            if (gone != null) { how = "missing"; ask(gone[0], gone[1], item.getString("url")); }
+            else if (kind.equals("link")) Links.open(this, item.getString("url"), item.optString("title"));
+            else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name")));
+                if (app != null) startActivity(app); else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }
             else if (kind.equals("text")) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Thrown", item.getString("text"))); Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show(); }
             else view();
-        } catch (ActivityNotFoundException e) { why = kind.equals("files") ? "No app on this phone opens this. It is saved in Downloads." : "This phone doesn't have this app."; } catch (Exception e) { Log.e(TAG, "open", e); why = "The S26 could not open it."; }
-        tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); done = true; ui.postDelayed(this::end, 350);
+        } catch (ActivityNotFoundException e) { why = kind.equals("files") ? "No app on this phone opens this. It is saved in Downloads." : "This phone doesn't have this app."; } catch (Exception e) { Log.e(TAG, "open", e); why = "This phone could not open it."; }
+        tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); done = true; if (!how.equals("missing")) ui.postDelayed(this::end, 350);
     }); }
+    /** The app is not on this phone. Nothing is installed by itself: this only leads to the store. */
+    private void ask(String name, String app, String page) {
+        float d = getResources().getDisplayMetrics().density; int pad = (int) (22 * d);
+        var sheet = new android.widget.LinearLayout(this); sheet.setOrientation(android.widget.LinearLayout.VERTICAL); sheet.setPadding(pad, pad, pad, (int) (34 * d));
+        var paper = new android.graphics.drawable.GradientDrawable(); paper.setColor(0xFFF7F5F0); float R = 28 * d; paper.setCornerRadii(new float[]{R, R, R, R, 0, 0, 0, 0}); sheet.setBackground(paper); sheet.setElevation(24 * d);
+        var t = new android.widget.TextView(this); t.setText(name + " isn't on this phone"); t.setTextSize(20); t.setTextColor(0xFF23211D); t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); t.setPadding(0, 0, 0, (int) (14 * d)); sheet.addView(t);
+        button(sheet, app.isEmpty() ? "Find it in the store" : "Install", true, () -> Links.store(this, app, name));
+        if (page != null) button(sheet, "Open the website", false, () -> Links.open(this, page));
+        if (!saved.isEmpty()) button(sheet, "See the picture", false, this::view);
+        button(sheet, "Not now", false, () -> {});
+        var at = new android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM); addContentView(sheet, at); sheet.setTranslationY(400 * d); sheet.animate().translationY(0).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
+        ui.postDelayed(this::end, 120_000);
+    }
+    private void button(android.widget.LinearLayout in, String text, boolean main, Runnable go) {
+        float d = getResources().getDisplayMetrics().density; var b = new android.widget.TextView(this); b.setText(text); b.setTextSize(17); b.setGravity(android.view.Gravity.CENTER); b.setTextColor(main ? 0xFFFFFFFF : 0xFF23211D); b.setClickable(true); b.setFocusable(true);
+        var g = new android.graphics.drawable.GradientDrawable(); g.setCornerRadius(16 * d); g.setColor(main ? 0xFF2546E8 : 0xFFE9E5DB); b.setBackground(g); var p = new android.widget.LinearLayout.LayoutParams(-1, (int) (52 * d)); p.topMargin = (int) (8 * d); in.addView(b, p);
+        b.setOnClickListener(v -> { try { go.run(); } catch (RuntimeException e) { Toast.makeText(this, "That didn't open", Toast.LENGTH_SHORT).show(); } end(); });
+    }
     private void stopCamera() { if (camera != null) { camera.unbindAll(); camera = null; } }
     private void end() { if (isFinishing()) return; done = true; Grabber.seen = null; stopCamera(); finish(); overridePendingTransition(0, 0); }
     private boolean away;

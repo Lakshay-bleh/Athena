@@ -63,13 +63,17 @@ final class CardView extends View implements Choreographer.FrameCallback {
         c.save(); c.translate(cx, cy); c.rotate(turn * (1 - e)); c.concat(bend); c.scale(s * sx / sy, s * sy / sx);
         RectF r = new RectF(-w / 2, -h / 2, w / 2, h / 2);
         if (real) { if (e < .98f) for (int i = 7; i > 0; i--) { float g = i * 3.4f * d * (1 - e); shade.setAlpha((int) (15 * on)); shade.setColor(Color.argb((int) (15 * on), 0, 0, 0)); c.drawRoundRect(r.left - g, r.top - g + 7 * d, r.right + g, r.bottom + g + 9 * d, corner + g, corner + g, shade); }
-            shade.setColor(Color.argb((int) (255 * on), 255, 255, 255)); if (pic == null) c.drawRoundRect(r, corner, corner, shade); }
+            if (pic == null) { shade.setColor(tint()); shade.setAlpha((int) (255 * on)); c.drawRoundRect(r, corner, corner, shade); } }
         if (pic != null) {
             Matrix m = new Matrix(); float z = Math.max(w / pic.getWidth(), h / pic.getHeight()); m.setScale(z, z); m.postTranslate(-pic.getWidth() * z / 2, -pic.getHeight() * z / 2);
             paper.setLocalMatrix(m); p.setShader(paper); p.setAlpha((int) (255 * on)); c.drawRoundRect(r, corner, corner, p);
-        } else { text.setColor(Color.rgb(35, 33, 29)); text.setAlpha((int) (255 * on * (1 - e))); text.setTextSize(18 * d); c.drawText(fit(label, w - 32 * d), 0, 6 * d, text); }
+        } else if (!label.isEmpty()) {   // no picture: its first letter, large, and its name
+            text.setColor(Color.WHITE); text.setAlpha((int) (255 * on)); text.setTextSize(84 * d); c.drawText(label.substring(0, label.offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT), 0, 18 * d, text);
+            text.setTextSize(18 * d); c.drawText(fit(label, w - 32 * d), 0, 58 * d, text); }
         if (real && bar >= 0 && bar < 1) { Paint q = new Paint(Paint.ANTI_ALIAS_FLAG); q.setColor(Color.rgb(60, 130, 246)); q.setStrokeWidth(5 * d); q.setStrokeCap(Paint.Cap.ROUND); c.drawLine(-w / 2 + 20 * d, h / 2 - 14 * d, -w / 2 + 20 * d + (w - 40 * d) * bar, h / 2 - 14 * d, q); }
         c.restore();
     }
+    private static final int[] TINTS = {0xFF2546E8, 0xFFF4401F, 0xFF0E7C5A, 0xFF7A3FF2, 0xFFB8330F, 0xFF0B6E99};
+    private int tint() { return TINTS[Math.floorMod(label.hashCode(), TINTS.length)]; }
     private String fit(String s, float w) { int n = text.breakText(s, true, w, null); return n >= s.length() ? s : s.substring(0, Math.max(0, n - 1)) + "\u2026"; }
 }

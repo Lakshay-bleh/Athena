@@ -14,11 +14,23 @@ final class Links {
         try (java.io.InputStream in = c.getAssets().open("apps.json")) {
             var all = new org.json.JSONArray(new String(in.readAllBytes(), "UTF-8"));
             for (int i = 0; i < all.length(); i++) { var o = all.getJSONObject(i); var sites = o.optJSONArray("sites"); var ids = o.getJSONArray("android");
-                for (int s = 0; sites != null && s < sites.length(); s++) for (int k = 0; k < ids.length(); k++) l.add(new String[]{sites.getString(s), ids.getString(k), o.optString("open"), o.optString("web")}); }
+                for (int s = 0; sites != null && s < sites.length(); s++) for (int k = 0; k < ids.length(); k++) l.add(new String[]{sites.getString(s), ids.getString(k), o.optString("open"), o.optString("web"), o.getString("name")}); }
         } catch (Exception e) { android.util.Log.e(Catch.TAG, "apps", e); }
         return known = l;
     }
 
+    /** An app that would open this page, when the page is no use without it and it is not installed: {name, package}. */
+    static String[] missing(Context c, String url) {
+        String[] first = null; Uri u = Uri.parse(url);
+        for (String[] a : apps(c)) if (a[2].equals("app") && matches(a[0], u)) { if (c.getPackageManager().getLaunchIntentForPackage(a[1]) != null) return null; if (first == null) first = new String[]{a[4], a[1]}; }
+        return first;
+    }
+    /** The app's page in the phone's store, where the person can install it. Without a known app: a search for its name. */
+    static void store(Context c, String app, String name) {
+        Uri u = Uri.parse(app.isEmpty() ? "market://search?c=apps&q=" + Uri.encode(name) : "market://details?id=" + app);
+        if (!go(c, new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)))
+            c.startActivity(view(Uri.parse(app.isEmpty() ? "https://play.google.com/store/search?c=apps&q=" + Uri.encode(name) : "https://play.google.com/store/apps/details?id=" + app)));
+    }
     static boolean matches(String rule, Uri u) {
         int s = rule.indexOf('/'); String site = s < 0 ? rule : rule.substring(0, s), path = s < 0 ? "" : rule.substring(s);
         String h = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT), p = u.getPath() == null ? "" : u.getPath();
