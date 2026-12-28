@@ -51,18 +51,36 @@ export default class GrabThrow {
     try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed before the folder was noted */ }
     const p = Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/throw.py`],
       Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
-    let ctx = {};
-    try { ctx = await this._look(win); } catch (e) { logError(e, 'grab-throw'); }
-    p.communicate_utf8_async(JSON.stringify(ctx), null, null);
+    // In three parts, so a slow clipboard or a failed picture never hides what is in front.
+    const tell = (m) => { try { p.get_stdin_pipe().write_all(`${JSON.stringify(m)}\n`, null); } catch { /* it was cancelled */ } };
+    let bad = null; const all = async (f) => { try { return await f(); } catch (e) { logError(e, 'grab-throw'); bad = String(e); return {}; } };
+    const dir = this._dir(), stamp = Date.now();
+    tell(await all(async () => this._front(win)));
+    const shot = all(() => this._shot(win, dir, stamp));
+    const copied = {...await all(() => this._copied(dir, stamp)), told: true};
+    if (copied.clip_text?.length > 20000) { const {clip_text: text, ...rest} = copied; tell({...rest, told: false}); p.communicate_utf8_async(`${JSON.stringify({clip_text: text, told: true})}\n${JSON.stringify({...await shot, bad})}\n`, null, null); return; }
+    tell(copied); tell({...await shot, bad});
+    p.get_stdin_pipe().close(null);
   }
 
-  async _look(win) {
-    const dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'grab-throw']);
-    GLib.mkdir_with_parents(dir, 0o700);
-    const stamp = Date.now();
-    const ctx = {wm_class: win?.get_wm_class() ?? '', title: win?.get_title() ?? '', pid: win?.get_pid() ?? 0,
+  _dir() { const dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'grab-throw']); GLib.mkdir_with_parents(dir, 0o700); return dir; }
+
+  /** Everything at once; the tests use this. */
+  async _look(win) { const dir = this._dir(), stamp = Date.now(); return {...this._front(win), ...await this._copied(dir, stamp), ...await this._shot(win, dir, stamp)}; }
+
+  _front(win) {
+    const app = win ? Shell.WindowTracker.get_default().get_window_app(win) : null;
+    return {wm_class: win?.get_wm_class() || win?.get_gtk_application_id() || app?.get_id()?.replace(/\.desktop$/, '') || '', title: win?.get_title() ?? '', pid: win?.get_pid() ?? 0, app: app?.get_name() ?? '',
       windows: this._cards.visible().map((w) => w.get_title() ?? ''), fresh: true};
-    const shot = win ? this._card._picture(win, `${dir}/screen-${stamp}.png`).catch((e) => { logError(e, 'grab-throw screenshot'); return false; }) : null;
+  }
+
+  async _shot(win, dir, stamp) {
+    if (!win) return {};
+    const f = `${dir}/screen-${stamp}.png`; return await this._card._picture(win, f) ? {shot: f} : {};
+  }
+
+  async _copied(dir, stamp) {
+    const ctx = {};
     const types = St.Clipboard.get_default().get_mimetypes(CLIP);
     if (types.length && !types.includes('x-kde-passwordManagerHint')) {
       if (this._copiedAt) { ctx.clip_age = now() - this._copiedAt; ctx.copy_id = String(this._copiedAt); }
@@ -74,7 +92,6 @@ export default class GrabThrow {
         if (b) { ctx.clip_image = `${dir}/copied-${stamp}.png`; GLib.file_set_contents_full(ctx.clip_image, b, GLib.FileSetContentsFlags.NONE, 0o600); }
       } else ctx.clip_text = await soon(this._text(), 700);   // some apps never answer
     }
-    if (await shot) ctx.shot = `${dir}/screen-${stamp}.png`;
     return ctx;
   }
 }
