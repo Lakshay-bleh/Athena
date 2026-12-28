@@ -150,6 +150,11 @@ class T(unittest.TestCase):
                 now["url"] = url; done.clear(); self.assertEqual(pick.close_tab({"id": 7, "sock": "a"}, "https://maps.com/@1"), closes, url); self.assertEqual(done, [url] if closes else [])
             now.clear(); self.assertFalse(pick.close_tab({"id": 7, "sock": "a"}, "https://maps.com/@1"))
         finally: pick.chrome_do, pick.chrome_tabs = keep
+    def test_pinch(self):
+        import json, throw
+        from pathlib import Path
+        hands = [h["world"] for h in json.loads(Path(__file__).with_name("hands-test").joinpath("hands.json").read_text())["hands"]]
+        self.assertEqual((throw.classify(hands[0], True), throw.classify(hands[-1], True)), ("open", "fist")); self.assertEqual(throw.classify(hands[-1], False), "open")   # with the fist setting it is still an open hand
     def test_same_place(self):
         """The phone turns some website addresses into the app's own, so the same chat opens."""
         import pick, re
@@ -169,7 +174,7 @@ class T(unittest.TestCase):
         here = Path(__file__).parent; ex = json.loads((here / "hands-test/hands.json").read_text()); ask, mine = [], []
         for h in ex["hands"]:
             p = h["image"]; x, y = throw.palm(p); x = 1 - x; size = math.hypot((p[0][0] - p[9][0]) * 640, (p[0][1] - p[9][1]) * 480) / 640
-            ask.append(["hand", *sum(h["world"], []), *sum(p, []), h["face"]]); mine.append([{"between": 1, "fist": 2, "open": 3}[throw.classify(h["world"])], x, y, size, hand.score(size, x, y, hand.facing(h["world"]), h["face"])])
+            ask.append(["hand", *sum(h["world"], []), *sum(p, []), h["face"]]); mine.append([*({"between": 1, "fist": 2, "open": 3}[throw.classify(h["world"], pinch)] for pinch in (False, True)), x, y, size, hand.score(size, x, y, hand.facing(h["world"]), h["face"])])
         for f in ex["faces"]: ask.append(["face", *f]); mine.append([hand.face(f[:2], f[2:4], f[4:])])
         smooth, follow, real = hand.Smooth(), hand.Follow(.5), hand.Real()
         for ms, x, y in ex["path"]: ask.append(["path", ms, x, y]); mine.append([int(real(x, y, ms / 1000)), follow(smooth(x, ms / 1000, .045))])

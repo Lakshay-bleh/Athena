@@ -32,8 +32,8 @@ public class Catch extends ComponentActivity {
     private volatile float hx = .5f, hy = .5f; private volatile boolean judged, have, opening, done; private JSONObject item; private final List<Uri> saved = new ArrayList<>(); private long want, arrived; private boolean ready;
 
     static void start(Context c, String text) {
-        String[] a = text.trim().split(" "); if (a.length != 4) return;
-        c.startActivity(new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+        String[] a = text.trim().split(" "); if (a.length < 4) return;
+        c.startActivity(new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
     }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
@@ -42,7 +42,9 @@ public class Catch extends ComponentActivity {
         ui.postDelayed(() -> { if (!opening) end(); }, 240_000);
         Thread t = new Thread(() -> listen(i.getStringExtra("host"), i.getIntExtra("port", 0), i.getStringExtra("key"))); t.setDaemon(true); t.start();
         String demo = BuildConfig.DEBUG ? i.getStringExtra("demo") : null;
-        if (demo != null) pretend(demo);
+        boolean keys = i.getBooleanExtra("keys", false);
+        if (keys) { /* no hand this time, so no camera */ }
+        else if (demo != null) pretend(demo);
         else if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) look();
     }
     private void tell(String json) { talk.execute(() -> { try { if (wire != null) wire.send(json); } catch (Exception e) { Log.w(TAG, "send", e); } }); }
@@ -51,7 +53,7 @@ public class Catch extends ComponentActivity {
         OutputStream out = null; Uri now = null;
         try {
             Wire w = new Wire(android.util.Base64.decode(key, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP)); w.open(host, port); wire = w;
-            boolean cam = (BuildConfig.DEBUG && getIntent().hasExtra("demo")) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            boolean cam = getIntent().getBooleanExtra("keys", false) || (BuildConfig.DEBUG && getIntent().hasExtra("demo")) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
             tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1}"); online = true; looking();
             while (!done) {
                 byte[] m = w.read();
@@ -63,7 +65,7 @@ public class Catch extends ComponentActivity {
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": ui.post(this::openHand); break;
-                    case "hello": judged = true; break;
+                    case "hello": pinch = "pinch".equals(j.optString("grab")); judged = true; break;
                     case "grab": ui.post(this::lift); break;
                     case "stay": ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
                     case "landed": done = true; ui.post(() -> { stopCamera(); if (home) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
@@ -113,7 +115,7 @@ public class Catch extends ComponentActivity {
                     best = d.boundingBox().width(); now = Hand.face(k.get(0).x() * W, k.get(0).y() * H, k.get(1).x() * W, k.get(1).y() * H, k.get(2).x() * W, k.get(2).y() * H); }
                 face += (now - face) * .5f;
             }
-            hand(Hand.of(r.worldLandmarks(), r.landmarks(), W, H));
+            hand(Hand.of(r.worldLandmarks(), r.landmarks(), W, H, pinch));
         } catch (Exception e) { Log.w(TAG, "see", e); }
     }
     /** One look at the hand. A fist takes the card, an open hand opens it. */
@@ -125,7 +127,7 @@ public class Catch extends ComponentActivity {
         if (have && h.shape != Hand.NONE) ui.post(() -> { if (have) card.hold(hx, hy); });
     }
     /** The hand took this phone's own screen: its picture shrinks into the hand, and the laptop hears what it is. */
-    private long asked;
+    private long asked; private volatile boolean pinch;
     private void lift() {
         Grabber.What w = Grabber.seen;
         if (w != null && (w.shot == null && !w.secret || !w.read) && Grabber.on != null && SystemClock.uptimeMillis() - (asked == 0 ? asked = SystemClock.uptimeMillis() : asked) < 1500) { ui.postDelayed(this::lift, 40); return; }   // the hand was quicker than the picture
