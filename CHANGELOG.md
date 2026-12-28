@@ -4,6 +4,17 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+### Added
+
+- Super+G again cancels a throw at any moment, even if it hangs.
+
+### Fixed
+
+- The window no longer stays on the phone when the hand is already at the laptop.
+- An open hand that is held up always counts, and a fast-moving fist is no longer taken for an open hand.
+- Still objects and a hand resting on the desk are no longer followed.
+- Closed, dark or blurred fists are found sooner.
+
 ## [0.1.0] - 2026-12-29
 
 First public version.

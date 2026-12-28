@@ -14,7 +14,7 @@ Athena lets you pick up what's on one screen with your bare hand and put it down
 2. Show an open palm to either screen, then make a fist. The window shrinks into your hand and follows it.
 3. Carry it to the other screen and open your hand.
 
-What lands is the real thing: the same web page, the same second of the video, the file itself, or the matching app. A picture of the screen is only the last resort. Changed your mind? Open your hand where you started and it goes back.
+What lands is the real thing: the same web page, the same second of the video, the file itself, or the matching app. A picture of the screen is only the last resort. Changed your mind? Open your hand where you started and it goes back. Pressing **Super+G** again cancels at any moment.
 
 > [!NOTE]
 > This is an early version, built around one desk: one laptop, one Galaxy S26 and an old Redmi phone as the laptop's camera. Expect rough edges on other setups, and please [say what broke](https://github.com/Lakshay-bleh/Athena/issues/new/choose).
