@@ -125,6 +125,17 @@ class T(unittest.TestCase):
         try:
             for app, kind in (("com.whatsapp", "site"), ("com.instagram.android", "front"), ("com.google.android.keep", "site"), ("com.google.android.calendar", "site"), ("com.google.android.apps.photos", None), ("some.bank.app", None)): self.assertEqual((bring.find({"app": app, "label": "x"}) or [None])[0], kind, app)
         finally: bring.laptop_app = keep
+    def test_same_place(self):
+        """The phone turns some website addresses into the app's own, so the same chat opens."""
+        import pick, re
+        go = lambda name, url: next((re.sub(p, re.sub(r"\$(\d)", r"\\\1", to), url) for a in pick.KNOWN if a["name"] == name for p, to in a.get("links", ()) if re.fullmatch(p.strip("^$"), url)), None)
+        self.assertEqual(go("Telegram", "https://web.telegram.org/k/#@durov"), "tg://resolve?domain=durov"); self.assertIsNone(go("Telegram", "https://web.telegram.org/k/#-1001234"))
+        self.assertEqual(go("WhatsApp", "https://web.whatsapp.com/send?phone=15550100&text=hi"), "https://wa.me/15550100"); self.assertIsNone(go("WhatsApp", "https://web.whatsapp.com/"))
+        self.assertEqual(go("Slack", "https://app.slack.com/client/T0ABC/C0DEF/thread/1"), "slack://channel?team=T0ABC&id=C0DEF")
+    def test_moment(self):
+        import pick
+        p = [{"name": "totem", "at": 61.5, "url": "", "title": ""}, {"name": "vlc", "at": 9, "url": "file:///home/a/My%20film.mp4", "title": "x"}]
+        self.assertEqual(pick.moment("/home/a/b.mp4", p, "totem"), 61.5); self.assertEqual(pick.moment("/home/a/My film.mp4", p, "vlc"), 9); self.assertEqual(pick.moment("/home/a/c.pdf", p, "evince"), 0)
     def test_range_follows_the_hand(self):
         for start in (.12, .5, .9):
             f = hand.Follow(.5); f(start); a = [f(start + d) for d in (0, .1, .3, .2, .1, 0, -.1)]
