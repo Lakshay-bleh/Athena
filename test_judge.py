@@ -92,6 +92,15 @@ class T(unittest.TestCase):
         for i in range(10): j.feed("phone", "open", 1, (10 + i) / 30, .2 + i * .05); self.assertFalse(j.opened("phone", (10 + i) / 30))
         for i in range(12): j.feed("phone", "open", 1, (20 + i) / 30, .65)
         self.assertTrue(j.opened("phone", 31 / 30))
+    def test_installed_web_app_is_a_window(self):
+        """WhatsApp Web as its own app has no "Chrome" in its name; it must lift off as the window it is, not as a white card."""
+        tab = {"url": "https://web.whatsapp.com/", "title": "WhatsApp", "active": True, "focused": True, "id": 1, "alone": True}
+        ctx = {"wm_class": "crx_hnpfjngllnobngcgfapefoaidbinmjnm", "title": "WhatsApp Web - WhatsApp", "windows": ["WhatsApp Web - WhatsApp"]}
+        for title in ("WhatsApp Web - WhatsApp", "WhatsApp"): self.assertEqual(carry.style({"kind": "page", "tab": tab}, dict(ctx, title=title, windows=[title])), "window")
+    def test_app_list(self):
+        import pick, bring
+        for a in pick.KNOWN: self.assertTrue(a["name"] and a["android"] and all("/" not in p and "." in p for p in a["android"]), a); self.assertTrue(all("://" not in s for s in a.get("sites", ())), a)
+        names = [a["name"] for a in pick.KNOWN]; self.assertEqual(len(names), len(set(names))); self.assertEqual(bring.SITES["com.whatsapp"], "https://web.whatsapp.com/")
     def test_range_follows_the_hand(self):
         for start in (.12, .5, .9):
             f = hand.Follow(.5); f(start); a = [f(start + d) for d in (0, .1, .3, .2, .1, 0, -.1)]
