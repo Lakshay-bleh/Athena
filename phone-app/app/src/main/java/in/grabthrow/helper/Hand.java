@@ -8,12 +8,14 @@ final class Hand {
     final int shape; final float x, y, size, facing;
     Hand(int shape, float x, float y, float size, float facing) { this.shape = shape; this.x = x; this.y = y; this.size = size; this.facing = facing; }
     static final Hand NOTHING = new Hand(NONE, .5f, .5f, 0, 0);
-    static Hand of(List<List<Landmark>> world, List<List<NormalizedLandmark>> image, float wide, float tall) {
+    static Hand of(List<List<Landmark>> world, List<List<NormalizedLandmark>> image, float wide, float tall, boolean pinch) {
         if (world.isEmpty()) return NOTHING;
         List<Landmark> w = world.get(0); List<NormalizedLandmark> p = image.get(0); int out = 0;
         for (int[] f : new int[][]{{8, 6}, {12, 10}, {16, 14}, {20, 18}}) if (far(w, f[0]) > 1.15 * far(w, f[1])) out++;
         float x = 0, y = 0; for (int i : new int[]{0, 5, 9, 13, 17}) { x += p.get(i).x() / 5; y += p.get(i).y() / 5; }
-        return new Hand(out >= 3 ? OPEN : out == 0 ? FIST : BETWEEN, x, y, (float) Math.hypot((p.get(0).x() - p.get(9).x()) * wide, (p.get(0).y() - p.get(9).y()) * tall) / Math.max(wide, tall), facing(w));
+        int shape = out >= 3 ? OPEN : out == 0 ? FIST : BETWEEN;
+        if (pinch) { double palm = far(w, 9), gap = apart(w, 4, 8) / (palm == 0 ? 1 : palm); shape = gap < .28 ? FIST : gap > .42 ? OPEN : BETWEEN; }   // thumb tip to finger tip, against the length of the palm
+        return new Hand(shape, x, y, (float) Math.hypot((p.get(0).x() - p.get(9).x()) * wide, (p.get(0).y() - p.get(9).y()) * tall) / Math.max(wide, tall), facing(w));
     }
     /** 1: the palm or the back of the hand looks straight into the camera. 0: seen from the side. */
     private static float facing(List<Landmark> w) {
@@ -55,7 +57,8 @@ final class Hand {
         }
         private static float a(float hz, float dt) { return 1 / (1 + 1 / (2 * (float) Math.PI * hz * dt)); }
     }
-    private static double far(List<Landmark> w, int i) { double a = w.get(0).x() - w.get(i).x(), b = w.get(0).y() - w.get(i).y(), c = w.get(0).z() - w.get(i).z(); return Math.sqrt(a * a + b * b + c * c); }
+    private static double far(List<Landmark> w, int i) { return apart(w, 0, i); }
+    private static double apart(List<Landmark> w, int j, int i) { double a = w.get(j).x() - w.get(i).x(), b = w.get(j).y() - w.get(i).y(), c = w.get(j).z() - w.get(i).z(); return Math.sqrt(a * a + b * b + c * c); }
 
     /** Two of the last three pictures must agree. */
     static final class Steady {
