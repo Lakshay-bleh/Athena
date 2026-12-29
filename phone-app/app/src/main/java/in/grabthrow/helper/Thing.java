@@ -27,7 +27,7 @@ final class Thing {
     /** known: this app in apps.json, or an empty object. */
     static JSONObject of(JSONObject what, JSONObject known, Videos videos) throws Stays, JSONException {
         String app = what.optString("app"), label = what.optString("label");
-        if (what.optBoolean("home")) throw new Stays("Only the home screen is open on {from}. Open what you want to throw, then grab it.");
+        if (what.optBoolean("home")) throw new Stays("Only the home screen is open on {from}. Open something first.");
         JSONObject item = new JSONObject().put("t", "item").put("label", label);
         if (what.has("paper")) return page(what, item);
         if (app.isEmpty()) throw new Stays("{from} couldn't tell which app is open. Try again.");
@@ -36,14 +36,14 @@ final class Thing {
         if (what.optBoolean("private")) return itself;   // which app it is, and nothing else
         String meeting = meeting(what.optString("meeting"));
         if (meeting != null) return link(item, meeting, "");
-        if (what.optBoolean("call")) throw new Stays("A call can't move from phone to phone yet, so it goes on on {from}.");
+        if (what.optBoolean("call")) throw new Stays("Calls can't move between phones yet. It goes on on {from}.");
         if (what.has("file")) return item.put("send", "files").put("name", name(what.getString("file"))).put("size", what.optLong("size")).put("page", what.optInt("page"));
         String page = address(what);
         if (page != null) return link(item, page, what.optString("window"));
         if (what.has("chat")) return itself.put("chat", what.getJSONObject("chat"));
-        if ("ask".equals(what.optString("lost"))) throw new Stays("Athena may not look for files on {from} yet. Open Athena there and tap \"Find the PDF you're reading\", then throw it again.");
-        if ("slow".equals(what.optString("lost"))) throw new Stays("{from} is still looking for this file. Throw it again in a moment.");
-        if (what.has("lost")) throw new Stays("This file isn't saved on {from}. Download it there, then throw it again.");
+        if ("ask".equals(what.optString("lost"))) throw new Stays("Open Athena on {from} and tap \"Find the PDF you're reading\" first.");
+        if ("slow".equals(what.optString("lost"))) throw new Stays("{from} is still looking for this file. Try again in a moment.");
+        if (what.has("lost")) throw new Stays("This file isn't saved on {from}. Download it there first.");
         String place = place(what, known, videos);
         return place == null ? itself : link(item, place, what.optString("subject").isEmpty() ? "" : what.optString("subject") + " - me@gmail.com - Gmail");
     }

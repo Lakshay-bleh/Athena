@@ -155,7 +155,7 @@ final class Friends {
 
     /** Reaches this phone where it was last, else looks for it on the Wi-Fi. Returns null, or what went wrong for a person. */
     static String call(Context c, One f, Talk talk) {
-        String gone = f.name + " didn't answer. Athena must be switched on there, and both phones on the same Wi-Fi.";
+        String gone = f.name + " didn't answer. Switch Athena on there, on the same Wi-Fi.";
         for (int turn = 0; turn < 2; turn++) {
             String host = f.host;
             int port = f.port;

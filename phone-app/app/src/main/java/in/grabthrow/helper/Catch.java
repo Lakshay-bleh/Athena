@@ -43,6 +43,8 @@ public class Catch extends ComponentActivity {
         Catch a = withPhone; if (a == null || a.done) return false;
         a.tell("{\"t\":\"left\",\"quit\":true}"); a.ui.postDelayed(a::end, 1500); return true;
     }
+    /** The throw was over before this phone's own screen had joined it. */
+    static void drop(String call) { Catch a = withPhone; if (a != null && call.equals(key)) a.ui.post(a::end); }
     static void start(Context c, String text) {
         String[] a = text.trim().split(" "); if (a.length < 4) return;
         show(c, new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4 && a[4].equals("K")).putExtra("peer", a.length > 4 && a[4].equals("P")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));

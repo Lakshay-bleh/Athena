@@ -225,7 +225,9 @@ public class Main extends Activity {
             row.addView(off, size(72, 48));
             box.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
-        box.addView(step("Add another phone", false, v -> pair.run()));
+        TextView add = step("Add another phone", false, v -> pair.run());
+        add.setCompoundDrawablesRelative(null, null, add.getCompoundDrawablesRelative()[2], null);
+        box.addView(add);
         return box;
     }
 

@@ -52,6 +52,7 @@ final class Between {
     private volatile double moved;
     private long left;
     private JSONObject page;
+    private boolean missing;   // the other phone offers to install the app, and that offer stays
     private byte[] shot;
 
     private static final class Event {
@@ -157,7 +158,7 @@ final class Between {
                 String t = w.hear().optString("t");
                 if (t.equals("heard")) t = w.hear().optString("t");
                 if (t.equals("busy")) said[0] = friend.name + " is in the middle of another throw.";
-                if (t.equals("covered")) said[0] = friend.name + " is showing something that lets nothing else in front. Go to its home screen, then try again.";
+                if (t.equals("covered")) said[0] = friend.name + " lets nothing in front right now. Go to its home screen first.";
             });
             String wrong = gone != null ? gone : said[0];
             if (wrong != null) put(THERE, new JSONObject().put("t", "away").put("why", wrong), null);
@@ -359,6 +360,7 @@ final class Between {
                 rightwards = judge.x(at) >= .5;
                 say(at, "drop", "side", rightwards ? "left" : "right");
                 at = who;
+                Log.i(Catch.TAG, at == from ? "comes back" : "goes over");
                 enter = t + GAP;
             }
         }
@@ -386,8 +388,8 @@ final class Between {
             case "gone": throw new Ends("The line to " + name + " broke, so it stays " + (from < 0 ? "where it is." : "on " + names[from] + "."));
             case "stays": throw new Ends(e.said.optString("why"));
             case "nofile": throw new Ends("The file couldn't be read, so it stays on " + name + ".");
-            case "blind": throw new Ends("Switch Athena on under Accessibility on " + name + ", so it can see its own screen.");
-            case "asleep": throw new Ends(name + " can't see its own screen. Turn Athena off and on under Accessibility there.");
+            case "blind": throw new Ends("Switch Athena on under Accessibility on " + name + ".");
+            case "asleep": throw new Ends(name + " can't see its screen. Turn Athena's accessibility off and on.");
             case "picture":
                 shot = e.picture;
                 wires[1 - from].send(Wire.CARD, e.picture);
@@ -399,7 +401,8 @@ final class Between {
                 throw new Ends((why.isEmpty() ? "That didn't work." : why) + (from < 0 ? "" : " It stays on " + names[from] + "."));
             case "opened":
                 if (e.side != 1 - from) break;
-                if (e.said.optString("how").equals("missing")) throw new Ends(name + " doesn't have this app, so it stays on " + names[from] + ".");
+                missing = e.said.optString("how").equals("missing");
+                if (missing) throw new Ends(name + " doesn't have this app, so it stays on " + names[from] + ".");
                 return true;
             default:
         }
@@ -411,10 +414,11 @@ final class Between {
         if (why == null) say(from, "landed");
         else {
             if (from >= 0) say(from, "stay", "why", from == HERE ? "" : why);
-            for (int i = 0; i < 2; i++) if (i != from) say(i, "cancel", "why", i == HERE ? "" : why);
+            for (int i = 0; i < 2; i++) if (i != from && !missing) say(i, "cancel", "why", i == HERE ? "" : why);
             if (!why.isEmpty()) Start.say(c, why);
         }
         over = true;
+        if (wires[HERE] == null) Catch.drop(keys[HERE]);
         try {
             door.close();
         } catch (IOException | NullPointerException e) { /* it never opened */ }
