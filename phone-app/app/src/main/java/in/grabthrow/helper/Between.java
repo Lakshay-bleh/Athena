@@ -429,7 +429,9 @@ final class Between {
         on = null;
     }
 
-    private JSONObject known(String app) {
+    private JSONObject known(String app) { return known(c, app); }
+
+    static JSONObject known(Context c, String app) {
         try (java.io.InputStream in = c.getAssets().open("apps.json")) {
             JSONArray all = new JSONArray(read(in));
             for (int i = 0; i < all.length(); i++) {

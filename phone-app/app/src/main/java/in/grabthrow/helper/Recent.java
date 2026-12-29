@@ -99,28 +99,34 @@ final class Recent {
         if (w == null) return;
         Context all = c.getApplicationContext();
         JSONObject said = w.said;
+        quietly(all, phone, () -> made(all, w, said));
+    }
+
+    /** It waited, and now it is on the laptop. */
+    static void landed(Context c, JSONObject line) { if (line != null) quietly(c.getApplicationContext(), false, () -> new JSONObject(line.toString()).put("at", System.currentTimeMillis())); }
+
+    /** How it reads in the list, or null when nothing may be kept of it. */
+    static JSONObject made(Context all, Grabber.What w, JSONObject said) throws JSONException {
         boolean secret = w.secret, paper = w.paper, copy = w.copied > 0;
-        quietly(all, phone, () -> {
-            if (secret || said.optBoolean("private")) return null;
-            if (copy) {   // what it said is never kept
-                String text = said.optString("text");
-                if (text.isEmpty()) return one(SENT, "file", "Copied file", "");
-                return word(text) ? null : one(SENT, "text", "Copied text", "");
-            }
-            if (paper) return one(SENT, "picture", "A page", "");
-            String app = said.optString("app"), label = said.optString("label"), url = said.optString("url", said.optString("link")), file = said.optString("file");
-            JSONObject media = said.optJSONObject("media");
-            String title = media != null && app.equals(media.optString("app")) ? media.optString("title") : "";
-            if (title.isEmpty()) title = said.optString("title", said.optString("name"));
-            if (!url.isEmpty() && !url.contains("://")) url = "https://" + url;
-            Quiet q = quiet(all, url, app, said.has("chat"), label, title, file);
-            if (q == Quiet.NOTHING) return null;
-            if (said.optBoolean("call")) return one(SENT, "call", label.isEmpty() ? "Call" : label, "").put("app", app);
-            if (q == Quiet.APP) return chat(one(SENT, "chat", label.isEmpty() ? "A chat" : label, "").put("app", app), said.optJSONObject("chat"));
-            if (!file.isEmpty()) return one(SENT, "file", file, "").put("app", app);
-            if (!url.isEmpty()) return one(SENT, "link", title.isEmpty() ? String.valueOf(Uri.parse(url).getHost()) : title, url).put("app", app);
-            return one(SENT, "app", title.isEmpty() ? label : title, "").put("app", app);
-        });
+        if (secret || said.optBoolean("private")) return null;
+        if (copy) {   // what it said is never kept
+            String text = said.optString("text");
+            if (text.isEmpty()) return one(SENT, "file", "Copied file", "");
+            return word(text) ? null : one(SENT, "text", "Copied text", "");
+        }
+        if (paper) return one(SENT, "picture", "A page", "");
+        String app = said.optString("app"), label = said.optString("label"), url = said.optString("url", said.optString("link")), file = said.optString("file");
+        JSONObject media = said.optJSONObject("media");
+        String title = media != null && app.equals(media.optString("app")) ? media.optString("title") : "";
+        if (title.isEmpty()) title = said.optString("title", said.optString("name"));
+        if (!url.isEmpty() && !url.contains("://")) url = "https://" + url;
+        Quiet q = quiet(all, url, app, said.has("chat"), label, title, file);
+        if (q == Quiet.NOTHING) return null;
+        if (said.optBoolean("call")) return one(SENT, "call", label.isEmpty() ? "Call" : label, "").put("app", app);
+        if (q == Quiet.APP) return chat(one(SENT, "chat", label.isEmpty() ? "A chat" : label, "").put("app", app), said.optJSONObject("chat"));
+        if (!file.isEmpty()) return one(SENT, "file", file, "").put("app", app);
+        if (!url.isEmpty()) return one(SENT, "link", title.isEmpty() ? String.valueOf(Uri.parse(url).getHost()) : title, url).put("app", app);
+        return one(SENT, "app", title.isEmpty() ? label : title, "").put("app", app);
     }
 
     private static JSONObject one(String way, String kind, String title, String open) throws JSONException {
