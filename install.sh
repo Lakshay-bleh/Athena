@@ -35,6 +35,16 @@ Icon=$here/docs/booklet.svg
 Categories=Office;Viewer;
 J
 
+cat > "$apps/in.grabthrow.Check.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: Check & fix
+Comment=Checks the laptop and both phones and repairs what it can
+Exec="$here/.venv/bin/python" "$here/heal.py" --show
+Icon=$here/docs/athena.svg
+Categories=Utility;
+J
+
 conf="$settings/config.json"
 if [ ! -e "$conf" ]; then
   mkdir -p "$(dirname "$conf")"
