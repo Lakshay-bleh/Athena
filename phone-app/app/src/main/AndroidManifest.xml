@@ -10,6 +10,7 @@
     <activity android:name=".Main" android:exported="true" android:theme="@style/Home"><intent-filter>
       <action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/></activity>
     <activity android:name=".Capture" android:exported="true" android:label="Capture a page" android:theme="@android:style/Theme.Material.NoActionBar" android:launchMode="singleTask" android:taskAffinity="in.grabthrow.capture" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"/>
+    <service android:name=".Start" android:exported="true" android:label="Throw" android:icon="@drawable/throwing" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
     <service android:name=".Tile" android:exported="true" android:label="Capture a page" android:icon="@drawable/page" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
     <!-- The text reader would report how often it is used. Athena reports nothing. -->
     <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove"/>

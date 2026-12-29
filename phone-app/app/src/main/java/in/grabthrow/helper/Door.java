@@ -36,5 +36,33 @@ final class Door {
         }
         return last instanceof javax.crypto.AEADBadTagException || last instanceof EOFException ? "The laptop doesn't know this phone any more. Press Super+G there once, then send again." : "The laptop didn't answer. It must be on and on the same Wi-Fi.";
     }
+    /** Asks for a throw. Returns null when it began, else what went wrong, for a person. */
+    static String begin(Context c) {
+        JSONObject[] said = {null};
+        if (!ask(c, "throw", 6_000, s -> said[0] = s) || said[0] == null) return "The laptop didn't answer. It must be on and on the same Wi-Fi.";
+        return said[0].optBoolean("ok") ? null : said[0].optString("why", "The laptop couldn't begin.");
+    }
+    interface Heard { void step(JSONObject s); }
+    /** Lets the laptop look at itself and all devices, and hears each thing as it is found. False when the laptop wasn't reached. */
+    static boolean check(Context c, Heard heard) { return ask(c, "check", 100_000, heard); }   // a jammed camera takes its time
+    private static boolean ask(Context c, String what, int patience, Heard heard) {
+        SharedPreferences n = notes(c); boolean began = false;
+        for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {
+            if (host.isEmpty() || began) continue;
+            try (Socket s = new Socket()) {
+                InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(patience); s.setTcpNoDelay(true);
+                DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream())); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
+                Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
+                s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); w.send(new JSONObject().put("t", what).toString());
+                while (true) {
+                    byte[] r = w.read(); JSONObject j = new JSONObject(new String(r, 1, r.length - 1, "UTF-8")); began = true;
+                    if (j.optString("t").equals("begun")) { n.edit().putString("host", a.getHostAddress()).apply(); heard.step(j); return true; }
+                    if (j.optString("t").equals("done")) { n.edit().putString("host", a.getHostAddress()).apply(); if (!j.optBoolean("whole", true)) heard.step(new JSONObject().put("state", "tip").put("text", "Stopped, because a throw began")); return true; }
+                    heard.step(j);
+                }
+            } catch (Exception e) { android.util.Log.w(Catch.TAG, "check " + e.getClass().getSimpleName()); }
+        }
+        return began;
+    }
     static byte[] bytes(String hex) { byte[] b = new byte[hex.length() / 2]; for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16); return b; }
 }

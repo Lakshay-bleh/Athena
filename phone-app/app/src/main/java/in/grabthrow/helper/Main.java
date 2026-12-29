@@ -73,6 +73,7 @@ public class Main extends Activity {
         page.addView(moves(), below(16));
         page.addView(snap(), below(26));
         page.addView(sending(), below(22));
+        page.addView(care(), below(24));
         page.addView(more(), below(34));
     }
 
@@ -133,7 +134,7 @@ public class Main extends Activity {
         page.addView(card, below(14));
     }
 
-    private View step(String name, boolean done, View.OnClickListener go) {
+    private TextView step(String name, boolean done, View.OnClickListener go) {
         TextView t = words(name, 19, done ? R.color.soft : R.color.ink);
         t.setGravity(LEFT);
         t.setMinHeight(dp(48));
@@ -151,7 +152,7 @@ public class Main extends Activity {
     private View moves() {
         LinearLayout all = panel(Ink.Is.PANEL, R.color.butter), row = new LinearLayout(this);
         all.addView(words("Grab & throw", 26, R.color.ink));
-        all.addView(words("Super + G on the laptop, then:", 16, R.color.ink));
+        all.addView(words("Press both volume buttons here, or Super + G on the laptop. Then:", 16, R.color.ink));
 
         int[] pictures = {R.drawable.hand_open, R.drawable.hand_grab, R.drawable.hand_let_go};
         String[] names = {"Open", "Grab", "Let go"};
@@ -172,7 +173,13 @@ public class Main extends Activity {
             row.addView(one, new LinearLayout.LayoutParams(0, -2, 1));
         }
         all.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        return button(all, "Grab and throw. Press Super and G on the laptop, open your hand, close it to grab, open it to let go.", v -> {
+        if (Build.VERSION.SDK_INT >= 33 && !getSharedPreferences("start", MODE_PRIVATE).getBoolean("tile", false)) {
+            TextView add = step("Add a Throw button to quick settings", false, v -> getSystemService(android.app.StatusBarManager.class).requestAddTileService(new ComponentName(this, Start.class), "Throw", android.graphics.drawable.Icon.createWithResource(this, R.drawable.throwing), getMainExecutor(), r -> {
+                if (r == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) getSharedPreferences("start", MODE_PRIVATE).edit().putBoolean("tile", true).apply();
+            }));
+            all.addView(add);
+        }
+        return button(all, "Grab and throw. Press both volume buttons here, or Super and G on the laptop, open your hand, close it to grab, open it to let go.", v -> {
             for (int i = 0; i < 3; i++) hop(hands[i], 420 * i);
         });
     }
@@ -227,6 +234,59 @@ public class Main extends Activity {
         t.setGravity(Gravity.CENTER);
         l.addView(t);
         return button(l, all, go);
+    }
+
+    private boolean checking;
+
+    /** One button that looks at this phone, the laptop and the camera, and repairs what it can. */
+    private View care() {
+        LinearLayout all = panel(Ink.Is.NOTE, R.color.blush), found = column();
+        all.setPadding(dp(18), dp(26), dp(18), dp(16));
+        TextView title = words("Check & fix", 26, R.color.ink), says = words("Something not working? Tap me.", 17, R.color.ink);
+        all.addView(title);
+        all.addView(says);
+        all.addView(found);
+        return button(all, "Check and fix. Looks at both phones and the laptop, and repairs what it can.", v -> {
+            if (checking) return;
+            checking = true;
+            found.removeAllViews();
+            says.setText("Looking at everything…");
+            new Thread(() -> {
+                int[] count = new int[2];   // repaired, for you
+                java.util.Set<String> seen = new java.util.HashSet<>();
+                Door.Heard heard = s -> {
+                    String state = s.optString("state"), text = s.optString("text");
+                    if (text.isEmpty() || !seen.add(text) || state.equals("ok") && text.equals("No throw is stuck")) return;
+                    if (state.equals("fixed")) count[0]++;
+                    if (state.equals("you")) count[1]++;
+                    runOnUiThread(() -> found.addView(result(state, text), new LinearLayout.LayoutParams(-1, -2)));
+                };
+                try {
+                    org.json.JSONArray mine = Care.look(getApplicationContext());
+                    for (int i = 0; i < mine.length(); i++) heard.step(mine.getJSONObject(i));
+                    if (!Door.known(this)) heard.step(new org.json.JSONObject().put("state", "you").put("text", "Press Super + G on your laptop once, so that it knows this phone"));
+                    else if (!Door.check(this, heard)) heard.step(new org.json.JSONObject().put("state", "you").put("text", "Your laptop didn't answer. Wake it and join the same Wi-Fi"));
+                } catch (Exception e) {
+                    android.util.Log.w(Catch.TAG, "care", e);
+                }
+                runOnUiThread(() -> {
+                    checking = false;
+                    says.setText(count[1] > 0 ? (count[1] == 1 ? "One thing needs you:" : count[1] + " things need you:") : count[0] > 0 ? "All fixed!" : "Everything works!");
+                    says.announceForAccessibility(says.getText());
+                    lookForLaptop();
+                });
+            }).start();
+        });
+    }
+
+    private View result(String state, String text) {
+        boolean good = state.equals("ok") || state.equals("fixed");
+        TextView t = words(state.equals("fixed") ? "Fixed: " + text : text, 17, R.color.ink);
+        t.setGravity(LEFT);
+        t.setPadding(0, dp(7), 0, dp(3));
+        t.setCompoundDrawablePadding(dp(10));
+        t.setCompoundDrawablesRelativeWithIntrinsicBounds(new Ink(this, good ? Ink.Is.TICKED : Ink.Is.BOX, R.color.card), null, null, null);
+        return t;
     }
 
     private View more() {

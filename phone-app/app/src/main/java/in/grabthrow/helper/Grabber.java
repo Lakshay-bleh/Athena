@@ -31,6 +31,7 @@ public class Grabber extends AccessibilityService {
         void play() { try { if (paused) media.getTransportControls().play(); paused = false; } catch (RuntimeException e) { /* it ended */ } }
     }
     @Override protected void onServiceConnected() { on = this; Line.start(this); new Thread(() -> Links.apps(this), "list").start(); }   // read once now, so no throw waits for it
+    @Override protected boolean onKeyEvent(android.view.KeyEvent e) { Start.key(this, e); return false; }   // every key goes on to where it was meant
     @Override public boolean onUnbind(Intent i) { on = null; Line.stop(); return super.onUnbind(i); }
     @Override public void onDestroy() { on = null; Line.stop(); super.onDestroy(); }
     /** Only the name of the last app that came to the front. With a question of the system over it, Android no longer tells what is behind. */

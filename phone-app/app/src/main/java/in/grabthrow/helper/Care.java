@@ -1,0 +1,51 @@
+package in.grabthrow.helper;
+
+import android.Manifest;
+import android.app.NotificationManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.service.notification.NotificationListenerService;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** This phone looks after itself: what has fallen asleep is started again, and what only you can switch on is named. */
+final class Care {
+    /** Not on the main thread. Each thing is {state, text}, as in heal.py on the laptop. */
+    static JSONArray look(Context c) throws JSONException {
+        JSONArray all = new JSONArray();
+        ComponentName ears = new ComponentName(c, Opener.class);
+        if (!c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(ears)) {
+            add(all, "you", "In Athena on your phone, switch on \"Hear the laptop calling\"");
+        } else if (Opener.on == null) {
+            NotificationListenerService.requestRebind(ears);
+            for (int n = 0; n < 30 && Opener.on == null; n++) SystemClock.sleep(100);
+            if (Opener.on != null) add(all, "fixed", "Your phone hears the laptop again");
+            else add(all, "you", "Switch \"Hear the laptop calling\" off and on again in Athena on your phone");
+        }
+
+        String on = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (Grabber.on == null) {
+            boolean asleep = on != null && on.contains(c.getPackageName() + "/");
+            add(all, "you", asleep ? "Switch Athena off and on again under Accessibility on your phone" : "Switch Athena on under Accessibility on your phone");
+        } else if (Line.port() == 0) {
+            Line.start(c);
+            if (Line.port() != 0) add(all, "fixed", "Your phone listens for the laptop again");
+        }
+
+        if (c.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) add(all, "you", "Let Athena on your phone use the camera");
+        if (!Settings.canDrawOverlays(c)) add(all, "you", "In Athena on your phone, switch on \"Float on top\"");
+        if (Build.VERSION.SDK_INT >= 30 && !Shown.may()) add(all, "you", "In Athena on your phone, switch on \"Find the PDF you're reading\"");
+        if (!Kde.here(c)) add(all, "you", "Install KDE Connect on your phone");
+        if (all.length() == 0) add(all, "ok", "Your phone is ready");
+        return all;
+    }
+
+    private static void add(JSONArray all, String state, String text) throws JSONException {
+        all.put(new JSONObject().put("state", state).put("text", text));
+    }
+}

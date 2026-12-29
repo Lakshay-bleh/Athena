@@ -28,7 +28,8 @@ final class Line {
         s.setSoTimeout(1500); s.setTcpNoDelay(true); byte[] mine = new byte[16], theirs = new byte[16]; new SecureRandom().nextBytes(mine); s.getOutputStream().write(mine);
         DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream())); in.readFully(theirs);
         Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(Door.bytes(key), "HmacSHA256")); m.update("athena line".getBytes("UTF-8")); m.update(mine); m.update(theirs);
-        Wire w = new Wire(m.doFinal(), s, in); byte[] b = w.read(); String say = new JSONObject(new String(b, 1, b.length - 1, "UTF-8")).optString("call");
+        Wire w = new Wire(m.doFinal(), s, in); byte[] b = w.read(); JSONObject asks = new JSONObject(new String(b, 1, b.length - 1, "UTF-8")); String say = asks.optString("call");
+        if (asks.optString("ask").equals("health")) { w.send(new JSONObject().put("t", "health").put("steps", Care.look(c)).toString()); return; }
         if (!Opener.is(say)) return;
         w.send("{\"t\":\"heard\"}"); Opener.answer(c, say);
         for (long end = SystemClock.uptimeMillis() + 3000; SystemClock.uptimeMillis() < end; SystemClock.sleep(40)) if (Catch.up(say)) { w.send("{\"t\":\"up\"}"); return; }

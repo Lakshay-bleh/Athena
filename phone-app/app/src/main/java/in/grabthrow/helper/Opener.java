@@ -12,7 +12,7 @@ public class Opener extends NotificationListenerService {
         String t = title.toString().trim();
         return t.length() < 1000 && t.matches("(?i)https?://\\S+") ? t : null;
     }
-    private static volatile Opener on;
+    static volatile Opener on;
     @Override public void onListenerConnected() { on = this; }
     @Override public void onListenerDisconnected() { on = null; }
     interface Words { void hear(CharSequence t) throws org.json.JSONException; }
