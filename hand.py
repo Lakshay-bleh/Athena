@@ -36,7 +36,7 @@ class Real:
 
 class Smooth:
     """One Euro filter: calm when the hand is still, quick when it moves."""
-    def __init__(self, calm=1.3, quick=5.0): self.calm, self.quick, self.v, self.d, self.t = calm, quick, None, 0, 0
+    def __init__(self, calm=1.3, quick=9.0): self.calm, self.quick, self.v, self.d, self.t = calm, quick, None, 0, 0
     def __call__(self, v, t, ahead=0):
         """ahead: seconds to look forward along the path, to make up for the camera's delay."""
         if self.v is None or t - self.t > .3: self.v, self.d, self.lead, self.t = v, 0, 0, t; return v

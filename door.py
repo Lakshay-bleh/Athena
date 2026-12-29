@@ -29,6 +29,23 @@ def exact(c, n):
         b += p
     return b
 
+LINE = Path.home() / ".cache/grab-throw/phone-line"
+def ring(ip, call, heard, patience=1.2):
+    """Calls the phone directly, see Line.java there. heard(): it answered. Returns "up" when its screen came, "covered" when something there lets nothing in front, None when nobody is there."""
+    try:
+        key, port = bytes.fromhex(json.loads(NOTE.read_text())["key"]), int(LINE.read_text())
+        with socket.create_connection((ip, port), patience) as s:
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); theirs, mine = exact(s, 16), os.urandom(16)
+            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+            box = AESGCM(hmac.new(key, b"athena line" + theirs + mine, hashlib.sha256).digest()); c = box.encrypt(struct.pack(">IQ", 0, 0), b"\0" + json.dumps({"call": call}).encode(), None); s.sendall(mine + struct.pack(">I", len(c)) + c)
+            for n in range(2):
+                size = struct.unpack(">I", exact(s, 4))[0]
+                if not 17 < size < 999: return None
+                said = json.loads(box.decrypt(struct.pack(">IQ", 1, n), exact(s, size), None)[1:]).get("t")
+                if said == "heard": heard(); s.settimeout(4)
+                else: return said
+    except Exception as e: print("line", type(e).__name__, flush=True)   # KDE Connect calls then
+
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "grab-throw"
 def tell(sock, wait, **m):
     """Asks one thing of a program on this desktop. Returns (the open line, its answer); (None, {}) when nobody is there."""

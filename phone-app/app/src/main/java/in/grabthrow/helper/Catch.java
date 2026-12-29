@@ -31,6 +31,9 @@ public class Catch extends ComponentActivity {
     private CardView card; private Wire wire; private HandLandmarker model; private FaceDetector faces; private float face; private int looks; private final Hand.Smooth sx = new Hand.Smooth(), sy = new Hand.Smooth(); private final Hand.Follow fx = new Hand.Follow(.52f), fy = new Hand.Follow(.42f); private final Hand.Real real = new Hand.Real(); private ProcessCameraProvider camera; private long clock;
     private volatile float hx = .5f, hy = .5f; private volatile boolean judged, have, opening, done; private JSONObject item; private final List<Uri> saved = new ArrayList<>(); private long want, arrived; private boolean ready;
 
+    private static volatile String key = "";
+    /** Whether the screen for this call has come up. */
+    static boolean up(String call) { return !key.isEmpty() && call.contains(key); }
     static void start(Context c, String text) {
         String[] a = text.trim().split(" "); if (a.length < 4) return;
         show(c, new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
@@ -43,7 +46,7 @@ public class Catch extends ComponentActivity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         WindowManager.LayoutParams fast = getWindow().getAttributes(); fast.preferredRefreshRate = 120; fast.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; getWindow().setAttributes(fast);
-        setContentView(card = new CardView(this)); Intent i = getIntent();
+        setContentView(card = new CardView(this)); Intent i = getIntent(); if (i.hasExtra("key")) key = i.getStringExtra("key");
         ui.postDelayed(() -> { if (!opening) end(); }, 240_000);
         Thread t = new Thread(() -> listen(i.getStringExtra("host"), i.getIntExtra("port", 0), i.getStringExtra("key"))); t.setDaemon(true); t.start();
         String demo = BuildConfig.DEBUG ? i.getStringExtra("demo") : null;
@@ -69,7 +72,7 @@ public class Catch extends ComponentActivity {
         try {
             wire = Wire.reach(android.util.Base64.decode(key, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP), host, port, () -> done); Wire w = wire;
             boolean cam = getIntent().getBooleanExtra("keys", false) || (BuildConfig.DEBUG && getIntent().hasExtra("demo")) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1}"); online = true; looking(); gloom();
+            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1,\"line\":" + Line.port() + "}"); online = true; looking(); gloom(); blind();
             while (!done) {
                 byte[] m = w.read();
                 if (m[0] == Wire.CARD) { Bitmap pic = BitmapFactory.decodeByteArray(m, 1, m.length - 1); ui.post(() -> card.set(pic, item == null ? "" : item.optString("label"))); continue; }
@@ -103,13 +106,27 @@ public class Catch extends ComponentActivity {
     /** The window went back to the laptop, so nothing of it stays here. Only files made for this throw. */
     private void forget() { for (Uri u : saved) try { getContentResolver().delete(u, null, null); } catch (Exception e) { Log.w(TAG, "cleanup", e); } saved.clear(); }
 
-    @androidx.annotation.OptIn(markerClass = ExperimentalCamera2Interop.class) private void look() {
+    private void look() {
         eyes.execute(() -> { try { Warm w = Warm.get(this); model = w.hand; faces = w.face; } catch (Exception e) { Log.e(TAG, "model", e); tell("{\"t\":\"nocamera\"}"); } });
+        cameras = getSystemService(android.hardware.camera2.CameraManager.class); cameras.registerAvailabilityCallback(free, ui); ui.postDelayed(() -> { if (!bound) { taken = true; blind(); } }, 450);
+    }
+    /** A video call keeps its camera: two apps that both want it take it from each other again and again. The laptop hears about it and goes on with its own camera alone. */
+    private android.hardware.camera2.CameraManager cameras; private final Set<String> inUse = new HashSet<>(); private boolean bound; private int tries; private volatile boolean taken, saidTaken;
+    private final android.hardware.camera2.CameraManager.AvailabilityCallback free = new android.hardware.camera2.CameraManager.AvailabilityCallback() {
+        @Override public void onCameraUnavailable(String id) { if (!bound) inUse.add(id); }
+        @Override public void onCameraAvailable(String id) { inUse.remove(id); ui.removeCallbacks(bind); if (!bound) ui.postDelayed(bind, 15); }   // each camera is told at once at the start, so this waits for the last one
+    };
+    private final Runnable bind = this::bind;
+    private synchronized void blind() { if (online && taken && !sees && !saidTaken) { saidTaken = true; tell("{\"t\":\"blindfold\"}"); } }
+    private void lost() { if (!bound || done || opening) return; bound = false; sees = told = saidTaken = false; taken = true; if (camera != null) camera.unbindAll(); blind(); }
+    @androidx.annotation.OptIn(markerClass = ExperimentalCamera2Interop.class) private void bind() {
+        if (bound || done || opening || !inUse.isEmpty() || tries++ > 2) return; bound = true;
         var f = ProcessCameraProvider.getInstance(this);
         f.addListener(() -> { try {
             if (done) return; camera = f.get();
             ImageAnalysis a = new ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setTargetResolution(new Size(480, 640)).build();
             a.setAnalyzer(eyes, this::see); var c = camera.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, a);
+            c.getCameraInfo().getCameraState().observe(this, n -> { if (n.getError() != null) lost(); });
             var z = c.getCameraInfo().getZoomState().getValue(); if (z != null) c.getCameraControl().setZoomRatio(z.getMinZoomRatio());   // as wide as it can see
         } catch (Exception e) { Log.e(TAG, "camera", e); tell("{\"t\":\"nocamera\"}"); } }, getMainExecutor());
     }
@@ -153,7 +170,7 @@ public class Catch extends ComponentActivity {
     /** One look at the hand. A fist takes the card, an open hand opens it. */
     void hand(Hand h) {
         long t = SystemClock.uptimeMillis(); last = t; if (seen++ == 0) first = t; if (!real.is(h, t)) h = Hand.NOTHING;
-        int s = steady.add(h.shape); if (h.shape != Hand.NONE) { if (!have && s != Hand.FIST) { fx.again(); fy.again(); } hx = fx.to(sx.add(h.x, t, .045f)); hy = fy.to(sy.add(h.y, t, .045f)); }
+        int s = steady.add(h.shape); if (h.shape != Hand.NONE) { if (!have && s != Hand.FIST) { fx.again(); fy.again(); } hx = fx.to(sx.add(h.x, t, .06f)); hy = fy.to(sy.add(h.y, t, .06f)); }
         if (!have) closed = s == Hand.FIST || h.shape == Hand.FIST ? closed == 0 ? t : closed : h.shape == Hand.OPEN ? 0 : closed;   // when this fist was first seen
         if (!judged) return;   // the laptop compares both cameras and decides who has it
         if (h.shape != Hand.NONE && s != Hand.NONE) tell("{\"t\":\"see\",\"shape\":\"" + (s == Hand.FIST ? "fist" : s == Hand.OPEN ? "open" : "between") + "\",\"score\":" + h.score(face) + ",\"x\":" + h.x + "}");
@@ -250,14 +267,14 @@ public class Catch extends ComponentActivity {
         var g = new android.graphics.drawable.GradientDrawable(); g.setCornerRadius(16 * d); g.setColor(main ? 0xFF2546E8 : 0xFFE9E5DB); b.setBackground(g); var p = new android.widget.LinearLayout.LayoutParams(-1, (int) (52 * d)); p.topMargin = (int) (8 * d); in.addView(b, p);
         b.setOnClickListener(v -> { try { go.run(); } catch (RuntimeException e) { Toast.makeText(this, "That didn't open", Toast.LENGTH_SHORT).show(); } end(); });
     }
-    private void stopCamera() { if (camera != null) { camera.unbindAll(); camera = null; } }
+    private void stopCamera() { if (cameras != null) { cameras.unregisterAvailabilityCallback(free); cameras = null; } if (camera != null) { camera.unbindAll(); camera = null; } }
     private void end() { if (isFinishing()) return; done = true; Grabber.seen = null; stopCamera(); finish(); overridePendingTransition(0, 0); }
     private boolean away;
     @Override protected void onStart() { super.onStart(); away = false; }
     @Override protected void onStop() { super.onStop(); away = true; if (SystemClock.uptimeMillis() - moving < 4000) ui.postDelayed(this::gone, 2500); else gone(); }   // while the home screen slides in behind, it may be out of sight for a moment
     private void gone() { if (!away || opening) return; if (!done) tell("{\"t\":\"left\"}"); ui.postDelayed(this::end, 100); }
     @Override protected void onDestroy() {
-        done = true; stopCamera(); ui.removeCallbacksAndMessages(null); talk.execute(() -> { if (wire != null) wire.close(); }); talk.shutdown();
+        done = true; if (!isChangingConfigurations()) key = ""; stopCamera(); ui.removeCallbacksAndMessages(null); talk.execute(() -> { if (wire != null) wire.close(); }); talk.shutdown();
         eyes.execute(Warm::rest); eyes.shutdown(); super.onDestroy();
     }
 }

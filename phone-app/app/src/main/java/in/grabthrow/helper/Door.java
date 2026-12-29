@@ -14,6 +14,7 @@ final class Door {
         JSONObject d = hello.optJSONObject("door"); if (d == null || !d.optString("key").matches("[0-9a-f]{64}") || d.optInt("port") < 1) return;
         notes(c).edit().putString("key", d.optString("key")).putInt("port", d.optInt("port")).putString("name", d.optString("name")).putString("host", host).apply();
     }
+    static String key(Context c) { return notes(c).getString("key", ""); }
     static boolean known(Context c) { return notes(c).contains("key"); }
 
     interface Early { JSONObject say() throws Exception; } interface Picture { byte[] make() throws Exception; }
@@ -35,5 +36,5 @@ final class Door {
         }
         return last instanceof javax.crypto.AEADBadTagException || last instanceof EOFException ? "The laptop doesn't know this phone any more. Press Super+G there once, then send again." : "The laptop didn't answer. It must be on and on the same Wi-Fi.";
     }
-    private static byte[] bytes(String hex) { byte[] b = new byte[hex.length() / 2]; for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16); return b; }
+    static byte[] bytes(String hex) { byte[] b = new byte[hex.length() / 2]; for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16); return b; }
 }

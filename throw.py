@@ -273,12 +273,14 @@ def main():
         if may_light() and (eyes.too_dark(some) or dark_there() and eyes.too_dark(some, True)) and not lit("phone" if dark_there() else "camera"): return stuck()
         # The beep means "now": both cameras see. The phone's may need a moment more than this one, or never come (locked, away).
         mine, end = time.time(), time.time() + 2.5
-        while line and not line.eyes and time.time() < end and (line.tells and line.state == "ready" or not line.state and time.time() - mine < 1.2):
+        while line and not line.eyes and not line.blind and time.time() < end and (line.tells and line.state == "ready" or not line.state and time.time() - mine < 1.2):
             good, f = cap.read(); some = [*some, f][-6:] if good else some
             if dark_there() and may_light() and eyes.too_dark(some, True) and not lit("phone"): return stuck()   # its word came while waiting for it
-        sound("on"); beeped.append(1); note("ready", laptop=round(mine - T0, 2), phone=round(line.eyes - T0, 2) if line and line.eyes else None, beep=round(time.time() - T0, 2), room=eyes.room(some), light=night() and bool(cam))
+        sound("on"); beeped.append(1); note("ready", laptop=round(mine - T0, 2), phone=round(line.eyes - T0, 2) if line and line.eyes else None, beep=round(time.time() - T0, 2), call=getattr(line, "steps", None), blind=bool(line and line.blind), room=eyes.room(some), light=night() and bool(cam))
+        if line and line.blind: carry.sign(own.words("{phone}'s camera is busy. Carry it out of this picture to send, or bring your fist here to fetch."))
         print(f"watching after {time.time() - T0:.2f}s", flush=True)
         g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge(usual=carry.usual()) if carry else None; there = Gesture(1); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0; closed = card = None; both = []; looks = [0, 0, 1]
+        came = None   # since when there is a fist that was never an open hand here
         while going or time.time() < end:
             ok, f = cap.read()
             for _ in range(20):   # one lost picture is no reason to stop
@@ -301,7 +303,7 @@ def main():
                 points = hand.score(math.hypot((p[0][0] - p[9][0]) * W, (p[0][1] - p[9][1]) * H) / max(W, H), *at, hand.facing(w), you)
                 raw = at[0]
                 if not going and seen_now != "fist": fx.low = fy.low = None   # the range starts where the hand closes
-                at = fx(sx(at[0], time.time(), .045)), fy(sy(at[1], time.time(), .045))
+                at = fx(sx(at[0], time.time(), .06)), fy(sy(at[1], time.time(), .06))
             steady = shape.feed(seen_now)
             if going:
                 if seen and steady == "none": steady = "fist" if seen_now == "fist" else "between"   # a single find is better than none
@@ -322,16 +324,18 @@ def main():
                     if e.get("t") != "see": continue
                     judge.feed("phone", e["shape"], e["score"], t, e.get("x")); was = there.stage
                     if there.feed(e["shape"]) != was: end = t + WAIT; was == "show" and sound("seen")
-                took = judge.grab("phone", t) if line and there.stage == "grabbed" else None
+                if steady == "open" or g.stage != "show" or not seen and came and t - came > 1.5: came = None
+                elif steady == "fist" and seen and not sight.moving.resting(): came = came or t
+                took = True if line and line.blind and line.state == "ready" and not line.over and came and t - came > .35 else judge.grab("phone", t) if line and there.stage == "grabbed" else None
                 if took is False: there = Gesture(1)   # the hand is at the laptop
                 if took:
                     both = judge.clear(t)
                     if not carry.Card().new: return problem("Log out of the laptop and back in once, then this works.")   # the desktop still runs an older version
                     judge.now = "phone"; held = {"kind": "from the phone", "send": "none", "value": []}
-                    carry.learn("phone", judge); going = carry.Bring(line, judge); sight.holding = True; marks["phone"] = round(t - T0, 2); continue
+                    judge.s.get("phone") and carry.learn("phone", judge); going = carry.Bring(line, judge); sight.holding = True; marks["phone"] = round(t - T0, 2); continue
                 if judge and (there.stage == "thrown" or there.stage == "grabbed" and judge.shape("phone", t) == "none"): there = Gesture(1)
                 if judge and not held and now in ("grabbed", "thrown"):
-                    took = judge.grab("laptop", t, bool(line and line.state == "ready" and not line.over)) if now == "grabbed" else False
+                    took = judge.grab("laptop", t, bool(line and line.state == "ready" and not line.over and not line.blind)) if now == "grabbed" else False
                     if took is False: g = Gesture(); now = "show"   # the hand is at the S26, or opened before it was sure
                     elif not took: now = "ready"
                     else: both = judge.clear(t)
