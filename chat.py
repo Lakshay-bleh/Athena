@@ -2,7 +2,7 @@
 The name comes from the top of the phone's screen. Of the messages only fingerprints come along: they tell two people of the same name apart. Nothing of it is written down."""
 import json, re, socket, subprocess, sys, time
 from pathlib import Path
-import own, pick
+import diary, own, pick
 
 def of(w):
     """The chat from the phone's words, or None."""
@@ -35,5 +35,5 @@ def begin(c):
 
 WHY = {"many": "{1} has several chats called {0}, so none was opened.", "none": "{1} on the laptop doesn't have the chat with {0}.", "late": "{1} is open, but it didn't show its chats in time. Tap {0} there."}
 if __name__ == "__main__":
-    c = json.load(sys.stdin); s = follow(c)
+    c = json.load(sys.stdin); t = time.time(); s = follow(c); diary.note("chat", how=s, after=round(time.time() - t, 1), seen=len(c["seen"]))
     if s in WHY: subprocess.run(["notify-send", "-e", "-a", "Athena", "Athena", WHY[s].format(c["name"], c["app"] or "The app")])

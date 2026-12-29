@@ -23,7 +23,7 @@ async function tabs() {
   const count = (id) => all.filter((t) => t.windowId === id).length;
   const front = all.find((t) => t.active && t.windowId === focused && kind(t.url)), open = front && await inChat(front);
   return all.filter((t) => t.active || t.audible).map((t) => ({ ...(open && t.id === front.id && { chat: open }), id: t.id, url: t.url, title: t.title, active: t.active, audible: !!t.audible,
-    focused: t.windowId === focused, alone: count(t.windowId) === 1, width: t.width, height: t.height, windowWidth: size[t.windowId]?.width, windowHeight: size[t.windowId]?.height }));
+    focused: t.windowId === focused, alone: count(t.windowId) === 1, app: size[t.windowId]?.type === "app", width: t.width, height: t.height, windowWidth: size[t.windowId]?.width, windowHeight: size[t.windowId]?.height }));
 }
 // The tab stays where it is; the window just shows its neighbour while the page is being carried.
 async function lift(id) {

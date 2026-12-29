@@ -159,13 +159,7 @@ def clean(ctx, sent):
         if sent and f in sent["value"]: subprocess.Popen(["sh", "-c", 'sleep 180; rm -f -- "$1"', "_", f], start_new_session=True)
         else: p.unlink(missing_ok=True)
 
-def note(what, **more):
-    """A short diary for finding faults: what happened, never page titles, links or file names. The last 300 lines are kept."""
-    try:
-        f = Path.home() / ".cache/grab-throw/diary.log"; f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        old = f.read_text().splitlines()[-299:] if f.exists() else []
-        f.write_text("\n".join(old + [time.strftime("%d %b %H:%M:%S ") + what + " " + json.dumps(more, default=str)]) + "\n")
-    except (OSError, ValueError): pass   # a full disk must not stop a throw
+from diary import chat_facts, note
 
 class Cancelled(BaseException):
     """The shortcut was pressed again. Not an Exception, so nothing on the way swallows it."""
@@ -330,7 +324,7 @@ def main():
                 if how is None:
                     if going.opening and (cam or own.CAMERA): cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
                     else: continue
-                note("carried", fault=getattr(going, "fault", None), both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], closing=getattr(going, "closing", None), look=going.look, cost=round(sight.cost * 1000), saw=both, speed={"laptop": {"looks": round((looks[0] - 1) / max(.1, looks[2] - looks[1])), "card": card}, "phone": getattr(line, "pace", None) or None}, front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
+                note("carried", fault=getattr(going, "fault", None), both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], closing=getattr(going, "closing", None), look=going.look, cost=round(sight.cost * 1000), saw=both, speed={"laptop": {"looks": round((looks[0] - 1) / max(.1, looks[2] - looks[1])), "card": card}, "phone": getattr(line, "pace", None) or None}, front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks, chat=chat_facts(held.get("chat")), chrome=ctx.get("chrome"))
                 going_was, going = going, None
                 if how == "opened":
                     sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx); tell(held, going_was)

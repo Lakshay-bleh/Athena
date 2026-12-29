@@ -36,6 +36,18 @@ class Direct(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(direct, "KNOWN", Path(d) / "direct"), mock.patch.object(direct, "adb", lambda *a, **k: (True, "Successfully paired to x")), mock.patch.object(direct, "seen", lambda k: {}), mock.patch.object(direct, "here", lambda ip: "s"), mock.patch.object(direct, "sh", lambda s, c, **k: did.append(c) or ""):
             self.assertTrue(direct.finish("10.0.0.7:4001", "word")); self.assertTrue(direct.KNOWN.exists())
         self.assertTrue(any("WRITE_SECURE_SETTINGS" in c for c in did)); self.assertIn("settings put global adb_allowed_connection_time 0", did)
+    def test_installed_app_keeps_its_chat(self):
+        """Its window says "WhatsApp Web", Chrome calls the page "web.whatsapp.com"."""
+        import pick
+        tab = {"id": 5, "active": True, "focused": True, "alone": True, "app": True, "url": "https://web.whatsapp.com/", "title": "web.whatsapp.com", "browser": [7], "chat": {"name": "A", "id": "1203630@g.us", "seen": []}}
+        def thrown(cls, **other):
+            with mock.patch.object(pick, "inside", return_value={}), mock.patch.object(pick, "from_history", return_value={"url": "https://web.whatsapp.com/", "title": "x", "active": True}):
+                return pick.choices({"wm_class": cls, "title": "WhatsApp Web", "pid": 7, "fresh": True, "windows": ["WhatsApp Web"]}, [{**tab, **other}], [])[0]
+        app = "chrome-" + "a" * 32 + "-Default"
+        self.assertEqual(thrown(app)["chat"]["id"], "1203630@g.us")
+        self.assertNotIn("chat", thrown(app, focused=False))          # another window of Chrome
+        self.assertNotIn("chat", thrown(app, app=False))              # an ordinary window
+        self.assertNotIn("chat", thrown("google-chrome"))             # its title has to match
     def test_dead_lines_are_cleared(self):
         """Only those of this phone, and never one that works."""
         did = []
