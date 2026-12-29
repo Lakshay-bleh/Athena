@@ -80,7 +80,7 @@ public class Catch extends ComponentActivity {
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": pace(); ui.post(this::openHand); break;
-                    case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; apps(); break;
+                    case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; Door.learn(this, j, host); apps(); break;
                     case "grab": ui.post(this::lift); break;
                     case "stay": pace(); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
                     case "landed": pace(); done = true; ui.post(() -> { stopCamera(); if (home) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
