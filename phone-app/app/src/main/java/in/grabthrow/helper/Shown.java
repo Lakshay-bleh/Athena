@@ -18,7 +18,7 @@ final class Shown {
     private static final int ROUGH = 48, FINE = 96, RECENT = 25, BEST = 3;
     private static final long PATIENCE = 3500;
     /** Two sheets of the same lecture look alike, so nearly right isn't enough. */
-    private static final float SURE = .8f, AHEAD = .06f;
+    private static final float SURE = .8f, AHEAD = .06f, SAME = .02f;
 
     static boolean may() {
         return Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager();
@@ -106,29 +106,33 @@ final class Shown {
         Bitmap soft = shot.copy(Bitmap.Config.ARGB_8888, false);
         if (soft == null) return null;
         if (some.size() > BEST) {   // a rough look at all of them, a careful one at the best
-            List<float[]> seen = bands(soft, ROUGH);
-            Map<File, Float> like = new HashMap<>();
-            for (File f : some) if (SystemClock.uptimeMillis() < end - PATIENCE / 3) like.put(f, match(f, seen, ROUGH, 12, end)[0]);
-            some = new ArrayList<>(like.keySet());
-            some.sort(Comparator.comparing(like::get, Comparator.reverseOrder()));
+            List<float[]> small = bands(soft, ROUGH);
+            Map<File, Float> rough = new HashMap<>();
+            for (File f : some) if (SystemClock.uptimeMillis() < end - PATIENCE / 3) rough.put(f, match(f, small, ROUGH, 12, end)[0]);
+            some = new ArrayList<>(rough.keySet());
+            some.sort(Comparator.comparing(rough::get, Comparator.reverseOrder()));
             some = some.subList(0, Math.min(BEST, some.size()));
         }
 
         List<float[]> seen = bands(soft, FINE);
+        Map<File, float[]> like = new HashMap<>();
+        for (File f : some) like.put(f, match(f, seen, FINE, some.size() == 1 ? 60 : 12, end));
+        List<File> order = new ArrayList<>(some);
+        order.sort((a, b) -> Float.compare(like.get(b)[0], like.get(a)[0]));
+
         File best = null;
-        int page = 0;
         float top = 0, second = 0;
-        for (File f : some) {
-            float[] is = match(f, seen, FINE, some.size() == 1 ? 60 : 12, end);
-            if (is[0] > top) {
-                second = top;
-                top = is[0];
-                page = (int) is[1];
+        for (File f : order) {
+            float is = like.get(f)[0];
+            if (best == null) {
                 best = f;
-            } else if (is[0] > second) second = is[0];
+                top = is;
+            } else if (is >= SURE && top - is < SAME) {
+                if (f.lastModified() > best.lastModified()) best = f;   // the same PDF saved twice
+            } else second = Math.max(second, is);
         }
-        Log.i(Catch.TAG, "looks like " + top + ", next " + second + ", page " + page + ", ms " + (SystemClock.uptimeMillis() - end + PATIENCE));
-        return top >= SURE && (named || top - second >= AHEAD) ? new Shown(best, page) : null;
+        Log.i(Catch.TAG, "looks like " + top + ", next " + second + ", ms " + (SystemClock.uptimeMillis() - end + PATIENCE));
+        return best != null && top >= SURE && (named || top - second >= AHEAD) ? new Shown(best, (int) like.get(best)[1]) : null;
     }
 
     private static List<float[]> bands(Bitmap shot, int wide) {
