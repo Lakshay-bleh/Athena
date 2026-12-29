@@ -3,7 +3,7 @@ from pathlib import Path
 
 def note(what, **more):
     """A short diary for finding faults: what happened, never page titles, links or file names. The last 300 lines are kept."""
-    if "unittest" in sys.modules: return   # tests throw nothing
+    if "unittest" in sys.argv[0]: return   # tests throw nothing
     try:
         f = Path.home() / ".cache/grab-throw/diary.log"; f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         old = f.read_text().splitlines()[-299:] if f.exists() else []
