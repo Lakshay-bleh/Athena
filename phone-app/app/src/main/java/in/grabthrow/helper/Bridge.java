@@ -112,6 +112,13 @@ public final class Bridge {
         now.set(null, thread);
         system.setAccessible(true);
         system.setBoolean(thread, true);
+        try {   // Samsung's phones ask the process for its screen settings on the way, and one started like this has none yet
+            Constructor<?> settings = Class.forName("android.app.ConfigurationController").getDeclaredConstructor(Class.forName("android.app.ActivityThreadInternal"));
+            settings.setAccessible(true);
+            Field held = threads.getDeclaredField("mConfigurationController");
+            held.setAccessible(true);
+            held.set(thread, settings.newInstance(thread));
+        } catch (ReflectiveOperationException e) { /* before Android 12 there is none, and nothing asks */ }
         Constructor<AudioManager> manager = AudioManager.class.getDeclaredConstructor(Context.class);
         manager.setAccessible(true);
         return manager.newInstance(new Shell((Context) threads.getDeclaredMethod("getSystemContext").invoke(thread)));
