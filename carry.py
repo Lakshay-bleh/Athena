@@ -77,7 +77,7 @@ class Phone(threading.Thread):
             self.srv.close(); self.conn.settimeout(None); self.conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             for o, v in ((socket.TCP_KEEPIDLE, 3), (socket.TCP_KEEPINTVL, 2), (socket.TCP_KEEPCNT, 4), (socket.TCP_USER_TIMEOUT, 11000)): self.conn.setsockopt(socket.IPPROTO_TCP, o, v)   # Wi-Fi that went away is noticed in 11 seconds
             self.conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-            self.say(t="hello", grab="pinch" if own.PINCH else "fist"); self.tells = bool(first.get("tells")); self.state = first.get("t", ""); self.events.put(first)
+            self.say(t="hello", grab="pinch" if own.PINCH else "fist", light=own.LIGHT); self.tells = bool(first.get("tells")); self.state = first.get("t", ""); self.events.put(first)
             while True:
                 e = self._read()
                 if e.get("t") == "looking": self.eyes = time.time(); continue

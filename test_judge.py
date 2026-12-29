@@ -125,6 +125,9 @@ class T(unittest.TestCase):
         try:
             for app, kind in (("com.whatsapp", "site"), ("com.instagram.android", "front"), ("com.google.android.keep", "site"), ("com.google.android.calendar", "site"), ("com.google.android.apps.photos", None), ("some.bank.app", None)): self.assertEqual((bring.find({"app": app, "label": "x"}) or [None])[0], kind, app)
         finally: bring.laptop_app = keep
+    def test_a_dark_room(self):
+        import eyes, numpy as np
+        p = lambda v: np.full((480, 640, 3), v, np.uint8); self.assertTrue(eyes.too_dark([p(12)] * 6)); self.assertFalse(eyes.too_dark([p(12)] * 5 + [p(60)])); self.assertFalse(eyes.too_dark([p(12)]))   # one bright picture: the camera was still getting used to it
     def test_never_a_wrong_video(self):
         """Copies of a film share its title. The channel must match, or the length to the second; else the search results open."""
         import bring

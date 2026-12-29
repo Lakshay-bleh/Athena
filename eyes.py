@@ -4,6 +4,11 @@ from concurrent.futures import ThreadPoolExecutor
 import cv2, numpy as np
 SHADOWS = (255 * (np.arange(256) / 255.0) ** .5).astype(np.uint8)   # brightens the dark parts, leaves the light ones
 
+DARK = 32   # of 255: at night without a lamp, after the camera has done its best
+def too_dark(pictures):
+    """Whether these pictures, taken after the camera got used to the light, are all too dark to see a hand."""
+    return len(pictures) > 2 and all(float(p[::8, ::8].mean()) < DARK for p in pictures)
+
 def crisp(im):
     """Harder edges. This finds other fists than the plain picture does, so the two take turns."""
     soft = cv2.GaussianBlur(im, (0, 0), 3); return cv2.addWeighted(im, 1.8, soft, -.8, 0)

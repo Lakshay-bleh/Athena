@@ -1,7 +1,8 @@
 """This laptop's own devices. They live in ~/.config/grab-throw/config.json, never in the code:
 {"phone": "KDE Connect id of the phone", "camera": "/dev/video0", "camera_ip": "...", "camera_mac": "...", "home": "192.168.1.", "scrcpy": "/usr/bin/scrcpy"}
 "camera" is an ordinary webcam. Leave it out to use a second Android phone as the camera; only that needs camera_ip, camera_mac and scrcpy.
-"sounds": false shows a small sign on the screen instead of the beeps. "grab": "pinch" grabs with thumb and finger instead of a fist."""
+"sounds": false shows a small sign on the screen instead of the beeps. "grab": "pinch" grabs with thumb and finger instead of a fist.
+"light": false never turns on a flash or a bright screen in a dark room."""
 import json, os, re
 from pathlib import Path
 try: _all = json.loads(Path(os.environ.get("ATHENA_CONFIG") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "grab-throw/config.json").read_text())
@@ -10,6 +11,7 @@ PHONE, CAMERA_IP, CAMERA_MAC, HOME = (_all.get(k, "") for k in ("phone", "camera
 CAMERA = _all.get("camera", "")
 PINCH = _all.get("grab") == "pinch"   # thumb and finger together grab, apart lets go; for hands that can't make a fist
 SOUNDS = _all.get("sounds", True) is not False   # false: a sign on the screen instead
+LIGHT = _all.get("light", True) is not False   # in a dark room the camera phone's flash and the other phone's screen light the hand
 SCRCPY = Path(_all.get("scrcpy") or "/usr/bin/scrcpy").expanduser()
 NAMES = {"phone": _all.get("phone_name") or "your phone", "camera": _all.get("camera_name") or ("the webcam" if CAMERA else "the camera phone")}
 

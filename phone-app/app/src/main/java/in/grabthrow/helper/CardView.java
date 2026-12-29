@@ -20,6 +20,16 @@ final class CardView extends View implements Choreographer.FrameCallback {
     /** home: the real home screen is behind the card now, else its own screen still is and gets covered. */
     void bare(boolean home) { clear = home; }
     private int cover; private Runnable onCover; private boolean clear;
+    private float glow; private boolean bright; private final Paint lamp = new Paint();
+    /** A bright frame around the screen, for a dark room. It fades in, and out again as the card opens. */
+    void glow() { bright = true; invalidate(); }
+    private void frame(Canvas c) {
+        if (!bright) return; glow = Math.min(1, glow + .05f); float d = getResources().getDisplayMetrics().density, w = 34 * d, see = glow * (1 - grow); if (see <= 0) return;
+        for (int i = 0; i < 4; i++) { boolean flat = i > 1; float far = i % 2 == 0 ? 0 : flat ? getHeight() : getWidth(), in = i % 2 == 0 ? w : far - w; int on = Color.argb((int) (255 * see), 255, 250, 240);
+            lamp.setShader(new LinearGradient(flat ? 0 : far, flat ? far : 0, flat ? 0 : in, flat ? in : 0, new int[]{on, on, 0x00FFFAF0}, new float[]{0, .55f, 1}, Shader.TileMode.CLAMP));
+            c.drawRect(flat ? 0 : Math.min(far, in), flat ? Math.min(far, in) : 0, flat ? getWidth() : Math.max(far, in), flat ? Math.max(far, in) : getHeight(), lamp); }
+        if (glow < 1) postInvalidateOnAnimation();
+    }
     void progress(float v) { bar = v; invalidate(); }
     void open(Runnable then) { if (mine && !shown) { x = y = gx = gy = .5f; grow = .4f; } shown = true; show = 1; leaving = false; opening = true; after = then; go(); }
     void calm() { opening = false; grow = 0; go(); }
@@ -45,9 +55,10 @@ final class CardView extends View implements Choreographer.FrameCallback {
         hx += (tx - hx) * Math.min(1, dt / .03f); hy += (ty - hy) * Math.min(1, dt / .03f); if (shown && !leaving) { gx = hx; gy = hy; }   // glides between two camera pictures
     }
     @Override protected void onDraw(Canvas c) {
-        if (show < .01f) return;
+        if (show < .01f) { frame(c); return; }
         float e = grow, fast = Math.max(0, Math.min(1, ((float) Math.hypot(vx, vy) - .7f) / 3));
         if (mine) { if (e < .98f || !clear) c.drawColor(clear ? Color.argb((int) (46 * show), 5, 6, 10) : Color.rgb(8, 9, 14)); } else c.drawColor(Color.argb((int) (110 * show + 90 * e), 5, 6, 10));   // its own screen has left, and the wallpaper shows behind the card
+        frame(c);
         if (fast > 0 && e == 0 && pic != null) for (int i = 3; i > 0; i--) {   // where it was a moment ago, seen only while it moves fast
             float[] p = trail.peekFirst(); if (p == null) break; for (float[] q : trail) if (last / 1e9f - q[0] >= i * .034f) p = q;
             window(c, p[1], p[2], p[3], p[4], p[5], 0, fast * (i == 1 ? .38f : i == 2 ? .22f : .11f), false);

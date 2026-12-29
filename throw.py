@@ -65,9 +65,16 @@ def open_camera(cv2):
     for k, v in ((cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG")), (cv2.CAP_PROP_FRAME_WIDTH, 640), (cv2.CAP_PROP_FRAME_HEIGHT, 480), (cv2.CAP_PROP_FPS, 30)): cap.set(k, v)
     return cap
 
+NIGHT = Path.home() / ".cache/grab-throw/night"   # its time says when the room was last dark
+def night(now=None):
+    """The room was dark a moment ago, so the next throw starts with the light on. After 20 minutes it is looked at again."""
+    try: return own.LIGHT and 0 <= time.time() - NIGHT.stat().st_mtime < 1200
+    except OSError: return False
+
 def start_camera():
+    torch = ["--camera-torch"] if night() else []
     cmd = [str(SCRCPY), "-s", REDMI, "--video-source=camera", "--camera-id=0", "--camera-size=640x480", "--camera-fps=30",
-           "--video-bit-rate=2M", "--no-audio", "--no-window", "--v4l2-sink=/dev/video10", f"--time-limit={HARD_LIMIT}"]
+           "--video-bit-rate=2M", "--no-audio", "--no-window", "--v4l2-sink=/dev/video10", f"--time-limit={HARD_LIMIT}", *torch]
     first = ["sh", "-c", 'timeout 5 adb -s "$1" shell "$2" >/dev/null 2>&1; shift 2; exec "$@"', "_", REDMI, redmi.SCREEN_ON % 15]
     return subprocess.Popen(first + cmd, env={**os.environ, "ADB": "/usr/bin/adb"}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -235,6 +242,15 @@ def main():
             if not ok: cap.release(); time.sleep(0.03)
             else: cap = eyes.Newest(cap)
         if not ok: return problem("The webcam gives no picture. Another app may be using it." if own.CAMERA else own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
+        if own.LIGHT and not own.CAMERA and cam and not night():   # an ordinary webcam has no light
+            time.sleep(.25); some = [p for good, p in (cap.read() for _ in range(6)) if good]
+            if eyes.too_dark(some):
+                NIGHT.parent.mkdir(parents=True, exist_ok=True); NIGHT.touch(); note("dark", light=True); cap.release(); stop(); cam = start_camera(); began, ok = time.time(), False
+                while not ok and time.time() - began < 8:
+                    cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
+                    if not ok: cap.release(); time.sleep(.03)
+                if not ok: NIGHT.unlink(missing_ok=True); return problem(own.words("{camera} could not turn its light on. Press Win+G again."))
+                cap = eyes.Newest(cap)
         # The beep means "now": both cameras see. The phone's may need a moment more than this one, or never come (locked, away).
         mine, end = time.time(), time.time() + 2.5
         while line and not line.eyes and time.time() < end and (line.tells and line.state == "ready" or not line.state and time.time() - mine < 1.2): cap.read()
