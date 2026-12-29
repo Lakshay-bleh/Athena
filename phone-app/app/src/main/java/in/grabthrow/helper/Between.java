@@ -1,0 +1,468 @@
+package in.grabthrow.helper;
+
+import android.content.Context;
+import android.os.SystemClock;
+import android.util.Log;
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Leads a throw between two phones, without a laptop. The phone that starts does what the laptop does otherwise: both phones, itself too,
+ * open {@link Catch} and tell what their cameras see, and here it is decided who has the card. So it works the same in both directions.
+ */
+final class Between {
+    static volatile Between on;
+
+    private static final int HERE = 0, THERE = 1;
+    /** Seconds: until both are there, without a hand before and after the grab, altogether, and to open once everything has arrived. */
+    private static final double COME = 9, SHOW = 20, WALK = 90, WHOLE = 200, OPENS = 8, SILENT = 30;
+    /** To fly off one screen before it comes in at the other. */
+    private static final double GAP = .1;
+
+    private final Context c;
+    private final Friends.One friend;
+    private final String[] names;
+    private final String[] keys = new String[2];
+    private final Wire[] wires = new Wire[2];
+    private final boolean[] ready = new boolean[2], looks = new boolean[2], armed = new boolean[2];
+    private final BlockingQueue<Event> events = new LinkedBlockingQueue<>();
+    private final Judge judge = new Judge();
+    private ServerSocket door;
+
+    /** Where the thing comes from, or -1 while nothing is in the hand; and which phone shows the card. */
+    private volatile int from = -1;
+    private int at;
+    private volatile boolean over, pictured, file, sent;
+    private volatile double moved;
+    private long left;
+    private JSONObject page;
+    private byte[] shot;
+
+    private static final class Event {
+        int side;
+        JSONObject said;
+        byte[] picture;
+    }
+
+    /** Why it stays where it is. An empty text: because the person wanted that. */
+    private static final class Ends extends Exception {
+        Ends(String why) { super(why); }
+    }
+
+    private Between(Context c, Friends.One f) {
+        this.c = c;
+        friend = f;
+        names = new String[]{Friends.name(c), f.name};
+        if (names[0].equals(names[1])) names[0] = "this phone";
+    }
+
+    static synchronized void start(Context c, Friends.One f) {
+        if (Grabber.on == null) {
+            Start.say(c, "Switch Athena on under Accessibility first.");
+            return;
+        }
+        if (on != null || Catch.busy()) return;
+        Between b = on = new Between(c.getApplicationContext(), f);
+        new Thread(b::run, "between").start();
+    }
+
+    /** The shortcut a second time. False when nothing was going on. */
+    static boolean quit() {
+        Between b = on;
+        if (b == null) return false;
+        b.put(HERE, "quit");
+        return true;
+    }
+
+    /** Both people started at once. The phone with the smaller number leads, the other one gives way. True: this one does. */
+    static boolean leads(Context c, Friends.One f) {
+        Between b = on;
+        if (b == null || !b.friend.id.equals(f.id)) return false;
+        if (Friends.me(c).compareTo(f.id) < 0) return true;
+        if (b.from < 0) {
+            quit();
+            for (int i = 0; i < 40 && (on != null || Catch.busy()); i++) SystemClock.sleep(50);
+        }
+        return false;
+    }
+
+    private static double now() { return SystemClock.elapsedRealtimeNanos() / 1e9; }
+
+    private void put(int side, String t) {
+        try {
+            put(side, new JSONObject().put("t", t), null);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private void put(int side, JSONObject said, byte[] picture) {
+        Event e = new Event();
+        e.side = side;
+        e.said = said;
+        e.picture = picture;
+        events.add(e);
+    }
+
+    private void run() {
+        String why = null;
+        try {
+            begin();
+            lead();
+        } catch (Ends e) {
+            why = e.getMessage();
+        } catch (Exception e) {
+            Log.w(Catch.TAG, "between", e);
+            why = "The throw was interrupted, so everything stays where it is.";
+        }
+        finish(why);
+    }
+
+    private void begin() throws IOException {
+        door = new ServerSocket();
+        door.setReuseAddress(true);
+        door.setReceiveBufferSize(1 << 17);   // or seconds of a big file would lie between the hand and here
+        try {
+            door.bind(new InetSocketAddress(Line.port() + 1));
+        } catch (IOException | IllegalArgumentException e) {
+            door = new ServerSocket(0);
+        }
+        for (int i = 0; i < 2; i++) keys[i] = Base64.getUrlEncoder().withoutPadding().encodeToString(Friends.fresh(32));
+        thread("doorman", () -> {
+            while (!over) {
+                Socket s = door.accept();
+                thread("guest", () -> welcome(s));
+            }
+        });
+        thread("ring", () -> {
+            String[] said = {null};
+            String gone = Friends.call(c, friend, w -> {
+                w.send(new JSONObject().put("call", "throw").put("port", door.getLocalPort()).put("key", keys[THERE]).put("line", Line.port()).toString());
+                String t = w.hear().optString("t");
+                if (t.equals("heard")) t = w.hear().optString("t");
+                if (t.equals("busy")) said[0] = friend.name + " is in the middle of another throw.";
+                if (t.equals("covered")) said[0] = friend.name + " is showing something that lets nothing else in front. Go to its home screen, then try again.";
+            });
+            String wrong = gone != null ? gone : said[0];
+            if (wrong != null) put(THERE, new JSONObject().put("t", "away").put("why", wrong), null);
+        });
+        Opener.answer(c, "GT1 127.0.0.1 " + door.getLocalPort() + " " + keys[HERE] + " P");
+    }
+
+    private interface Work { void go() throws Exception; }
+
+    private void thread(String name, Work w) {
+        Thread t = new Thread(() -> {
+            try {
+                w.go();
+            } catch (Exception e) {
+                if (!over) Log.i(Catch.TAG, name + " " + e.getClass().getSimpleName());
+            }
+        }, name);
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** One of the two calls back. Anybody else doesn't know the key and is sent away. */
+    private void welcome(Socket s) throws Exception {
+        s.setSoTimeout(4000);
+        s.setTcpNoDelay(true);
+        s.setSendBufferSize(1 << 17);
+        DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 1 << 16));
+        List<byte[]> both = new ArrayList<>();
+        for (String k : keys) both.add(Base64.getUrlDecoder().decode(k));
+        Wire w;
+        try {
+            w = Wire.first(both, s, in, 0);
+        } catch (Exception e) {
+            s.close();
+            throw e;
+        }
+        int side = w.which;
+        synchronized (this) {
+            if (wires[side] != null || over) {
+                w.close();
+                return;
+            }
+            wires[side] = w;
+        }
+        s.setSoTimeout(0);
+        w.send("{\"t\":\"hello\",\"grab\":\"fist\",\"light\":true}");
+        try {
+            while (true) hear(side, w.read());
+        } catch (Exception e) {
+            Log.i(Catch.TAG, names[side] + ": " + e.getClass().getSimpleName());
+            put(side, "gone");
+        }
+        w.close();
+    }
+
+    /** Parts of a file go straight on to the other phone, everything else waits its turn. */
+    private void hear(int side, byte[] m) throws Exception {
+        if (m[0] == Wire.DATA) {
+            if (side != from || !file || over) return;
+            left -= m.length - 1;
+            if (left < 0) throw new IOException("more than it said");
+            wires[1 - side].send(Wire.DATA, java.util.Arrays.copyOfRange(m, 1, m.length));
+            moved = now();
+            return;
+        }
+        if (m[0] == Wire.CARD) {
+            if (side == from) put(side, new JSONObject().put("t", "picture"), java.util.Arrays.copyOfRange(m, 1, m.length));
+            return;
+        }
+        JSONObject j = new JSONObject(new String(m, 1, m.length - 1, "UTF-8"));
+        String t = j.optString("t");
+        if (side == from && t.equals("what")) take(j);
+        else if (side == from && t.equals("endfile")) {
+            if (!file || left != 0) throw new IOException("less than it said");
+            file = false;
+            say(1 - side, "endfile");
+            all();
+        } else put(side, j, null);
+    }
+
+    private void say(int side, String t) { say(side, t, "", ""); }
+
+    private void say(int side, String t, String k, String v) {
+        Wire w = wires[side];
+        try {
+            if (w != null) w.send(new JSONObject().put("t", t).put(k.isEmpty() ? "s" : k, v).toString());
+        } catch (Exception e) {
+            Log.i(Catch.TAG, "say " + t + " " + e.getClass().getSimpleName());
+        }
+    }
+
+    private void all() {
+        say(1 - from, "all");
+        moved = now();
+        sent = true;
+    }
+
+    /** What the hand took. A file follows at once, so it must be announced before this returns. */
+    private void take(JSONObject what) throws Exception {
+        if (what.has("file")) give(what);
+        else thread("find", () -> give(what));
+    }
+
+    private void give(JSONObject what) throws Exception {
+        JSONObject item;
+        try {
+            item = Thing.of(what, known(what.optString("app")), Between::video);
+        } catch (Thing.Stays e) {
+            put(from, new JSONObject().put("t", "stays").put("why", e.getMessage().replace("{from}", names[from])), null);
+            return;
+        } catch (RuntimeException | JSONException e) {
+            Log.w(Catch.TAG, "give", e);
+            put(from, new JSONObject().put("t", "stays").put("why", "Athena couldn't tell what is open on " + names[from] + "."), null);
+            return;
+        }
+        if (item.optBoolean("shot")) {
+            synchronized (this) {
+                page = item;
+            }
+            page();
+            return;
+        }
+        Wire to = wires[1 - from];
+        to.send(item.toString());
+        if (!item.optString("send").equals("files")) {
+            all();
+            return;
+        }
+        left = item.optLong("size");
+        to.send(new JSONObject().put("t", "file").put("name", item.getString("name")).toString());
+        moved = now();
+        file = true;
+    }
+
+    /** A page on paper is its own picture. */
+    private void page() throws Exception {
+        JSONObject item;
+        synchronized (this) {
+            if (page == null || shot == null) return;
+            item = page;
+            page = null;
+        }
+        Wire to = wires[1 - from];
+        to.send(item.put("size", shot.length).toString());
+        to.send(new JSONObject().put("t", "file").put("name", item.getString("name")).toString());
+        for (int i = 0; i < shot.length; i += 1 << 18) to.send(Wire.DATA, java.util.Arrays.copyOfRange(shot, i, Math.min(shot.length, i + (1 << 18))));
+        say(1 - from, "endfile");
+        all();
+    }
+
+    private void lead() throws Exception {
+        double start = now(), hand = 0, grabbed = 0, let = 0, enter = 0;
+        boolean told = false, rightwards = true;   // the card leaves where the hand left the picture, and comes in from the other edge
+        while (true) {
+            for (Event e = events.poll(15, TimeUnit.MILLISECONDS); e != null; e = events.poll()) {
+                if (heard(e)) return;
+                if (e.said.optString("t").equals("see")) hand = now();
+            }
+            double t = now();
+            if (enter > 0 && t >= enter) {   // it has left the other screen, now it comes in here
+                enter = 0;
+                say(at, "hold", "side", rightwards ? "right" : "left");
+            }
+            if (let > 0) {
+                if (sent ? t - Math.max(moved, let) > OPENS : t - Math.max(moved, let) > SILENT) throw new Ends(names[at] + " took too long, so it is back on " + names[from] + ".");
+                continue;
+            }
+            if (from < 0) {
+                boolean both = ready[0] && ready[1];
+                if (!both && t - start > COME) throw new Ends(names[ready[HERE] ? THERE : HERE] + " didn't answer. Unlock it and check its Wi-Fi.");
+                if (!both) continue;
+                if (!told && (looks[0] && looks[1] || t - start > 4)) {
+                    told = true;
+                    hand = t;
+                    say(HERE, "now");
+                    say(THERE, "now");
+                    Start.say(c, "Grab here or on " + friend.name);
+                }
+                if (hand > 0 && t - hand > SHOW) throw new Ends("No hand came, so nothing moved.");
+                for (int i = 0; i < 2; i++) if (armed[i] && judge.shape(i, t) == Judge.Shape.FIST && from < 0) {
+                    int may = judge.grab(i, t);
+                    if (may < 0) armed[i] = false;
+                    if (may <= 0) continue;
+                    from = at = i;
+                    judge.begin(i);
+                    grabbed = hand = t;
+                    say(i, "grab");
+                }
+                continue;
+            }
+            if (t - hand > WALK || t - grabbed > WHOLE) throw new Ends("Nobody let go of it, so it is back on " + names[from] + ".");
+            int who = judge.owner(t);
+            if (who < 0 || enter > 0) continue;
+            if (who == at && (judge.opened(at, t) || judge.opened(1 - at, t) && judge.shape(at, t) != Judge.Shape.FIST)) {
+                if (at == from) throw new Ends("");
+                let = t;
+                say(at, "open");
+            } else if (who != at && pictured && (judge.holds(who, t) || judge.opened(who, t))) {
+                rightwards = judge.x(at) >= .5;
+                say(at, "drop", "side", rightwards ? "left" : "right");
+                at = who;
+                enter = t + GAP;
+            }
+        }
+    }
+
+    /** True when it has arrived. */
+    private boolean heard(Event e) throws Exception {
+        String name = names[e.side];
+        switch (e.said.optString("t")) {
+            case "see":
+                Judge.Shape s = Judge.shape(e.said.optString("shape"));
+                double score = e.said.optDouble("score", 0), x = e.said.optDouble("x", .5);
+                if (Double.isNaN(score) || Double.isNaN(x)) break;
+                judge.feed(e.side, s, Math.min(2, Math.max(0, score)), now(), x);
+                if (s == Judge.Shape.OPEN) armed[e.side] = true;   // only a hand that was open can grab
+                break;
+            case "ready": ready[e.side] = true; break;
+            case "looking": looks[e.side] = true; break;
+            case "locked": throw new Ends(name + " is locked. Unlock it, then grab again.");
+            case "nocamera": throw new Ends("Allow the camera in the Athena app on " + name + ".");
+            case "blindfold": throw new Ends("Another app is using the camera of " + name + ", so it can't see your hand.");
+            case "away": if (!ready[THERE]) throw new Ends(e.said.optString("why")); break;
+            case "quit": throw new Ends("");
+            case "left": throw new Ends(e.said.optBoolean("quit") || from < 0 ? "" : name + " let go of it, so it is back on " + names[from] + ".");
+            case "gone": throw new Ends("The line to " + name + " broke, so it stays " + (from < 0 ? "where it is." : "on " + names[from] + "."));
+            case "stays": throw new Ends(e.said.optString("why"));
+            case "nofile": throw new Ends("The file couldn't be read, so it stays on " + name + ".");
+            case "blind": throw new Ends("Switch Athena on under Accessibility on " + name + ", so it can see its own screen.");
+            case "asleep": throw new Ends(name + " can't see its own screen. Turn Athena off and on under Accessibility there.");
+            case "picture":
+                shot = e.picture;
+                wires[1 - from].send(Wire.CARD, e.picture);
+                pictured = true;
+                page();
+                break;
+            case "failed":
+                String why = Thing.brief(e.said.optString("why"), 200);
+                throw new Ends((why.isEmpty() ? "That didn't work." : why) + (from < 0 ? "" : " It stays on " + names[from] + "."));
+            case "opened":
+                if (e.side != 1 - from) break;
+                if (e.said.optString("how").equals("missing")) throw new Ends(name + " doesn't have this app, so it stays on " + names[from] + ".");
+                return true;
+            default:
+        }
+        return false;
+    }
+
+    /** Only now does it leave the phone it came from, or go back there. */
+    private void finish(String why) {
+        if (why == null) say(from, "landed");
+        else {
+            if (from >= 0) say(from, "stay", "why", from == HERE ? "" : why);
+            for (int i = 0; i < 2; i++) if (i != from) say(i, "cancel", "why", i == HERE ? "" : why);
+            if (!why.isEmpty()) Start.say(c, why);
+        }
+        over = true;
+        try {
+            door.close();
+        } catch (IOException | NullPointerException e) { /* it never opened */ }
+        SystemClock.sleep(why == null ? 300 : 900);   // the last word must arrive before the line closes
+        synchronized (this) {
+            for (Wire w : wires) if (w != null) w.close();
+        }
+        on = null;
+    }
+
+    private JSONObject known(String app) {
+        try (java.io.InputStream in = c.getAssets().open("apps.json")) {
+            JSONArray all = new JSONArray(read(in));
+            for (int i = 0; i < all.length(); i++) {
+                JSONArray ids = all.getJSONObject(i).getJSONArray("android");
+                for (int k = 0; k < ids.length(); k++) if (ids.getString(k).equals(app)) return all.getJSONObject(i);
+            }
+        } catch (IOException | JSONException e) {
+            Log.w(Catch.TAG, "known", e);
+        }
+        return new JSONObject();
+    }
+
+    private static String read(java.io.InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+        byte[] part = new byte[1 << 16];
+        for (int n; all.size() < 4_000_000 && (n = in.read(part)) > 0; ) all.write(part, 0, n);
+        return all.toString("UTF-8");
+    }
+
+    /** YouTube doesn't say which video is playing, so its own search is asked, as on the laptop. Not found: the results, never a wrong video. */
+    private static String video(String title, String who, long at, long lasts, boolean music) {
+        String look = "https://www.youtube.com/results?search_query=";
+        try {
+            look += URLEncoder.encode((title + " " + who).trim(), "UTF-8");
+            HttpURLConnection h = (HttpURLConnection) new URL(look).openConnection();
+            h.setConnectTimeout(2500);
+            h.setReadTimeout(3500);
+            h.setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/142 Safari/537.36");
+            h.setRequestProperty("Accept-Language", "en");
+            h.setRequestProperty("Cookie", "SOCS=CAI");
+            try (java.io.InputStream in = h.getInputStream()) {
+                String id = Thing.same(Thing.videos(read(in)), title, who, lasts, music);
+                if (id != null) return "https://" + (music ? "music" : "www") + ".youtube.com/watch?v=" + id + (at > 5 && !music ? "&t=" + at + "s" : "");
+            }
+        } catch (IOException | RuntimeException e) {
+            Log.i(Catch.TAG, "video " + e.getClass().getSimpleName());
+        }
+        return look;
+    }
+}

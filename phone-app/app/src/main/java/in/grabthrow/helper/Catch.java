@@ -34,9 +34,18 @@ public class Catch extends ComponentActivity {
     private static volatile String key = "";
     /** Whether the screen for this call has come up. */
     static boolean up(String call) { return !key.isEmpty() && call.contains(key); }
+    /** Something is being thrown here right now. */
+    static boolean busy() { return !key.isEmpty(); }
+    /** From phone to phone: the other end is a phone, so what it says is looked through first. */
+    private boolean peer; private volatile long closedAt, handAt; private static volatile Catch withPhone;
+    /** The shortcut a second time, on the phone that was called: it lets go, and the other one puts everything back. False when no such throw is on. */
+    static boolean quit() {
+        Catch a = withPhone; if (a == null || a.done) return false;
+        a.tell("{\"t\":\"left\",\"quit\":true}"); a.ui.postDelayed(a::end, 1500); return true;
+    }
     static void start(Context c, String text) {
         String[] a = text.trim().split(" "); if (a.length < 4) return;
-        show(c, new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        show(c, new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4 && a[4].equals("K")).putExtra("peer", a.length > 4 && a[4].equals("P")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
     /** Starts a screen without telling the app in front that its user is leaving, or a video or a call would shrink into a mini window. */
     static void show(Context c, Intent i) {
@@ -46,16 +55,17 @@ public class Catch extends ComponentActivity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         WindowManager.LayoutParams fast = getWindow().getAttributes(); fast.preferredRefreshRate = 120; fast.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; getWindow().setAttributes(fast);
-        setContentView(card = new CardView(this)); Intent i = getIntent(); if (i.hasExtra("key")) key = i.getStringExtra("key");
+        setContentView(card = new CardView(this)); Intent i = getIntent(); if (i.hasExtra("key")) key = i.getStringExtra("key"); peer = i.getBooleanExtra("peer", false); if (peer) withPhone = this;
         ui.postDelayed(() -> { if (!opening) end(); }, 240_000);
         Thread t = new Thread(() -> listen(i.getStringExtra("host"), i.getIntExtra("port", 0), i.getStringExtra("key"))); t.setDaemon(true); t.start();
-        String demo = BuildConfig.DEBUG ? i.getStringExtra("demo") : null;
+        String demo = !BuildConfig.DEBUG ? null : i.hasExtra("demo") ? i.getStringExtra("demo") : made; made = null;
         boolean keys = i.getBooleanExtra("keys", false);
         if (BuildConfig.DEBUG && i.hasExtra("dark")) ui.postDelayed(() -> { lit = true; glow(); gloom(); }, 300);
         if (keys) { /* no hand this time, so no camera */ }
-        else if (demo != null) pretend(demo);
+        else if (demo != null) { pretends = sees = true; pretend(demo); }
         else if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) look();
     }
+    static volatile String made;   // test builds only: the made-up hand for the next throw
     /** Once a day the laptop hears which apps this phone has, so it knows what it can be asked for. Only over this encrypted line, and in the background, so no throw waits for it. */
     private void apps() {
         SharedPreferences p = getSharedPreferences("apps", 0); long day = System.currentTimeMillis() / 86_400_000; if (p.getLong("day", 0) == day || getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
@@ -68,35 +78,38 @@ public class Catch extends ComponentActivity {
     private void tell(String json) { talk.execute(() -> { try { if (wire != null) wire.send(json); } catch (Exception e) { Log.w(TAG, "send", e); } }); }
 
     private void listen(String host, int port, String key) {
-        OutputStream out = null; Uri now = null;
+        OutputStream out = null; Uri now = null; boolean drawn = false;
         try {
             wire = Wire.reach(android.util.Base64.decode(key, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP), host, port, () -> done); Wire w = wire;
-            boolean cam = getIntent().getBooleanExtra("keys", false) || (BuildConfig.DEBUG && getIntent().hasExtra("demo")) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            boolean cam = getIntent().getBooleanExtra("keys", false) || (BuildConfig.DEBUG && (getIntent().hasExtra("demo") || pretends)) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
             tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1,\"line\":" + Line.port() + "}"); online = true; looking(); gloom(); blind();
             while (!done) {
                 byte[] m = w.read();
-                if (m[0] == Wire.CARD) { Bitmap pic = BitmapFactory.decodeByteArray(m, 1, m.length - 1); ui.post(() -> card.set(pic, item == null ? "" : item.optString("label"))); continue; }
-                if (m[0] == Wire.DATA) { if (out != null) out.write(m, 1, m.length - 1); arrived += m.length - 1; float v = want > 0 ? arrived / (float) want : 0; if (opening) ui.post(() -> card.progress(v)); continue; }
+                if (m[0] == Wire.CARD) { drawn = true; Bitmap pic = BitmapFactory.decodeByteArray(m, 1, m.length - 1); ui.post(() -> card.set(pic, item == null ? "" : item.optString("label"))); continue; }
+                if (m[0] == Wire.DATA) { if (peer && arrived + m.length - 1 > want) throw new java.io.IOException("more than it said"); if (out != null) out.write(m, 1, m.length - 1); arrived += m.length - 1; float v = want > 0 ? arrived / (float) want : 0; if (opening) ui.post(() -> card.progress(v)); continue; }
                 JSONObject j = new JSONObject(new String(m, 1, m.length - 1, "UTF-8"));
                 switch (j.getString("t")) {
-                    case "item": item = j; want = j.optLong("size"); ui.post(() -> card.set(null, j.optString("label"))); break;
+                    case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
-                    case "open": pace(); ui.post(this::openHand); break;
-                    case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; Door.learn(this, j, host); apps(); break;
-                    case "grab": ui.post(this::lift); break;
-                    case "stay": giving = false; pace(); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
+                    case "open": if (peer && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
+                    case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; if (!peer) { Door.learn(this, j, host); apps(); } break;
+                    case "now": ui.post(() -> buzz(40)); break;   // both phones see: show your hand
+                    case "grab": if (peer && SystemClock.uptimeMillis() - closedAt > 2500) { wire.send("{\"t\":\"failed\",\"why\":\"No hand was there.\"}"); break; } ui.post(this::lift); break;   // no other phone gets a look at this screen unless a fist is closed in front of it
+                    case "stay": giving = false; pace(); why(j); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
                     case "landed": pace(); done = true; ui.post(() -> { stopCamera(); if (home) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
-                    case "callscreen": Opener.front(Grabber.seen == null ? "" : Grabber.seen.said.optString("app"), this); break;
-                    case "file": now = create(j.getString("name")); saved.add(now); out = getContentResolver().openOutputStream(now); break;
+                    case "callscreen": if (!peer) Opener.front(Grabber.seen == null ? "" : Grabber.seen.said.optString("app"), this); break;
+                    case "file": now = create(peer ? Thing.name(j.getString("name")) : j.getString("name")); saved.add(now); out = getContentResolver().openOutputStream(now); break;
                     case "endfile": if (out != null) { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(now, v, null, null); } break;
                     case "all": ready = true; if (opening) ui.post(this::openNow); break;
-                    case "cancel": giving = false; forget(); ui.post(this::end); return;
+                    case "cancel": giving = false; why(j); forget(); ui.post(this::end); return;
                 }
             }
-        } catch (Exception e) { if (!done) { Log.w(TAG, "line closed", e); if (!ready) forget(); ui.post(this::end); } }
+        } catch (Exception e) { if (!done) { Log.w(TAG, "line closed", e); if (!ready || peer && !opening) forget(); ui.post(() -> { if (peer && home) putBack(); ui.postDelayed(this::end, peer && home ? 450 : 0); }); } }
         finally { try { if (out != null) out.close(); } catch (Exception e) { /* closed */ } }
     }
+    /** Between two phones both people are told why it didn't work. */
+    private void why(JSONObject j) { String w = Thing.brief(j.optString("why"), 300); if (peer && !w.isEmpty()) { Context all = getApplicationContext(); ui.post(() -> Toast.makeText(all, w, Toast.LENGTH_LONG).show()); } }
     private Uri create(String name) {
         String safe = name.replaceAll("[/\\\\\\p{Cntrl}]", "_"), ext = safe.contains(".") ? safe.substring(safe.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
         String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext); ContentValues v = new ContentValues();
@@ -172,6 +185,7 @@ public class Catch extends ComponentActivity {
     void hand(Hand h) {
         long t = SystemClock.uptimeMillis(); last = t; if (seen++ == 0) first = t; if (!real.is(h, t)) h = Hand.NOTHING;
         int s = steady.add(h.shape); if (h.shape != Hand.NONE) { if (!have && s != Hand.FIST) { fx.again(); fy.again(); } hx = fx.to(sx.add(h.x, t, .06f)); hy = fy.to(sy.add(h.y, t, .06f)); }
+        if (h.shape != Hand.NONE) { handAt = t; if (s == Hand.FIST) closedAt = t; }
         if (!have) closed = s == Hand.FIST || h.shape == Hand.FIST ? closed == 0 ? t : closed : h.shape == Hand.OPEN ? 0 : closed;   // when this fist was first seen
         if (!judged) return;   // the laptop compares both cameras and decides who has it
         if (h.shape != Hand.NONE && s != Hand.NONE) tell("{\"t\":\"see\",\"shape\":\"" + (s == Hand.FIST ? "fist" : s == Hand.OPEN ? "open" : "between") + "\",\"score\":" + h.score(face) + ",\"x\":" + h.x + "}");
@@ -227,6 +241,7 @@ public class Catch extends ComponentActivity {
     private void putBack() { Grabber.What w = Grabber.seen; if (w == null) return; if (home) under(getPackageManager().getLaunchIntentForPackage(w.said.optString("app"))); w.play(); }
     private void openHand() { if (opening || done) return; opening = true; buzz(30); stopCamera(); if (ready) openNow(); else card.progress(0); }
     /** Test builds only: plays a made-up hand, like N30,F60,O5 (30 pictures of nothing, 60 of a fist, 5 of an open hand). */
+    private volatile boolean pretends;
     private void pretend(String demo) { new Thread(() -> { int n = 0; for (String part : demo.split(",")) for (int k = Integer.parseInt(part.substring(1)); k > 0 && !done && !opening; k--) {
         int shape = "NBFO".indexOf(part.charAt(0)); hand(shape == 0 ? Hand.NOTHING : new Hand(shape, .5f + .3f * (float) Math.sin(n++ / 12f), .5f, .35f, 1)); SystemClock.sleep(33); } }).start(); }
     private void buzz(int ms) { try { getSystemService(Vibrator.class).vibrate(VibrationEffect.createOneShot(ms, 120)); } catch (Exception e) { /* silent */ } }
@@ -235,6 +250,7 @@ public class Catch extends ComponentActivity {
         Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if ("application/pdf".equals(type) && item.optInt("page") > 1) { startActivity(new Intent(this, Pages.class).setData(u).putExtra("page", item.optInt("page")).putExtra("name", item.optString("label")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION)); return; }   // other readers always start at page 1
         if (item.optInt("at") > 5 && type != null && type.matches("(video|audio)/.*")) { startActivity(new Intent(this, Film.class).setData(u).putExtra("at", item.optInt("at")).putExtra("type", type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION)); return; }
+        if (peer && "application/vnd.android.package-archive".equals(type)) { Toast.makeText(this, "This is an app. It waits in Downloads/Athena until you install it yourself.", Toast.LENGTH_LONG).show(); return; }
         try { startActivity(i); } catch (ActivityNotFoundException e) { startActivity(i.setDataAndType(u, "text/plain".equals(type) ? "text/html" : "*/*")); } }   // e.g. code files, which no app names as its own
     private void openNow() { card.progress(-1); card.open(() -> {
         String kind = item.optString("send"), why = null, how = "itself";
@@ -244,7 +260,7 @@ public class Catch extends ComponentActivity {
             else if (gone != null) { how = "missing"; ask(gone[0], gone[1], item.getString("url")); }
             else if (kind.equals("link")) { String to = item.has("chat") ? Links.chat(this, item.getString("url")) : null, at = Links.open(this, item.getString("url"), item.optString("title")); if (to != null && !"same place".equals(at)) chat(to, item.getJSONObject("chat")); }
             else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name")));
-                if (app != null) { startActivity(app); talk.execute(this::forget); } else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }
+                if (app != null) { startActivity(app); talk.execute(this::forget); if (item.has("chat") && Links.chats(this, app.getComponent().getPackageName())) chat(app.getComponent().getPackageName(), item.getJSONObject("chat")); } else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }
             else if (kind.equals("text")) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Thrown", item.getString("text"))); Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show(); }
             else view();
         } catch (ActivityNotFoundException e) { why = kind.equals("files") ? "No app on this phone opens this. It is saved in Downloads." : "This phone doesn't have this app."; } catch (Exception e) { Log.e(TAG, "open", e); why = "This phone could not open it."; }
@@ -284,7 +300,7 @@ public class Catch extends ComponentActivity {
     @Override protected void onStop() { super.onStop(); away = true; if (SystemClock.uptimeMillis() - moving < 4000) ui.postDelayed(this::gone, 2500); else gone(); }   // while the home screen slides in behind, it may be out of sight for a moment
     private void gone() { if (!away || opening) return; if (!done) tell("{\"t\":\"left\"}"); ui.postDelayed(this::end, 100); }
     @Override protected void onDestroy() {
-        done = true; if (!isChangingConfigurations()) key = ""; stopCamera(); ui.removeCallbacksAndMessages(null); talk.execute(() -> { if (wire != null) wire.close(); }); talk.shutdown();
+        done = true; if (!isChangingConfigurations()) key = ""; if (withPhone == this) withPhone = null; stopCamera(); ui.removeCallbacksAndMessages(null); talk.execute(() -> { if (wire != null) wire.close(); }); talk.shutdown();
         eyes.execute(Warm::rest); eyes.shutdown(); super.onDestroy();
     }
 }
