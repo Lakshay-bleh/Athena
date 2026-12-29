@@ -1,13 +1,18 @@
 // Notes only WHEN something was copied. Clipboard and window are read only when the shortcut is pressed.
 import Gio from 'gi://Gio';
+import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Photo from 'resource:///org/gnome/shell/ui/screenshot.js';
 
 const CLIP = St.ClipboardType.CLIPBOARD;
 const now = () => GLib.get_monotonic_time() / 1e6;
+
+/** What a sign in hand mode presses. Page Up and Page Down are what a presenter's clicker sends, so every slide show knows them. */
+const PRESS = {next: Clutter.KEY_Page_Down, previous: Clutter.KEY_Page_Up, louder: Clutter.KEY_AudioRaiseVolume, quieter: Clutter.KEY_AudioLowerVolume, play: Clutter.KEY_AudioPlay};
 
 const soon = (p, ms) => Promise.race([p, new Promise((ok) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { ok(null); return GLib.SOURCE_REMOVE; }))]);
 
@@ -23,6 +28,7 @@ export default class GrabThrow {
     this._card = new this._cards.Card(GLib.build_filenamev([GLib.get_user_runtime_dir(), 'grab-throw', 'card.sock']));
     this._card.press = () => this._press(null).catch((e) => logError(e, 'grab-throw'));
     this._card.copy = (text) => { St.Clipboard.get_default().set_text(CLIP, text); this._copiedAt = null; return true; };   // it came from the phone, so it is no copy of the laptop's to throw next
+    this._card.hand = (act) => this._hand(act);
     this._selection = global.display.get_selection();
     // Its own place in the queue for the processor, before background jobs. Only while a throw runs, and only where systemd is there.
     this._first = [];
@@ -39,13 +45,13 @@ export default class GrabThrow {
       const w = global.display.focus_window; if (w && w !== this._front_) { this._front_ = w; this._frontAt = now(); }
     });
     // the name must be unique: Ubuntu's dock also has one called 'shortcut'
-    this._keys = Object.entries({'grab-throw-start': null, 'grab-throw-send': 'send', 'grab-throw-fetch': 'fetch'}).filter(([k]) => this._settings.settings_schema.has_key(k));   // GNOME stops altogether on a key it doesn't know
+    this._keys = Object.entries({'grab-throw-start': null, 'grab-throw-send': 'send', 'grab-throw-fetch': 'fetch', 'grab-throw-hands': 'hands'}).filter(([k]) => this._settings.settings_schema.has_key(k));   // GNOME stops altogether on a key it doesn't know
     for (const [k, way] of this._keys) Main.wm.addKeybinding(k, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
       Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._press(way).catch((e) => logError(e, 'grab-throw')));
   }
 
   disable() {
-    this._card.destroy(); this._card = null;
+    this._card.destroy(); this._card = this._keyboard = this._wheel = null;
     this._keys.forEach(([k]) => Main.wm.removeKeybinding(k));
     this._selection.disconnect(this._ownerId); global.display.disconnect(this._focusId); this._front_ = null;
     this._selection = this._settings = null;
@@ -59,14 +65,45 @@ export default class GrabThrow {
     return new Promise((ok) => St.Clipboard.get_default().get_content(CLIP, mime, (_c, b) => ok(b?.get_data() ?? null)));
   }
 
-  /** way: send or fetch without a hand; else the camera watches for one. */
-  async _press(way) {
-    const win = this._cards.front(); this._card?.target(win);
+  _run(file, ...args) {
     let home = `${GLib.get_home_dir()}/code/grab-throw`;
     try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed before the folder was noted */ }
-    const p = Gio.Subprocess.new([...this._first, `${home}/.venv/bin/python`, `${home}/throw.py`, ...way ? [way] : []],
+    const p = Gio.Subprocess.new([...this._first, `${home}/.venv/bin/python`, `${home}/${file}`, ...args],
       Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
     this._running = (this._running ?? 0) + 1; p.wait_async(null, () => { if (--this._running === 0) this._card?.sign(''); });   // no program, no camera, no sign
+    return p;
+  }
+
+  /** One sign in hand mode. False when nothing in front could take it. */
+  _hand(act) {
+    if (Main.actionMode !== Shell.ActionMode.NORMAL) return false;
+    const seat = Clutter.get_default_backend().get_default_seat(), time = GLib.get_monotonic_time();
+    if (act in PRESS) {
+      this._keyboard ??= seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+      this._keyboard.notify_keyval(time, PRESS[act], Clutter.KeyState.PRESSED); this._keyboard.notify_keyval(time + 1000, PRESS[act], Clutter.KeyState.RELEASED); return true;
+    }
+    if (act === 'scroll up' || act === 'scroll down') {
+      const f = this._cards.front()?.get_frame_rect(), [x, y] = global.get_pointer(); if (!f) return false;
+      this._wheel ??= seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+      if (x < f.x || y < f.y || x >= f.x + f.width || y >= f.y + f.height) this._wheel.notify_absolute_motion(time, f.x + f.width / 2, f.y + f.height / 2);   // the wheel turns whatever is under the pointer
+      this._wheel.notify_discrete_scroll(time + 1000, act === 'scroll up' ? Clutter.ScrollDirection.UP : Clutter.ScrollDirection.DOWN, Clutter.ScrollSource.WHEEL); return true;
+    }
+    if (act === 'screenshot') { this._photo().catch((e) => logError(e, 'grab-throw')); return true; }
+    return false;
+  }
+
+  /** The same screenshot the keyboard's key takes, without the small card in it. */
+  async _photo() {
+    const sign = this._card?._sign; sign?.hide();
+    try { const [content, scale] = await new Shell.Screenshot().screenshot_stage_to_content(); await Photo.captureScreenshot(content.get_texture(), null, scale, null); }
+    finally { if (this._card?._sign === sign) sign?.show(); }
+  }
+
+  /** way: send or fetch without a hand; else the camera watches for one. */
+  async _press(way) {
+    if (way === 'hands') { this._run('control.py'); return; }   // it needs neither the window nor the clipboard
+    const win = this._cards.front(); this._card?.target(win);
+    const p = this._run('throw.py', ...way ? [way] : []);
     // In three parts, so a slow clipboard or a failed picture never hides what is in front.
     const tell = (m) => { try { p.get_stdin_pipe().write_all(`${JSON.stringify(m)}\n`, null); } catch { /* it was cancelled */ } };
     let bad = null; const all = async (f) => { try { return await f(); } catch (e) { logError(e, 'grab-throw'); bad = String(e); return {}; } };

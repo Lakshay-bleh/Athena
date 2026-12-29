@@ -60,6 +60,7 @@ export class Card {
       if (m.do === 'press') { ok = !!this.press && !Main.sessionMode.isLocked; if (ok) this.press(); }   // the phone's own shortcut
       else if (m.do === 'raise') { const w = visible().find((x) => Number(x.get_id()) === m.num); ok = !!w && !Main.sessionMode.isLocked; if (ok && !m.look) { Main.overview.hide(); w.activate(global.get_current_time()); } if (ok) ok = share(w); }   // the phone taps in the window of its call
       else if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
+      else if (m.do === 'hand') ok = !!this.hand && !Main.sessionMode.isLocked && this.hand(m.act);   // hand mode, see control.py
       else if (m.do === 'copy') ok = !!this.copy && typeof m.text === 'string' && this.copy(m.text);
       else if (m.do?.startsWith('plane')) try { ok = this._planes(conn, m); } catch (e) { logError(e, 'athena plane'); }   // beside a throw, never instead of it
       else {
