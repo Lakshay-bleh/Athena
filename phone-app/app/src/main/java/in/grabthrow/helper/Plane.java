@@ -2,18 +2,21 @@ package in.grabthrow.helper;
 import android.content.Context;
 import android.graphics.*;
 import android.os.*;
+import android.os.Process;
 import android.view.*;
 import java.util.*;
 
 /** The page itself folds into a paper plane and flies off the top of the screen. It is really folded: eight creases run out of the nose on each half, and every piece turns around its own crease with its part of the picture.
- *  The laptop's desktop add-on (shell-ext/card.js) folds the same sheet in the same way, so it is one plane on both screens. */
-final class Plane extends View implements Choreographer.FrameCallback {
+ *  The laptop's desktop add-on (shell-ext/card.js) folds the same sheet in the same way, so it is one plane on both screens.
+ *  It is drawn by its own thread on its own surface: the camera starts for the next page at the same time, and that holds up everything else on the screen. */
+final class Plane extends SurfaceView implements Choreographer.FrameCallback, SurfaceHolder.Callback {
     private static final double Q = Math.PI / 4, R = Math.PI / 8, HALF = Math.toRadians(76), WING = Math.toRadians(68);
     /** One piece of paper: its outline on the page, which folds move it, and whether it is part of a wing. */
     private static final class Piece { final Path edge = new Path(); final float[] crease = new float[4]; int layer, side, cut; boolean wing; }
     private final List<Piece> pieces = new ArrayList<>(); private final Paint front = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), back = new Paint(front), line = new Paint(Paint.ANTI_ALIAS_FLAG), dark = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final float W, H, x0, y0; private final double keel; private final Bitmap shadow; final Bitmap whole; private Bitmap desk; private RectF deskAt; private float[] from; private final Matrix m = new Matrix(); private final float[] v = new float[9];
-    private final float vx, d; private final double fold, away; private Runnable then; private long start; private boolean home, gone;
+    private final float vx, d; private final double fold, away; private Runnable then; private volatile long start; private volatile boolean home, gone = true; private boolean drawable, shown;
+    private final Handler ui = new Handler(Looper.getMainLooper()), own; private final HandlerThread thread = new HandlerThread("plane", Process.THREAD_PRIORITY_DISPLAY); private final java.util.concurrent.CountDownLatch off = new java.util.concurrent.CountDownLatch(1);
     static double slow = 1;   // only test builds change it
     int frames; float slowest; private long last;
 
@@ -27,7 +30,7 @@ final class Plane extends View implements Choreographer.FrameCallback {
         for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 8; i++) { Piece p = new Piece(); p.side = s; p.layer = layer[i]; p.wing = wing[i]; p.cut = i; for (int e = 0; e < 2; e++) { double g = cut[i + e], far = Math.min(W / 2 / Math.max(1e-9, Math.sin(g)), H / Math.max(1e-9, Math.cos(g))); p.crease[2 * e] = (float) (s * far * Math.sin(g)); p.crease[2 * e + 1] = (float) (far * Math.cos(g)); }
             if (wedge(p.edge, cut[i], cut[i + 1], s)) pieces.add(p); }
         for (Paint p : new Paint[]{front, back}) { p.setStyle(Paint.Style.FILL_AND_STROKE); p.setStrokeWidth(2.2f); p.setStrokeJoin(Paint.Join.BEVEL); }   // the pieces overlap by a hair, so no gap shows between them
-        shadow = soft(); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        shadow = soft(); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); setZOrderOnTop(true); getHolder().setFormat(PixelFormat.TRANSLUCENT); getHolder().addCallback(this); thread.start(); own = new Handler(thread.getLooper());
     }
     /** The photo it lies on, and where its four corners are on the screen: it comes loose from there. */
     void lies(Bitmap photo, RectF at, float[] corners) { desk = photo; deskAt = at; from = corners; }
@@ -71,20 +74,28 @@ final class Plane extends View implements Choreographer.FrameCallback {
         Path o = new Path(); o.moveTo(w / 2f, 6); o.lineTo(w - 7, h * .84f); o.lineTo(w - 7, h - 7); o.lineTo(7, h - 7); o.lineTo(7, h * .84f); o.close(); c.drawPath(o, p); return b;
     }
 
-    /** Folds and flies. Returns the moment the plane leaves the screen, by the phone's running clock. */
-    long fly(Runnable then) { this.then = then; start = SystemClock.uptimeMillis(); home = false; gone = false; Choreographer.getInstance().postFrameCallback(this); return start + (long) ((LOOSE + fold + .10 + away * .8) * 1000 * slow); }
+    /** Folds and flies. there: its first picture is on the screen; then: it has left. Both run on the screen's thread. */
+    void fly(Runnable there, Runnable then) { this.there = there; this.then = then; home = false; ui.postDelayed(late, 500); synchronized (this) { if (drawable) begin(); } }
     /** Nobody took it: it comes in again from the top and unfolds where it was. */
-    void comeBack(Runnable then) { this.then = then; start = SystemClock.uptimeMillis(); home = true; gone = false; Choreographer.getInstance().postFrameCallback(this); }
-    void stop() { gone = true; then = null; Choreographer.getInstance().removeFrameCallback(this); if (getParent() instanceof ViewGroup g) g.removeView(this); }
+    void comeBack(Runnable then) { this.then = then; home = true; begin(); }
+    /** The moment it leaves the screen, by the phone's running clock. Waits until it has started. */
+    long leaves() throws InterruptedException { off.await(800, java.util.concurrent.TimeUnit.MILLISECONDS); return (start == 0 ? SystemClock.uptimeMillis() : start) + (long) ((LOOSE + fold + .10 + away * .8) * 1000 * slow); }
+    void stop() { gone = true; then = there = null; ui.removeCallbacks(late); thread.quitSafely(); if (getParent() instanceof ViewGroup g) g.removeView(this); }
+    private Runnable there; private final Runnable late = this::begin;   // without a surface it flies unseen: the page still goes its way
+    private synchronized void begin() { if (!gone) return; gone = false; last = 0; ui.removeCallbacks(late); own.post(() -> { start = SystemClock.uptimeMillis(); off.countDown(); Choreographer.getInstance().postFrameCallback(this); }); }
+    @Override public void surfaceCreated(SurfaceHolder h) { synchronized (this) { drawable = true; if (then != null && !home && start == 0) begin(); } if (Build.VERSION.SDK_INT >= 30) try { h.getSurface().setFrameRate(getDisplay().getMode().getRefreshRate(), Surface.FRAME_RATE_COMPATIBILITY_DEFAULT); } catch (RuntimeException e) { /* only a wish */ } }
+    @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int t) { }
+    @Override public void surfaceDestroyed(SurfaceHolder h) { synchronized (this) { drawable = false; } }
     @Override public void doFrame(long nanos) {
-        if (gone) return; if (last != 0) { frames++; slowest = Math.max(slowest, (nanos - last) / 1e6f); } last = nanos; double t = (SystemClock.uptimeMillis() - start) / 1000. / slow;
-        if (t >= (home ? .95 : whole())) { gone = true; last = 0; invalidate(); Runnable r = then; then = null; if (r != null) r.run(); return; }
-        invalidate(); Choreographer.getInstance().postFrameCallback(this);
+        if (gone) return; if (last != 0) { frames++; slowest = Math.max(slowest, (nanos - last) / 1e6f); } last = nanos; double t = (SystemClock.uptimeMillis() - start) / 1000. / slow; boolean over = t >= (home ? .95 : whole());
+        synchronized (this) { if (drawable) { Canvas on = null; try { on = getHolder().getSurface().lockHardwareCanvas(); on.drawColor(0, PorterDuff.Mode.CLEAR); if (!over || home) paint(on, t); } catch (RuntimeException e) { android.util.Log.w(Catch.TAG, "plane", e); } finally { if (on != null) getHolder().getSurface().unlockCanvasAndPost(on); } } }
+        if (!shown) { shown = true; Runnable r = there; if (r != null) ui.post(r); }
+        if (over) { gone = true; ui.post(() -> { Runnable r = then; then = null; if (r != null) r.run(); }); return; }
+        Choreographer.getInstance().postFrameCallback(this);
     }
 
     private static double part(double t, double from, double to) { double p = Math.max(0, Math.min(1, (t - from) / (to - from))); return p * p * p * (p * (6 * p - 15) + 10); }
     private double a, b, c;   // how far each fold is: the corners, the edges, the keel with the wings
-    @Override protected void onDraw(Canvas on) { if (!gone) paint(on, (SystemClock.uptimeMillis() - start) / 1000. / slow); }
     double whole() { return LOOSE + fold + .10 + away; }
     private static final double LOOSE = .10;   // the sheet comes off the desk and turns straight
     void paint(Canvas on, double t) {

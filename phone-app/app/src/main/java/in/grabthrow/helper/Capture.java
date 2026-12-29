@@ -50,7 +50,7 @@ public class Capture extends ComponentActivity {
             CameraSelector side = back ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA; if (!camera.hasCamera(side)) { back = !back; side = back ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA; }
             shutter = new ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build();
             ImageAnalysis eye = new ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setResolutionSelector(new androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setResolutionStrategy(new androidx.camera.core.resolutionselector.ResolutionStrategy(new android.util.Size(1280, 960), androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()).build();
-            eye.setAnalyzer(work, i -> { try (i) { Bitmap p = upright(i); ui.post(() -> { if (mine == turn && page == null) { if (told != mine) { told = mine; Log.i(Catch.TAG, "camera sees after " + (SystemClock.uptimeMillis() - since) + " ms"); } sheet.pic = p; sheet.invalidate(); } }); } });
+            eye.setAnalyzer(work, i -> { try (i) { Bitmap p = upright(i); ui.post(() -> { if (mine == turn && page == null) { if (told != mine) { told = mine; Log.i(Catch.TAG, "camera sees after " + (SystemClock.uptimeMillis() - since) + " ms, " + (SystemClock.uptimeMillis() - sent) + " since sending"); } sheet.pic = p; sheet.invalidate(); } }); } });
             now = camera.bindToLifecycle(this, side, shutter, eye); if (lamp && now.getCameraInfo().hasFlashUnit()) now.getCameraControl().enableTorch(true); buttons();
         } catch (Exception e) { Log.w(Catch.TAG, "camera", e); hint.setText("The camera didn't start. Close other camera apps and try again."); } }, getMainExecutor());
     }
@@ -63,7 +63,7 @@ public class Capture extends ComponentActivity {
             @Override public void onError(ImageCaptureException e) { Log.w(Catch.TAG, "picture", e); ui.post(Capture.this::missed); }
         });
     }
-    private long since; private int told;
+    private long since, sent; private int told;
     private void missed() { reading = false; hint.setText("That didn't work. Try again."); buttons(); }
     private void took(Bitmap b) {
         if (camera != null) camera.unbindAll(); now = null; float k = Math.min(1, 3000f / Math.max(b.getWidth(), b.getHeight())); page = k < 1 ? Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true) : b;
@@ -108,18 +108,18 @@ public class Capture extends ComponentActivity {
     private void send() { send(0, 0); }
     /** The page becomes a paper plane and flies to the laptop. vx, vy: how it was flicked, in screen heights a second. Meanwhile the page is on its way, and the camera wakes up for the next one. */
     private void send(float vx, float vy) {
-        if (sending || page == null || reading) return;
+        if (sending || plane != null || page == null || reading) return;
         if (!Door.known(this)) { hint.setText("Press Super+G on the laptop once, so that the two know each other. Then send again."); return; }
         booklet(); if (book.isEmpty()) { book = String.format("%016x", new java.security.SecureRandom().nextLong()); last = System.currentTimeMillis(); }
         JSONObject w; try { w = about(page).put("book", book).put("page", next); } catch (JSONException e) { hint.setText("This page could not be sent. Try again."); return; }
-        Sent it = new Sent(page, parts, asText, sure, next); long t0 = SystemClock.uptimeMillis(); sending = true; Door.Early early = null;
+        Sent it = new Sent(page, parts, asText, sure, next); long t0 = sent = SystemClock.uptimeMillis(); sending = true; Door.Early early = null;
         if (android.animation.ValueAnimator.areAnimatorsEnabled() && sheet.at.width() > 1) {
-            RectF at = new RectF(sheet.at); at.offset(0, sheet.up); Plane p = plane = Plane.of(this, page, at, vx, vy); it.flat = p.whole; all.addView(p, new FrameLayout.LayoutParams(-1, -1)); sheet.animate().cancel(); sheet.setAlpha(0);
-            long leaves = p.fly(() -> { Log.i(Catch.TAG, "plane: " + p.frames + " pictures, slowest " + p.slowest + " ms"); if (isFinishing()) return; buzz(); sheet.animate().alpha(1).setDuration(160); away = true; if (it.bad != null) comesBack(it); });
+            RectF at = new RectF(sheet.at); at.offset(0, sheet.up); Plane p = plane = Plane.of(this, page, at, vx, vy); it.flat = p.whole; all.addView(p, new FrameLayout.LayoutParams(-1, -1)); sheet.animate().cancel();
+            p.fly(() -> { sheet.setAlpha(0); sheet.up = 0; live(); if (sending) hint.setText("Sending page " + it.n); }, () -> { Log.i(Catch.TAG, "plane: " + p.frames + " pictures, slowest " + p.slowest + " ms"); if (isFinishing()) return; buzz(); sheet.animate().alpha(1).setDuration(160); away = true; if (it.bad != null) comesBack(it); else if (!sending) land(); });
             early = () -> { float k = Math.min(1, 620f / it.flat.getWidth()); var o = new java.io.ByteArrayOutputStream(); Plane.small(it.flat, k).compress(Bitmap.CompressFormat.JPEG, 80, o);
-                return new JSONObject().put("book", w.opt("book")).put("page", it.n).put("speed", -vy).put("side", vx).put("picture", android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP)).put("in", Math.max(0, leaves - SystemClock.uptimeMillis())); };
+                return new JSONObject().put("book", w.opt("book")).put("page", it.n).put("speed", -vy).put("side", vx).put("picture", android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP)).put("in", Math.max(0, p.leaves() - SystemClock.uptimeMillis())); };
         }
-        away = false; live(); hint.setText("Sending page " + it.n); if (plane == null) sheet.setAlpha(1); Door.Early e = early;
+        away = false; if (plane == null) { live(); sheet.setAlpha(1); } else buttons(); hint.setText("Sending page " + it.n); Door.Early e = early;
         new Thread(() -> { String why; try { why = Door.bring(this, e, w, () -> { var out = new java.io.ByteArrayOutputStream(); it.page.compress(Bitmap.CompressFormat.JPEG, 90, out); return out.toByteArray(); }); }
             catch (Exception | OutOfMemoryError x) { Log.w(Catch.TAG, "page", x); why = "This page could not be sent. Try again."; }
             String bad = why; ui.post(() -> { Log.i(Catch.TAG, "page " + it.n + (bad == null ? " arrived after " : " not sent after ") + (SystemClock.uptimeMillis() - t0) + " ms"); if (bad == null) arrived(it); else { it.bad = bad; if (away || plane == null) comesBack(it); } });
@@ -168,7 +168,7 @@ public class Capture extends ComponentActivity {
             if (e.getAction() == MotionEvent.ACTION_MOVE) { if (can && dy < -10 * d) { up = dy * .75f; invalidate(); } return true; }
             if (e.getAction() == MotionEvent.ACTION_CANCEL) { rest(); return true; } if (e.getAction() != MotionEvent.ACTION_UP) return true;
             speed.computeCurrentVelocity(1000); float vx = speed.getXVelocity() / getHeight(), vy = speed.getYVelocity() / getHeight(); speed.recycle(); speed = null;
-            if (can && dy < -44 * d && vy < -.55f && Math.abs(vx) < -vy * 1.3f) { send(vx, vy); up = 0; return true; } if (Math.hypot(e.getX() - x0, dy) > 12 * d) { rest(); return true; }
+            if (can && dy < -44 * d && vy < -.55f && Math.abs(vx) < -vy * 1.3f) { send(vx, vy); if (plane == null) up = 0; return true; } if (Math.hypot(e.getX() - x0, dy) > 12 * d) { rest(); return true; }
             if (page == null || !asText || !print() || at.width() < 1) return true; float x = (e.getX() - at.left) * page.getWidth() / at.width(), y = (e.getY() - at.top) * page.getHeight() / at.height(); Paper.Part hit = null;
             for (Paper.Part p : parts) if (x >= p.l - 20 && x <= p.r + 20 && y >= p.t - 20 && y <= p.b + 20 && (hit == null || (p.r - p.l) * (p.b - p.t) < (hit.r - hit.l) * (hit.b - hit.t))) hit = p;
             if (hit == null) return true; int left = 0; for (Paper.Part p : parts) if (p.on) left++; if (hit.on && left == 1) for (Paper.Part p : parts) p.on = true; else hit.on = !hit.on;   // nothing left to throw makes no sense, so all come back
