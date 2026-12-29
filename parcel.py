@@ -1,0 +1,87 @@
+"""A file on its way from the phone to the laptop."""
+import os, re, subprocess, tempfile, threading, time
+from pathlib import Path
+
+import pick
+
+BOX = Path.home() / "Downloads/Athena"
+STALLED = 15   # seconds without a single byte
+
+
+class Parcel:
+    def __init__(self, box=None):
+        self.box = Path(box or BOX)
+        self.file, self.size, self.moved, self.why = None, 0, time.time(), ""
+        self.done = threading.Event()
+
+    def add(self, part):
+        if self.done.is_set(): return
+        try:
+            if not self.file:
+                self.box.mkdir(parents=True, exist_ok=True)
+                self.file = tempfile.NamedTemporaryFile(dir=self.box, prefix=".on-its-way-", delete=False)
+            self.file.write(part)
+        except OSError as e:
+            import carry
+            self.lose(carry.trouble(e))
+            return
+        self.size += len(part)
+        self.moved = time.time()
+
+    def end(self):
+        self.done.set()
+
+    def lose(self, why=""):
+        """Nothing half stays behind."""
+        f, self.file, self.why = self.file, None, why
+        self.done.set()
+        if f:
+            f.close()
+            Path(f.name).unlink(missing_ok=True)
+
+    def wait(self, size, tell=lambda share: None):
+        """True when all of it is here."""
+        self.moved = time.time()
+        while not self.done.wait(.4):
+            if time.time() - self.moved > STALLED:
+                self.lose("It stopped halfway")
+                return False
+            tell(self.size / size if size else 0)
+        if self.file and self.size == size: return True
+        self.lose(self.why)
+        return False
+
+    def keep(self, name):
+        """Gives it its real name. The same file twice stays one file; another one with that name is left alone."""
+        self.file.close()
+        name = safe(name)
+        for n in range(1, 1000):
+            to = self.box / (name if n == 1 else f"{Path(name).stem} ({n}){Path(name).suffix}")
+            if to.is_file() and to.stat().st_size == self.size and to.read_bytes() == Path(self.file.name).read_bytes():
+                Path(self.file.name).unlink()
+                break
+            try: os.link(self.file.name, to)   # unlike a rename, this never replaces anything
+            except FileExistsError: continue
+            Path(self.file.name).unlink()
+            break
+        to.chmod(0o600)
+        self.file = None
+        return str(to)
+
+
+def safe(name):
+    """Only a name: no folder in it, not hidden, and not too long for the disk."""
+    name = re.sub(r"[/\\\x00-\x1f\x7f]", "_", str(name)).strip().lstrip(".") or "From the phone"
+    stem, dot, end = name.rpartition(".")
+    if len(name.encode()) > 200: name = (stem or name).encode()[:180].decode("utf-8", "ignore") + (dot + end if dot and len(end) < 9 else "")
+    return name
+
+
+def order(path, page=0):
+    """How to open it. What isn't a document, a picture or a film is only shown in its folder, never run."""
+    if not path.lower().endswith(pick.SHOWN): return ["xdg-open", os.path.dirname(path)]
+    if page > 1 and path.lower().endswith(".pdf"):
+        try: app = subprocess.run(["xdg-mime", "query", "default", "application/pdf"], capture_output=True, text=True, timeout=2).stdout
+        except (OSError, subprocess.TimeoutExpired): app = ""
+        if "vince" in app: return ["evince", f"--page-index={page}", path]
+    return ["xdg-open", path]

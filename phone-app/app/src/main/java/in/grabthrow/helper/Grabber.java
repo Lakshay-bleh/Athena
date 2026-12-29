@@ -16,7 +16,7 @@ import org.json.*;
 /** Knows what this phone is showing. It looks only when the laptop's shortcut was pressed; the picture stays in memory and is sent only if a hand grabs it. */
 public class Grabber extends AccessibilityService {
     static volatile Grabber on; static volatile What seen;
-    static final class What { Bitmap shot; int window = -1; boolean secret, read, mini, whole, paper; volatile boolean lifted; Rect at; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
+    static final class What { Bitmap shot; int window = -1; boolean secret, read, mini, whole, paper; volatile boolean lifted; Rect at; volatile Shown file; volatile Thread search; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
         /** Without a picture of the screen, the card shows only the app's icon. A private screen (a sign-in, a bank) sends nothing it says, just which app it is. */
         void plain(Context c, int wide, int tall) {
             String app = said.optString("app"), own = said.optString("label");
@@ -57,7 +57,7 @@ public class Grabber extends AccessibilityService {
             JSONObject said = new JSONObject(); int[] window = {-1, 0}; Rect at = new Rect(); long end = SystemClock.uptimeMillis() + 450;
             do { try { if (!g.read(said, window, at, end).isEmpty() && window[1] == 0) break; Thread.sleep(50); } catch (Exception e) { Log.w(Catch.TAG, "read", e); break; } } while (SystemClock.uptimeMillis() < end);
             ui.post(() -> { try { for (var k = said.keys(); k.hasNext(); ) { String n = k.next(); w.said.put(n, said.get(n)); } } catch (JSONException e) { /* cannot be */ }
-                w.secret |= said.optBoolean("private"); w.window = window[0]; if (!at.isEmpty()) { w.at = at; cut(w); } w.mini = said.optBoolean("mini"); media(c, w, said.optString("app")); w.read = true; if (w.mini && on == g && Build.VERSION.SDK_INT >= 34) { w.shot = null; pic[0] = false; g.shoot(w, () -> { pic[0] = true; both.run(); }, 1); } else both.run(); });
+                w.secret |= said.optBoolean("private"); w.window = window[0]; if (!at.isEmpty()) { w.at = at; cut(w); } w.mini = said.optBoolean("mini"); media(c, w, said.optString("app")); search(c, w); w.read = true; if (w.mini && on == g && Build.VERSION.SDK_INT >= 34) { w.shot = null; pic[0] = false; g.shoot(w, () -> { pic[0] = true; both.run(); }, 1); } else both.run(); });
         }, "look").start();
         if (Build.VERSION.SDK_INT >= 30) g.shoot(w, () -> { pic[0] = true; both.run(); }, 0);
     }
@@ -156,6 +156,23 @@ public class Grabber extends AccessibilityService {
         if (!said.has("url") && !said.optBoolean("private")) { String s = browser(app) ? Links.page(this, title) : Links.site(this, app); if (s != null) said.put("site", s); }
         if (BuildConfig.DEBUG) { Log.d("GrabPage", "SCREEN\t" + app + "\t" + own + "\t" + title + "\t" + page.l + "," + page.t + "," + page.r + "," + page.b + "\t" + page.dp + "\t" + page.login + "\t" + page.typing + "\tnodes " + n + " ms " + (SystemClock.uptimeMillis() - start)); for (Page.Bit x : page.bits) Log.d("GrabPage", Page.line(x)); Log.d("GrabPage", "SAID\t" + said); }
         return app;
+    }
+    /** Looks for the file itself while the hand is still on its way. */
+    private static void search(Context c, What w) {
+        String app = w.said.optString("app"), name = "";
+        for (String k : new String[]{"title", "name"}) if (name.isEmpty() && Shown.named(w.said.optString(k))) name = w.said.optString(k);
+        boolean viewer = Shown.viewer(c, app);
+        if (name.isEmpty() && viewer) name = w.said.optString("title", w.said.optString("name"));
+        if (w.secret || app.isEmpty() || w.said.has("url") || w.said.optBoolean("home") || !viewer && !Shown.named(name)) return;
+        String called = name;
+        w.search = new Thread(() -> {
+            if (Shown.may()) {
+                for (int i = 0; i < 20 && w.shot == null && !w.secret; i++) SystemClock.sleep(50);
+                w.file = Shown.find(c, called, w.shot);
+            }
+            try { if (w.file == null && Shown.named(called)) w.said.put("lost", Shown.may() ? "gone" : "ask"); } catch (JSONException e) { /* cannot be */ }
+        }, "search");
+        w.search.start();
     }
     private static Page.Bit bit(AccessibilityNodeInfo o, Rect at) {
         Page.Bit x = new Page.Bit(); CharSequence t = o.getText(), d = o.getContentDescription(), h = o.getHintText(), c = o.getClassName(); String id = o.getViewIdResourceName(), k = c == null ? "" : c.toString();
