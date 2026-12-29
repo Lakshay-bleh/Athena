@@ -246,11 +246,15 @@ def main():
         if own.LIGHT and not own.CAMERA and cam and not night():   # an ordinary webcam has no light
             time.sleep(.25); some = [p for good, p in (cap.read() for _ in range(6)) if good]
             if eyes.too_dark(some):
-                NIGHT.parent.mkdir(parents=True, exist_ok=True); NIGHT.touch(); note("dark", light=True); cap.release(); stop(); cam = start_camera(); began, ok = time.time(), False
-                while not ok and time.time() - began < 8:
-                    cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
-                    if not ok: cap.release(); time.sleep(.03)
-                if not ok: NIGHT.unlink(missing_ok=True); return problem(own.words("{camera} could not turn its light on. Press Win+G again."))
+                NIGHT.parent.mkdir(parents=True, exist_ok=True); NIGHT.touch(); note("dark", light=True); cap.release(); ok = False
+                for light in (True, False):   # a flash that doesn't work must not stop the throw
+                    if not light: own.LIGHT = False; note("no light")
+                    stop(); cam = start_camera(); began = time.time()
+                    while not ok and time.time() - began < 6:
+                        cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
+                        if not ok: cap.release(); time.sleep(.03)
+                    if ok: break
+                if not ok: return problem(own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
                 cap = eyes.Newest(cap)
         # The beep means "now": both cameras see. The phone's may need a moment more than this one, or never come (locked, away).
         mine, end = time.time(), time.time() + 2.5
