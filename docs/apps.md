@@ -37,7 +37,7 @@ A small shop, a club, your company's app, or one you would rather not name in pu
 [{"name": "Chess club", "android": ["org.example.club"], "sites": ["club.example.org"]}]
 ```
 
-An entry for an app that is already in the public list changes only the fields it names. An entry that is wrong is left out, and a line says why; without the file, nothing changes. Restart Athena after a change.
+An entry for an app that is already in the public list changes only the fields it names. An entry that is wrong is left out, and a line says why; without the file, nothing changes. A change counts from the next throw.
 
 The phone doesn't read this file. `private` in it makes the laptop open only the app or its front page and keep no picture, but the picture still comes over from the phone. So apps for money, identity and passwords belong in the public list, whoever has them.
 
