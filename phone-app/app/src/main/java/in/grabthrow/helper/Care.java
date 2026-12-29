@@ -46,6 +46,7 @@ final class Care {
             SystemClock.sleep(600);
             if (Settings.Global.getInt(c.getContentResolver(), "adb_wifi_enabled", 0) == 1) add(all, "fixed", "Calls can move to the laptop again");
         }
+        Setup.check(c, all);
         if (all.length() == 0) add(all, "ok", "Your phone is ready");
         return all;
     }

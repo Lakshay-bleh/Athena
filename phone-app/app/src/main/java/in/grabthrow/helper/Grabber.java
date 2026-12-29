@@ -109,6 +109,7 @@ public class Grabber extends AccessibilityService {
     }
     /** The phone sometimes refuses the picture when it is busy, and allows only three a second, so it asks again. What covers the screen meanwhile is see-through. */
     private void shoot(What w, Runnable once, int turn) {
+        if (Build.VERSION.SDK_INT < 30) { once.run(); return; }   // Android 10 gives no picture, so the card shows the app's icon
         Handler ui = new Handler(Looper.getMainLooper()); Runnable again = () -> { once.run(); if (turn < 5) ui.postDelayed(() -> { if (seen == w && w.shot == null && on == this) shoot(w, once, turn + 1); }, 350); };
         boolean alone = turn % 2 == 1 && Build.VERSION.SDK_INT >= 34 && w.window >= 0; TakeScreenshotCallback got = new TakeScreenshotCallback() {
             @Override public void onSuccess(ScreenshotResult r) { try (var b = r.getHardwareBuffer()) { if (turn == 0 && w.mini) return; w.shot = Bitmap.wrapHardwareBuffer(b, r.getColorSpace()); w.whole = !alone; cut(w); if (w.secret) { once.run(); return; } } catch (Exception e) { Log.w(Catch.TAG, "shot", e); } if (w.shot != null && black(w.shot)) { w.shot = null; w.secret = true; once.run(); if (!alone && Build.VERSION.SDK_INT >= 34) ui.postDelayed(() -> { if (seen == w && !w.lifted && w.window >= 0) shoot(w, () -> {}, 5); }, 400); return; }   // black is also how some apps start, so its own window is looked at once more

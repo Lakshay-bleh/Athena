@@ -1,10 +1,7 @@
 package in.grabthrow.helper;
 
-import android.Manifest;
 import android.app.Activity;
-import android.app.NotificationManager;
 import android.content.*;
-import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.*;
@@ -12,7 +9,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
-import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
 import java.net.InetSocketAddress;
@@ -21,7 +17,7 @@ import java.util.ArrayList;
 
 /** Home. Everything Athena can do, one tap away, and whatever is still missing before she can. */
 public class Main extends Activity {
-    private static final int CAMERA = 1, FILES = 2;
+    private static final int FILES = 2;
     private static final int LEFT = Gravity.START | Gravity.CENTER_VERTICAL;
 
     private Typeface hand;
@@ -62,6 +58,7 @@ public class Main extends Activity {
             bar.setAlpha(y > dp(6) ? .94f : 0);
         });
         setContentView(whole);
+        if (b == null) Setup.first(this);
     }
 
     @Override protected void onResume() {
@@ -109,30 +106,10 @@ public class Main extends Activity {
         return c.screenWidthDp / c.fontScale < 345;
     }
 
-    /** The permissions, until they are all there. After that this card is never seen again. */
+    /** What this phone still needs, until it is all there. After that this card is never seen again. */
     private void getReady() {
-        boolean news = getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this, Opener.class));
-        boolean over = Settings.canDrawOverlays(this);
-        boolean camera = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
-        boolean screen = Grabber.on != null;
-        boolean files = Shown.may() || Build.VERSION.SDK_INT < 30;
-        int left = (files ? 0 : 1) + (news ? 0 : 1) + (over ? 0 : 1) + (camera ? 0 : 1) + (screen ? 0 : 1);
-        if (left == 0) return;
-
-        LinearLayout card = panel(Ink.Is.NOTE, R.color.card);
-        card.setPadding(dp(18), dp(28), dp(18), dp(18));
-        card.addView(words(left == 1 ? "One last thing" : left + " little things first", 23, R.color.ink));
-        card.addView(step("Hear the laptop calling", news, v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
-        card.addView(step("Float on top", over, v -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
-        card.addView(step("See your hand", camera, v -> requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA)));
-        card.addView(step("Grab from this screen", screen, v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        if (!screen) {
-            TextView how = words("Installed apps, Athena, on.\nGreyed out? Hold Athena's icon, tap App info, the three dots, then Allow restricted settings.", 15, R.color.soft);
-            how.setPadding(dp(40), 0, 0, 0);
-            card.addView(how);
-        }
-        card.addView(step("Find the PDF you're reading", files, v -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())))));
-        page.addView(card, below(14));
+        View card = Setup.card(this);
+        if (card != null) page.addView(card, below(14));
     }
 
     private TextView step(String name, boolean done, View.OnClickListener go) {

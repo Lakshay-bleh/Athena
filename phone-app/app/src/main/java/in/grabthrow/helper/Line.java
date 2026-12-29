@@ -32,7 +32,7 @@ final class Line {
         if (asks.optString("ask").equals("health")) { w.send(new JSONObject().put("t", "health").put("steps", Care.look(c)).toString()); return; }
         if (!Opener.is(say)) return;
         w.send("{\"t\":\"heard\"}"); Opener.answer(c, say);
-        for (long end = SystemClock.uptimeMillis() + 3000; SystemClock.uptimeMillis() < end; SystemClock.sleep(40)) if (Catch.up(say)) { w.send("{\"t\":\"up\"}"); return; }
-        w.send("{\"t\":\"covered\"}");   // something on this phone lets no other screen in front
+        for (long end = SystemClock.uptimeMillis() + 3000; SystemClock.uptimeMillis() < end; SystemClock.sleep(40)) if (Catch.up(say)) { Setup.came(c, true); w.send("{\"t\":\"up\"}"); return; }
+        Setup.came(c, false); w.send("{\"t\":\"covered\"}");   // something on this phone lets no other screen in front
     }
 }
