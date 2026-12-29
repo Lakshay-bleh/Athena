@@ -21,6 +21,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- Browser tabs reach the phone again. Since the change that opens PDFs at the same page, only a blank card arrived and nothing opened.
+- When something can't be sent, or the phone doesn't answer for 8 seconds, the window comes back and says so.
 - Firefox: one tab goes to the phone as its page, and only that tab closes. It used to go as a picture, or Chrome's page could go in its place. Firefox tells its page when the desktop's accessibility setting is on; otherwise Athena looks in the history.
 - The tab also closes when you threw it from the overview.
 - A dark or blurred fist is found a little sooner.
