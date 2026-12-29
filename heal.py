@@ -33,8 +33,17 @@ def stuck():
         time.sleep(2)
     return FIXED, "Ended a throw that was stuck"
 
+def other():
+    """Desktops other than GNOME have a program of ours instead of an add-on, see desks."""
+    if alive(RUN / "card.sock"): return OK, "Windows can be grabbed"
+    subprocess.Popen(["/usr/bin/python3", str(HERE / "desks")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); end = time.time() + 5
+    while time.time() < end:
+        if alive(RUN / "card.sock"): return FIXED, "Started the window helper again"
+        time.sleep(.3)
+    return YOU, "Run install.sh on the laptop once more: its window helper doesn't start"
+
 def windows():
-    if not re.search(r"gnome", os.environ.get("XDG_CURRENT_DESKTOP", "gnome"), re.I): return
+    if not re.search(r"gnome", os.environ.get("XDG_CURRENT_DESKTOP", "gnome"), re.I): return other()
     good = lambda: "State: ACTIVE" in run("gnome-extensions", "info", "grab-throw@local").stdout and alive(RUN / "card.sock")
     if good(): return OK, "Windows can be grabbed"
     run("gnome-extensions", "disable", "grab-throw@local"); run("gnome-extensions", "enable", "grab-throw@local"); end = time.time() + 5

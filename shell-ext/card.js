@@ -10,11 +10,13 @@ import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
+import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const WIDTH = 0.30, GROW = 420, PULL = 55, GHOSTS = 3;   // share of the screen; ms; how tightly it follows; shadows of itself trailing behind
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const backend = () => Clutter.get_default_backend?.() ?? global.stage.context.get_backend();   // the first is gone since GNOME 51
+const FREE = parseInt(Config.PACKAGE_VERSION) < 50 ? {affectsInputRegion: false} : {};   // clicks go through; on Wayland they do anyway, so 50 no longer knows the word
 const DOWN = () => ('orientation' in St.BoxLayout.prototype ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true});   // the first is new in 48, the second gone in 51
 
 const real = (w) => w && !w.minimized && !w.is_skip_taskbar() && [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG].includes(w.get_window_type());
@@ -111,7 +113,7 @@ export class Card {
       this._sign = new St.BoxLayout({style: 'background-color: rgba(28,26,23,.92); border-radius: 20px; padding: 9px 18px; spacing: 10px;'});
       this._sign.add_child(new St.Widget({style: 'background-color: #ff5a4d; border-radius: 5px; width: 10px; height: 10px;', y_align: Clutter.ActorAlign.CENTER}));
       this._sign._words = new St.Label({style: 'color: white; font-size: 14px;', y_align: Clutter.ActorAlign.CENTER}); this._sign.add_child(this._sign._words);
-      Main.layoutManager.addTopChrome(this._sign, {affectsInputRegion: false});
+      Main.layoutManager.addTopChrome(this._sign, FREE);
     }
     this._sign._words.text = text; const m = Main.layoutManager.primaryMonitor, [, w] = this._sign.get_preferred_width(-1);
     this._sign.set_position(Math.round(m.x + (m.width - w) / 2), m.y + Main.panel.height + 14); return true;
@@ -498,7 +500,7 @@ class Parcel {
     this._box = new St.DrawingArea({width: Math.round(290 * u), height: Math.round(200 * u), opacity: 0, accessible_name: 'A file is on its way'});
     this._box.set_pivot_point(0.5, 0.5); this._box.set_position(Math.round(m.x + (m.width - 290 * u) / 2), Math.round(m.y + m.height * 0.62 - 100 * u));
     this._box.connect('repaint', () => { const cr = this._box.get_context(); try { this._draw(cr); } finally { cr.$dispose(); } });
-    Main.layoutManager.addTopChrome(this._box, {affectsInputRegion: false, trackFullscreen: false});
+    Main.layoutManager.addTopChrome(this._box, {...FREE, trackFullscreen: false});
     if (this._moves) { this._box.set_scale(0.8, 0.8); this._box.ease({scale_x: 1, scale_y: 1, delay: 200, duration: 380, mode: Clutter.AnimationMode.EASE_OUT_BACK}); }
     this._box.ease({opacity: 255, delay: 200, duration: 180});   // most files are there sooner, and a flash of pink would only be noise
     this._tick = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
