@@ -71,6 +71,7 @@ public class Main extends Activity {
         lookForLaptop();
         getReady();
         page.addView(moves(), below(16));
+        page.addView(phones(), below(20));
         page.addView(snap(), below(26));
         page.addView(notebooks(), below(18));
         page.addView(sending(), below(22));
@@ -188,6 +189,44 @@ public class Main extends Activity {
     private void hop(View v, long after) {
         v.animate().translationY(-dp(12)).rotation(-6).setStartDelay(after).setDuration(150).withEndAction(() ->
             v.animate().translationY(0).rotation(0).setStartDelay(0).setDuration(320).setInterpolator(new android.view.animation.BounceInterpolator()));
+    }
+
+    /** The other phones. A tap starts a throw with that one; what lies behind this app is what gets thrown. */
+    private View phones() {
+        java.util.List<Friends.One> all = Friends.all(this);
+        LinearLayout box = panel(Ink.Is.PANEL, R.color.lilac);
+        box.addView(words("Phone to phone", 26, R.color.ink));
+        Runnable pair = () -> startActivity(new Intent(this, Pairing.class));
+        if (all.isEmpty()) {
+            box.addView(words("Throw to another phone with Athena. Pair them once.", 16, R.color.ink));
+            return button(box, "Phone to phone. Pair with another phone.", v -> pair.run());
+        }
+        box.addView(words("Open what you want to throw, come back here and tap:", 16, R.color.ink));
+        for (Friends.One f : all) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView go = step("Throw with " + f.name, false, v -> {
+                if (Between.quit()) return;
+                moveTaskToBack(true);
+                Context c = getApplicationContext();
+                v.postDelayed(() -> Between.start(c, f), 450);
+            });
+            go.setCompoundDrawablesRelative(null, null, go.getCompoundDrawablesRelative()[2], null);
+            row.addView(go, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView off = words("Forget", 15, R.color.soft);
+            off.setGravity(Gravity.CENTER);
+            off.setBackground(ripple());
+            off.setContentDescription("Forget " + f.name);
+            off.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setMessage("Forget " + f.name + "? To throw again you would pair them again.")
+                .setNegativeButton("Keep", null).setPositiveButton("Forget", (d, w) -> {
+                    Friends.forget(this, f);
+                    recreate();
+                }).show());
+            row.addView(off, size(72, 48));
+            box.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+        box.addView(step("Add another phone", false, v -> pair.run()));
+        return box;
     }
 
     private View snap() {
@@ -352,7 +391,8 @@ public class Main extends Activity {
     private void lookForLaptop() {
         SharedPreferences n = getSharedPreferences("door", MODE_PRIVATE);
         if (!n.contains("key")) {
-            laptop.setText("Press Super + G on your laptop");
+            java.util.List<Friends.One> phones = Friends.all(this);
+            laptop.setText(phones.isEmpty() ? "Press Super + G on your laptop" : "Friends with " + phones.get(0).name);
             return;
         }
         TextView line = laptop;

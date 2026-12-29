@@ -36,17 +36,25 @@ public class Start extends TileService {
 
     private static long last;
 
-    /** Asks the laptop to begin. It calls back at once, and both cameras look for the hand. */
+    /** Asks the laptop to begin. It calls back at once, and both cameras look for the hand. With another phone paired, this phone leads the throw itself. */
     static synchronized void go(Context c) {
         if (SystemClock.uptimeMillis() - last < 700) return;
         last = SystemClock.uptimeMillis();
         c.getSystemService(Vibrator.class).vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE));
+        if (Between.quit() || Catch.quit()) return;
         if (Grabber.on == null) {
             say(c, "Switch Athena on under Accessibility first.");
             return;
         }
+        java.util.List<Friends.One> phones = Friends.all(c);
+        if (phones.isEmpty() || Catch.busy()) laptop(c);   // busy: with the laptop, and a second time cancels that
+        else if (phones.size() == 1 && !Door.known(c)) Between.start(c, phones.get(0));
+        else Choose.show(Grabber.on, phones);
+    }
+
+    static void laptop(Context c) {
         if (!Door.known(c)) {
-            say(c, "Press Super+G on your laptop once, so that it knows this phone.");
+            say(c, "Press Super+G on your laptop once, so that it knows this phone. Or add another phone in the Athena app.");
             return;
         }
         new Thread(() -> {
@@ -55,7 +63,7 @@ public class Start extends TileService {
         }, "start").start();
     }
 
-    private static void say(Context c, String text) {
+    static void say(Context c, String text) {
         new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(c, text, Toast.LENGTH_LONG).show());
     }
 
