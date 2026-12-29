@@ -77,6 +77,7 @@ final class Recent {
                 Shelf.Book b = Shelf.find(all, Uri.decode(url.split("/")[1]));
                 return one(RECEIVED, "notebook", b == null ? "A notebook" : b.name(), url);
             }
+            if (send.equals("tabs")) return one(RECEIVED, "tabs", title, "");
             if (send.equals("text")) return word(item.optString("text")) ? null : one(RECEIVED, "text", "Copied text", "");
             String file = saved.isEmpty() || !send.equals("files") ? "" : name(all, saved.get(0));
             Quiet q = quiet(all, url, app, chat != null || told.equals("app"), send.equals("app") ? item.optString("name") : "", title, label, file);

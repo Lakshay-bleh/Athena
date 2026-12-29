@@ -284,10 +284,16 @@ public class Catch extends ComponentActivity {
             else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name")));
                 if (app != null) { startActivity(app); talk.execute(this::forget); if (item.has("chat") && Links.chats(this, app.getComponent().getPackageName())) chat(app.getComponent().getPackageName(), item.getJSONObject("chat")); } else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }
             else if (kind.equals("text")) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Thrown", item.getString("text"))); Typed.into(this, item.getString("text")); }
+            else if (kind.equals("tabs")) { Tabs.open(this, item.optJSONArray("urls"), item.optInt("front"), ok -> landed(ok ? null : "Not every tab opened there.", "itself")); return; }
             else view();
         } catch (ActivityNotFoundException e) { why = kind.equals("files") ? "No app on this phone opens this. It is saved in Downloads." : "This phone doesn't have this app."; } catch (Exception e) { Log.e(TAG, "open", e); why = "This phone could not open it."; }
-        tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); if (why == null && how.equals("itself")) Recent.received(this, item, saved, peer); done = true; if (!how.equals("missing")) ui.postDelayed(this::end, 350);
+        landed(why, how);
     }); }
+    /** Tells the other side, which only then lets go of it, and leaves. */
+    private void landed(String why, String how) {
+        tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); if (why == null && how.equals("itself")) Recent.received(this, item, saved, peer); done = true; if (!how.equals("missing")) ui.postDelayed(this::end, 350);
+    }
+
     /** The app is not on this phone. Nothing is installed by itself: this only leads to the store. */
     /** The app is open; now the chat in it. Goes on after this screen has gone. */
     private void chat(String app, JSONObject what) {

@@ -125,6 +125,16 @@ public class Grabber extends AccessibilityService {
     private static final Set<String> ADDRESS = Set.of("url_bar", "location_bar_edit_text", "mozac_browser_toolbar_url_view", "ADDRESSBAR_URL_VIEW", "url_field", "addressbarEdit", "omnibarTextInput", "url_bar_title");
     /** Whether this is the address line of a browser. */
     static boolean address(AccessibilityNodeInfo o) { String id = o.getViewIdResourceName(); return id != null && ADDRESS.contains(id.substring(id.lastIndexOf('/') + 1)); }
+    /** What the address line of this browser says, or null when it isn't in front or has none to read. */
+    static String bar(String browser) {
+        Grabber g = on;
+        try {
+            AccessibilityNodeInfo top = g == null ? null : g.getRootInActiveWindow();
+            if (top == null || !browser.contentEquals(top.getPackageName())) return null;
+            for (String id : ADDRESS) for (AccessibilityNodeInfo o : top.findAccessibilityNodeInfosByViewId(browser + ":id/" + id)) if (o.getText() != null) return o.getText().toString();
+        } catch (RuntimeException e) { Log.w(Catch.TAG, "bar", e); }
+        return null;
+    }
     private static final Set<String> SUBJECT = Set.of("subject_and_folder_view", "conversation_subject", "subject");
     /** window: gets its number, and 1 while a web page in it has nothing to tell yet, because it starts telling only when it is first asked. part: gets its place when another app is beside or behind it. */
     private String read(JSONObject said, int[] window, Rect part, long latest) throws JSONException {
