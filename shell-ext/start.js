@@ -21,6 +21,7 @@ export default class GrabThrow {
       if (list.some((k) => /\/grab-throw(-temp)?\/$/.test(k))) keys.set_strv('custom-keybindings', list.filter((k) => !/\/grab-throw(-temp)?\/$/.test(k)));
     } catch (e) { logError(e, 'grab-throw'); }
     this._card = new this._cards.Card(GLib.build_filenamev([GLib.get_user_runtime_dir(), 'grab-throw', 'card.sock']));
+    this._card.press = () => this._press(null).catch((e) => logError(e, 'grab-throw'));
     this._selection = global.display.get_selection();
     // Its own place in the queue for the processor, before background jobs. Only while a throw runs, and only where systemd is there.
     this._first = [];

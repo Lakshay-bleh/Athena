@@ -46,6 +46,33 @@ def ring(ip, call, heard, patience=1.2):
                 else: return said
     except Exception as e: print("line", type(e).__name__, flush=True)   # KDE Connect calls then
 
+def health(ip):
+    """What the Athena app on the phone found when it looked after itself: [(state, words)]. None when it doesn't answer."""
+    try:
+        key, port = bytes.fromhex(json.loads(NOTE.read_text())["key"]), int(LINE.read_text())
+        with socket.create_connection((ip, port), 3) as s:
+            s.settimeout(8); theirs, mine = exact(s, 16), os.urandom(16)
+            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+            box = AESGCM(hmac.new(key, b"athena line" + theirs + mine, hashlib.sha256).digest()); c = box.encrypt(struct.pack(">IQ", 0, 0), b"\0" + json.dumps({"ask": "health"}).encode(), None); s.sendall(mine + struct.pack(">I", len(c)) + c)
+            size = struct.unpack(">I", exact(s, 4))[0]
+            if not 17 < size < 9999: return None
+            return [(x["state"], str(x["text"])[:200]) for x in json.loads(box.decrypt(struct.pack(">IQ", 1, 0), exact(s, size), None)[1:])["steps"] if x.get("state") in ("ok", "fixed", "you", "tip")]
+    except Exception as e: print("health", type(e).__name__, file=sys.stderr, flush=True)
+
+def press():
+    """The phone's own shortcut: the same as pressing the one here, so a second time cancels."""
+    s, a = tell("card.sock", 3, do="press")
+    if s: s.close()
+    return {"t": "begun", "ok": bool(a.get("ok")), "why": "" if a.get("ok") else "Unlock the laptop first." if s else "Log out of the laptop and back in once, then this works."}
+
+def look():
+    """Runs a whole check for the phone's button and passes on each thing as it is found. A throw may end it."""
+    p = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "heal.py"), "--lines"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, start_new_session=True)
+    for l in p.stdout:
+        try: yield json.loads(l)
+        except ValueError: pass
+    yield {"t": "done", "whole": p.wait() == 0}
+
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "grab-throw"
 def tell(sock, wait, **m):
     """Asks one thing of a program on this desktop. Returns (the open line, its answer); (None, {}) when nobody is there."""
@@ -108,6 +135,9 @@ def visit(c, key, add, there=None):
             p = box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None); got += 1; c.settimeout(20)
             if p[0] == 0:
                 w = json.loads(p[1:])
+                if w.get("t") in ("check", "throw"):
+                    for say in look() if w["t"] == "check" else [press()]: a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
+                    return
                 if w.get("t") == "plane": plane = plane or Plane(w)   # said before the page, which takes longer
                 continue
             if not w or w.get("t") != "sheet": raise OSError("no page")

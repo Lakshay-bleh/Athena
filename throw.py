@@ -53,7 +53,22 @@ def sound(name):
     try: subprocess.Popen(["pw-play", str(HERE / "sounds" / f"{name}.wav")], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError: pass
 
-def problem(text):
+def heal():
+    """Lets heal.py look at all devices once this has ended."""
+    try: import heal as h; h.begin()
+    except Exception as e: note("no check", why=repr(e))
+
+EARLY = Path.home() / ".cache/grab-throw/early"   # when a throw was last given up before the beep
+def gave_up(waited):
+    """Stopped before the beep: after a long wait, or twice within a minute, the camera is probably not coming."""
+    try: again = time.time() - EARLY.stat().st_mtime < 60
+    except OSError: again = False
+    EARLY.touch(); return waited > 6 or again
+
+broken = []
+def problem(text, check=True):
+    """check=False: nothing is broken, there was just nothing to do."""
+    if check: broken.append(1)
     sound("problem")
     subprocess.run(["notify-send", "-a", "Athena", "Athena", text]); return text
 
@@ -122,9 +137,9 @@ def by_key(way, ctx, items, note):
     held = {"kind": "from the phone", "send": "none", "value": []}
     if way == "send":
         found = items()
-        if not found: return problem("Nothing to throw"), None
+        if not found: return problem("Nothing to throw", False), None
         held = found[0]
-        if held["send"] == "none": return problem(held["why"]), None
+        if held["send"] == "none": return problem(held["why"], False), None
         if held["send"] == "app": held["shot"] = ctx.get("shot")
     try: line = carry.Phone(S26, phone.address(), keys=True)
     except OSError: return problem(own.words("The laptop has no connection to {phone}. Check that both are on the same Wi-Fi.")), None
@@ -168,7 +183,7 @@ def cancel_other(lock):
             except OSError: time.sleep(.02)
             if sig == signal.SIGUSR1 and os.fstat(lock.fileno()).st_size == 0 and end - time.time() < .5 and wait < 9: end += 6; wait = 9   # it heard, and is putting things away
         else: continue
-        if sig == signal.SIGKILL: subprocess.run(["pkill", "-f", f"v4l2-sink=/dev/video10 --time-limit={HARD_LIMIT}"])   # it could not switch its camera off itself
+        if sig == signal.SIGKILL: broken.append(1); subprocess.run(["pkill", "-f", f"v4l2-sink=/dev/video10 --time-limit={HARD_LIMIT}"])   # it could not switch its camera off itself
         return
 
 def main():
@@ -186,6 +201,7 @@ def main():
     signal.signal(signal.SIGUSR1, cancelled)
     for p in pick.RUN.glob("*.txt"): p.unlink(missing_ok=True)   # text thrown earlier
     lock.truncate(0); lock.write(str(os.getpid())); lock.flush()
+    if (pick.RUN / "heal").exists(): import heal as h; h.stop()   # a check may be using the camera
     ctx, box, cam, cap, rec, close, sent, going, line, going_was, held = {}, {}, None, None, None, None, None, None, None, None, None
     some, lamp = [], False   # the last pictures before the beep; the light was tried
     webcam_on = subprocess.run(["systemctl", "--user", "-q", "is-active", "redmi-cam"]).returncode == 0
@@ -345,7 +361,7 @@ def main():
             if now != prev: end = time.time() + WAIT; marks[now] = round(time.time() - T0, 2); prev = now; now == "ready" and sound("seen")
             if now in ("grabbed", "thrown") and not held:
                 brain.join(5); items = box.get("items") or [i for i in [brain.is_alive() and pick.unasked(ctx)] if i]   # an app that doesn't answer in time: its picture
-                if not items: note("nothing to throw", why=box.get("error"), heard=heard.is_set(), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), chrome=len(pick.chrome_tabs())); return problem("Nothing to throw")
+                if not items: note("nothing to throw", why=box.get("error"), heard=heard.is_set(), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), chrome=len(pick.chrome_tabs())); return problem("Nothing to throw", False)
                 held = items[0]
                 if now == "grabbed" and carry and carry.CARD_SOCK.exists() and held["send"] != "none":
                     if held["send"] == "app": held["shot"] = ctx.get("shot")
@@ -354,11 +370,11 @@ def main():
                         judge.now = "laptop"; judge.s.get("laptop") and carry.learn("laptop", judge); going = carry.Carry(held, ctx, *at, line, judge); sight.holding = True; card = closed and round((time.time() - closed) * 1000); sight.moving.grabbed(); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
                     except OSError as e: note("no floating window", why=repr(e))
             if now == "thrown":
-                if held["send"] == "none": return problem(held["why"])
+                if held["send"] == "none": return problem(held["why"], False)
                 cap.release(); stop(); dog.cancel()  # the camera is off before anything slow starts
                 try: good = deliver(held)
                 except subprocess.TimeoutExpired: good = False
-                except (OSError, ValueError) as e: return problem(str(e))
+                except (OSError, ValueError) as e: return problem(str(e), False)
                 if not good: return problem(own.words("{phone} didn't take it. Check it is unlocked and on the same Wi-Fi."))
                 sent = held; print(marks, "sent by %.2f" % (time.time() - T0), held["kind"])
                 remember(held, ctx)
@@ -366,8 +382,9 @@ def main():
                 return "thrown"
         note("no throw", stage=g.stage, pictures=dict(count), marks=marks, light=round(float(f.mean())))
         return problem(own.words("I couldn't see your hand. Hold it up in front of {camera} or {phone}, about an arm's length away.") if n - count["none"] < 6 else
-                       "I saw your hand, but not open. Show an open palm first, then make a fist." if g.stage == "show" else "I saw your open hand, but no fist after it. Close your hand fully.")
+                       "I saw your hand, but not open. Show an open palm first, then make a fist." if g.stage == "show" else "I saw your open hand, but no fist after it. Close your hand fully.", False)
     except Cancelled:
+        if not beeped and gave_up(time.time() - T0): broken.append(1)
         beeped.clear(); sound("off"); note("cancelled", held=held and held["kind"], at=going.at if going else None)   # heard at once, before anything is put away
         return "cancelled"
     finally:
@@ -382,5 +399,7 @@ def main():
 if __name__ == "__main__":
     os.chdir(HERE)
     try: end = main()
-    except Exception as e: note("crash", why=repr(e)); problem("Something went wrong, so it stays here. Try again."); raise
-    note("end", how=end); print(end, flush=True); os._exit(0)   # at once, without waiting for the hand finders to close
+    except Exception as e: note("crash", why=repr(e)); problem("Something went wrong, so it stays here. Try again."); heal(); raise
+    note("end", how=end); print(end, flush=True)
+    if broken: heal()
+    os._exit(0)   # at once, without waiting for the hand finders to close
