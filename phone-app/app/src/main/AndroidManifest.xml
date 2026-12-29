@@ -20,6 +20,9 @@
     <receiver android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver" tools:node="remove"/>
     <activity android:name=".Catch" android:exported="false" android:theme="@style/Clear" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity="" android:screenOrientation="locked"/>
     <activity android:name=".Notes" android:exported="false" android:label="Athena notes" android:theme="@style/Home"/>
+    <activity android:name=".Throws" android:exported="false" android:label="Recent throws" android:theme="@style/Home"/>
+    <!-- Only for a PDF you share yourself, and only from the folder it is made in. -->
+    <provider android:name="androidx.core.content.FileProvider" android:authorities="in.grabthrow.helper.share" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share"/></provider>
     <activity android:name=".Pages" android:exported="false" android:label="Athena reader" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:configChanges="uiMode"/>
     <activity android:name=".Film" android:exported="false" android:label="Athena player" android:theme="@android:style/Theme.Material.NoActionBar" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"/>
     <service android:name=".Grabber" android:exported="true" android:label="Athena" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
