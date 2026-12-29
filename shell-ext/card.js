@@ -446,7 +446,8 @@ class Plane {
     const high = Math.sin(Math.PI * clamp(p * 1.06, 0, 1)), size = mix(0.46 + 0.13 * high, this._to.scale, part(open, 0, OPEN * 1.05)) * (g ? mix(1, g.to.scale / this._to.scale, part((now - g.at) / 1e6, 0, 0.38)) : 1), hover = open > OPEN ? Math.sin((open - OPEN) * 3) * 2 : 0;
     const pitch = -0.30 * (1 - part(open, -0.15, 0.2)) + 0.10 * Math.sin(t * 7) * (1 - straight), roll = this._bank * (1 - straight) + 0.05 * Math.sin(t * 9) * (1 - straight);
     this._draw({a: k, b, c, x, y: y - hover, heading, pitch, roll, size, air: mix(30 + 90 * high, 10, part(open, 0, OPEN))});
-    if (open > OPEN + 0.03 && !this._fading) {
+    if (this._left && this._landed && this._done && open > 0 && this._book()) { this._touch(true); this._turning = now; }   // a left page is the back of a leaf: the book turns it over below the plane while that unfolds
+    if (open > OPEN + 0.03 && !this._fading && !(this._turning && now - this._turning < 1.1e6)) {
       const book = this._landed ? this._book() : null, long = (now - this._landed) / 1e6;
       if (book && !this._goto) { const to = this._goal(book); if (Math.hypot(to.x - x, to.y - y) > 30) this._goto = {to, at: now}; }   // the book opened somewhere else, or was moved: it glides over
       if (this._landed && (book ? !this._goto || now - this._goto.at > 4e5 : long > this._patience)) { this._touch(true); this._fade(book ? 240 : 380); }
