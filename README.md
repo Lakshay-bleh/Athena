@@ -23,7 +23,7 @@ What lands is the real thing: the same web page, the same second of the video, t
 
 - The cameras run only after the shortcut, and stop when the throw ends.
 - Hands are found on your own devices. No picture of you or your hand is saved or sent.
-- "Capture a page" is the one exception, and only when you open it: you take a picture of a page, the phone reads it by itself, and only what you throw goes to your laptop, over the same encrypted line.
+- "Capture a page" is the one exception, and only when you open it: you take a picture of a page, the phone reads it by itself, and only what you throw or send goes to your laptop, over the same encrypted line. "Send to laptop" works without the shortcut: pages sent one after the other become a booklet you turn with the arrow keys. For that the laptop keeps one port open, which answers only the phone that has the key. Handwriting is read on the laptop itself, if [Ollama](https://ollama.com) runs there with a model that sees pictures (`ollama pull qwen3.5:4b`); without it, you get the picture.
 - The laptop and the phone talk directly over your Wi-Fi, encrypted with a new key for each throw. There is no server and no account.
 - To open the same thing, the laptop may look it up: a video's title on YouTube, or the website of an app that isn't in our list. Everything else is asked only when the page opens in your browser.
 - Banks, payments, sign-in codes and passwords: only the app's name is used, never its screen.
@@ -100,6 +100,8 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `carry.py` | Holds the window, talks to the phone, decides which screen the hand is facing |
 | `pick.py`, `front.py`, `selected.py` | Work out what is in front on the laptop |
 | `bring.py` | Finds the thing the phone was showing and opens it on the laptop |
+| `page.py`, `book.py` | Straighten a page on paper, read handwriting, make documents and booklets |
+| `door.py` | Takes pages the phone sends without the shortcut |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
 | `phone-app/` | The Android app: camera, floating window, opening and grabbing |

@@ -6,7 +6,10 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
-- Capture a page: hold the app icon, or add the tile to the quick settings. The back camera takes a picture of a page on paper, the phone reads its printed text, and you throw it to the laptop like any other screen. Text arrives as a text file in `Documents/Athena`; a drawing or a photo as a picture made straight, in `Pictures/Athena`. Leave out paragraphs with a tap, or send the whole page as a picture. (Latin letters only; not tried with a real camera yet.)
+- Capture a page: hold the app icon, or add the tile to the quick settings. The back camera takes a picture of a page on paper, the phone reads its printed text, and you throw it to the laptop like any other screen. Text arrives as a document in `Documents/Athena` with the page's drawings in their places; a drawing or a photo as a picture
+- "Send to laptop" next to "Again": a captured page goes to the laptop without the shortcut. The camera comes straight back for the next page.
+- Booklets: pages sent one after the other become one booklet, in order, in `Pictures/Athena`. It opens after the first page, grows with every other one, and an arrow key turns the page. "New booklet" on the phone starts another.
+- Handwriting: the phone can only read print, so handwritten pages are read on the laptop by a model that runs there ([Ollama](https://ollama.com) with a model that sees pictures, such as `qwen3.5:4b`). About two minutes a page on a small graphics card. Drawings are cut out and stay pictures. Numbers can still be misread, so the photo is always at the end of the document made straight, in `Pictures/Athena`. Leave out paragraphs with a tap, or send the whole page as a picture. (Latin letters only; not tried with a real camera yet.)
 - Throw and fetch with one key press, without a hand and without any camera. Choose the two shortcuts in the settings window. The phone app must be 3.3 or newer.
 - Grab with a pinch instead of a fist, for hands that can't close fully (not tried by a real hand yet).
 - A settings window for the phone, the camera, the shortcut and the sounds: `gnome-extensions prefs grab-throw@local`.
@@ -39,6 +42,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - The camera phone's flash also comes on when only the other phone finds the room dark (needs the next phone app). If that is known too late, the next throw starts with the light. A flash that failed is left alone for 20 minutes.
 - The window stays closer to your hand. While you carry something, the laptop looks for one hand instead of two, which takes half the time.
 - The diary says how bright the room looked, how well each camera saw the hand at the grab, and how quick both devices were.
+- A web page closes on the laptop after a throw also when Chrome is slow to answer. A late answer used to pass for the answer to the next question, so the page sometimes stayed open on both screens.
+- An installed web app, such as WhatsApp Web, closes its window after a throw also when its title has changed.
 - A call in any app stays on the phone and a message says so, unless the app shows a meeting that others can join, as in Meet, Zoom, Teams or Webex (Zoom, Teams and Webex not tried with the real apps yet).
 - With a question of the system or the share sheet on the screen, the app behind it is meant.
 - YouTube: a video grabbed while it was still starting opened only the front page. Now the phone waits a moment for the title.
