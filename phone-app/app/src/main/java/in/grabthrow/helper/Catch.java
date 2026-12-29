@@ -37,6 +37,7 @@ public class Catch extends ComponentActivity {
     /** Something is being thrown here right now. */
     static boolean busy() { return !key.isEmpty(); }
     /** From phone to phone: the other end is a phone, so what it says is looked through first. */
+    static volatile String promised;   // what the person here said yes to, when it comes without a hand: anything else is turned away
     private boolean peer; private volatile boolean asks;   // asks: this friend isn't let in always, so what lands is asked about
     private volatile long closedAt, handAt; private static volatile Catch withPhone;
     /** The shortcut a second time, on the phone that was called: it lets go, and the other one puts everything back. False when no such throw is on. */
@@ -91,8 +92,9 @@ public class Catch extends ComponentActivity {
                 if (m[0] == Wire.CARD) { drawn = true; Bitmap pic = BitmapFactory.decodeByteArray(m, 1, m.length - 1); ui.post(() -> card.set(pic, item == null ? "" : item.optString("label"))); continue; }
                 if (m[0] == Wire.DATA) { if (peer && arrived + m.length - 1 > want) throw new java.io.IOException("more than it said"); if (out != null) out.write(m, 1, m.length - 1); arrived += m.length - 1; float v = want > 0 ? arrived / (float) want : 0; if (opening) ui.post(() -> card.progress(v)); continue; }
                 JSONObject j = new JSONObject(new String(m, 1, m.length - 1, "UTF-8"));
+                if (peer && item == null && j.getString("t").matches("file|endfile|all|open")) continue;   // nothing was let in, so nothing belongs to it
                 switch (j.getString("t")) {
-                    case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
+                    case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null || peer && promised != null && getIntent().getBooleanExtra("keys", false) && !promised.equals(Let.what(it))) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": if (peer && !getIntent().getBooleanExtra("keys", false) && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;

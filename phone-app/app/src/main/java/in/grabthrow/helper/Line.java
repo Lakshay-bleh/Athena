@@ -50,10 +50,11 @@ final class Line {
         if (!give && Between.leads(c, f)) { w.send("{\"t\":\"mine\"}"); return false; }
         if (Catch.busy() || Between.on != null) { w.send("{\"t\":\"busy\"}"); return false; }
         String say = "GT1 " + host + " " + port + " " + key + (give ? " Q" : " P");   // Q: it comes without a hand
-        if (f.free) { ring(c, w, say); return false; }
+        if (f.free) { Catch.promised = null; ring(c, w, say); return false; }
         Thread t = new Thread(() -> { try (w) {
-            Let.Said said = Let.in(c, f, give ? Thing.brief(asks.optString("what"), 60) : "", () -> w.send("{\"t\":\"asks\"}"));
-            if (said == Let.Said.ONCE || said == Let.Said.ALWAYS) { SystemClock.sleep(150); if (Catch.busy() || Between.on != null) w.send("{\"t\":\"busy\"}"); else ring(c, w, say); }   // the question is gone before the screen is looked at
+            String what = give ? Thing.brief(asks.optString("what"), 60) : "";
+            Let.Said said = Let.in(c, f, give && what.isEmpty() ? "something" : what, () -> w.send("{\"t\":\"asks\"}"));
+            if (said == Let.Said.ONCE || said == Let.Said.ALWAYS) { SystemClock.sleep(150); if (Catch.busy() || Between.on != null) w.send("{\"t\":\"busy\"}"); else { Catch.promised = said == Let.Said.ONCE ? what : null; ring(c, w, say); } }   // the question is gone before the screen is looked at
             else w.send("{\"t\":\"" + Let.word(said) + "\"}");
         } catch (Exception e) { android.util.Log.i(Catch.TAG, "let " + e.getClass().getSimpleName()); } }, "let"); t.setDaemon(true); t.start();
         return true;
