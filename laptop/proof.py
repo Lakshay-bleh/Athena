@@ -1,6 +1,5 @@
-"""The whole program on a real Windows desktop, with a film in the place of the webcam and pretend.py in the place of the phone.
-proof.py <folder with the hand photos> <folder for screenshots> [Athena.exe]. Only for a computer that is there for tests: it opens and closes windows."""
-import ctypes
+"""The whole program on a real desktop of Windows or the Mac, with a film in the place of the webcam and pretend.py in the place of the phone.
+proof.py <folder with the hand photos> <folder for screenshots> [the program]. Only for a computer that is there for tests: it opens and closes windows."""
 import http.server
 import json
 import os
@@ -20,9 +19,7 @@ os.environ.update(ATHENA_LOG=str(SHOTS), PYTHONUTF8="1")
 
 from laptop import film, fit
 import cv2, numpy as np
-from PIL import ImageGrab
-from laptop import commands, pretend
-from windows import desk, setup, win
+from laptop import commands, desk, pretend, rig, setup, win
 
 EXE = [str(Path(sys.argv[3]).resolve())] if len(sys.argv) > 3 else commands.athena()
 win.sharp()
@@ -30,9 +27,8 @@ results, phone = [], pretend.Phone("Test phone")
 
 
 def shot(name):
-    im = ImageGrab.grab()
-    im.save(SHOTS / f"{name}.png")
-    return cv2.cvtColor(np.asarray(im.convert("RGB")), cv2.COLOR_RGB2BGR)
+    im = rig.screen(SHOTS / f"{name}.png")
+    return im
 
 
 def until(f, wait=15, step=.05):
@@ -61,32 +57,37 @@ def step(f):
 
 def find(part, exe=None): return next((h for h in win.windows() if part in win.title(h) and (not exe or exe in win.process(h)[1].lower())), None)
 def ready(): return need(until(lambda: desk.ask(do="state").get("warm"), 90), "no throw is ready")
-def seen(h): a = ctypes.c_ubyte(255); how = ctypes.c_ulong(); return not (win.get_alpha(h, None, ctypes.byref(a), ctypes.byref(how)) and how.value & 2) or a.value > 0
 def throws(n): return until(lambda: len(phone.throws) > n and phone.throws[n], 20)
 def camera(name): setup.change(camera=str(SHOTS / name) if name else None); desk.ask(do="reload"); time.sleep(1.5)
 
 
-def notepad(text="Hello from Windows"):
+def editor(text="Hello from here"):
     f = Path.home() / "Documents" / f"shopping list {len(phone.throws)}.txt"
     f.parent.mkdir(exist_ok=True)
     f.write_text(text)
-    subprocess.Popen(["notepad.exe", str(f)])
-    h = need(until(lambda: find(f.stem)), "no Notepad")
+    rig.edit(f)
+    h = need(until(lambda: find(f.stem)), "no editor")
     win.activate(h)
     time.sleep(1)
     return f, h
 
 
-def edge(path="page"):
+def browser(path="page"):
     url = f"http://localhost:{web.server_port}/{path}"
-    subprocess.Popen([desk.program("msedge.exe"), "--no-first-run", "--no-default-browser-check", "--new-window", url])
-    h = need(until(lambda: find("A page to throw", "msedge"), 40), "no Edge")
+    rig.browse(url)
+    h = need(until(lambda: find("A page to throw"), 40), "no browser")
     win.activate(h)
     time.sleep(3)
     return url, h
 
 
 # ---- what is tried
+
+def allowed():
+    """Nothing works without what the system has to allow, so it is said first."""
+    left = [name for _, name in setup.missing()]
+    need(not left, f"not allowed yet: {', '.join(left)}")
+
 
 def starts():
     subprocess.Popen([*EXE, "quiet"], creationflags=commands.NO_WINDOW)
@@ -122,33 +123,33 @@ def looks():
 
 def file_by_key():
     """The shortcut for sending without a hand. The real keys are pressed, so the real shortcut is tried."""
-    setup.change(shortcut_send="Ctrl+Alt+S"); desk.ask(do="reload"); time.sleep(1)
-    f, h = notepad()
+    setup.change(shortcut_send=rig.SEND[0]); desk.ask(do="reload"); time.sleep(1)
+    f, h = editor()
     ready(); n = len(phone.throws); win.activate(h); time.sleep(.3)
     phone.plan = {"slow": .8}
-    win.keys(0x11, 0x12, 0x53)
+    win.keys(*rig.SEND[1:])
     t = need(throws(n), "the phone was not called")
     until(lambda: "item" in t, 8); time.sleep(.25); shot("4-by-key")
     need(win.exists(h), "the window closed before the phone had it")
     need(until(lambda: t["over"] or "opened" in t["said"] or not win.exists(h), 15), "it never ended")
-    need(until(lambda: not win.exists(h), 8), f"Notepad is still open; {desk.ask(do='state').get('said')}")
-    need(list(t["files"].values()) == [b"Hello from Windows"] and list(t["files"]) == [f.name], f"the phone got {t['files']}")
+    need(until(lambda: not win.exists(h), 8), f"the file is still open; {desk.ask(do='state').get('said')}")
+    need(list(t["files"].values()) == [b"Hello from here"] and list(t["files"]) == [f.name], f"the phone got {t['files']}")
     need(t.get("card"), "no picture for the card")
     return f"{t['more']} {f.name}"
 
 
 def by_hand():
     """A film of a hand: open, fist, carried out of the picture. Then the phone sees it and it opens there."""
-    camera("go.avi"); f, h = notepad("Carried by a hand")
+    camera("go.avi"); f, h = editor("Carried by a hand")
     ready(); n = len(phone.throws); win.activate(h); time.sleep(.3)
     phone.plan = {"slow": .3, "hand": 2.4}
-    whole = shot("5-before"); win.keys(0x11, 0x12, 0x47)
+    whole = shot("5-before"); win.keys(*rig.THROW)
     t = need(throws(n), "the phone was not called")
-    need(until(lambda: not seen(h), 15), f"nothing was lifted; {desk.ask(do='state').get('said')}")
+    need(until(lambda: not rig.seen(h), 15), f"nothing was lifted; {desk.ask(do='state').get('said')}")
     for i in range(6): time.sleep(.22); shot(f"5-carried-{i}")
     need(until(lambda: "hold" in t["said"], 10), f"it never went over: {t['said']}; {desk.ask(do='state').get('said')}")
     shot("5-gone")
-    need(until(lambda: not win.exists(h), 15), f"Notepad is still open; {desk.ask(do='state').get('said')}")
+    need(until(lambda: not win.exists(h), 15), f"the file is still open; {desk.ask(do='state').get('said')}")
     need(list(t["files"].values()) == [b"Carried by a hand"], "another file came")
     log = (Path.home() / ".cache/grab-throw/diary.log").read_text().splitlines()
     return next((re.sub(r'.*?"motion": (\[[^]]*\]).*', r"pictures, middle, slow, slowest ms: \1", l) for l in reversed(log) if '"motion": [' in l), "no measure")
@@ -156,34 +157,34 @@ def by_hand():
 
 def comes_back():
     """The hand opens where it began, so nothing is sent and the window is as it was."""
-    camera("stay.avi"); f, h = notepad("Stays"); at = win.rect(h)
+    camera("stay.avi"); f, h = editor("Stays"); at = win.rect(h)
     ready(); n = len(phone.throws); win.activate(h); time.sleep(.3); phone.plan = {}
-    win.keys(0x11, 0x12, 0x47)
+    win.keys(*rig.THROW)
     t = need(throws(n), "the phone was not called")
-    need(until(lambda: not seen(h), 15), f"nothing was lifted; {desk.ask(do='state').get('said')}")
-    need(until(lambda: seen(h), 12), "it never came back"); time.sleep(.6); shot("6-back")
+    need(until(lambda: not rig.seen(h), 15), f"nothing was lifted; {desk.ask(do='state').get('said')}")
+    need(until(lambda: rig.seen(h), 12), "it never came back"); time.sleep(.6); shot("6-back")
     need(win.exists(h) and win.rect(h) == at and "open" not in t["said"], f"{win.rect(h)} {at} {t['said']}")
     win.close(h)
 
 
 def cancels():
-    camera("go.avi"); f, h = notepad("Cancelled")
+    camera("go.avi"); f, h = editor("Cancelled")
     ready(); win.activate(h); time.sleep(.3); phone.plan = {}
-    win.keys(0x11, 0x12, 0x47)
-    need(until(lambda: not seen(h), 25), "nothing was lifted")
-    win.keys(0x11, 0x12, 0x47); began = time.time()
-    need(until(lambda: seen(h), 5), "it stays see-through"); took = time.time() - began
+    win.keys(*rig.THROW)
+    need(until(lambda: not rig.seen(h), 25), "nothing was lifted")
+    win.keys(*rig.THROW); began = time.time()
+    need(until(lambda: rig.seen(h), 5), "it stays see-through"); took = time.time() - began
     need(until(lambda: not desk.ask(do="state").get("busy"), 8), "it goes on"); win.close(h)
     return f"{took:.1f}s"
 
 
 def page():
-    """A real page in a real Edge: its address goes over, and its tab closes."""
-    camera("go.avi"); url, h = edge("page?x=1")
+    """A real page in a real browser: its address goes over, and its tab closes."""
+    camera("go.avi"); url, h = browser("page?x=1")
     ready(); n = len(phone.throws); win.activate(h); time.sleep(.3); phone.plan = {"hand": 2.4}
-    win.keys(0x11, 0x12, 0x47)
+    win.keys(*rig.THROW)
     t = need(throws(n), "the phone was not called")
-    need(until(lambda: not seen(h), 15), f"nothing was lifted; {desk.ask(do='state').get('said')}"); time.sleep(.5); shot("7-page")
+    need(until(lambda: not rig.seen(h), 15), f"nothing was lifted; {desk.ask(do='state').get('said')}"); time.sleep(.5); shot("7-page")
     need(until(lambda: "item" in t, 5), "nothing came")
     need(t["item"].get("url", "").endswith("/page?x=1") and "localhost" not in t["item"]["url"], f"the phone got {t['item']}")
     need(until(lambda: "A page to throw" not in (win.title(h) if win.exists(h) else ""), 15), f"the page is still open; {desk.ask(do='state').get('said')}")
@@ -192,10 +193,10 @@ def page():
 
 def fetches():
     """The other way: the phone shows a page, and it opens here."""
-    setup.change(shortcut_fetch="Ctrl+Alt+F"); desk.ask(do="reload"); time.sleep(1); ready()
+    setup.change(shortcut_fetch=rig.FETCH[0]); desk.ask(do="reload"); time.sleep(1); ready()
     im = np.full((1600, 740, 3), 235, np.uint8); cv2.putText(im, "On the phone", (60, 700), 0, 2.4, (40, 30, 200), 6)
     phone.plan = {"picture": cv2.imencode(".jpg", im)[1].tobytes(), "what": {"t": "what", "app": "com.android.chrome", "label": "Chrome", "url": f"http://localhost:{web.server_port}/from-the-phone", "title": "From the phone"}}
-    n = len(phone.throws); win.keys(0x11, 0x12, 0x46)
+    n = len(phone.throws); win.keys(*rig.FETCH[1:])
     t = need(throws(n), "the phone was not called")
     for i in range(4): time.sleep(.35); shot(f"8-fetched-{i}")
     h = need(until(lambda: find("From the phone"), 30), f"no page opened; {t['said']} {desk.ask(do='state').get('said')}"); shot("8-opened")
@@ -206,10 +207,10 @@ def fetches_file():
     ready(); im = np.full((1600, 740, 3), 250, np.uint8); body = os.urandom(300_000)
     phone.plan = {"picture": cv2.imencode(".jpg", im)[1].tobytes(), "file": [body[:200_000], body[200_000:]],
                   "what": {"t": "what", "app": "com.example.files", "label": "Files", "file": "from: the phone?.bin", "size": len(body)}}
-    n = len(phone.throws); win.keys(0x11, 0x12, 0x46); t = need(throws(n), "the phone was not called")
+    n = len(phone.throws); win.keys(*rig.FETCH[1:]); t = need(throws(n), "the phone was not called")
     need(until(lambda: "landed" in t["said"], 20), f"{t['said']} {desk.ask(do='state').get('said')}")
     f = next((Path.home() / "Downloads/Athena").glob("from*.bin")); need(f.read_bytes() == body, "another file"); time.sleep(1); shot("8-file")
-    h = find("Athena", "explorer"); h and win.close(h)
+    h = find("Athena", rig.FILES); h and win.close(h)
     return f.name
 
 
@@ -228,10 +229,10 @@ def notebook():
 
 def survives():
     """The part with the card is ended while it holds a window. The window must not stay see-through."""
-    camera("go.avi"); f, h = notepad("Survives"); ready(); win.activate(h); time.sleep(.3); phone.plan = {}
-    win.keys(0x11, 0x12, 0x47); need(until(lambda: not seen(h), 25), "nothing was lifted")
-    subprocess.run(["taskkill", "/F", "/PID", str(desk.ask(do="state")["pid"])], check=True, stdout=subprocess.DEVNULL)
-    need(until(lambda: seen(h), 5), "it stays see-through"); shot("10-survived"); win.close(h); time.sleep(1)
+    camera("go.avi"); f, h = editor("Survives"); ready(); win.activate(h); time.sleep(.3); phone.plan = {}
+    win.keys(*rig.THROW); need(until(lambda: not rig.seen(h), 25), "nothing was lifted")
+    rig.end(desk.ask(do="state")["pid"])
+    need(until(lambda: rig.seen(h), 5), "it stays see-through"); shot("10-survived"); win.close(h); time.sleep(1)
     starts(); ready()
 
 
@@ -257,10 +258,10 @@ web = http.server.ThreadingHTTPServer(("", 0), Pages)
 threading.Thread(target=web.serve_forever, daemon=True).start()
 film.film(PHOTOS, SHOTS / "go.avi")
 film.film(PHOTOS, SHOTS / "stay.avi", stay=True)
-parts = [starts, pairs, looks, file_by_key, by_hand, comes_back, cancels, page, fetches, fetches_file, notebook, stranger, survives]
+parts = [allowed, starts, pairs, looks, file_by_key, by_hand, comes_back, cancels, page, fetches, fetches_file, notebook, stranger, survives]
 only = os.environ.get("ATHENA_ONLY", "").split()
 for f in parts:
-    if not only or f.__name__ in only or f in parts[:2]: step(f)
+    if not only or f.__name__ in only or f in parts[:3]: step(f)
 desk.ask(do="quit")
 (SHOTS / "results.txt").write_text("\n".join(f"{'PASS' if g else 'FAIL'} {n} {t}s {m}" for g, n, m, t in results), encoding="utf-8")
 sys.stdout.flush()

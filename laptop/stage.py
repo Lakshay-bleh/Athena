@@ -1,4 +1,4 @@
-"""A stage: the Windows version with everything real except Windows. Its windows are only numbers and pictures, but the hand is looked for in a
+"""A stage: the Windows or Mac version (ATHENA_SYSTEM) with everything real except that system. Its windows are only numbers and pictures, but the hand is looked for in a
 real film, throw.py runs as its own program, and the phone gets the real messages. So most of it can be tried on any computer.
 stage.py <folder with the hand photos> <folder for pictures>"""
 import json
@@ -16,6 +16,10 @@ sys.path.insert(0, str(ROOT))
 import numpy as np
 
 SIZE = (0, 0, 1280, 800)
+SYSTEM = os.environ.setdefault("ATHENA_SYSTEM", "windows")
+MAC = SYSTEM == "mac"
+BROWSER, EDITOR = ("google-chrome", "textedit") if MAC else ("msedge", "notepad")
+PAGE, NOTE = ("A page", "{}") if MAC else ("A page - Microsoft\u200b Edge", "{} - Notepad")
 
 
 class Win(types.ModuleType):
@@ -24,7 +28,7 @@ class Win(types.ModuleType):
     LRESULT, PTR = __import__("ctypes").c_ssize_t, __import__("ctypes").c_void_p
 
     def __init__(self):
-        super().__init__("windows.win")
+        super().__init__(SYSTEM + ".win")
         self.user, self.kernel, self.shell, self.dwm, self.gdi = (mock.MagicMock() for _ in range(5))
         self.user.PeekMessageW.return_value = 0
         self.dwm.DwmFlush = lambda: time.sleep(1 / 90)
@@ -73,12 +77,19 @@ class Win(types.ModuleType):
     def parents(self, pid, most=4): return []
     def post(self, *a): return 1
     def first(self, process): pass
+    def start(self, args): return subprocess.Popen(args, stdin=subprocess.DEVNULL)
+    OURS, CHEAP_TO_READ, n = "Athena", False, 1
+    def copies(self): return self.n
+    def copy(self, text): self.n += 1; self.clip = text; return True
+    def screens(self): return [SIZE]
 
     def look(self):
         """The whole screen as a person would see it."""
         out = np.full((SIZE[3], SIZE[2], 3), (120, 90, 60), np.uint8)
         for h in reversed(self.windows()):
             if self.seen.get(h, True): x, y, w, k = self.all[h]["box"]; out[y:y + k, x:x + w] = self.all[h]["im"]
+        with one:
+            for o in overs: out = o.over(out)
         for x, y, im, alpha in [l for l in self.layers.values() if l]:
             h, w = im.shape[:2]
             a = im[:, :, 3:].astype(np.uint16) * alpha // 255
@@ -86,7 +97,52 @@ class Win(types.ModuleType):
         return out
 
 
-def put_up():
+overs, one = [], threading.RLock()
+
+
+class Sheet:
+    def __init__(self): self.im, self.numbers, self.seen = None, None, 0
+    def picture(self, im, size): self.im, self.size = im.copy(), size
+    def place(self, numbers, seen): self.numbers, self.seen = numbers, seen
+    def hide(self): self.seen = 0
+
+
+class Over:
+    """What sheets.py offers, with the arithmetic the graphics chip of a Mac does, so a sheet that is bent wrongly looks wrong here too."""
+    def __init__(self, name): self.sheets, self.on, self.dark, self.area, self.single = [], False, 0, SIZE, None; overs.append(self)
+    def sheet(self): self.sheets.append(Sheet()); return self.sheets[-1]
+    def cover(self, area): self.area = area
+    def show(self): self.on = True
+    def dim(self, much): self.dark = much
+
+    def hide(self):
+        self.on, self.dark = False, 0
+        for s in self.sheets: s.hide()
+
+    def at_once(self): return one   # the Mac shows such changes together, so nobody looks in between
+
+    def show_picture(self, im, area):
+        self.cover(area)
+        self.single = self.single or self.sheet()
+        self.single.picture(im, area[2:])
+        self.single.place((1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), 1)
+        self.show()
+
+    def over(self, out):
+        import cv2
+        if not self.on: return out
+        out = (out * (1 - self.dark)).astype(np.uint8)
+        for s in [s for s in self.sheets if s.seen >= .02 and s.im is not None]:
+            m, (h, w) = np.array(s.numbers, float).reshape(4, 4), s.im.shape[:2]
+            flat = np.array([[s.size[0] / w, 0, 0], [0, -s.size[1] / h, s.size[1]], [0, 0, 1]])   # from the picture to the sheet, whose up is up
+            bent = np.array([[m[0][0], m[1][0], m[3][0]], [m[0][1], m[1][1], m[3][1]], [m[0][3], m[1][3], m[3][3]]])
+            place = np.array([[1, 0, self.area[0]], [0, -1, self.area[1] + self.area[3]], [0, 0, 1]])
+            got = cv2.warpPerspective(s.im, place @ bent @ flat, (SIZE[2], SIZE[3]), flags=cv2.INTER_AREA).astype(np.float32) * s.seen
+            out = (got[:, :, :3] + out * (1 - got[:, :, 3:] / 255)).clip(0, 255).astype(np.uint8)
+        return out
+
+
+def like_windows():
     """Everything of Windows that is asked for is there, and does nothing."""
     import ctypes
     import socket
@@ -97,18 +153,34 @@ def put_up():
     os.startfile = lambda what: opened(what)
     for name in ("winreg", "msvcrt", "winsound"): sys.modules[name] = mock.MagicMock()
     sys.modules["msvcrt"].locking.return_value = None
-    win = sys.modules["windows.win"] = Win()
-    import windows
-    windows.win = win
-    from windows import commands
+
+
+def like_mac():
+    for name in ("objc", "AppKit", "Foundation", "Quartz", "ApplicationServices", "AVFoundation", "PyObjCTools"): sys.modules[name] = mock.MagicMock()
+    sys.modules["Foundation"].NSObject = object
+    sheets, mainly = types.ModuleType("mac.sheets"), types.ModuleType("mac.mainly")
+    sheets.Over, mainly.now = Over, lambda f, wait=True: f()
+    import mac
+    for m in (sheets, mainly): sys.modules[m.__name__] = m; setattr(mac, m.__name__.split(".")[1], m)
+    from mac import browser, desk
+    desk.run = lambda *a: opened(a[-1]) or True
+    browser.window = lambda url, app=False, which=None: ["xdg-open", url]
+
+
+def put_up():
+    import importlib
+    (like_mac if MAC else like_windows)()
+    win, package = Win(), importlib.import_module(SYSTEM)
+    sys.modules[SYSTEM + ".win"] = package.win = win
+    from laptop import commands
     commands.NO_WINDOW = 0
     commands.athena = lambda *a: [sys.executable, str(Path(__file__).resolve()), *a]
-    from windows import desk, front
+    from laptop import desk, front
     desk.downloads = lambda: Path.home() / "Downloads"
     desk.apps = lambda: {}
     desk.standard = lambda: None
     front.about = lambda h: {"wm_class": win.all[h]["exe"], "title": win.title(h), "pid": 0, "app": win.all[h]["exe"].capitalize(), "app_id": "", "window": h}
-    front.inside = lambda ctx, how="": {"url": "https://example.com/a-page", "name": ctx.get("title")} if ctx.get("wm_class") == "msedge" else {}
+    front.inside = lambda ctx, how="": {"url": "https://example.com/a-page", "name": ctx.get("title")} if ctx.get("wm_class") == BROWSER else {}
     front.selected = lambda ctx: None
     front.command_line = lambda pid: []
     front.recent = lambda names: []
@@ -128,13 +200,13 @@ def play(photos, shots):
     os.environ.update(HOME=home, USERPROFILE=home, ATHENA_HOME=home, ATHENA_LOG=str(shots), XDG_RUNTIME_DIR=home + "/run", XDG_CONFIG_HOME=home + "/.config")
     shots.mkdir(parents=True, exist_ok=True)
     win = put_up()
-    from windows import film, fit
+    from laptop import film, fit
     import cv2
-    from windows import desk, local, phones, pretend, setup, tray
+    from laptop import bar, local, phones, pretend, setup
     films = {n: str(shots / f"{n}.avi") for n in ("go", "stay")}
     for n, f in films.items(): film.film(photos, f, stay=n == "stay")
     setup.change(camera=films["go"])
-    t = tray.Tray()
+    t = bar.Tray()
     t.window = 1
     t.cards.start()
     threading.Thread(target=t.cards.serve, args=(local.listen(fit.RUN / "card.sock"),), daemon=True).start()
@@ -180,7 +252,7 @@ def play(photos, shots):
         f = Path(home) / "Documents/shopping.txt"
         f.parent.mkdir()
         f.write_text("milk")
-        h = win.add("shopping.txt - Notepad", "notepad", (200, 120, 700, 500), (250, 250, 250))
+        h = win.add(NOTE.format("shopping.txt"), EDITOR, (200, 120, 700, 500), (250, 250, 250))
         p = throw(["send"], {"slow": .5})
         need(until(lambda: "all" in p["said"], 10), p)
         need(h in win.all, "closed too early")
@@ -189,7 +261,7 @@ def play(photos, shots):
         idle()
 
     def by_hand():
-        h = win.add("A page - Microsoft\u200b Edge", "msedge", (150, 80, 900, 620), (90, 160, 240))
+        h = win.add(PAGE, BROWSER, (150, 80, 900, 620), (90, 160, 240))
         p = throw(plan={"slow": .2, "hand": 2.4})
         need(until(lambda: win.seen.get(h) is False, 15), "not lifted", t.last)
         for i in range(8): time.sleep(.2); shot(f"carry-{i}")
@@ -202,7 +274,7 @@ def play(photos, shots):
 
     def comes_back():
         film_of("stay")
-        h = win.add("Plan.txt - Notepad", "notepad", (150, 80, 900, 620), (240, 230, 250))
+        h = win.add(NOTE.format("Plan.txt"), EDITOR, (150, 80, 900, 620), (240, 230, 250))
         p = throw()
         need(until(lambda: win.seen.get(h) is False, 15), "not lifted", t.last)
         need(until(lambda: win.seen.get(h), 12), "not back")
@@ -211,7 +283,7 @@ def play(photos, shots):
         film_of("go")
 
     def cancels():
-        h = win.add("Stop.txt - Notepad", "notepad", (150, 80, 900, 620), (240, 230, 250))
+        h = win.add(NOTE.format("Stop.txt"), EDITOR, (150, 80, 900, 620), (240, 230, 250))
         throw()
         need(until(lambda: win.seen.get(h) is False, 15), "not lifted", t.last)
         began = time.time()
@@ -228,7 +300,7 @@ def play(photos, shots):
         until(lambda: t.cards.mode == "land", 8)
         time.sleep(.3)
         shot("fetch")
-        h = win.add("From the phone", "msedge", (200, 100, 800, 600), (200, 240, 220))
+        h = win.add("From the phone", BROWSER, (200, 100, 800, 600), (200, 240, 220))
         need(until(lambda: "landed" in p["said"], 10), p["said"], t.last)
         time.sleep(.2)
         shot("fetch-becomes")
@@ -240,11 +312,12 @@ def play(photos, shots):
         im, body = np.full((1600, 740, 3), 250, np.uint8), os.urandom(300_000)
         p = throw(["fetch"], {"picture": cv2.imencode(".jpg", im)[1].tobytes(), "file": [body[:200_000], body[200_000:]], "what": {"t": "what", "app": "com.example.files", "label": "Files", "file": "a: b?.pdf", "size": len(body)}})
         need(until(lambda: "landed" in p["said"], 15), p["said"], t.last)
-        need((Path(home) / "Downloads/Athena/a_ b_.pdf").read_bytes() == body, "another file")
+        got = next((Path(home) / "Downloads/Athena").glob("a*b*.pdf"))   # Windows doesn't allow such a name, the Mac does
+        need(got.read_bytes() == body and (MAC or got.name == "a_ b_.pdf"), got)
         idle()
 
     def locked():
-        h = win.add("Locked.txt - Notepad", "notepad", (150, 80, 900, 620), (240, 230, 250))
+        h = win.add(NOTE.format("Locked.txt"), EDITOR, (150, 80, 900, 620), (240, 230, 250))
         throw(["send"], {"first": "locked"})
         idle()
         need("is locked" in t.last, t.last)
@@ -254,7 +327,7 @@ def play(photos, shots):
 
     def door():
         im = np.full((1400, 1000, 3), 220, np.uint8)
-        with mock.patch("windows.commands.Popen") as run:
+        with mock.patch("laptop.commands.Popen") as run:
             said = phone.visit({"t": "sheet", "book": "ab" * 8, "page": 1, "paper": "picture"}, cv2.imencode(".jpg", im)[1].tobytes())
             need(said == {"t": "kept", "pages": 1}, said)
             need(until(lambda: run.called, 12), "no notebook opened")
@@ -286,5 +359,5 @@ if __name__ == "__main__":
     if len(sys.argv) == 3 and os.path.isdir(sys.argv[1]): play(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
     else:
         put_up()
-        from windows import __main__
-        __main__.main()
+        from laptop import start
+        start.main()

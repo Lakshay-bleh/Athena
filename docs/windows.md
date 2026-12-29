@@ -25,8 +25,8 @@ To remove it: Quit beside the clock, then delete the folder. Turn off starting w
 ## Tests
 
     python -m unittest test_windows
-    python windows/stage.py <photos> <pictures>              any computer: real hand detection and messages, windows that are only numbers
-    python windows/proof.py <photos> <pictures> [Athena.exe]   a Windows computer only for tests: real windows, opened and closed
+    python laptop/stage.py <photos> <pictures>              any computer: real hand detection and messages, windows that are only numbers
+    python laptop/proof.py <photos> <pictures> [Athena.exe]   a Windows computer only for tests: real windows, opened and closed
 
 `<photos>` holds `fist.jpg` and `woman_hands.jpg` from `https://storage.googleapis.com/mediapipe-assets/`.
 

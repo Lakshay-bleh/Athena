@@ -2,6 +2,7 @@
 import os
 import re
 import threading
+import time
 from urllib.parse import unquote, urlsplit
 
 import pick
@@ -74,9 +75,13 @@ def _inside(h, ctx):
         if said.get("private"): out["name"] = "Private - Google Chrome (Incognito)"   # the way pick.private knows it
         url = said.get("url") if said and pick.bare(said["title"])[:30] in pick.bare(ctx.get("title") or "") else ""   # another window came to the front meanwhile
         if not url and top is not None:   # Firefox, an installed website, or a browser that may not be asked: the page says it to those who help people read
-            win.ax.AXUIElementSetAttributeValue(win.of_app(ctx.get("pid") or 0), "AXEnhancedUserInterface" if pick.is_fox(cls) else "AXManualAccessibility", True)
-            page = find(top, "AXWebArea")
-            url = address(page) if page is not None else ""
+            whole, end = win.of_app(ctx.get("pid") or 0), time.time() + 1.3
+            if not pick.is_fox(cls): win.ax.AXUIElementSetAttributeValue(whole, "AXEnhancedUserInterface", True)   # the others only say it once they are asked to
+            while not url and time.time() < end:
+                page = find(top, "AXWebArea")
+                url = address(page) if page is not None else ""
+                if not url: time.sleep(.1)
+            if not pick.is_fox(cls): win.ax.AXUIElementSetAttributeValue(whole, "AXEnhancedUserInterface", False)   # or their windows would glide when they are moved
         return {**out, "url": url or ""}
     if cls in TERMINALS: out["terminal"] = True
     if cls in TOOLS: return {**out, "tool": True}

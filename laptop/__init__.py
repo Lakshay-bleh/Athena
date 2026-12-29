@@ -5,7 +5,7 @@ import os
 import sys
 
 SYSTEM = os.environ.get("ATHENA_SYSTEM") or ("mac" if sys.platform == "darwin" else "windows")
-THEIRS = {"allow", "bar", "desk", "eyes", "fix", "front", "local", "names", "setup", "shortcut", "surface", "win"}
+THEIRS = {"allow", "bar", "desk", "eyes", "fix", "front", "local", "names", "rig", "setup", "shortcut", "surface", "win"}
 
 
 def __getattr__(name):

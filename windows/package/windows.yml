@@ -4,7 +4,7 @@ on:
   push:
     branches: [windows]
   pull_request:
-    paths: ["windows/**", "*.py", ".github/workflows/windows.yml"]
+    paths: ["windows/**", "laptop/**", "*.py", ".github/workflows/windows.yml"]
 permissions: {contents: read}
 jobs:
   windows:
@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: mkdir photos && for f in fist woman_hands; do curl -sSf -o photos/$f.jpg https://storage.googleapis.com/mediapipe-assets/$f.jpg; done
       - name: The real program, a filmed hand and a pretend phone
-        run: python windows/proof.py photos shots dist/Athena/Athena.exe
+        run: python laptop/proof.py photos shots dist/Athena/Athena.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: shots, path: "shots/*\n!shots/*.avi", if-no-files-found: ignore}

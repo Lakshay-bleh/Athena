@@ -23,7 +23,7 @@ To remove Athena: click it beside the clock, Quit, then delete this folder.
 
 def pictures(to):
     from PIL import Image
-    face = Image.open(ROOT / "windows/athena.png").convert("RGBA")
+    face = Image.open(ROOT / "laptop/athena.png").convert("RGBA")
     to.mkdir(parents=True, exist_ok=True)
     for name, wide, high in (("StoreLogo", 50, 50), ("Square44x44Logo", 44, 44), ("Square150x150Logo", 150, 150), ("Wide310x150Logo", 310, 150)):
         for scale in (100, 200):

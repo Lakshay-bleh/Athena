@@ -53,5 +53,7 @@ def history(linux):
             return (SUPPORT / name).glob("*/History") if name else []
         def __truediv__(self, other): return SUPPORT / "Firefox/Profiles" if "firefox" in str(other) and not str(other).startswith(("snap", ".var")) else Path("/nonexistent")
 
-    def from_history(title, home=None, cls=""): return linux(title, home=Home(home or Path.home()), cls=cls)
+    def from_history(title, home=None, cls=""):
+        if cls in ("safari", "arc", "zen"): return None   # they keep theirs to themselves, and what another browser showed is another page
+        return linux(title, home=Home(home or Path.home()), cls=cls)
     return from_history

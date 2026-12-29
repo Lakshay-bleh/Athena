@@ -70,7 +70,8 @@ class Tray(tray.Tray):
 
     def again(self):
         """A new permission is only heard by a program that starts."""
-        subprocess.Popen(["/bin/sh", "-c", 'sleep 1.5; exec "$@"', "_", *commands.athena("quiet")], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.line = subprocess.Popen(["/bin/sh", "-c", 'cat >/dev/null; exec "$@" </dev/null', "_", *commands.athena("quiet")], start_new_session=True, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL)   # its line breaks when this program is gone, and only then the new one starts
         self.quit()
 
     def wait_and_press(self):
