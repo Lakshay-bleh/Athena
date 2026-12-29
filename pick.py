@@ -335,16 +335,19 @@ def from_app(ctx, players, cls, title, add):
     add({"kind": "app", "send": "app", "value": " ".join(known.get("android", ())), "store": known.get("store", True), "name": known.get("name") or name, "label": short(name), "shot": ctx.get("shot"), "stay": not entry or bool(known.get("stays"))})   # only an app that shows the same on both sides closes here
     if words: add(words)
 
+def picture_of(ctx): return {"kind": "screenshot", "send": "files", "value": [ctx["shot"]], "label": ""} if ctx.get("shot") and os.path.isfile(ctx["shot"]) else None
+
 def choices(ctx, tabs, players, thrown_copy=None):
     """ctx: from the desktop add-on. tabs: active/audible Chrome tabs. players: Spotify and similar."""
     out, seen = [], set()
     def add(i):
         key = i and json.dumps(i["value"])
         if i and key not in seen: seen.add(key); out.append(i)
-    clip, picture = attempt(clip_item, ctx), {"kind": "screenshot", "send": "files", "value": [ctx.get("shot")], "label": ""} if ctx.get("shot") and os.path.isfile(ctx["shot"]) else None
+    clip, picture = attempt(clip_item, ctx), picture_of(ctx)
     fresh = clip and ctx.get("clip_age") is not None and ctx["clip_age"] <= FRESH and not (thrown_copy and ctx.get("copy_id") == thrown_copy)
     add(attempt(selected_item, ctx))  # files picked in the front window beat a copy
     if fresh: add(clip)
+    if out: return out   # only the first one is thrown, and asking an app takes a moment
     cls, title = (ctx.get("wm_class") or "").lower(), ctx.get("title") or ""
     if is_browser(cls):
         ok = lambda u: web(u) or (u or "").startswith("file://")

@@ -244,6 +244,104 @@ class T(unittest.TestCase):
             i = pick.choices(c, [TAB], [])[0]; self.assertEqual((i["value"], i["title"], carry.style(i, c)), ("https://example.com/", "Example", "window")); self.assertNotIn("id", i["tab"])
             self.assertEqual([x for x in pick.choices(dict(c, title="Example \u2014 Mozilla Firefox Private Browsing"), [TAB], []) if x["send"] == "link"], [])
         with mock.patch.object(pick, "from_history", no), mock.patch.object(pick, "inside", lambda *_: {}): self.assertEqual([x for x in pick.choices(c, [TAB], []) if x["send"] == "link"], [])
+    def box(self):
+        """An empty place for this test's own files, so nothing of the real desktop is touched."""
+        import tempfile, pathlib
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); b = pathlib.Path(d.name)
+        for k, v in (("RUN", b / "run"), ("ZIPS", b / "zips")): m = mock.patch.object(pick, k, v); m.start(); self.addCleanup(m.stop)
+        e = mock.patch.dict("os.environ", {"XDG_DATA_HOME": str(b / "data")}); e.start(); self.addCleanup(e.stop); return b
+    def first(self, cls, title, said={}, tabs=(), players=(), **more):
+        with mock.patch.object(pick, "inside", lambda *_: dict(said)), mock.patch.object(pick, "from_history", lambda *_, **k: None), mock.patch.object(pick, "real_site", lambda u, e: "xpui" not in u): return (pick.choices({"wm_class": cls, "title": title, "fresh": True, "windows": [title], **more}, list(tabs), list(players)) or [None])[0]
+    def test_any_browser_says_its_page(self):
+        """Without the add-on: Chromium from the Snap store, Brave, Edge. Another browser's tab with the same title is not touched."""
+        for cls, name in (("chromium", "Chromium"), ("brave-browser", "Brave"), ("microsoft-edge", "Microsoft\u200b Edge"), ("firefox_firefox", "Mozilla Firefox"), ("librewolf", "LibreWolf")):
+            i = self.first(cls, "YouTube - " + name, {"url": "https://example.com/a"}, [dict(TAB, browser=[11, 12])], pid=99); self.assertEqual(i["value"], "https://example.com/a", cls); self.assertNotIn("id", i["tab"])
+        i = self.first("google-chrome", "YouTube - Google Chrome", {}, [dict(TAB, browser=[11, 99])], pid=99); self.assertEqual(i["tab"]["id"], 4)
+    def test_private_windows(self):
+        """Nothing of them leaves the laptop: no address, no picture, and not the normal tab with the same page."""
+        url = {"url": "https://example.com/secret"}
+        for cls, title, name in (("google-chrome", "YouTube - Google Chrome", "YouTube - Google Chrome (Incognito)"), ("chromium", "A - Chromium", "A - Chromium (Inkognito)"), ("brave-browser", "A - Brave", "A - Brave (Private)"), ("google-chrome", "A - Google Chrome", "A - Google Chrome (Guest)"),
+            ("microsoft-edge", "A - [InPrivate] - Microsoft Edge", ""), ("firefox", "A \u2014 Mozilla Firefox Private Browsing", ""), ("firefox", "A \u2014 Mozilla Firefox (Privates Fenster)", ""), ("firefox", "Mozilla Firefox Private Browsing", "")):
+            i = self.first(cls, title, dict(url, name=name), [TAB], shot=__file__); self.assertEqual((i["kind"], i["send"]), ("private window", "none"), title)
+        for cls, title, name in (("google-chrome", "How incognito works (Private) - Google Chrome", ""), ("firefox", "Private Browsing explained \u2014 Mozilla Firefox", ""), ("google-chrome", "A - Google Chrome", "A - Google Chrome - Work")): self.assertEqual(self.first(cls, title, dict(url, name=name or title))["send"], "link", title)
+    def test_the_file_in_the_title(self):
+        """The very file, not one of the same name somewhere else."""
+        b = self.box()
+        for f in ("a/cv.pdf", "b/cv.pdf", "a/my cv.pdf", "a/report (1).pdf", "a/x - y.txt"): (b / f).parent.mkdir(exist_ok=True); (b / f).write_text(f)
+        self.assertEqual(pick.open_document({"title": f"cv.pdf ({b}/b) - Viewer"})["value"], [f"{b}/b/cv.pdf"])
+        self.assertEqual(pick.open_document({"title": f"x - y.txt ({b}/a) - Text Editor"})["value"], [f"{b}/a/x - y.txt"]); self.assertEqual(pick.open_document({"title": f"report (1).pdf ({b}/a)"})["value"], [f"{b}/a/report (1).pdf"])
+        import subprocess; p = subprocess.Popen(["python3", "-c", "import sys, time; f = open(sys.argv[1]); print(flush=True); time.sleep(20)", str(b / "b/cv.pdf")], stdout=subprocess.PIPE); p.stdout.readline()
+        try:
+            self.assertEqual(pick.open_document({"title": "cv.pdf", "pid": p.pid})["value"], [f"{b}/b/cv.pdf"]); self.assertEqual(pick.open_document({"title": "Its own title", "pid": p.pid})["value"], [f"{b}/b/cv.pdf"])
+            (b / "b/next.pdf").write_text("n"); self.assertEqual(pick.open_document({"title": "next.pdf", "pid": p.pid})["value"], [f"{b}/b/next.pdf"])   # the next picture in the same folder
+        finally: p.kill(); p.wait(); p.stdout.close()
+        self.assertEqual(pick.spans("a - b.txt (~/x) - Editor") & {"a - b.txt", "b.txt"}, {"a - b.txt", "b.txt"})
+    def test_unsaved_work(self):
+        """What is on the screen goes, and the editor stays open. When it can't be read, the person hears that the file is older."""
+        b = self.box(); f = b / "notes.md"; f.write_text("one\ntwo\n"); title = f"notes.md ({b}) - Text Editor"
+        i = self.first("org.gnome.TextEditor", title, {"text": "one\ntwo"}); self.assertEqual((i["value"], i.get("stay")), ([str(f)], None))
+        i = self.first("org.gnome.TextEditor", title, {"text": "one\ntwo\nthree"}); self.assertTrue(i["stay"]); self.assertEqual((i["value"][0].rsplit("/")[-1], __import__("pathlib").Path(i["value"][0]).read_text(), f.read_text()), ("notes.md", "one\ntwo\nthree", "one\ntwo\n"))
+        i = self.first("org.gnome.TextEditor", title, {"text": "one", "cut": True, "tabs": 1}); self.assertEqual(i["value"], [str(f)])
+        i = self.first("kate", "*" + title); self.assertEqual((i["value"], i["stay"]), ([str(f)], True)); self.assertIn("saved", i["say"])
+        i = self.first("libreoffice-writer", title, {"undo": True}); self.assertTrue(i["stay"]); self.assertIn("saved", i["say"])
+        i = self.first("org.gnome.TextEditor", title, {"text": "one\ntwo", "tabs": 2}); self.assertTrue(i["stay"])   # the other tabs
+        for t in ("\u25cf a.py - x", "*a.txt - Mousepad", "a.txt* - Kate", "a.txt + (~/x) - VIM", "a.svg [modified]"): self.assertTrue(pick.unsaved(t), t)
+        for t in ("a.py - x", "C++ (~/x)", "a*b.txt - x", "2 + 2"): self.assertFalse(pick.unsaved(t), t)
+    def test_code_editor(self):
+        """Unsaved text comes from the editor's own notes. Of several files with one name, the one it had open last, and it says so."""
+        import json, sqlite3
+        b = self.box(); own = b / "cfg/Code"; pro = b / "proj"
+        for d in "ab": (pro / d).mkdir(parents=True); (pro / d / "index.js").write_text(d)
+        (pro / "one.py").write_text("old"); w = own / "User/workspaceStorage/1"; w.mkdir(parents=True); (own / "User/globalStorage").mkdir(); (w / "workspace.json").write_text(json.dumps({"folder": pro.as_uri()}))
+        def put(f, k, v):
+            db = sqlite3.connect(f); db.execute("create table if not exists ItemTable (key text, value text)"); db.execute("insert into ItemTable values (?, ?)", (k, json.dumps(v))); db.commit(); db.close()
+        put(own / "User/globalStorage/state.vscdb", "history.recentlyOpenedPathsList", {"entries": [{"folderUri": pro.as_uri()}]}); go = lambda t: pick.code_file({"title": t}, b / "cfg")
+        self.assertIsNone(go("index.js - proj - Visual Studio Code")); put(w / "state.vscdb", "history.entries", [{"editor": {"resource": (pro / "b/index.js").as_uri()}}])
+        i = go("index.js - proj - Visual Studio Code"); self.assertEqual((i["value"], i["stay"]), ([str(pro / "b/index.js")], True)); self.assertIn("in b.", i["say"])
+        i = go("\u25cf one.py - proj - Visual Studio Code"); self.assertEqual((i["value"], i["old"]), ([str(pro / "one.py")], True)); k = own / "Backups/1/file"; k.mkdir(parents=True); (k / "x").write_text((pro / "one.py").as_uri() + ' {"mtime":1}\nnew')
+        self.assertEqual(__import__("pathlib").Path(go("\u25cf one.py - proj - Visual Studio Code")["value"][0]).read_text(), "new"); self.assertIsNone(go("one.py - proj [SSH: box] - Visual Studio Code"))
+    def test_other_apps(self):
+        b = self.box(); app = lambda *a, **k: (lambda i: (i["kind"], bool(i.get("stay"))))(self.first(*a, shot=__file__, **k))
+        self.assertEqual(self.first("slack", "Slack", {"url": "https://app.slack.com/client/T1/C1"})["value"], "https://app.slack.com/client/T1/C1")
+        with mock.patch.object(pick, "inside", lambda *_: {"url": "https://xpui.app.spotify.com/index.html"}): self.assertEqual(pick.choices({"wm_class": "spotify", "title": "Spotify"}, [], [])[0]["kind"], "app")
+        self.assertEqual(app("Signal", "Signal", {"url": "file:///snap/signal-desktop/1/resources/app.asar/background.html", "text": ""}), ("app", False)); self.assertEqual(app("signal", "Signal", {"text": "half a message"}), ("app", False))
+        self.assertEqual(app("org.gnome.Calculator", "Calculator"), ("app", True)); self.assertEqual(app("some-app", "Some App"), ("app", True)); self.assertEqual(app("org.gnome.Logs", "Logs", {"tool": True}), ("screenshot", False))
+        self.assertEqual(app("gnome-terminal-server", "me@box: ~", {"terminal": True, "text": "$ ls\na b"}), ("text", False)); i = self.first("thunderbird", "Lunch - Mozilla Thunderbird", {"mail": True, "text": "At one?"}); self.assertTrue(i["value"][0].endswith("/Lunch.txt"))
+        s = b / "song.mp3"; s.write_text("x"); i = self.first("rhythmbox", "Song", players=[{"name": "rhythmbox", "url": s.as_uri(), "at": 12.5, "title": "Song"}]); self.assertEqual((i["value"], i["at"], i["stay"], i["pause"]), ([str(s)], 12.5, True, True))
+        self.assertIsNone(self.first("", "", tabs=[TAB], windows=[]))   # everything is minimised: nothing is in front
+        self.assertEqual(self.first("google-chrome", "New Tab - Google Chrome", tabs=[dict(TAB, active=False, focused=False, audible=True)], shot=__file__)["kind"], "screenshot")   # not the song in another tab
+    def test_files_that_cannot_go(self):
+        import os
+        b = self.box(); f = b / "a.txt"; f.write_text("x"); f.chmod(0); self.assertEqual(pick.file_item("selected file", [str(f)])["send"], "none" if os.getuid() else "files"); f.chmod(0o600)
+        self.assertEqual(pick.file_item("selected file", [str(f), str(b / "gone")])["send"], "none"); self.assertIsNone(pick.file_item("open file", [str(b / "gone")]))
+        d = b / "trip"; d.mkdir(); self.assertIsNone(pick.folder_item(str(d))); (d / "1.jpg").write_text("x"); self.assertEqual(pick.folder_item(str(d))["value"], [str(d)]); self.assertIsNone(pick.folder_item(str(d), most=0)); self.assertIsNone(pick.folder_item(str(pick.Path.home())))
+        self.assertTrue(pick.zipped(str(d)).endswith("/trip.zip"))
+        with mock.patch.object(pick.shutil, "make_archive", side_effect=OSError(28, "full")): self.assertRaises(OSError, pick.zipped, str(d))
+        self.assertEqual(len(list(pick.ZIPS.glob("zip-*"))), 1)   # half a zip is cleared away
+    def test_every_failure_is_told(self):
+        """A file that is gone or can't be read, a full disk, a folder that is too big: the window comes back at once and says why."""
+        b = self.box(); f = b / "a.txt"; f.write_text("x"); d = b / "d"; d.mkdir(); item = pick.file_item("open file", [str(f)]); f.unlink()
+        self.assertIn("not there", self.sent(item)[1].event()["why"]); whole = pick.file_item("open file", [str(d)])
+        for e, words in ((OSError(28, "full"), "disk is full"), (PermissionError(13, "no"), "may not read"), (pick.TooBig("That folder is too big to throw"), "too big")):
+            with mock.patch.object(pick, "zipped", side_effect=e): self.assertIn(words, self.sent(whole)[1].event()["why"])
+        self.assertIsNone(carry.picture({"send": "files", "value": [str(b)]}, {"shot": str(b)}, "window"))   # no picture is no reason to stop
+        self.go([("fist", .3, "none", 0, .1)]); self.c.answered = False; self.c.phone.queue.append({"t": "gone"}); self.assertIn("didn't answer", self.c.hand("fist", 0, .5, .5, .3)); self.assertEqual(self.c.card.log[-1], "back")
+    def test_big_file_takes_its_time(self):
+        class P: uploaded = None; moved = 1000
+        c = carry.Carry.__new__(carry.Carry); c.phone, c.let_go, c.start = P(), 100, 90; self.assertFalse(c.stuck(1050)); self.assertTrue(c.stuck(1061))
+    def test_no_wifi(self):
+        """By key, without any connection: a message at once, and nothing is lifted."""
+        import throw
+        told = []; item = {"kind": "page", "send": "link", "value": "https://example.com/"}
+        with mock.patch.object(throw, "problem", lambda t: told.append(t) or t), mock.patch.object(throw.phone, "address", lambda: None), mock.patch.object(carry, "CARD_SOCK", __import__("pathlib").Path(__file__)):
+            with mock.patch.object(carry, "Phone", side_effect=OSError(101, "Network is unreachable")): throw.by_key("send", {}, lambda: [item], lambda *a, **k: None); self.assertIn("same Wi-Fi", told.pop())
+            line = mock.Mock()
+            with mock.patch.object(carry, "Phone", return_value=line), mock.patch.object(carry, "Carry", side_effect=OSError("no card")): throw.by_key("send", {}, lambda: [item], lambda *a, **k: None); self.assertIn("stays here", told.pop()); line.stop.assert_called_once()
+            throw.by_key("send", {}, lambda: [{"kind": "private window", "send": "none", "value": [], "why": "private"}], None); self.assertEqual(told, ["private"])
+    def test_what_stays(self):
+        """Closes only what the phone really has now."""
+        for item, log in (({"kind": "app", "stay": True}, "back"), ({"kind": "app"}, "close window"), ({"kind": "open file"}, "close window"), ({"kind": "open file", "stay": True}, "back"), ({"kind": "open folder", "stay": True}, "back"), ({"kind": "page in app"}, "back")):
+            self.go([("fist", .3, "none", 0, .1)], dict(item, send="app", value="x", name="x"), {"wm_class": "x", "title": "x"}); self.c.opened(); self.assertEqual(self.c.card.log[-1], log, item)
     def test_page_names(self):
         for end in ("Google Chrome", "Chromium", "Mozilla Firefox", "Brave", "Vivaldi", "Opera", "Microsoft\u200b Edge"):
             for dash in "-\u2014": self.assertEqual(pick.page_name(f"(2) A - B {dash} {end}"), "A - B")

@@ -291,7 +291,7 @@ def main():
                 if now == "grabbed" and judge and judge.owner(t) == "phone": g = Gesture(); now = "show"   # the hand is at the S26
             if now != prev: end = time.time() + WAIT; marks[now] = round(time.time() - T0, 2); prev = now; now == "ready" and sound("seen")
             if now in ("grabbed", "thrown") and not held:
-                brain.join(3); items = box.get("items") or []
+                brain.join(5); items = box.get("items") or [i for i in [brain.is_alive() and pick.picture_of(ctx)] if i]   # an app that doesn't answer in time: its picture
                 if not items: note("nothing to throw", why=box.get("error"), heard=heard.is_set(), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), chrome=len(pick.chrome_tabs())); return problem("Nothing to throw")
                 held = items[0]
                 if now == "grabbed" and carry and carry.CARD_SOCK.exists() and held["send"] != "none":

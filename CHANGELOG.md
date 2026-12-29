@@ -19,8 +19,17 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - Files on a USB stick or a network folder can be thrown, and so can a single file open in VS Code.
 - Athena and the desktop go before background jobs while something is in your hand.
 
+- A folder open in Files, with nothing selected, goes as a zip (up to 200 MB). A mail open in Thunderbird goes as text.
+- Every browser that tells its page, such as Chromium from the Snap store, works like Firefox: one tab goes and only that tab closes.
+
 ### Fixed
 
+- Private, incognito and guest windows stay on the laptop: no address and no picture leaves it, also when a normal window shows the same page.
+- The file that is really open goes, not another one with the same name. When Athena can't tell which it is, you get a picture.
+- Changes you have not saved: the text on the screen goes from text editors and VS Code, and the editor stays open. Where it can't be read, a message says the phone got the saved file.
+- A window with a dialog in front, such as Print, is thrown itself.
+- Apps that show something else on the phone, like the calculator or the settings, stay open on the laptop.
+- A file that is gone or can't be read, a full disk or a folder that is too big: the window comes back at once with the reason.
 - A video or a call on the phone no longer shrinks into a mini window when you grab it. If it is already in one, that is what you grab, not the home screen behind it.
 - A Google Meet call opens the same meeting on the laptop, when Meet shows its code. Otherwise the call stays on the phone and a message says so.
 - An empty home screen is not sent as a picture any more.
