@@ -110,6 +110,7 @@ def tidy(said):
     out = []
     for l in re.sub(r"^```\w*|```$", "", said.strip(), flags=re.M).splitlines():
         l = l.strip()
+        if re.match(r"The (image|page|photo)\w* (provided|shown|is|contains|does)\b.*(blank|empty|no visible|not contain)", l): continue
         if re.fullmatch(r"\W*\[?DRAWING ?\d*\]?\W*", l): continue
         if l and len(out) > 3 and out[-3:] == [l] * 3: break
         if l or out and out[-1]: out.append(l)
@@ -128,7 +129,9 @@ def read(im, model):
     for b in boxes(ask(model, im, 1300, FIND, 500), W, H):
         b = around(im, b, dark)
         if all(min(b[2], o[2]) - max(b[0], o[0]) < .5 * (b[2] - b[0]) or min(b[3], o[3]) - max(b[1], o[1]) < .5 * (b[3] - b[1]) for o in draw): draw.append(b)
-    marked = im.copy()
+    marked = im.copy(); text = dark.copy(); text[:, :W // 12] = text[:, -W // 4:] = 0   # not the rings, nor the next page
+    for x1, y1, x2, y2 in draw: text[y1:y2, x1:x2] = 0
+    if text.mean() < .0004: return list(draw)
     for n, (x1, y1, x2, y2) in enumerate(draw, 1):
         t, s = f"[DRAWING {n}]", W / 1500; (w, h), _ = cv2.getTextSize(t, 2, s, 3); x, y = (x1 + x2 - w) // 2, (y1 + y2 + h) // 2
         cv2.rectangle(marked, (x - 14, y - h - 14), (x + w + 14, y + 16), (255, 255, 255), -1); cv2.putText(marked, t, (x, y), 2, s, (0, 0, 220), 3, cv2.LINE_AA)
@@ -139,7 +142,8 @@ def read(im, model):
         a = int(H * .38); cuts = [0, a + int(busy[a:int(H * .62)].argmin()), H]
     out = []
     for a, b in zip(cuts, cuts[1:]):
-        lines = tidy(ask(model, marked[max(0, a - 10):b + 10], 1900, COPY, 1100)); here = [d for d in draw if a <= (d[1] + d[3]) / 2 < b]
+        lines = tidy(ask(model, marked[max(0, a - 10):b + 10], 1900, COPY, 1100)) if text[a:b].mean() > .0004 else [];   # asked about an empty half, the model makes something up
+        here = [d for d in draw if a <= (d[1] + d[3]) / 2 < b]
         for d in reversed(here):   # where the model puts the sign is a guess, the height on the page is not
             at = round(((d[1] + d[3]) / 2 - a) / (b - a) * len(lines)); lines.insert(gap(lines, at), d)
         out += lines + [""]
