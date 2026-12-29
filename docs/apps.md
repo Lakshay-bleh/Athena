@@ -12,6 +12,7 @@ Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../
 | `android` | Its Android package names, best first. It is the `id=` in the app's Play Store address. |
 | `sites` | Its websites, without `https://`. A path is allowed: `docs.google.com/document` |
 | `laptop` | Part of its window class on Linux, in small letters |
+| `stays` | `true` when the phone's app of this kind shows something else, like a calculator or the settings. The laptop's window then stays open after a throw. |
 | `web` | Its website, when that is the same thing as the app. The laptop opens it if the app isn't installed there. Leave it out for apps like Instagram, where the front page is not what you were looking at: then the front page opens with the picture one click away. |
 | `open` | `"app"` if the app shows a blank or wrong page for its website's address, so the app itself opens instead |
 

@@ -216,7 +216,7 @@ class T(unittest.TestCase):
     def test_out_of_view_stays(self): self.assertEqual(self.go([("fist", .3, "none", 0, .5), ("none", 0, "none", 0, 5)]), "laptop"); self.assertEqual(self.c.card.log, ["grab"])
     def test_no_addon(self):
         t = {"url": TAB["url"], "title": "YouTube", "active": True, "focused": True}
-        with mock.patch.object(pick, "from_history", lambda *_: t): i = pick.choices(CTX, [], [])[0]
+        with mock.patch.object(pick, "from_history", lambda *_, **k: t): i = pick.choices(CTX, [], [])[0]
         self.assertEqual((i["value"], carry.style(i, CTX)), (TAB["url"], "window"))
     def sent(self, item, picture=b"jpg"):
         """What really goes over the line to the phone for this item."""
@@ -239,11 +239,11 @@ class T(unittest.TestCase):
         _, p = self.sent(pick.choices(CTX, [TAB], [])[0], bad); self.assertEqual(p.event()["t"], "failed")
     def test_firefox(self):
         """Firefox says its own address. A page that is open in Chrome is never taken for it, and a private window gives no address."""
-        c = dict(CTX, wm_class="firefox", title="(3) Example \u2014 Mozilla Firefox", windows=[]); no = lambda *_: None
-        with mock.patch.object(pick, "from_history", no), mock.patch.object(pick, "inside", lambda _: {"url": "https://example.com/"}):
+        c = dict(CTX, wm_class="firefox", title="(3) Example \u2014 Mozilla Firefox", windows=[]); no = lambda *_, **k: None
+        with mock.patch.object(pick, "from_history", no), mock.patch.object(pick, "inside", lambda *_: {"url": "https://example.com/"}):
             i = pick.choices(c, [TAB], [])[0]; self.assertEqual((i["value"], i["title"], carry.style(i, c)), ("https://example.com/", "Example", "window")); self.assertNotIn("id", i["tab"])
             self.assertEqual([x for x in pick.choices(dict(c, title="Example \u2014 Mozilla Firefox Private Browsing"), [TAB], []) if x["send"] == "link"], [])
-        with mock.patch.object(pick, "from_history", no), mock.patch.object(pick, "inside", lambda _: {}): self.assertEqual([x for x in pick.choices(c, [TAB], []) if x["send"] == "link"], [])
+        with mock.patch.object(pick, "from_history", no), mock.patch.object(pick, "inside", lambda *_: {}): self.assertEqual([x for x in pick.choices(c, [TAB], []) if x["send"] == "link"], [])
     def test_page_names(self):
         for end in ("Google Chrome", "Chromium", "Mozilla Firefox", "Brave", "Vivaldi", "Opera", "Microsoft\u200b Edge"):
             for dash in "-\u2014": self.assertEqual(pick.page_name(f"(2) A - B {dash} {end}"), "A - B")
