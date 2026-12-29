@@ -64,7 +64,10 @@ public class Setup extends Activity {
         if (Build.VERSION.SDK_INT >= 30)
             must(l, "files", "Find the PDF you're reading", "Switch it on", null, R.drawable.folder, Shown.may(), List.of(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, me), new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)));
 
-        if (b.jumps()) add(l, c, "jump", "Jump in front", b.jumpSwitch(), b.name + " doesn't let Athena open on her own, so nothing happens when you throw", R.drawable.photo, b.mayJump(c), b.jumpPages(c));
+        if (b.jumps()) {
+            Boolean may = b.mayJump(c);
+            add(l, c, "jump", "Jump in front", b.jumpSwitch(), b.name + (may == null ? " may not let" : " doesn't let") + " Athena open on her own, and then nothing happens when you throw", R.drawable.photo, may, b.jumpPages(c));
+        }
         PowerManager power = c.getSystemService(PowerManager.class);
         boolean held = c.getSystemService(ActivityManager.class).isBackgroundRestricted(), free = power.isIgnoringBatteryOptimizations(c.getPackageName());
         if (b.strict() || held) must(l, "awake", "Stay awake", held ? "Battery, then Unrestricted" : "Tap Allow", b.name + (held ? " puts" : " can put") + " Athena to sleep to save battery, and then she misses the throw", R.drawable.athena, free && !held,
