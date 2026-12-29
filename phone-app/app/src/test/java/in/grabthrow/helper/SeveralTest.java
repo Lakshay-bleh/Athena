@@ -1,0 +1,76 @@
+package in.grabthrow.helper;
+
+import static org.junit.Assert.*;
+import java.io.File;
+import java.nio.file.Files;
+import java.util.List;
+import org.junit.*;
+import org.junit.rules.TemporaryFolder;
+
+public class SeveralTest {
+    @Rule public TemporaryFolder box = new TemporaryFolder();
+    private File root;
+
+    @Before public void files() throws Exception {
+        root = box.getRoot();
+        for (String f : new String[]{"Download/Trip/plan.txt", "Download/Trip/Day 1/sea.jpg", "Download/Trip/Day 1/sun.jpg", "Download/bill.pdf", "Documents/Trip/plan.txt", "Documents/Work/a.txt"}) {
+            File to = new File(root, f);
+            to.getParentFile().mkdirs();
+            Files.write(to.toPath(), f.getBytes());
+        }
+    }
+
+    private Several find(List<String> ticked, String... names) {
+        return Several.find("My Files", ticked, List.of(names), root, Long.MAX_VALUE);
+    }
+
+    private static String told(Several s) {
+        StringBuilder b = new StringBuilder(s.folder).append(':');
+        for (Several.One o : s.all) b.append(' ').append(o.in()).append('/').append(o.file().getName());
+        return b.toString();
+    }
+
+    @Test public void openFolder() {
+        assertEquals("Trip: Day 1/sea.jpg Day 1/sun.jpg /plan.txt", told(find(List.of(), "Trip", "Day 1", "plan.txt")));
+    }
+
+    @Test public void tickedOnes() {
+        assertEquals(": /sea.jpg /sun.jpg", told(find(List.of("sea.jpg", "sun.jpg"), "2 selected", "sea.jpg", "sun.jpg")));
+        assertEquals(": Day 1/sea.jpg Day 1/sun.jpg /plan.txt", told(find(List.of("Day 1", "plan.txt"), "Day 1", "plan.txt")));
+    }
+
+    @Test public void notCertain() {
+        assertNull(find(List.of(), "Trip", "plan.txt"));             // two folders look like this
+        assertNull(find(List.of("plan.txt"), "plan.txt"));
+        assertNull(find(List.of(), "Download", "bill.pdf", "Trip"));   // never everything there is
+        assertNull(find(List.of("gone.txt", "plan.txt"), "plan.txt", "gone.txt"));
+        assertNull(find(List.of(), "Recent", "sea.jpg"));
+    }
+
+    @Test public void staysInside() {
+        assertEquals("Trip/Day 1", Several.inside("Trip", "Day 1"));
+        assertEquals("Trip/_/_/etc", Several.inside("Trip", "../../etc"));
+        assertEquals("a_b", Several.safe("a/b"));
+    }
+
+    @Test public void managers() {
+        for (String s : new String[]{"com.sec.android.app.myfiles", "com.google.android.documentsui", "com.android.documentsui", "com.google.android.apps.nbu.files"}) assertTrue(s, Several.manager(s));
+        for (String s : new String[]{"com.whatsapp", "com.android.chrome", "com.netflix.mediaclient"}) assertFalse(s, Several.manager(s));
+    }
+
+    @Test public void row() {
+        assertTrue(Several.beside(bit(0, 100, 80, 180), bit(100, 110, 500, 150)));
+        assertTrue(Several.beside(bit(0, 90, 1080, 200), bit(100, 110, 500, 150)));
+        assertFalse(Several.beside(bit(0, 300, 80, 380), bit(100, 110, 500, 150)));
+        assertFalse(Several.beside(bit(0, 0, 1080, 2000), bit(100, 110, 500, 150)));
+    }
+
+    private static Page.Bit bit(int l, int t, int r, int b) {
+        Page.Bit x = new Page.Bit();
+        x.l = l;
+        x.t = t;
+        x.r = r;
+        x.b = b;
+        return x;
+    }
+}

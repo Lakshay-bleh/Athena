@@ -84,14 +84,14 @@ public class Catch extends ComponentActivity {
         try {
             wire = Wire.reach(android.util.Base64.decode(key, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP), host, port, () -> done); Wire w = wire;
             boolean cam = getIntent().getBooleanExtra("keys", false) || (BuildConfig.DEBUG && (getIntent().hasExtra("demo") || pretends)) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1,\"line\":" + Line.port() + "}"); online = true; looking(); gloom(); blind();
+            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1,\"many\":1,\"line\":" + Line.port() + "}"); online = true; looking(); gloom(); blind();
             while (!done) {
                 byte[] m = w.read();
                 if (m[0] == Wire.CARD) { drawn = true; Bitmap pic = BitmapFactory.decodeByteArray(m, 1, m.length - 1); ui.post(() -> card.set(pic, item == null ? "" : item.optString("label"))); continue; }
                 if (m[0] == Wire.DATA) { if (peer && arrived + m.length - 1 > want) throw new java.io.IOException("more than it said"); if (out != null) out.write(m, 1, m.length - 1); arrived += m.length - 1; float v = want > 0 ? arrived / (float) want : 0; if (opening) ui.post(() -> card.progress(v)); continue; }
                 JSONObject j = new JSONObject(new String(m, 1, m.length - 1, "UTF-8"));
                 switch (j.getString("t")) {
-                    case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
+                    case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; if (!peer && it.has("folder")) folder = Several.room(it.optString("folder")); want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": if (peer && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
@@ -101,7 +101,7 @@ public class Catch extends ComponentActivity {
                     case "stay": giving = false; pace(); why(j); if (!j.optBoolean("fault") && j.optString("why").isEmpty()) declined(); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
                     case "landed": pace(); done = true; ui.post(() -> { stopCamera(); Grabber.What held = Grabber.seen; boolean copy = held != null && held.copied > 0; if (copy) Copied.went(held.copied); if (home || copy) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
                     case "callscreen": if (!peer) Opener.front(Grabber.seen == null ? "" : Grabber.seen.said.optString("app"), this); break;
-                    case "file": now = create(peer ? Thing.name(j.getString("name")) : j.getString("name")); saved.add(now); out = getContentResolver().openOutputStream(now); break;
+                    case "file": now = create(peer ? Thing.name(j.getString("name")) : j.getString("name"), folder == null ? "" : "/" + Several.inside(folder, j.optString("in"))); saved.add(now); out = getContentResolver().openOutputStream(now); break;
                     case "endfile": if (out != null) { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(now, v, null, null); } break;
                     case "all": ready = true; if (opening) ui.post(this::openNow); break;
                     case "cancel": giving = false; why(j); declined(); forget(); ui.post(this::end); return;
@@ -112,15 +112,16 @@ public class Catch extends ComponentActivity {
     }
     /** Between two phones both people are told why it didn't work. */
     private void why(JSONObject j) { String w = Thing.brief(j.optString("why"), 300); if (peer && !w.isEmpty()) { Context all = getApplicationContext(); ui.post(() -> Toast.makeText(all, w, Toast.LENGTH_LONG).show()); } }
-    private Uri create(String name) {
+    private String folder;   // where several things of one throw lie together
+    private Uri create(String name, String in) {
         String safe = name.replaceAll("[/\\\\\\p{Cntrl}]", "_"), ext = safe.contains(".") ? safe.substring(safe.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
         String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext); ContentValues v = new ContentValues();
         v.put(MediaStore.Downloads.DISPLAY_NAME, safe); v.put(MediaStore.Downloads.MIME_TYPE, type == null ? "application/octet-stream" : type);
-        v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Athena"); v.put(MediaStore.Downloads.IS_PENDING, 1);
+        v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Athena" + in); v.put(MediaStore.Downloads.IS_PENDING, 1);
         return getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
     }
     /** The window went back to the laptop, so nothing of it stays here. Only files made for this throw. */
-    private void forget() { for (Uri u : saved) try { getContentResolver().delete(u, null, null); } catch (Exception e) { Log.w(TAG, "cleanup", e); } saved.clear(); }
+    private void forget() { for (Uri u : saved) try { getContentResolver().delete(u, null, null); } catch (Exception e) { Log.w(TAG, "cleanup", e); } saved.clear(); if (folder != null) Several.clear(folder); }
 
     private void look() {
         eyes.execute(() -> { try { Warm w = Warm.get(this); model = w.hand; faces = w.face; } catch (Exception e) { Log.e(TAG, "model", e); tell("{\"t\":\"nocamera\"}"); } });
@@ -232,24 +233,27 @@ public class Catch extends ComponentActivity {
         if (w.search != null) { w.search.join(peer ? 9000 : w.copied > 0 ? 8000 : 4500); if (peer && w.search.isAlive()) w.said.put("lost", "slow"); }   // without this, only the app would open there
         Shown got = w.secret ? null : w.file; java.io.File f = got == null ? null : got.file;
         if (f != null) w.said.put("file", f.getName()).put("size", f.length()).put("page", got.page);
+        List<java.io.File> files = f == null ? List.of() : List.of(f); Several many = w.secret ? null : w.many;
+        if (many != null && !peer) { many.tell(w.said); files = many.all.stream().map(Several.One::file).toList(); }
         wire.send(w.said.put("t", "what").toString());
-        if (f == null) return;
+        if (files.isEmpty()) return;
         giving = true;
-        Thread t = new Thread(() -> give(f), "give");
+        List<java.io.File> go = files; Thread t = new Thread(() -> { for (java.io.File one : go) if (!give(one)) break; }, "give");
         t.setDaemon(true);
         t.start();
     }
     private volatile boolean giving;
     /** On its own, so that the hand is still heard while a big file travels. */
-    private void give(java.io.File f) {
+    private boolean give(java.io.File f) {
         try (var in = new java.io.FileInputStream(f)) {
             byte[] part = new byte[1 << 18];
             for (int n; giving && !done && (n = in.read(part)) > 0; ) wire.send(Wire.DATA, n == part.length ? part : Arrays.copyOf(part, n));
-            if (giving && !done) wire.send("{\"t\":\"endfile\"}");
+            if (giving && !done) { wire.send("{\"t\":\"endfile\"}"); return true; }
         } catch (Exception e) {
             Log.w(TAG, "give", e);
             tell("{\"t\":\"nofile\"}");
         }
+        return false;
     }
     /** Puts another screen right behind this see-through one, while the card still covers everything. */
     private boolean home; private long moving;
@@ -268,7 +272,7 @@ public class Catch extends ComponentActivity {
         int shape = "NBFO".indexOf(part.charAt(0)); hand(shape == 0 ? Hand.NOTHING : new Hand(shape, .5f + .3f * (float) Math.sin(n++ / 12f), .5f, .35f, 1)); SystemClock.sleep(33); } }).start(); }
     private void buzz(int ms) { try { getSystemService(Vibrator.class).vibrate(VibrationEffect.createOneShot(ms, 120)); } catch (Exception e) { /* silent */ } }
 
-    private void view() { if (saved.isEmpty()) throw new ActivityNotFoundException(); Uri u = saved.get(0); String type = getContentResolver().getType(u);
+    private void view() { if (saved.isEmpty()) throw new ActivityNotFoundException(); if (folder != null) { Several.show(this, folder); return; } Uri u = saved.get(0); String type = getContentResolver().getType(u);
         Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if ("application/pdf".equals(type) && item.optInt("page") > 1) { startActivity(new Intent(this, Pages.class).setData(u).putExtra("page", item.optInt("page")).putExtra("name", item.optString("label")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION)); return; }   // other readers always start at page 1
         if (item.optInt("at") > 5 && type != null && type.matches("(video|audio)/.*")) { startActivity(new Intent(this, Film.class).setData(u).putExtra("at", item.optInt("at")).putExtra("type", type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION)); return; }
