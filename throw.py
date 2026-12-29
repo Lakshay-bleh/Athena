@@ -167,8 +167,9 @@ class Cancelled(BaseException):
     """The shortcut was pressed again. Not an Exception, so nothing on the way swallows it."""
 
 def cancel_other(lock):
-    """A second press of the shortcut stops the first, whatever it is doing. If it hangs, it is ended; the desktop then puts the window back by itself."""
-    lock.seek(0); pid = lock.read().strip()
+    """A second press of the shortcut stops the first, whatever it is doing. If it hangs, it is ended; the desktop then puts the window back by itself.
+    True when that was only hand mode: the throw goes on in its place."""
+    lock.seek(0); pid, *hands = lock.read().split() or [""]   # hand mode says so, see control.py
     if not pid: return
     for sig, wait in ((signal.SIGUSR1, 1), (signal.SIGKILL, 1)):
         try: os.kill(int(pid), sig)
@@ -180,17 +181,17 @@ def cancel_other(lock):
             if sig == signal.SIGUSR1 and os.fstat(lock.fileno()).st_size == 0 and end - time.time() < .5 and wait < 9: end += 6; wait = 9   # it heard, and is putting things away
         else: continue
         if sig == signal.SIGKILL: broken.append(1); subprocess.run(["pkill", "-f", f"v4l2-sink=/dev/video10 --time-limit={HARD_LIMIT}"])   # it could not switch its camera off itself
-        return
+        return bool(hands)
 
 def main():
     pick.RUN.mkdir(mode=0o700, exist_ok=True)
     lock = open(pick.RUN / "lock", "a+")
     try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:  # already watching: a second press cancels
-        cancel_other(lock)
-        try: clean({k: v for part in sys.stdin for k, v in json.loads(part).items()}, None)
-        except ValueError: pass
-        return "cancelled by the shortcut"
+        if not cancel_other(lock):
+            try: clean({k: v for part in sys.stdin for k, v in json.loads(part).items()}, None)
+            except ValueError: pass
+            return "cancelled by the shortcut"
     busy = [True]   # off once it is finishing, so a cancel cannot disturb the clean-up
     def cancelled(*_):
         if busy[0]: busy[0] = False; lock.truncate(0); raise Cancelled
