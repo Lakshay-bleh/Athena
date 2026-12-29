@@ -43,4 +43,18 @@ final class Paper {
     }
     /** A line of a list keeps its own line. */
     private static boolean item(String l) { return l.matches("([\u2022\u25cf\u25aa\u2013*-]|\\(?(\\d{1,3}|[a-zA-Z]|[ivx]{1,4})[.)])\\s.*"); }
+
+    /** The sheet in a small photo: the one large light patch with four corners. Top left, top right, bottom right, bottom left as x, y pairs; null when no sheet stands out. The laptop finds it more exactly (page.py); here it has to be quick, for the plane. */
+    static float[] corners(int[] c, int w, int h) {
+        int[] g = new int[c.length], many = new int[256]; for (int i = 0; i < c.length; i++) many[g[i] = ((c[i] >> 16 & 255) * 3 + (c[i] >> 8 & 255) * 5 + (c[i] & 255) * 2) / 10]++;
+        double all = 0, low = 0, best = -1; int n = 0, cut = 128; for (int i = 0; i < 256; i++) all += i * (double) many[i];
+        for (int i = 0; i < 255; i++) { n += many[i]; low += i * (double) many[i]; if (n == 0 || n == c.length) continue; double a = low / n, b = (all - low) / (c.length - n), v = (double) n * (c.length - n) * (a - b) * (a - b); if (v > best) { best = v; cut = i; } }
+        int[] group = new int[c.length], todo = new int[c.length]; int id = 0, largest = 0, most = 0;
+        for (int i = 0; i < c.length; i++) if (g[i] > cut && group[i] == 0) { id++; int top = 0, size = 0; todo[top++] = i; group[i] = id; while (top > 0) { int p = todo[--top], x = p % w; size++; int[] next = {x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w}; for (int o : next) if (o >= 0 && o < c.length && group[o] == 0 && g[o] > cut) { group[o] = id; todo[top++] = o; } } if (size > most) { most = size; largest = id; } }
+        if (most < .2 * c.length || most > .97 * c.length) return null;
+        float[] q = new float[8]; float[] far = {1e9f, -1e9f, -1e9f, 1e9f};
+        for (int i = 0; i < c.length; i++) if (group[i] == largest) { float x = i % w + .5f, y = i / w + .5f, sum = x + y, off = x - y; if (sum < far[0]) { far[0] = sum; q[0] = x - .5f; q[1] = y - .5f; } if (off > far[1]) { far[1] = off; q[2] = x + .5f; q[3] = y - .5f; } if (sum > far[2]) { far[2] = sum; q[4] = x + .5f; q[5] = y + .5f; } if (off < far[3]) { far[3] = off; q[6] = x - .5f; q[7] = y + .5f; } }
+        double area = 0; for (int i = 0; i < 4; i++) { int j = (i + 1) % 4; area += q[2 * i] * q[2 * j + 1] - q[2 * j] * q[2 * i + 1]; } area = Math.abs(area) / 2;
+        return area > .2 * c.length && most > .85 * area && most < 1.12 * area ? q : null;
+    }
 }

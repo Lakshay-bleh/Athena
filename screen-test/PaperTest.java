@@ -15,6 +15,9 @@ class PaperTest {
         is("a wide line between two rows of columns", "L1\n\nR1\n\nWide\n\nL2\n\nR2", p(0, 0, 100, 40, "L1"), p(120, 0, 220, 40, "R1"), p(0, 50, 220, 70, "Wide"), p(0, 80, 100, 120, "L2"), p(120, 80, 220, 120, "R2"));
         is("columns of several paragraphs over a wide line", "L1\n\nL2\n\nR1\n\nR2\n\nWide", p(0, 0, 100, 40, "L1"), p(0, 50, 100, 90, "L2"), p(120, 0, 220, 40, "R1"), p(120, 50, 220, 90, "R2"), p(0, 100, 220, 120, "Wide"));
         Paper.Part off = p(0, 30, 100, 50, "B"); off.on = false; is("left out", "A", p(0, 0, 100, 20, "A"), off); is("nothing", "", p(0, 0, 9, 9, " "));
+        int[] c = new int[90 * 120]; for (int y = 0; y < 120; y++) for (int x = 0; x < 90; x++) c[y * 90 + x] = y > 20 && y < 100 && x > 15 + y / 20 && x < 75 ? 0xF0F0EA : 0x604A38; float[] q = Paper.corners(c, 90, 120);
+        if (q == null || Math.abs(q[0] - 17) > 2 || Math.abs(q[1] - 21) > 2 || Math.abs(q[4] - 75) > 2 || Math.abs(q[5] - 100) > 2) { bad++; System.out.println("sheet: " + Arrays.toString(q)); }
+        if (Paper.corners(new int[90 * 120], 90, 120) != null) { bad++; System.out.println("a sheet in the dark"); }
         System.out.println(bad == 0 ? "pages: all well" : bad + " wrong"); if (bad > 0) System.exit(1);
     }
 }
