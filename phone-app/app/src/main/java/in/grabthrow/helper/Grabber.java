@@ -40,6 +40,7 @@ public class Grabber extends AccessibilityService {
     @Override public boolean onUnbind(Intent i) { on = null; Line.stop(); return super.onUnbind(i); }
     @Override public void onDestroy() { on = null; Line.stop(); super.onDestroy(); }
     /** Only the name of the last app that came to the front. With a question of the system over it, Android no longer tells what is behind. */
+    static volatile long pressed;   // when this throw was asked for, by the clock on the wall
     static volatile long since;   // when the app in front came there, by the clock on the wall
     private volatile String last, shown;   // who was heard from last, and whose window came up last: a home screen still stirs behind an app that hides itself
     /** The home screen is never private, so if it seems to be, an app that hides itself is in front. Its name, or nothing when that isn't known: better no name than a wrong one. */
@@ -54,7 +55,7 @@ public class Grabber extends AccessibilityService {
 
     /** Looks before our own screen covers anything, then goes on. Never waits longer than half a second. */
     static void look(Context c, Runnable then) {
-        What w = seen = new What(); Handler ui = new Handler(Looper.getMainLooper()); boolean[] went = {false};
+        pressed = System.currentTimeMillis(); What w = seen = new What(); Handler ui = new Handler(Looper.getMainLooper()); boolean[] went = {false};
         Runnable once = () -> { if (!went[0]) { went[0] = true; then.run(); } };
         if (Capture.gives(w)) { once.run(); return; }   // a page on paper
         Grabber g = on; if (g == null) { media(c, w, ""); once.run(); return; }

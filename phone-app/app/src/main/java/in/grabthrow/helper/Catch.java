@@ -208,7 +208,7 @@ public class Catch extends ComponentActivity {
         var b = new android.widget.TextView(this); b.setText("App instead"); b.setTextSize(16); b.setTextColor(0xFFFFFFFF); b.setGravity(android.view.Gravity.CENTER); b.setMinHeight((int) (48 * d)); b.setPadding((int) (20 * d), 0, (int) (20 * d), 0); b.setClickable(true); b.setFocusable(true);
         var blue = new android.graphics.drawable.GradientDrawable(); blue.setColor(0xFF2546E8); blue.setCornerRadius(24 * d); b.setBackground(blue); row.addView(b);
         b.setOnClickListener(v -> { if (asking) return; Copied.went(copy); copy = 0; unchoice(); });
-        var at = new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL); at.bottomMargin = (int) (72 * d); addContentView(choice = row, at);
+        var at = new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL); at.bottomMargin = (int) (190 * d); addContentView(choice = row, at);
     }
     private void unchoice() { if (choice != null) { choice.setVisibility(android.view.View.GONE); choice = null; } }
     /** The hand let go of the copy at the phone, so it wasn't what was meant. */
