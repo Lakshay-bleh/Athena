@@ -125,6 +125,11 @@ class T(unittest.TestCase):
         try:
             for app, kind in (("com.whatsapp", "site"), ("com.instagram.android", "front"), ("com.google.android.keep", "site"), ("com.google.android.calendar", "site"), ("com.google.android.apps.photos", None), ("some.bank.app", None)): self.assertEqual((bring.find({"app": app, "label": "x"}) or [None])[0], kind, app)
         finally: bring.laptop_app = keep
+    def test_a_meeting(self):
+        """The same meeting opens, not only Meet. Without a code the call stays on the phone."""
+        import bring
+        m = {"app": "com.google.android.apps.tachyon", "label": "Meet"}
+        self.assertEqual(bring.find(dict(m, meeting="abc-defg-hij")), ("page", "https://meet.google.com/abc-defg-hij")); self.assertEqual(bring.find(dict(m, meeting="../evil"))[0], "site")
     def test_a_private_screen(self):
         """Only the app's name comes from a private screen: it opens the app, never a picture."""
         import bring

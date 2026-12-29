@@ -14,7 +14,7 @@ import org.json.*;
 /** Knows what this phone is showing. It looks only when the laptop's shortcut was pressed; the picture stays in memory and is sent only if a hand grabs it. */
 public class Grabber extends AccessibilityService {
     static volatile Grabber on; static volatile What seen;
-    static final class What { Bitmap shot; int window = -1; boolean secret, read; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
+    static final class What { Bitmap shot; int window = -1; boolean secret, read, mini; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
         /** Without a picture of the screen, the card shows only the app's icon. A private screen (a sign-in, a bank) sends nothing it says, just which app it is. */
         void plain(Context c, int wide, int tall) {
             String app = said.optString("app"), own = said.optString("label");
@@ -44,7 +44,7 @@ public class Grabber extends AccessibilityService {
             JSONObject said = new JSONObject(); int[] window = {-1}; long end = SystemClock.uptimeMillis() + 450;
             do { try { if (!g.read(said, window).isEmpty()) break; Thread.sleep(50); } catch (Exception e) { Log.w(Catch.TAG, "read", e); break; } } while (SystemClock.uptimeMillis() < end);
             ui.post(() -> { try { for (var k = said.keys(); k.hasNext(); ) { String n = k.next(); w.said.put(n, said.get(n)); } } catch (JSONException e) { /* cannot be */ }
-                w.window = window[0]; media(c, w, said.optString("app")); w.read = true; both.run(); });
+                w.window = window[0]; w.mini = said.optBoolean("mini"); media(c, w, said.optString("app")); w.read = true; if (w.mini && on == g && Build.VERSION.SDK_INT >= 34) { w.shot = null; pic[0] = false; g.shoot(w, () -> { pic[0] = true; both.run(); }, 1); } else both.run(); });
         }, "look").start();
         if (Build.VERSION.SDK_INT >= 30) g.shoot(w, () -> { pic[0] = true; both.run(); }, 0);
     }
@@ -52,10 +52,17 @@ public class Grabber extends AccessibilityService {
     static boolean asleep() { Grabber g = on; try { return g == null || g.getWindows().isEmpty(); } catch (RuntimeException e) { return true; } }
     /** The app in front. Our own see-through screen, the keyboard and the bars don't count. */
     private AccessibilityNodeInfo front() {
-        AccessibilityNodeInfo r = getRootInActiveWindow(); if (theirs(r)) return r;
-        AccessibilityWindowInfo best = null; for (AccessibilityWindowInfo i : getWindows()) if (i.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && theirs(i.getRoot()) && (best == null || i.getLayer() > best.getLayer())) best = i;
+        AccessibilityNodeInfo r = getRootInActiveWindow(); AccessibilityWindowInfo best = null, small = null;
+        for (AccessibilityWindowInfo i : getWindows()) if (i.isInPictureInPictureMode() && theirs(i.getRoot())) small = i;
+        if (small != null && (!theirs(r) || home(r) || r.getWindowId() == small.getId())) return small.getRoot();   // a video or call in a mini window over the home screen: that is what is meant
+        if (theirs(r)) return r;
+        for (AccessibilityWindowInfo i : getWindows()) if (!i.isInPictureInPictureMode() && i.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && theirs(i.getRoot()) && (best == null || i.getLayer() > best.getLayer())) best = i;
         return best == null ? null : best.getRoot();
     }
+    private boolean home(AccessibilityNodeInfo r) { var h = getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0); return h != null && h.activityInfo.packageName.contentEquals(r.getPackageName()); }
+    private static final java.util.regex.Pattern MEETING = java.util.regex.Pattern.compile("(?<![\\w-])[a-z]{3}-[a-z]{4}-[a-z]{3}(?![\\w-])");
+    private static final Set<String> MEET = Set.of("com.google.android.apps.tachyon", "com.google.android.apps.meetings");
+    private static void meeting(JSONObject said, CharSequence t) throws JSONException { if (t == null || said.has("meeting")) return; var m = MEETING.matcher(t); if (m.find()) said.put("meeting", m.group()); }
     private boolean theirs(AccessibilityNodeInfo r) { return r != null && r.getPackageName() != null && !getPackageName().contentEquals(r.getPackageName()); }
     /** Some phones answer with a black picture where a screen is private. */
     private static boolean black(Bitmap b) {
@@ -65,7 +72,7 @@ public class Grabber extends AccessibilityService {
     private void shoot(What w, Runnable once, int turn) {
         Handler ui = new Handler(Looper.getMainLooper()); Runnable again = () -> { once.run(); if (turn < 5) ui.postDelayed(() -> { if (seen == w && w.shot == null && on == this) shoot(w, once, turn + 1); }, 350); };
         TakeScreenshotCallback got = new TakeScreenshotCallback() {
-            @Override public void onSuccess(ScreenshotResult r) { try (var b = r.getHardwareBuffer()) { w.shot = Bitmap.wrapHardwareBuffer(b, r.getColorSpace()); } catch (Exception e) { Log.w(Catch.TAG, "shot", e); } if (w.shot != null && black(w.shot)) { w.shot = null; w.secret = true; once.run(); return; } if (w.shot == null) again.run(); else once.run(); }
+            @Override public void onSuccess(ScreenshotResult r) { try (var b = r.getHardwareBuffer()) { if (turn == 0 && w.mini) return; w.shot = Bitmap.wrapHardwareBuffer(b, r.getColorSpace()); } catch (Exception e) { Log.w(Catch.TAG, "shot", e); } if (w.shot != null && black(w.shot)) { w.shot = null; w.secret = true; once.run(); return; } if (w.shot == null) again.run(); else once.run(); }
             @Override public void onFailure(int code) { Log.w(Catch.TAG, "no picture " + code + ", try " + turn); if (code == 6) { w.secret = true; once.run(); } else again.run(); }   // 6: this window is private
         };
         try { if (turn % 2 == 1 && Build.VERSION.SDK_INT >= 34 && w.window >= 0) takeScreenshotOfWindow(w.window, getMainExecutor(), got);   // the other way: only the app's own window
@@ -77,13 +84,16 @@ public class Grabber extends AccessibilityService {
     private String read(JSONObject said, int[] window) throws JSONException {
         AccessibilityNodeInfo root = front(); if (root == null) return "";
         String app = root.getPackageName().toString(); said.put("app", app); window[0] = root.getWindowId();
-        for (AccessibilityWindowInfo i : getWindows()) if (i.getId() == root.getWindowId() && i.getTitle() != null) said.put("window", i.getTitle().toString());
+        for (AccessibilityWindowInfo i : getWindows()) if (i.getId() == root.getWindowId()) { if (i.getTitle() != null) said.put("window", i.getTitle().toString()); if (i.isInPictureInPictureMode()) said.put("mini", true); }
+        if (home(root)) said.put("home", true);
+        boolean meet = MEET.contains(app); if (meet) Opener.call(app, said, t -> meeting(said, t));
         ArrayDeque<AccessibilityNodeInfo> line = new ArrayDeque<>(); line.add(root);
         for (AccessibilityWindowInfo i : getWindows()) { AccessibilityNodeInfo o = i.getRoot(); if (o != null && app.contentEquals(o.getPackageName() == null ? "" : o.getPackageName()) && !o.equals(root)) line.add(o); }   // a pop-up must not hide the page behind it
         int n = 0; long end = SystemClock.uptimeMillis() + 250;
         while (!line.isEmpty() && n++ < 1500 && SystemClock.uptimeMillis() < end) {
             AccessibilityNodeInfo o = line.poll(); if (o.isPassword()) continue;
             String id = o.getViewIdResourceName(); CharSequence t = o.getText() != null ? o.getText() : o.getContentDescription();
+            if (meet) { meeting(said, o.getText()); meeting(said, o.getContentDescription()); }
             if (id != null && t != null && t.length() > 0) { id = id.substring(id.lastIndexOf('/') + 1);
                 if (ADDRESS.contains(id) && !said.has("url") && t.toString().matches("(?i)(https?://)?[\\w-]+(\\.[\\w-]+)+(:\\d+)?([/?#]\\S*)?")) said.put("url", t.toString());
                 if (SUBJECT.contains(id) && !said.has("subject")) said.put("subject", t.toString().replaceAll("\\s+(Inbox|External)\\s*$", "").trim()); }

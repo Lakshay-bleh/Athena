@@ -33,7 +33,12 @@ public class Catch extends ComponentActivity {
 
     static void start(Context c, String text) {
         String[] a = text.trim().split(" "); if (a.length < 4) return;
-        c.startActivity(new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+        show(c, new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+    }
+    /** Starts a screen without telling the app in front that its user is leaving, or a video or a call would shrink into a mini window. */
+    static void show(Context c, Intent i) {
+        Bundle b = android.app.ActivityOptions.makeCustomAnimation(c, 0, 0).toBundle(); b.putBoolean("android:activity.disallowEnterPictureInPictureWhileLaunching", true);   // for apps that ask Android to shrink them by itself
+        c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_NO_USER_ACTION), b);
     }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
@@ -145,7 +150,7 @@ public class Catch extends ComponentActivity {
     private void under(Intent i) {
         Grabber.What w = Grabber.seen; if (i == null || w == null || getPackageManager().getLaunchIntentForPackage(w.said.optString("app")) == null) return;   // an app that could not be brought back stays where it is
         home = i.hasCategory(Intent.CATEGORY_HOME); moving = SystemClock.uptimeMillis(); if (home) w.pause();   // before home, so a video does not turn into a small player
-        try { startActivities(new Intent[]{i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED | Intent.FLAG_ACTIVITY_NO_ANIMATION), new Intent(this, Catch.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)}, android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()); }
+        try { show(this, i.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); show(this, new Intent(this, Catch.class)); }
         catch (RuntimeException e) { home = false; Log.w(TAG, "under", e); }
         card.bare(home);
     }
