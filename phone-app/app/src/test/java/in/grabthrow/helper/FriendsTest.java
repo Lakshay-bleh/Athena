@@ -2,6 +2,13 @@ package in.grabthrow.helper;
 
 import static org.junit.Assert.*;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.File;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.file.Files;
 import org.json.JSONObject;
 import org.junit.Test;
 
@@ -49,5 +56,56 @@ public class FriendsTest {
     @Test public void beingBlockedLooksLikeAnyOtherNo() {
         assertEquals(Let.word(Let.Said.NO), Let.word(Let.Said.BLOCK));
         for (Let.Said s : Let.Said.values()) assertFalse(Send.turned("Sam", Let.word(s)).toLowerCase().contains("block"));
+    }
+
+    /** Plays the friend's phone: takes everything, then gives this answer. */
+    private static String[] give(Send.What what, String hello, String answer) throws Exception {
+        byte[] key = new byte[32];
+        String[] got = {"", ""};
+        try (ServerSocket door = new ServerSocket(0, 1, InetAddress.getLoopbackAddress()); Socket s = new Socket(InetAddress.getLoopbackAddress(), door.getLocalPort()); Socket t = door.accept()) {
+            Thread there = new Thread(() -> {
+                try {
+                    Wire w = new Wire(key, t, new DataInputStream(t.getInputStream()), 1);
+                    ByteArrayOutputStream all = new ByteArrayOutputStream();
+                    StringBuilder order = new StringBuilder();
+                    w.send(hello);
+                    while (true) {
+                        byte[] m = w.read();
+                        if (m[0] == Wire.DATA) all.write(m, 1, m.length - 1);
+                        if (m[0] != Wire.JSON) continue;
+                        String said = new JSONObject(new String(m, 1, m.length - 1, "UTF-8")).getString("t");
+                        order.append(said).append(' ');
+                        if (said.equals("open")) break;
+                    }
+                    got[0] = order + String.valueOf(java.util.Arrays.hashCode(all.toByteArray()));
+                    w.send(answer);
+                } catch (Exception e) { got[0] = e.toString(); }
+            });
+            there.start();
+            got[1] = Send.give(new Wire(key, s, new DataInputStream(s.getInputStream()), 0), "Sam", what);
+            t.close();
+            there.join();
+        }
+        return got;
+    }
+
+    @Test public void theOthersGetTheWholeFile() throws Exception {
+        byte[] all = new byte[700_001];
+        new java.util.Random(4).nextBytes(all);
+        File f = File.createTempFile("athena", ".pdf");
+        Files.write(f.toPath(), all);
+        Send.What what = new Send.What();
+        what.item = new JSONObject().put("t", "item").put("send", "files").put("name", "a.pdf");
+        what.file = f;
+        String[] got = give(what, "{\"t\":\"ready\"}", "{\"t\":\"opened\",\"how\":\"itself\"}");
+        assertTrue(f.delete());
+        assertEquals("hello item hold file endfile all open " + java.util.Arrays.hashCode(all), got[0]);
+        assertNull(got[1]);
+        what.file = null;
+        what.bytes = all;
+        got = give(what, "{\"t\":\"ready\"}", "{\"t\":\"failed\",\"why\":\"No room.\"}");
+        assertEquals("hello item hold file endfile all open " + java.util.Arrays.hashCode(all), got[0]);
+        assertEquals("Sam: No room.", got[1]);
+        assertEquals("Sam is locked.", give(what, "{\"t\":\"locked\"}", "")[1]);
     }
 }

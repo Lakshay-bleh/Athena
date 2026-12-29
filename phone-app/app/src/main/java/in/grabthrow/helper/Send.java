@@ -81,11 +81,11 @@ final class Send {
         }
     }
 
-    private static String give(Wire w, String name, What what) throws Exception {
+    static String give(Wire w, String name, What what) throws Exception {
         w.send("{\"t\":\"hello\",\"light\":false}");
         String t = w.hear().optString("t");
         if (!t.equals("ready")) return turned(name, t);
-        long size = what.file != null ? what.file.length() : what.bytes != null ? what.bytes.length : 0;
+        long began = System.nanoTime(), size = what.file != null ? what.file.length() : what.bytes != null ? what.bytes.length : 0;
         JSONObject item = new JSONObject(what.item.toString());
         if (size > 0) item.put("size", size);
         w.send(item.toString());
@@ -101,6 +101,7 @@ final class Send {
             w.send("{\"t\":\"endfile\"}");
         }
         w.send("{\"t\":\"all\"}");
+        Thread.sleep(Math.max(0, 900 - (System.nanoTime() - began) / 1_000_000));   // the card is seen coming in before it opens
         w.send("{\"t\":\"open\"}");
         while (true) {
             JSONObject j = w.hear();

@@ -95,7 +95,7 @@ public class Catch extends ComponentActivity {
                     case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
-                    case "open": if (peer && (!have || handAt == 0 && !getIntent().getBooleanExtra("keys", false))) break; pace(); ui.post(this::openHand); break;
+                    case "open": if (peer && !getIntent().getBooleanExtra("keys", false) && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
                     case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; if (!peer) { Door.learn(this, j, host); apps(); } break;
                     case "now": ui.post(() -> buzz(40)); break;   // both phones see: show your hand
                     case "grab": if (peer && SystemClock.uptimeMillis() - closedAt > 2500) { wire.send("{\"t\":\"failed\",\"why\":\"No hand was there.\"}"); break; } ui.post(this::lift); break;   // no other phone gets a look at this screen unless a fist is closed in front of it
