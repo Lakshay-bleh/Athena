@@ -27,6 +27,27 @@ Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../
 
 Every field except `name` and `android` can be left out. A site that is part of another entry's site goes before it (`studio.youtube.com` before `youtube.com`).
 
+Add an app here when many people have it. The list is public, so it shouldn't show what one person has installed. Everything else goes into your own list.
+
+## Your own apps
+
+A small shop, a club, your company's app, or one you would rather not name in public: put it into `~/.config/grab-throw/apps.json` on the laptop. The file has the same form as the public list, `[{...}, {...}]`, and never leaves your laptop.
+
+```json
+[{"name": "Chess club", "android": ["org.example.club"], "sites": ["club.example.org"]}]
+```
+
+An entry for an app that is already in the public list changes only the fields it names. An entry that is wrong is left out, and a line says why; without the file, nothing changes. Restart Athena after a change.
+
+The phone doesn't read this file. `private` in it makes the laptop open only the app or its front page and keep no picture, but the picture still comes over from the phone. So apps for money, identity and passwords belong in the public list, whoever has them.
+
+## Apps that need no entry
+
+- **An installed web page**, or an app that is only a wrapped website, carries its own address. The phone reads it there and sends it along with a throw. Chrome draws these pages itself, so the phone knows which one is open only if the window has the page's name.
+- **An app whose website names it.** Android has a public file for this, `/.well-known/assetlinks.json`. The laptop asks only the domain the package is named after (`com.example.shop`: `example.com` and `www.example.com`) when you throw the app for the first time.
+
+`python bring.py sites` asks that for all your apps at once, so the first throw is quicker. Each website gets the same request for its own file and hears nothing about your other apps. Your network's name server does see all those names within a minute, so Athena never does this by itself, and it leaves out apps that sound like money, health, faith or love.
+
 ## What the laptop opens
 
 The first of these it can do:
@@ -37,7 +58,7 @@ The first of these it can do:
 4. What is playing in that app, searched on the app's website.
 5. The title on the screen, searched with `find`.
 6. What you typed in the app's search box, searched with `find`.
-7. The app on the laptop, or the website that is the app.
+7. The app on the laptop, or the website that is the app. For an installed web page, the address it starts with.
 8. The website's front page, with the picture and a web search one click away.
 9. The picture.
 
@@ -50,9 +71,10 @@ python check_apps.py                  # the list, no network
 python check_apps.py online Flipkart  # also asks the search address and the Play Store
 python -m unittest test_judge
 python bring.py coverage              # what each app on your phone reaches
+python bring.py sites                 # asks websites which of your other apps are theirs, see above
 ```
 
-`coverage` reads `~/.cache/grab-throw/phone-apps.json` (`[{"package": "...", "label": "..."}]`), or the file you name. The levels are `exact`, `search`, `own app`, `front page` and `picture only`.
+`coverage` reads `~/.cache/grab-throw/phone-apps.json` (`[{"package": "...", "label": "..."}]`), or the file you name. The levels are `exact`, `search`, `own app`, `front page`, `picture only` and `stays on the phone` (a private app without a website: nothing is sent but its name).
 
 ## Checking a search address
 
@@ -61,5 +83,8 @@ Open it with a harmless query and see that results for those words come back, no
 These were not seen showing results when added (December 2026):
 
 - Behind a sign-in, which keeps the words: Gmail, Google Calendar, Keep, Photos, Docs, Sheets, Slides, Drive, Contacts, Instagram, Facebook, X, LinkedIn, Pinterest, Dropbox, Netflix, Kindle.
+- Behind a sign-in: the SmartThings, Google Ads and Google Cloud consoles (front pages only).
 - Taken from the site's search form or `opensearch.xml`: IMDb, Goodreads, Vimeo, IKEA, BigBasket, Tata CLiQ, Spotify.
-- The site turns robots away, and the address is the one in DuckDuckGo's public list of site searches: Reddit, Quora, eBay, Etsy, Udemy, TikTok, Tripadvisor, The New York Times, The Times of India, Letterboxd, Booking.com, Crunchyroll, AliExpress, Trello, Bluesky, Yahoo Mail.
+- The site turns robots away, and the address is the one in DuckDuckGo's public list of site searches: Reddit, Quora, eBay, Etsy, Udemy, TikTok, Tripadvisor, The New York Times, The Times of India, Letterboxd, Booking.com, Crunchyroll, AliExpress, Trello, Bluesky, Yahoo Mail, Walmart, Target, PlayStation.
+
+For these no search address could be confirmed, so only the front page opens: Nykaa Fashion, SHEIN India, Bewakoof, H&M, Uber Eats, DoorDash, Instamart, LeetCode, Codecademy, Roblox, Epic Games, Samsung Shop.

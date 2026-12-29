@@ -14,6 +14,10 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - If the app isn't on the other device, Athena offers to install it. Nothing is installed without a tap.
 - Phone apps that have a website open it on the laptop, with the picture one click away.
 - 72 more known apps, 166 in all.
+- 110 more known apps after that: shops, food, travel, games, tools, and many more banks, trading, payment and password apps marked `private`. Word, Excel, PowerPoint and SmartThings open their websites.
+- Your own apps: a list in `~/.config/grab-throw/apps.json` for apps that don't belong in the public one. See [docs/apps.md](docs/apps.md).
+- An installed web page on the phone opens its website on the laptop, without an entry in any list. (Not tried with a page installed by Chrome yet.)
+- `python bring.py sites` asks websites, once, which of your remaining apps are theirs. It runs only when you start it.
 - A PDF opens on the phone at the page you were on, in a small reader of Athena's own.
 - A video or song file continues at the same second on the phone.
 - Telegram chats with a public name, WhatsApp chats opened by number, and Slack channels open as the same chat (not tested with the real apps yet).

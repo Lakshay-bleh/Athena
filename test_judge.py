@@ -1,6 +1,7 @@
 import hand
 """Run: .venv/bin/python -m unittest test_judge"""
-import time, unittest
+import os, time, unittest
+os.environ["ATHENA_APPS"] = "/nonexistent"   # your own apps have no part in the tests
 from unittest import mock
 import carry, pick
 class FakeCard:
@@ -512,13 +513,44 @@ class Bring(unittest.TestCase):
         links = json.dumps([{"target": {"namespace": "android_app", "package_name": "com.acme.shop"}}])
         self.assertIsNone(self.go("com.acme.shop", title="Lamp"))
         with mock.patch.object(self.b, "ask", return_value=links) as ask:
-            self.assertEqual(self.go("com.acme.shop", title="Lamp"), ("front", "https://acme.com/")); self.assertEqual(ask.call_args.args[0], "https://acme.com/.well-known/assetlinks.json")
+            self.assertEqual(self.go("com.acme.shop", title="Lamp"), ("front", "https://acme.com/")); self.assertEqual({c.args[0] for c in ask.call_args_list}, {f"https://{h}/.well-known/assetlinks.json" for h in ("acme.com", "www.acme.com")})   # no other ending: anybody could own that
             self.assertIsNone(self.go("com.acme.other")); ask.reset_mock()   # the site does not name it
             self.assertIsNone(self.go("com.acme.shop", private=True)); self.assertIsNone(self.go("com.google.thing")); ask.assert_not_called()
         self.assertEqual(self.b.level("com.acme.shop"), "front page")
         shot = self.dir / "a.jpg"; shot.write_bytes(b"x"); w = {"app": "com.other.shop", "label": "Other", "title": "Red lamp"}
         for _ in range(2): acts = self.b.offer(None, w, shot)[1]; self.assertIn("q=Red%20lamp", acts["search"][1][-1])   # about this throw, so every time
         self.assertIn("search", self.b.offer(("app", "x"), w, shot)[1]); self.assertIsNone(self.b.offer(("app", "x"), dict(w, title=""), shot)); self.assertNotIn("search", self.b.offer(None, dict(w, private=True), shot)[1] if self.b.offer(None, dict(w, private=True), shot) else {})
+    def test_a_no_is_remembered(self):
+        with mock.patch.object(self.b, "ask", return_value="[]") as ask:
+            for _ in range(2): self.assertIsNone(self.b.own_site("com.acme.none"))
+            self.assertEqual(ask.call_count, 2)   # two hosts, once
+        with mock.patch.object(self.b, "ask", side_effect=OSError) as ask:   # without a network nothing is learned
+            for _ in range(2): self.assertIsNone(self.b.own_site("com.acme.later"))
+            self.assertEqual(ask.call_count, 4)
+    def test_installed_web_pages(self):
+        app = "org.chromium.webapk.a0_v2"
+        self.assertEqual(self.go(app, site="https://notes.example.com/start?a=1"), ("site", "https://notes.example.com/start?a=1"))
+        self.assertEqual(self.go("com.android.chrome", site="https://notes.example.com/"), ("site", "https://notes.example.com/"))
+        self.assertEqual(self.go(app, site="https://notes.example.com/", url="https://notes.example.com/7"), ("page", "https://notes.example.com/7"))
+        for bad in ("http://a.com/", "javascript:alert(1)", "https://localhost/", "", None, 5): self.assertIsNone(self.go(app, site=bad), bad)
+        self.assertIsNone(self.go(app, site="https://notes.example.com/", private=True))
+        self.assertEqual(self.b.level(app, "Notes", site="https://notes.example.com/"), "own app"); self.assertEqual(self.b.level(app, "Notes"), "picture only")
+    def test_sites_are_asked_once_and_never_for_personal_apps(self):
+        import contextlib, io, json
+        f = self.dir / "p.json"; f.write_text(json.dumps([{"package": p, "label": l} for p, l in (("com.acme.shop", "Acme"), ("com.acme.dating", "Acme Two"), ("com.other.thing", "Period diary"), ("com.flipkart.android", "Flipkart"), ("com.phonepe.app", "PhonePe"))]))
+        with mock.patch.object(self.b, "own_site", side_effect=lambda app, fetch=True: "https://acme.com/" if fetch else None) as ask, contextlib.redirect_stdout(io.StringIO()): self.assertEqual(self.b.sites(f), 0)
+        self.assertEqual([c.args for c in ask.call_args_list if len(c.args) == 1], [("com.acme.shop",)])
+    def test_your_own_apps(self):
+        import contextlib, io, json
+        public = [{"name": "Shop", "android": ["com.shop"], "sites": ["shop.com"], "find": "https://shop.com/%s"}, {"name": "Bank", "android": ["com.bank"], "sites": ["bank.com"], "private": True}]; f = self.dir / "mine.json"
+        def go(text):
+            f.write_text(text); err = io.StringIO()
+            with contextlib.redirect_stderr(err): return pick.merged(public, f), err.getvalue()
+        self.assertEqual(pick.merged(public, self.dir / "none.json"), public)
+        for broken in ("{", '{"name": "x"}', "5"): got, said = go(broken); self.assertEqual(got, public); self.assertIn("left out", said)
+        got, said = go(json.dumps([{"name": "Club", "android": ["org.club"], "web": "https://club.org/"}, {"name": "Bad", "android": "org.bad"}, 7, {"name": "No", "android": ["org.no"], "sites": [5]}, {"name": "My shop", "android": ["com.shop"], "web": "https://my.shop.com/"}, {"name": "Bank", "android": ["com.bank"], "private": False}]))
+        self.assertEqual([a["name"] for a in got], ["Club", "My shop", "Bank"]); self.assertEqual(said.count("left out"), 3)
+        self.assertEqual(got[1], {"name": "My shop", "android": ["com.shop"], "sites": ["shop.com"], "find": "https://shop.com/%s", "web": "https://my.shop.com/"}); self.assertTrue(got[2]["private"]); self.assertNotIn("web", public[0])
     def test_what_each_app_reaches(self):
         import contextlib, io, json
         f = self.dir / "apps.json"; f.write_text(json.dumps([{"package": p, "label": p} for p in ("com.google.android.youtube", "com.flipkart.android", "com.whatsapp", "com.phonepe.app", "x.y")]))
