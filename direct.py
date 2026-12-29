@@ -120,10 +120,6 @@ def finish(address, word):
         time.sleep(.5)
     return False
 
-def begin():
-    """Opens the picture code beside whatever runs."""
-    subprocess.Popen(["/usr/bin/python3", str(HERE / "direct.py"), "pair"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-
 def window():
     import cv2, gi
     gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
