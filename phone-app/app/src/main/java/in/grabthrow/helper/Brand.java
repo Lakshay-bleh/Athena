@@ -9,7 +9,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Process;
 import android.provider.Settings;
-import android.util.Log;
 import java.util.List;
 import java.util.Locale;
 
@@ -81,9 +80,9 @@ enum Brand {
         return this == XIAOMI || this == VIVO;
     }
 
-    /** Whether an app that isn't exempt from saving battery is stopped sooner than Android itself would. */
+    /** Whether an app that isn't exempt from saving battery is stopped sooner than Android itself would. Samsung leaves an app with a screen service alone, unless you put it to sleep yourself. */
     boolean strict() {
-        return this != OTHER;
+        return starts();
     }
 
     /** Whether "clear all" among the recent apps also stops an app that still has work to do. */
@@ -100,7 +99,6 @@ enum Brand {
             int at = q == null || !q.moveToFirst() ? -1 : q.getColumnIndex("currentstate");
             return at < 0 ? null : (Boolean) (q.getInt(at) == 0);
         } catch (RuntimeException e) {
-            Log.i(Catch.TAG, "vivo doesn't say: " + e.getClass().getSimpleName());
             return null;
         }
     }
@@ -115,7 +113,6 @@ enum Brand {
             Object mode = AppOpsManager.class.getMethod("checkOpNoThrow", int.class, int.class, String.class).invoke(c.getSystemService(AppOpsManager.class), number, Process.myUid(), c.getPackageName());
             return (int) mode == AppOpsManager.MODE_ALLOWED;
         } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.i(Catch.TAG, "op " + number + " unknown here");
             return null;
         }
     }

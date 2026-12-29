@@ -24,21 +24,20 @@ import org.json.JSONObject;
 
 /** Gets Athena ready, one thing after the other, and only what this very phone still needs. A thing ticks itself as soon as it is done. */
 public class Setup extends Activity {
-    /** One switch. sure is false when the phone doesn't tell how it stands: then going there and coming back counts. */
+    /** One switch, and where it is. */
     private static final class Step {
         final String id, name, how, stops;
         final int picture;
-        final boolean done, sure;
+        final boolean done;
         final List<Intent> pages;
 
-        Step(String id, String name, String how, String stops, int picture, boolean done, boolean sure, List<Intent> pages) {
+        Step(String id, String name, String how, String stops, int picture, boolean done, List<Intent> pages) {
             this.id = id;
             this.name = name;
             this.how = how;
             this.stops = stops;
             this.picture = picture;
             this.done = done;
-            this.sure = sure;
             this.pages = pages;
         }
     }
@@ -68,22 +67,22 @@ public class Setup extends Activity {
         if (b.jumps()) add(l, c, "jump", "Jump in front", b.jumpSwitch(), b.name + " doesn't let Athena open on her own, so nothing happens when you throw", R.drawable.photo, b.mayJump(c), b.jumpPages(c));
         PowerManager power = c.getSystemService(PowerManager.class);
         boolean held = c.getSystemService(ActivityManager.class).isBackgroundRestricted(), free = power.isIgnoringBatteryOptimizations(c.getPackageName());
-        if (b.strict() || held) must(l, "awake", "Stay awake", held ? "Battery, then Unrestricted" : "Tap Allow", b.name + " puts Athena to sleep to save battery, and then she misses the throw", R.drawable.athena, free && !held,
+        if (b.strict() || held) must(l, "awake", "Stay awake", held ? "Battery, then Unrestricted" : "Tap Allow", b.name + (held ? " puts" : " can put") + " Athena to sleep to save battery, and then she misses the throw", R.drawable.athena, free && !held,
             held ? List.of() : List.of(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me), new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)));
-        if (b.starts()) add(l, c, "start", "Start by herself", b.startSwitch(), b.name + " keeps Athena from starting again after a restart", R.drawable.icon_face, b.mayStart(c), b.startPages());
-        if (b.clears()) add(l, c, "lock", "Stay when you clear all", b.lockSwitch(), "Clearing all recent apps stops Athena on this phone", R.drawable.letter, null, List.of());
+        if (b.starts()) add(l, c, "start", "Start by herself", b.startSwitch(), b.name + " can keep Athena from starting again after a restart", R.drawable.icon_face, b.mayStart(c), b.startPages());
+        if (b.clears()) add(l, c, "lock", "Stay when you clear all", b.lockSwitch(), "Clearing all recent apps can stop Athena on this phone", R.drawable.letter, null, List.of());
         must(l, "kde", "Get KDE Connect", "Install it, then pair it with your laptop", null, R.drawable.mouse, Kde.here(c), List.of());
         return l;
     }
 
     private static void must(List<Step> l, String id, String name, String how, String stops, int picture, boolean done, List<Intent> pages) {
-        l.add(new Step(id, name, how, stops, picture, done, true, pages));
+        l.add(new Step(id, name, how, stops, picture, done, pages));
     }
 
-    /** A switch of the maker's own. When the phone says no although you were there, you may know better. */
+    /** A switch of the maker's own. Many phones don't tell how it stands, so after you were there it asks you. */
     private static void add(List<Step> l, Context c, String id, String name, String how, String stops, int picture, Boolean on, List<Intent> pages) {
         boolean said = notes(c).getBoolean(id, false);
-        l.add(new Step(id, name, how, stops, picture, said || on != null && on, on != null, pages));
+        l.add(new Step(id, name, how, stops, picture, said || on != null && on, pages));
     }
 
     private static Intent lit(Intent i, ComponentName row) {
@@ -184,10 +183,7 @@ public class Setup extends Activity {
         drawn = "";
         String back = went;
         went = "";
-        for (Step s : steps(this)) if (s.id.equals(back) && !s.done) {
-            if (s.sure) stuck = true;
-            else notes(this).edit().putBoolean(s.id, true).apply();
-        }
+        for (Step s : steps(this)) if (s.id.equals(back) && !s.done) stuck = true;
         look.run();
     }
 
@@ -286,32 +282,36 @@ public class Setup extends Activity {
     }
 
     private static boolean own(Step s) {
-        return s.id.equals("jump") || s.id.equals("start");
+        return s.id.equals("jump") || s.id.equals("start") || s.id.equals("lock");
     }
 
     private void go(Step s) {
         went = s.id;
         switch (s.id) {
             case "camera" -> camera();
-            case "kde" -> open(List.of(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=org.kde.kdeconnect_tp")), new Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/packages/org.kde.kdeconnect_tp/"))));
+            case "kde" -> open(List.of(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=org.kde.kdeconnect_tp")), new Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/packages/org.kde.kdeconnect_tp/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
             case "lock" -> {
-                if (Grabber.on == null || !Grabber.on.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)) went = "";
                 Toast.makeText(this, s.how, Toast.LENGTH_LONG).show();
-                if (went.isEmpty()) notes(this).edit().putBoolean("lock", true).apply();
+                if (Grabber.on == null || !Grabber.on.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)) onResume();
             }
             default -> open(s.pages);
         }
     }
 
-    /** Android asks only twice. After that the switch is on the app's own page. */
+    private long asked;
+
     private void camera() {
-        boolean asked = notes(this).getBoolean("asked", false);
-        notes(this).edit().putBoolean("asked", true).apply();
         went = "";
-        if (asked && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
-            Toast.makeText(this, "Permissions, then Camera", Toast.LENGTH_LONG).show();
-            open(List.of());
-        } else requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA);
+        asked = SystemClock.uptimeMillis();
+        requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA);
+    }
+
+    /** After two times no, Android says no by itself and shows nothing. Then the switch is on the app's own page. */
+    @Override public void onRequestPermissionsResult(int what, String[] names, int[] said) {
+        if (what != CAMERA || said.length == 0 || said[0] == PackageManager.PERMISSION_GRANTED) return;
+        if (shouldShowRequestPermissionRationale(names[0]) || SystemClock.uptimeMillis() - asked > 600) return;
+        Toast.makeText(this, "Permissions, then Camera", Toast.LENGTH_LONG).show();
+        open(List.of());
     }
 
     /** The first page this phone has. A maker may have hidden or closed one, and then the next is tried. */
