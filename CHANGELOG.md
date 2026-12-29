@@ -21,6 +21,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- Firefox: one tab goes to the phone as its page, and only that tab closes. It used to go as a picture, or Chrome's page could go in its place. Firefox tells its page when the desktop's accessibility setting is on; otherwise Athena looks in the history.
+- The tab also closes when you threw it from the overview.
 - A dark or blurred fist is found a little sooner.
 - A tab whose page keeps changing its own address, such as a map, closes on the laptop too. It used to stay on both screens.
 - Apps that are still starting are recognised. Chrome, Maps, Gmail and others sometimes came as a picture.
