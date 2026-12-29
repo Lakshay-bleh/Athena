@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import json, re, shutil, subprocess, sys, time, unicodedata, urllib.error, urllib.request
 from pathlib import Path
 from urllib.parse import quote, quote_plus, urlsplit
-import pick
+import parcel, pick
 
 KNOWN = {p: a for a in reversed(pick.KNOWN) for p in a["android"]}   # the first entry with this app counts
 SITES = {p: a["web"] for p, a in KNOWN.items() if "web" in a}   # apps that are the same thing as their website
@@ -158,6 +158,7 @@ def sites(path=None):
 def find(w):
     """w: what the S26's app says it shows. Returns (kind, what): page, site (a whole app that is a website), front (only a website's front page), app or address of the laptop's own app. None: only a picture."""
     if w.get("app") == "in.grabthrow.helper" and w.get("paper") in ("text", "picture"): return "paper", w["paper"]
+    if w.get("file") and not private(w): return "file", None   # still on its way; the carry fills in where it lies
     app, m = w.get("app") or "", w.get("media") or {}; known = KNOWN.get(app, {}); own = laptop_app(w.get("label"), KNOWN.get(app))
     if not private(w):
         got = exact(w, app, m, known, own) or looked_up(w, app, m, known, own)
@@ -238,7 +239,8 @@ def offer(found, w, shot):
     """After it landed: where to get the app for this laptop, or the picture and a web search when the very thing could not be opened. The app is offered once a month; nothing is installed without a click."""
     app, name = w.get("app") or "", w.get("label") or "this app"; kind = found[0] if found else None; known = KNOWN.get(app, {}); get = known.get("install", {})
     title = thing(w.get("title") or (w.get("media") or {}).get("title"), names_of(w)) if not private(w) and (kind == "front" or not known and kind in (None, "app")) else ""
-    if kind in ("page", "address", "paper") or kind == "app" and not title: return None
+    if kind in ("page", "address", "paper", "file") or kind == "app" and not title: return None
+    if not kind and w.get("lost"): return "This file isn't saved on the phone, so it came as a picture. Download it there, then throw it again.", {"picture": ("Show the picture", None)}
     acts = {}
     if kind == "app": pass
     elif get.get("snap") and shutil.which("snap"): acts["install"] = ("Install", ["xdg-open", f"snap://{get['snap']}"])
@@ -306,6 +308,7 @@ def show(found, w, shot):
     if kind == "paper":
         try: order = ["xdg-open", keep_page(what, w, shot)]
         except OSError as e: print("page not kept", repr(e), flush=True); return False, False
+    elif kind == "file": order = parcel.order(what, int(w.get("page") or 0))
     elif kind: order = window(what, kind in ("site", "front")) if kind in ("page", "site", "front") else ["gio", "launch", what] if kind == "app" else ["xdg-open", what]
     else:
         if private(w) or not shot or not Path(shot).exists(): return False, True

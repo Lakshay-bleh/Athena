@@ -82,12 +82,12 @@ public class Catch extends ComponentActivity {
                     case "open": pace(); ui.post(this::openHand); break;
                     case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; Door.learn(this, j, host); apps(); break;
                     case "grab": ui.post(this::lift); break;
-                    case "stay": pace(); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
+                    case "stay": giving = false; pace(); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
                     case "landed": pace(); done = true; ui.post(() -> { stopCamera(); if (home) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
                     case "file": now = create(j.getString("name")); saved.add(now); out = getContentResolver().openOutputStream(now); break;
                     case "endfile": if (out != null) { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(now, v, null, null); } break;
                     case "all": ready = true; if (opening) ui.post(this::openNow); break;
-                    case "cancel": forget(); ui.post(this::end); return;
+                    case "cancel": giving = false; forget(); ui.post(this::end); return;
                 }
             }
         } catch (Exception e) { if (!done) { Log.w(TAG, "line closed", e); if (!ready) forget(); ui.post(this::end); } }
@@ -169,10 +169,33 @@ public class Catch extends ComponentActivity {
         if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : Grabber.asleep() ? "asleep" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
         w.lifted = have = true; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); card.lift(w.shot, () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))); card.hold(hx, hy);
         talk.execute(() -> { try {
-            if (wire == null) return; Grabber.again(this, w); wire.send(w.said.put("t", "what").toString());
+            if (wire == null) return; Grabber.again(this, w); boolean late = w.search != null && w.search.isAlive(); if (!late) what(w);   // the picture needn't wait for the file
             var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); int wide = w.paper ? 2400 : 1080; float k = Math.min(1, wide / (float) soft.getWidth());
-            (k < 1 ? Bitmap.createScaledBitmap(soft, wide, Math.round(soft.getHeight() * k), true) : soft).compress(Bitmap.CompressFormat.JPEG, 88, out); wire.send(Wire.CARD, out.toByteArray());
+            (k < 1 ? Bitmap.createScaledBitmap(soft, wide, Math.round(soft.getHeight() * k), true) : soft).compress(Bitmap.CompressFormat.JPEG, 88, out); wire.send(Wire.CARD, out.toByteArray()); if (late) what(w);
         } catch (Exception e) { Log.w(TAG, "what", e); } });
+    }
+    private void what(Grabber.What w) throws Exception {
+        if (w.search != null) w.search.join(4500);
+        Shown got = w.secret ? null : w.file; java.io.File f = got == null ? null : got.file;
+        if (f != null) w.said.put("file", f.getName()).put("size", f.length()).put("page", got.page);
+        wire.send(w.said.put("t", "what").toString());
+        if (f == null) return;
+        giving = true;
+        Thread t = new Thread(() -> give(f), "give");
+        t.setDaemon(true);
+        t.start();
+    }
+    private volatile boolean giving;
+    /** On its own, so that the hand is still heard while a big file travels. */
+    private void give(java.io.File f) {
+        try (var in = new java.io.FileInputStream(f)) {
+            byte[] part = new byte[1 << 18];
+            for (int n; giving && !done && (n = in.read(part)) > 0; ) wire.send(Wire.DATA, n == part.length ? part : Arrays.copyOf(part, n));
+            if (giving && !done) wire.send("{\"t\":\"endfile\"}");
+        } catch (Exception e) {
+            Log.w(TAG, "give", e);
+            tell("{\"t\":\"nofile\"}");
+        }
     }
     /** Puts another screen right behind this see-through one, while the card still covers everything. */
     private boolean home; private long moving;
