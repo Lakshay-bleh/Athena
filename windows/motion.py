@@ -2,6 +2,7 @@
 import math
 
 WIDTH, GROW, PULL = .30, .42, 55   # share of the screen; seconds; how tightly it follows
+DRIFT = 8   # and without a hand
 GHOSTS = ((.034, .37), (.068, .21), (.102, .11))   # shadows of itself: so long ago, and how visible
 
 
@@ -27,6 +28,7 @@ class Motion:
         self.tilt, self.spin = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
         self.last, self.heard, self.pace, self.way = now, None, .033, None
         self.track = []
+        self.pull = PULL
 
     def to(self, x, y, now):
         """Where the hand is, 0..1 across the whole screen. The camera says it 30 times a second and the screen draws more often, so the goal glides in between."""
@@ -38,7 +40,14 @@ class Motion:
         self.way = [self.goal[0], self.goal[1], *to, 0.0]
 
     def aim(self, x, y, scale):
-        self.way, self.goal = None, [x, y, scale]
+        self.way, self.goal, self.pull = None, [x, y, scale], PULL
+
+    def rest(self, side):
+        """No hand holds it: it drifts to this edge and waits there, a strip of it still in sight."""
+        ax, _, aw, _ = self.area
+        w = self.size[0] * self.small * .32
+        self.aim(ax - w if side == "left" else ax + aw + w, self.goal[1], self.goal[2])
+        self.pull = DRIFT
 
     def step(self, now):
         left, self.last = min(.1, now - self.last), now
@@ -55,11 +64,11 @@ class Motion:
             p = self.way[4] / self.pace
             self.goal[0] = self.way[0] + (self.way[2] - self.way[0]) * p
             self.goal[1] = self.way[1] + (self.way[3] - self.way[1]) * p
-        k = math.exp(-dt * PULL)
+        k = math.exp(-dt * self.pull)
         for i, at in enumerate((self.x, self.y)):   # a spring without bounce
             off = at - self.goal[i]
-            push = (self.v[i] + PULL * off) * dt
-            self.v[i] = (self.v[i] - PULL * push) * k
+            push = (self.v[i] + self.pull * off) * dt
+            self.v[i] = (self.v[i] - self.pull * push) * k
             at = self.goal[i] + (off + push) * k
             if i: self.y = at
             else: self.x = at

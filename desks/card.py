@@ -16,7 +16,7 @@ from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo
 
 from windows import motion
 
-MARGIN, ROUND = 46, 12
+MARGIN, ROUND, DOTS = 46, 12, 22
 
 
 def plain(win): return re.sub(r"[\d:*()]", "", win["title"])   # without clocks and counters
@@ -125,9 +125,10 @@ class Cards:
         if owner is not self.owner: return False
         if do == "grab": return self.grab(m)
         if do == "move":
+            if self.m and self.mode == "rest": self.mode, self.m.pull, self.m.heard = "carry", motion.PULL, None
             if self.m and self.mode == "carry": self.m.to(m.get("x", .5), m.get("y", .5), time.perf_counter())
             return True
-        way = {"off": lambda: self.off(m.get("side")), "on": self.on, "back": self.back, "land": self.land, "gone": self.finish, "close": lambda: self.close(m)}.get(do)
+        way = {"rest": lambda: self.rest(m.get("side")), "busy": self.busy, "off": lambda: self.off(m.get("side")), "on": self.on, "back": self.back, "land": self.land, "gone": self.finish, "close": lambda: self.close(m)}.get(do)
         return way() if way else False
 
     def stats(self):
@@ -226,7 +227,7 @@ class Cards:
         return Gdk.cairo_surface_create_from_pixbuf(pic.scale_simple(wide, max(1, int(pic.get_height() * wide / pic.get_width())), GdkPixbuf.InterpType.BILINEAR), 1, None)
 
     def vanish(self, win):
-        if self.real is win and self.mode in ("carry", "off"): self.desk.see_through(win, True); self.hidden = win
+        if self.real is win and self.mode in ("carry", "rest", "off"): self.desk.see_through(win, True); self.hidden = win
         return False
 
     hidden = None
@@ -241,7 +242,7 @@ class Cards:
         if 0 < gap and len(self.gaps) < 4000: self.gaps.append(gap)
         self.fade = min(1.0, self.fade + gap / .16)
         dark = self.dark
-        self.dark += motion.clamp((.43 if self.mode == "carry" else 0) - self.dark, -gap * 1.4, gap * 1.35)
+        self.dark += motion.clamp((.43 if self.mode == "carry" else .18 if self.mode == "rest" else 0) - self.dark, -gap * 1.4, gap * 1.35)
         if self.mode in ("back", "become"):
             t = (now - self.since) / (motion.GROW if self.mode == "back" else .46)
             m.last = now
@@ -257,6 +258,7 @@ class Cards:
             wide, high = m.size
             self.sheets = [] if not self.seen else [*((x, y, wide * s, high * s, tilt, seen) for x, y, s, tilt, seen in reversed(m.ghosts(now))), (m.x, m.y, wide * m.scale, high * m.scale, tuple(m.tilt), self.fade)]
         ax, ay, aw, ah = m.area
+        self.dots = self.sheets and self.seen and (self.waits or self.mode == "land" and now - self.since > .6) and now
         spots = [c for x, y, wide, high, tilt, _ in self.sheets for c in motion.corners(x, y, wide, high, tilt)]
         box = None
         if spots:
@@ -272,6 +274,8 @@ class Cards:
         return True
 
     sheets = ()
+    dots = waits = False
+    edge = None
 
     def draw(self, sheet, cr):
         cr.set_operator(cairo.OPERATOR_SOURCE)
@@ -298,12 +302,31 @@ class Cards:
             cr.get_source().set_filter(cairo.FILTER_BILINEAR)
             cr.paint_with_alpha(seen)
             cr.restore()
+        if self.dots:   # the other side is slow
+            x, y, _, high = self.sheets[-1][:4]
+            for i in range(3):
+                cr.arc(x - ax + (i - 1) * 20, min(y - ay + high / 2 + DOTS, self.m.area[3] - 40), 5.5, 0, 6.2832)
+                cr.set_source_rgba(1, 1, 1, .59 + .41 * math.sin(self.dots * 6 - i * .9))
+                cr.fill()
 
     # ---- where it goes
+
+    def rest(self, side):
+        """The hand has left the picture. The next word of it brings the card back."""
+        if not self.m or self.mode != "carry": return False
+        self.edge, self.mode = side, "rest"
+        self.m.rest(side)
+        return True
+
+    def busy(self):
+        self.waits = bool(self.m)
+        return self.waits
 
     def off(self, side):
         """The phone has it now: it flies off this edge and arrives there."""
         if not self.m: return False
+        if self.mode == "rest": side = self.edge   # it is half out there already
+        self.waits = False
         ax, _, aw, _ = self.m.area
         half = self.m.size[0] * self.m.small / 2 + 260
         self.m.aim(ax - half if side == "left" else ax + aw + half, self.m.goal[1], self.m.small)
@@ -312,6 +335,7 @@ class Cards:
 
     def on(self):
         if not self.m: return False
+        self.m.pull = motion.PULL
         self.seen, self.mode, self.m.heard, self.m.track, self.m.last = True, "carry", None, [], time.perf_counter()
         return True
 
@@ -323,6 +347,7 @@ class Cards:
         if not self.m: return False
         if self.guest: return self.finish() if self.mode not in ("land", "become") else True
         if self.mode in ("back", "become"): return True
+        self.waits = False
         self.start, self.mode, self.since, self.seen = self.now_at(), "back", time.perf_counter(), True
         k = 1 if self.real else .6
         wide, high = self.m.size[0] * k, self.m.size[1] * k
@@ -334,7 +359,7 @@ class Cards:
         if not self.m: return False
         ax, ay, aw, ah = self.m.area
         self.m.aim(ax + aw / 2, ay + ah / 2, 1)
-        self.mode = "land"
+        self.mode, self.since = "land", time.perf_counter()
         self.landing += 1
         mine = self.landing
         def look(before, first):
@@ -383,5 +408,5 @@ class Cards:
         self.appear()
         if self.sheet: self.sheet.destroy(); self.sheet = None
         self.m = self.real = None
-        self.mode, self.sheets, self.dark = "", (), 0.0
+        self.mode, self.sheets, self.dark, self.waits = "", (), 0.0, False
         return True

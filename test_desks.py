@@ -83,6 +83,16 @@ c.do(me, {"do": "left"}); assert c.mode == "back"; c.finish(); assert told[-1] =
 told.clear(); carry(); c.do(me, {"do": "close", "window": True}); time.sleep(.3)
 assert (7, "close") in told and (7, True) == told[0], told
 told.clear(); carry(); c.do(me, {"do": "gone"}); assert told == [(7, True), (7, False)], told
+told.clear(); carry(); t = time.perf_counter()
+def wait(secs):   # as the screen's clock would do it
+    global t
+    for _ in range(int(secs * 100)): t += .01; c.m.step(t)
+wait(.5); assert c.do(me, {"do": "rest", "side": "right"}) and not c.do(me, {"do": "rest", "side": "right"})   # asked once
+wait(.1); assert c.m.x < 1100, "it drifts, it doesn't jump"
+wait(2); wide = c.m.size[0] * c.m.scale; assert 1280 - wide / 2 < c.m.x - wide / 2 < 1280 < c.m.x + wide / 2, "a strip stays in sight"
+c.do(me, {"do": "move", "x": .5, "y": .5}); wait(.5); assert c.mode == "carry" and abs(c.m.x - 640) < 5, "the hand has it back"
+c.do(me, {"do": "rest", "side": "left"}); c.do(me, {"do": "off", "side": "right"}); assert c.m.goal[0] < 0, "it goes on where it was"
+assert c.do(me, {"do": "busy"}); c.do(me, {"do": "gone"}); assert not c.waits
 """, str(HERE)], capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
 
