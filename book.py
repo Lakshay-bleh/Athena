@@ -1,10 +1,12 @@
 """Pages sent one after the other from the phone become one booklet: a folder with the pictures and a PDF to flip through.
 The text of its pages is read afterwards, one page at a time, into one document."""
-import fcntl, json, os, re, struct, subprocess, sys, threading, time
+import collections, fcntl, json, os, re, struct, subprocess, sys, threading, time
 from pathlib import Path
 import booklet, page
 
-BOOKS = Path.home() / ".cache/grab-throw/books"; QUIET = 60   # seconds without a new page: the booklet is finished for now
+BOOKS = Path.home() / ".cache/grab-throw/books"
+QUIET = 60   # seconds without a new page: the booklet is finished for now
+TRIES = 2
 def about(book): return BOOKS / book / "about.json"
 def load(book):
     try: return json.loads(about(book).read_text())
@@ -81,9 +83,10 @@ def read(book):
     with open(BOOKS / book / "reading", "w") as l:
         try: fcntl.flock(l, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError: return   # the one that runs sees the new page too
-        model, told, failed = None, False, set()
+        model, told, failed = None, False, collections.Counter()
         while True:
-            b = load(book); todo = [n for n in sorted(b["pages"], key=int) if b["pages"][n] == "yes" and not (BOOKS / book / f"{n}.json").exists() and (n, b["last"]) not in failed]
+            b = load(book); todo = [n for n in sorted(b["pages"], key=int) if not (BOOKS / book / f"{n}.json").exists() and failed[n, b["last"]] < TRIES]   # also those the phone took for a picture: a page between pages of notes has notes on it
+            todo.sort(key=lambda n: failed[n, b["last"]])
             if not todo:
                 if time.time() - b["last"] > QUIET: break
                 time.sleep(2); continue
@@ -93,21 +96,24 @@ def read(book):
             n = todo[0]; f = Path(b["folder"]) / f"{int(n):02}.jpg"; was = f.stat().st_mtime if f.exists() else 0
             t = time.time()
             try: parts = page.read(cv2.imread(str(f)), model)
-            except Exception as e: print("page", n, "not read", repr(e), flush=True); failed.add((n, b["last"])); parts = None
+            except Exception as e: print("page", n, "not read", repr(e), flush=True); failed[n, b["last"]] += 1; parts = None
             else: page.took(time.time() - t)
             if parts is not None and f.exists() and f.stat().st_mtime == was: store(BOOKS / book / f"{n}.json", parts)   # not when it was taken again meanwhile
-        b = load(book); pages = []
+        b = load(book); pages, missing = [], []
         for n in sorted(b["pages"], key=int):
             f = Path(b["folder"]) / f"{int(n):02}.jpg"; im = cv2.imread(str(f)) if f.exists() else None
             try: parts = [tuple(p) if isinstance(p, list) else p for p in json.loads((BOOKS / book / f"{n}.json").read_text())]
-            except (OSError, ValueError): parts = ["(only a picture, see the end)"]
-            if im is not None: pages.append((parts, im))
-        if not any(isinstance(p, str) and p and not p.startswith("(only") for parts, _ in pages for p in parts): return
+            except (OSError, ValueError): parts = []
+            if im is None: continue
+            if not any(isinstance(p, str) and p.strip() for p in parts): parts = [(0, 0, im.shape[1], im.shape[0])]; missing.append(n)   # the page itself, never an empty sheet
+            pages.append((parts, im))
+        if len(missing) == len(pages): return
         doc = Path(b["folder"]) / (b["name"] + ".odt"); k = 2
         while doc.exists() and doc.stat().st_mtime != b.get("wrote"): doc = Path(b["folder"]) / f'{b["name"]} ({k}).odt'; k += 1   # you may have worked in it
         page.document(pages, doc, page.HAND if told else page.PRINT)
         with open(BOOKS / book / "lock", "w") as k: fcntl.flock(k, fcntl.LOCK_EX); b = load(book); b["wrote"] = doc.stat().st_mtime; store(about(book), b)
-        show(doc)
+        if missing: page.tell(f"The text of {len(pages) - len(missing)} of {len(pages)} pages is ready, next to the booklet. The others are in it as pictures.")
+        else: show(doc)
 
 def clean():
     """What was noted about booklets older than a week goes. The booklets themselves stay."""
