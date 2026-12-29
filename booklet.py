@@ -235,7 +235,8 @@ def app():
             self.want = [k for k in dict.fromkeys(("cover", *((n, 0) for n in now), *((n, 1) for n in now), *((n, 0) for n in order(small)), *((n, 1) for n in order(full)), "back")) if k not in have and (isinstance(k, str) or k[0] in self.files)]
             if self.want and not self.busy: self.busy = True; threading.Thread(target=self.fetch, daemon=True).start()
         def fetch(self):
-            import numpy as np
+            try: import numpy as np
+            except ImportError: np = None   # then the photo is shown as it was taken
             while self.want:
                 k, evened = self.want[0], self.evened; mark = got = None
                 try:
@@ -244,7 +245,7 @@ def app():
                         mark = self.stamp[k[0]]; w, h = self.sizes[k[0]]; s = min(1, (3000 if k[1] else 640) / max(w, h)); p = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(self.files[k[0]]), max(1, round(w * s)), max(1, round(h * s)), True)
                         if p.get_n_channels() != 3 or p.get_rowstride() != (p.get_width() * 3 + 3) // 4 * 4: raise ValueError("not an ordinary picture")
                         got = p.get_width(), p.get_height(), p.read_pixel_bytes().get_data() + b"\0" * 4
-                        if evened: row = p.get_rowstride(); a = np.frombuffer(got[2], np.uint8, row * got[1] if len(got[2]) >= row * got[1] else -1).reshape(got[1], row); b = even(a[:, :got[0] * 3].reshape(got[1], got[0], 3)); out = np.zeros((got[1], row), np.uint8); out[:, :got[0] * 3] = b.reshape(got[1], -1); got = got[0], got[1], out.tobytes()
+                        if evened and np: row = p.get_rowstride(); a = np.frombuffer(got[2], np.uint8, row * got[1] if len(got[2]) >= row * got[1] else -1).reshape(got[1], row); b = even(a[:, :got[0] * 3].reshape(got[1], got[0], 3)); out = np.zeros((got[1], row), np.uint8); out[:, :got[0] * 3] = b.reshape(got[1], -1); got = got[0], got[1], out.tobytes()
                 except Exception as e: print("not shown", k, repr(e), flush=True)
                 GLib.idle_add(self.came, k, got, mark, evened); self.want = [x for x in self.want if x != k]
             self.busy = False; GLib.idle_add(self.again)
