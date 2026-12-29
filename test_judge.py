@@ -250,4 +250,85 @@ class T(unittest.TestCase):
     def test_video_goes_on(self):
         t = dict(TAB, url="https://www.youtube.com/watch?v=abc&t=3s", title="(4) A film - YouTube"); i = pick.choices(dict(CTX, title="A film - YouTube - Google Chrome"), [t], [{"title": "A film", "at": 450.7}])[0]
         self.assertEqual((i["value"], i["address"]), ("https://www.youtube.com/watch?v=abc&t=450s", t["url"]))
+class Bring(unittest.TestCase):
+    """What a throw from the phone opens. No network, no window, no notification."""
+    def setUp(self):
+        import bring, tempfile; from pathlib import Path
+        self.b, self.dir = bring, Path(tempfile.mkdtemp())
+        for name, value in (("laptop_app", lambda *a: None), ("ASKED", self.dir / "offered.json"), ("ask", mock.Mock(side_effect=OSError))):
+            p = mock.patch.object(bring, name, value); p.start(); self.addCleanup(p.stop)
+    def go(self, app, **w): return self.b.find(dict(w, app=app, label=w.get("label", "x")))
+    def test_the_order(self):
+        amazon, shoes = "in.amazon.mShop.android.shopping", "https://www.amazon.in/s?k=Blue%20shoes"
+        all_ = {"url": "amazon.in/dp/B1", "link": "https://amazon.in/dp/B2", "meeting": "abc-defg-hij", "title": "Blue shoes", "search": "red hat"}
+        self.assertEqual(self.go(amazon, **all_), ("page", "https://amazon.in/dp/B1")); del all_["url"]
+        self.assertEqual(self.go(amazon, **all_), ("page", "https://amazon.in/dp/B2")); del all_["link"]
+        self.assertEqual(self.go(amazon, **all_)[1], "https://meet.google.com/abc-defg-hij"); del all_["meeting"]
+        self.assertEqual(self.go(amazon, **all_), ("page", shoes)); del all_["title"]
+        self.assertEqual(self.go(amazon, **all_), ("page", "https://www.amazon.in/s?k=red%20hat")); self.assertEqual(self.go(amazon), ("front", "https://amazon.in/"))
+    def test_the_address_of_the_page_itself(self):
+        self.assertEqual(self.go("com.android.chrome", url="example.com", link="https://www.example.com/a/b"), ("page", "https://www.example.com/a/b"))
+        self.assertEqual(self.go("com.android.chrome", url="example.com", link="https://other.org/a"), ("page", "https://example.com"))
+        for url in ("blue shoes", "shoes", "javascript:alert(1)", "file:///etc/passwd"): self.assertIsNone(self.go("com.android.chrome", url=url), url)
+    def test_media(self):
+        song = {"app": "com.jio.media.jiobeats", "title": "Kesariya", "artist": "Arijit Singh"}
+        self.assertEqual(self.go(song["app"], media=song, title="Now playing"), ("page", "https://www.jiosaavn.com/s/Kesariya%20Arijit%20Singh/"))
+        self.assertEqual(self.go("com.soundcloud.android", media={"app": "com.soundcloud.android", "title": "x", "uri": "https://soundcloud.com/a/b"}), ("page", "https://soundcloud.com/a/b"))
+        self.assertIn("arijit", self.go("com.soundcloud.android", media={"app": "com.soundcloud.android", "title": "arijit", "uri": "https://evil.example/a"})[1])
+        self.assertIn("Blue%20shoes", self.go("com.flipkart.android", media=song, title="Blue shoes")[1])   # another app's music is not it
+        self.assertEqual(self.go("com.spotify.music", title="Kesariya"), ("page", "https://open.spotify.com/search/Kesariya"))
+    def test_the_site_before_an_app_that_cannot_be_told(self):
+        with mock.patch.object(self.b, "laptop_app", lambda *a: "steam.desktop"):
+            self.assertEqual(self.go("com.valvesoftware.android.steam.community", title="Portal 2"), ("page", "https://store.steampowered.com/search/?term=Portal%202"))
+            self.assertEqual(self.go("com.valvesoftware.android.steam.community"), ("app", "steam.desktop"))
+            self.assertEqual(self.go("org.telegram.messenger", title="Asha"), ("app", "steam.desktop"))
+    def test_chats_open_the_app(self):
+        for app in ("com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "com.discord", "com.Slack", "com.facebook.orca", "com.google.android.apps.messaging"):
+            self.assertEqual(self.go(app, title="Asha", search="Asha")[0], "site", app)
+        self.assertIsNone(self.go("org.thoughtcrime.securesms", title="Asha"))
+    def test_navigation(self):
+        self.assertIn("/dir/?api=1&destination=India%20Gate", self.go("com.google.android.apps.maps", title="India Gate", route=True)[1])
+        self.assertIn("/search/?api=1&query=India%20Gate", self.go("com.google.android.apps.maps", title="India Gate")[1])
+    def test_odd_titles(self):
+        t = lambda s, *n: self.b.thing(s, set(n))
+        self.assertEqual(t("(3) Blue\nshoes \U0001f45f\ufe0f | Amazon.in", "amazon in"), "Blue shoes"); self.assertEqual(t("Amazon.in: Blue shoes", "amazon in"), "Blue shoes")
+        self.assertEqual(t("A film - YouTube", "youtube"), "A film"); self.assertEqual(t("Spider-Man: No Way Home"), "Spider-Man: No Way Home")
+        self.assertEqual(t("\u201cDune\u201d"), "Dune"); self.assertEqual(t('Say "hi"'), 'Say "hi"'); self.assertEqual(t("\u0d28\u0d28\u0d4d\u200d \u092e\u0947\u0930\u093e"), "\u0d28\u0d28\u0d4d\u200d \u092e\u0947\u0930\u093e")
+        for s in ("", None, "  ", "12:45", "\u20b9499", "\U0001f600\U0001f600", "YouTube", "!!!", "\ud800"): self.assertEqual(t(s, "youtube"), "", repr(s))
+        self.assertEqual(self.b.thing("1984", letters=False), "1984")
+        long = t("shoe " * 80); self.assertTrue(len(long) <= 120 and long.endswith("shoe")); self.assertEqual(len(t("x" * 500)), 120)
+        self.assertEqual(self.go("com.flipkart.android", title='a&b=c #1 "d"')[1], "https://www.flipkart.com/search?q=a%26b%3Dc%20%231%20%22d%22")
+        self.assertEqual(self.go("com.myntra.android", title="Shirt 1/2 sleeve")[1], "https://www.myntra.com/Shirt%201%202%20sleeve")
+        self.assertEqual(self.go("com.flipkart.android", title="12:45")[0], "front"); self.assertEqual(self.go("com.flipkart.android", search="501")[0], "page")
+    def test_private_screens_and_apps(self):
+        everything = {"url": "https://a.com/x", "link": "https://a.com/y", "title": "Secret thing", "search": "secret", "subject": "secret", "name": "secret", "meeting": "abc-defg-hij"}
+        for w in (dict(everything, app="com.flipkart.android", private=True), dict(everything, app="com.phonepe.app"), dict(everything, app="com.sbi.lotusintouch"), dict(everything, app="com.google.android.gm", private=True)):
+            found = self.b.find(dict(w, label="x")); self.assertIn(found[0], ("front", "site"), w["app"]); self.assertNotIn("ecret", found[1])
+        shot = self.dir / "a.jpg"; shot.write_bytes(b"x")
+        for w in ({"app": "com.phonepe.app", "title": "Secret thing"}, {"app": "com.flipkart.android", "private": True, "title": "Secret"}):
+            self.assertIsNone(self.b.offer(("front", "https://x/"), dict(w, label="x"), shot))
+        with mock.patch.object(self.b, "keep_picture") as keep, mock.patch.object(self.b.subprocess, "Popen") as run:
+            self.assertEqual(self.b.show(None, {"app": "com.phonepe.app"}, shot), (False, True)); keep.assert_not_called(); run.assert_not_called()
+    def test_an_app_that_is_not_in_the_list(self):
+        import json
+        links = json.dumps([{"target": {"namespace": "android_app", "package_name": "com.acme.shop"}}])
+        self.assertIsNone(self.go("com.acme.shop", title="Lamp"))
+        with mock.patch.object(self.b, "ask", return_value=links) as ask:
+            self.assertEqual(self.go("com.acme.shop", title="Lamp"), ("front", "https://acme.com/")); self.assertEqual(ask.call_args.args[0], "https://acme.com/.well-known/assetlinks.json")
+            self.assertIsNone(self.go("com.acme.other")); ask.reset_mock()   # the site does not name it
+            self.assertIsNone(self.go("com.acme.shop", private=True)); self.assertIsNone(self.go("com.google.thing")); ask.assert_not_called()
+        self.assertEqual(self.b.level("com.acme.shop"), "front page")
+        shot = self.dir / "a.jpg"; shot.write_bytes(b"x"); w = {"app": "com.other.shop", "label": "Other", "title": "Red lamp"}
+        for _ in range(2): acts = self.b.offer(None, w, shot)[1]; self.assertIn("q=Red%20lamp", acts["search"][1][-1])   # about this throw, so every time
+        self.assertIn("search", self.b.offer(("app", "x"), w, shot)[1]); self.assertIsNone(self.b.offer(("app", "x"), dict(w, title=""), shot)); self.assertNotIn("search", self.b.offer(None, dict(w, private=True), shot)[1] if self.b.offer(None, dict(w, private=True), shot) else {})
+    def test_what_each_app_reaches(self):
+        import contextlib, io, json
+        f = self.dir / "apps.json"; f.write_text(json.dumps([{"package": p, "label": p} for p in ("com.google.android.youtube", "com.flipkart.android", "com.whatsapp", "com.phonepe.app", "x.y")]))
+        with contextlib.redirect_stdout(io.StringIO()) as out: self.assertEqual(self.b.coverage(f), 0)
+        self.assertIn("exact: 1, search: 1, own app: 1, front page: 1, picture only: 1", out.getvalue())
+    def test_the_list_is_sound(self):
+        import check_apps, pick
+        self.assertEqual(check_apps.check(pick.KNOWN), [])
+        bad = check_apps.check([{"name": "A", "android": ["a b"], "sites": ["https://a.com"], "find": "http://a.com/%s%s", "private": True, "colour": "red"}])
+        self.assertEqual(len(bad), 5, bad)
 if __name__ == "__main__": unittest.main()
