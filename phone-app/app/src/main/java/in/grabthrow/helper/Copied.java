@@ -17,9 +17,9 @@ import org.json.JSONException;
 
 /** What was copied on this phone a moment ago. It is thrown instead of the app in front, as on the laptop. */
 final class Copied {
-    private static final long FRESH = 60_000;
+    private static final long FRESH = 20_000, SETTLED = 6_000;
     private static final int MOST = 100_000;
-    private static volatile long gone;   // when the copy that went over already was made
+    private static volatile long gone;   // when the copy was made that went over already, or was put back
 
     /** When the copy was made, or 0 when there is none to throw. Android tells this only to the app in front. Nothing of the copy itself is read here. */
     static long fresh(Context c) {
@@ -28,13 +28,26 @@ final class Copied {
             if (d == null || "Thrown".contentEquals(d.getLabel() == null ? "" : d.getLabel())) return 0;   // it came from the laptop
             PersistableBundle more = d.getExtras();
             if (more != null && more.getBoolean("android.content.extra.IS_SENSITIVE")) return 0;   // a password stays here
-            long at = d.getTimestamp(), age = System.currentTimeMillis() - at;
-            return at > 0 && at != gone && age >= 0 && age < FRESH ? at : 0;
+            long at = d.getTimestamp();
+            return meant(at, System.currentTimeMillis(), Grabber.since, gone) ? at : 0;
         } catch (RuntimeException e) {
             return 0;
         }
     }
 
+    /** Is it the copy that is meant, or the app in front? Another app opened by accident doesn't matter, but whoever stays in it has moved on. since: when the app in front came there. */
+    static boolean meant(long copied, long now, long since, long gone) {
+        if (copied <= 0 || copied == gone || copied > now || now - copied >= FRESH) return false;
+        return since <= copied || now - since < SETTLED;
+    }
+
+    /** What the label calls it, going only by its kind; the copy itself isn't read for that. */
+    static String kind(Context c) {
+        ClipDescription d = c.getSystemService(ClipboardManager.class).getPrimaryClipDescription();
+        return d != null && d.hasMimeType("image/*") ? "Copied picture" : d != null && !d.hasMimeType("text/*") ? "Copied file" : "Copied text";
+    }
+
+    /** It went over, or was put back because the app was meant. Either way the next throw takes the app. */
     static void went(long at) {
         gone = at;
     }
