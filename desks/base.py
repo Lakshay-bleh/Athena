@@ -37,6 +37,16 @@ class Desk:
     def find(self, key): return next((w for w in self.windows() if w["key"] == key), None)
 
 
+class Guard:
+    """Does this if our program ends in any way before let_go(), even when it is killed. So a window can't stay out of sight."""
+
+    def __init__(self, *order): self.p = subprocess.Popen(["sh", "-c", 'read x || exec "$@"', "sh", *order], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
+
+    def let_go(self):
+        try: self.p.communicate("done\n", timeout=2)
+        except (OSError, subprocess.TimeoutExpired): pass
+
+
 class Clipboard:
     """For Wayland, where only the window in front may look at it, except through this tool."""
 

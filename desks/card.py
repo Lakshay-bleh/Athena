@@ -1,5 +1,6 @@
 """The window in your hand, drawn with GTK above everything else and letting every click through. The same words as shell-ext/card.js.
 When the line to throw.py ends for any reason, the real window comes back."""
+import functools
 import math
 import re
 import threading
@@ -8,6 +9,7 @@ import time
 import cairo
 import gi
 
+gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo
@@ -20,11 +22,12 @@ MARGIN, ROUND = 46, 12
 def plain(win): return re.sub(r"[\d:*()]", "", win["title"])   # without clocks and counters
 
 
+@functools.cache
 def layer_shell():
     try:
         gi.require_version("GtkLayerShell", "0.1")
         from gi.repository import GtkLayerShell
-        return GtkLayerShell
+        return GtkLayerShell if GtkLayerShell.is_supported() else None   # this asks the desktop, and has to happen before GTK's loop runs
     except (ValueError, ImportError): return None
 
 

@@ -100,7 +100,7 @@ class Athena:
             except Exception as e: print("card", repr(e), flush=True)
             finally: done.set()
             return False
-        GLib.idle_add(go, priority=GLib.PRIORITY_HIGH)
+        GLib.idle_add(go, priority=GLib.PRIORITY_DEFAULT)   # not higher: GDK would be stopped in the middle of reading from Wayland
         if wait: done.wait(wait)
         return box[0]
 
@@ -218,6 +218,7 @@ def main():
     if sys.argv[1:] == ["quit"]: leave(); return
     D = desk()
     import gi
+    gi.require_version("Gdk", "3.0")
     gi.require_version("Gtk", "3.0")
     from gi.repository import GLib, Gtk
     if not Gtk.init_check([])[0]: sys.exit("There is no screen to draw on.")

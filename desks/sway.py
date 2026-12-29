@@ -3,7 +3,7 @@ import json
 import subprocess
 import threading
 
-from desks.base import Desk, grim, run, said
+from desks.base import Desk, Guard, grim, run, said
 
 MODS = {"<Super>": "Mod4", "<Ctrl>": "Control", "<Control>": "Control", "<Alt>": "Mod1", "<Shift>": "Shift"}
 
@@ -39,7 +39,7 @@ class Sway(Desk):
                 except ValueError: continue
                 if m.get("change") == "focus": self.changed(m["container"]["id"])
         threading.Thread(target=listen, daemon=True).start()
-        self.bound = []
+        self.bound, self.guard = [], None
 
     def win(self, n):
         r, props = n["rect"], n.get("window_properties") or {}
@@ -54,7 +54,11 @@ class Sway(Desk):
     def front(self): return next((w for w in self.windows() if w["front"]), None)
     def picture(self, win, path): return grim(win, path)
     def tell(self, win, order): return run("swaymsg", f"[con_id={int(win['key'])}] {order}")[0]
-    def see_through(self, win, on): return self.tell(win, f"opacity set {0 if on else 1}")
+    def see_through(self, win, on):
+        if on: self.guard = Guard("swaymsg", f"[con_id={int(win['key'])}] opacity set 1")
+        ok = self.tell(win, f"opacity set {0 if on else 1}")
+        if not on and self.guard: self.guard.let_go(); self.guard = None
+        return ok
     def close(self, win): return self.tell(win, "kill")
     def activate(self, win): return self.tell(win, "focus")
 

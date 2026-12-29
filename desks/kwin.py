@@ -2,7 +2,6 @@
 D-Bus; what KWin has to do for us is a script of one line each time, because a running script can't be spoken to."""
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import threading
@@ -11,7 +10,8 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
-from desks.base import Desk, run
+from desks import kwin_keys
+from desks.base import Desk, Guard, run
 
 HERE = "in.grabthrow.Desk"
 PATH = "/in/grabthrow/Desk"
@@ -31,15 +31,6 @@ say("start");
 """
 ONE = """for (const w of workspace.stackingOrder) if (String(w.internalId) === %s) { %s }"""
 WORDS = {"throw": "Athena", "send": "Athena: throw without a hand", "fetch": "Athena: fetch without a hand"}
-
-
-def keys(short):
-    """"<Super>g" as "Meta+G"."""
-    out = []
-    for name, own in (("<super>", "Meta"), ("<ctrl>", "Ctrl"), ("<control>", "Ctrl"), ("<alt>", "Alt"), ("<shift>", "Shift")):
-        i = short.lower().find(name)
-        if i >= 0: out.append(own); short = short[:i] + short[i + len(name):]
-    return "+".join([*out, short.upper() if len(short) == 1 else short])
 
 
 def load(con, text, name, stay=False):
@@ -116,12 +107,9 @@ class KWin(Desk):
 
     def see_through(self, win, on):
         if on:   # shown again even if this program is killed
-            self.guard = subprocess.Popen([sys.executable, "-c", "import sys; from desks import kwin; sys.stdin.read(1) or kwin.show(sys.argv[1])", win["key"]], stdin=subprocess.PIPE, text=True, cwd=Path(__file__).parent.parent, start_new_session=True)
+            self.guard = Guard(sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); from desks import kwin; kwin.show(sys.argv[2])", str(Path(__file__).parent.parent), win["key"])
         ok = self.tell(win["key"], f"w.opacity = {0 if on else 1};")
-        if not on and self.guard:
-            try: self.guard.stdin.write("."); self.guard.stdin.close()
-            except OSError: pass
-            self.guard = None
+        if not on and self.guard: self.guard.let_go(); self.guard = None
         return ok
 
     def close(self, win): return self.tell(win["key"], "w.closeWindow();")
@@ -129,7 +117,7 @@ class KWin(Desk):
 
     def bind(self, all, call):
         self.calls = call
-        return load(self.con, STAY % (json.dumps([[k, WORDS[k], keys(v)] for k, v in all.items() if v]), HERE, PATH, HERE), "athena", stay=True)
+        return load(self.con, STAY % (json.dumps([[k, WORDS[k], kwin_keys(v)] for k, v in all.items() if v]), HERE, PATH, HERE), "athena", stay=True)
 
     def stop(self):
         try: self.con.call_sync("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", GLib.Variant("(s)", ("athena",)), None, 0, 1000, None)

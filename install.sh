@@ -111,7 +111,13 @@ fi
 start="/usr/bin/python3 \"$here/desks\""
 case $desk in
   sway) echo "Add this line to ~/.config/sway/config, so that Athena starts with Sway:"; echo "  exec $start" ;;
-  hypr) echo "Add this line to ~/.config/hypr/hyprland.conf, so that Athena starts with Hyprland:"; echo "  exec-once = $start" ;;
+  hypr)
+     if [ -e "$conf_home/hypr/hyprland.lua" ]; then
+       echo "Add this line to ~/.config/hypr/hyprland.lua, so that Athena starts with Hyprland:"
+       echo "  hl.on(\"hyprland.start\", function() hl.exec_cmd([[$start]]) end)"
+     else
+       echo "Add this line to ~/.config/hypr/hyprland.conf, so that Athena starts with Hyprland:"; echo "  exec-once = $start"
+     fi ;;
   *) mkdir -p "$conf_home/autostart"
      cat > "$conf_home/autostart/in.grabthrow.Desk.desktop" <<J
 [Desktop Entry]
