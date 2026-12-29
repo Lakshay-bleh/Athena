@@ -64,11 +64,18 @@ def open_camera(cv2):
     for k, v in ((cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG")), (cv2.CAP_PROP_FRAME_WIDTH, 640), (cv2.CAP_PROP_FRAME_HEIGHT, 480), (cv2.CAP_PROP_FPS, 30)): cap.set(k, v)
     return cap
 
-NIGHT = Path.home() / ".cache/grab-throw/night"   # its time says when the room was last dark
-def night(now=None):
-    """The room was dark a moment ago, so the next throw starts with the light on. After 20 minutes it is looked at again."""
-    try: return own.LIGHT and 0 <= time.time() - NIGHT.stat().st_mtime < 1200
-    except OSError: return False
+NIGHT = Path.home() / ".cache/grab-throw/night"   # its time says when the room was last dark, or, with a word in it, when the light last failed
+def lately():
+    """"dark", "no light" or "": what was found in the last 20 minutes. After that it is looked at again."""
+    try: return (NIGHT.read_text() or "dark") if 0 <= time.time() - NIGHT.stat().st_mtime < 1200 else ""
+    except (OSError, ValueError): return ""
+def night():
+    """The room was dark a moment ago, so the next throw starts with the light on."""
+    return own.LIGHT and lately() == "dark"
+def found(what):
+    """A full disk must not stop a throw."""
+    try: NIGHT.parent.mkdir(parents=True, exist_ok=True); NIGHT.write_text(what)
+    except OSError: pass
 
 def start_camera():
     torch = ["--camera-torch"] if night() else []
@@ -180,6 +187,7 @@ def main():
     for p in pick.RUN.glob("*.txt"): p.unlink(missing_ok=True)   # text thrown earlier
     lock.truncate(0); lock.write(str(os.getpid())); lock.flush()
     ctx, box, cam, cap, rec, close, sent, going, line, going_was, held = {}, {}, None, None, None, None, None, None, None, None, None
+    some, lamp = [], False   # the last pictures before the beep; the light was tried
     webcam_on = subprocess.run(["systemctl", "--user", "-q", "is-active", "redmi-cam"]).returncode == 0
     beeped = []  # the "off" sound plays only after an "on" sound, once the camera has really stopped
     def stop():
@@ -189,6 +197,20 @@ def main():
             except subprocess.TimeoutExpired: cam.kill(); cam.wait()
         if own.CAMERA and cap: cap.release()
         if (cam or own.CAMERA) and beeped: beeped.clear(); sound("off")
+    def lit(why):
+        """Starts the camera again with its light on, only before the beep. A light that doesn't work must not stop the throw, so then it starts without. False: the camera is stuck."""
+        nonlocal cam, cap, lamp
+        lamp = True; found("dark"); note("dark", light=True, told=why, room=eyes.room(some)); cap.release()
+        for light in (True, False):
+            if not light: found("no light"); note("no light")
+            stop(); cam = start_camera(); began = time.time()
+            while time.time() - began < 6 and not (light and cam.poll() is not None):
+                cap = open_camera(cv2)
+                if cap.isOpened() and cap.read()[0]: cap = eyes.Newest(cap); some.clear(); return True
+                cap.release(); time.sleep(.03)
+        return False
+    def dark_there(): return bool(line and line.dark)   # the phone's own word; an old app never says it
+    def may_light(): return own.LIGHT and not own.CAMERA and cam and not lamp and not lately()   # an ordinary webcam has no light, and one that failed or is on already is left alone
     def too_long(): stop(); os._exit(3)
     dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start()
     try:
@@ -220,11 +242,12 @@ def main():
         os.environ["OPENCV_LOG_LEVEL"] = "OFF"
         import cv2, mediapipe as mp
         from mediapipe.tasks.python import BaseOptions, vision
-        options = lambda mode, sure=0.3: vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(HERE / "hand_landmarker.task")), running_mode=mode,
-            num_hands=2, min_hand_detection_confidence=sure, min_hand_presence_confidence=sure, min_tracking_confidence=sure)
+        options = lambda mode, sure=0.3, hands=2: vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(HERE / "hand_landmarker.task")), running_mode=mode,
+            num_hands=hands, min_hand_detection_confidence=sure, min_hand_presence_confidence=sure, min_tracking_confidence=sure)
         rec = vision.HandLandmarker.create_from_options(options(vision.RunningMode.VIDEO)); close = [vision.HandLandmarker.create_from_options(options(vision.RunningMode.IMAGE, 0.12)) for _ in range(4)]
+        one = vision.HandLandmarker.create_from_options(options(vision.RunningMode.VIDEO, hands=1))
         rgb = lambda f: mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
-        sight = eyes.Eyes(lambda f, ms: rec.detect_for_video(rgb(f), ms), [lambda f, c=c: c.detect(rgb(f)) for c in close])
+        sight = eyes.Eyes(lambda f, ms: rec.detect_for_video(rgb(f), ms), [lambda f, c=c: c.detect(rgb(f)) for c in close], lambda f, ms: one.detect_for_video(rgb(f), ms))
         look = vision.FaceDetector.create_from_options(vision.FaceDetectorOptions(base_options=BaseOptions(model_asset_path=str(HERE / "face.tflite")), running_mode=vision.RunningMode.VIDEO))
         ok = False; retried = False; unstuck = False; began = time.time()
         told = False
@@ -238,30 +261,24 @@ def main():
             elif cam and (cam.poll() is not None or time.time() - began > 11):  # still nothing: the Redmi's camera itself is restarting
                 if not told:
                     told = True; subprocess.Popen(["notify-send", "-e", "-a", "Athena", "Athena", own.words("The camera of {camera} is restarting. Wait for the beep.")])
+                if night(): found("no light")   # perhaps it is the light that keeps it from starting
                 stop(); time.sleep(1.5); cam = start_camera(); began = time.time()
             cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
             if not ok: cap.release(); time.sleep(0.03)
             else: cap = eyes.Newest(cap)
         if not ok: return problem("The webcam gives no picture. Another app may be using it." if own.CAMERA else own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
-        if own.LIGHT and not own.CAMERA and cam and not night():   # an ordinary webcam has no light
-            time.sleep(.25); some = [p for good, p in (cap.read() for _ in range(6)) if good]
-            if eyes.too_dark(some):
-                NIGHT.parent.mkdir(parents=True, exist_ok=True); NIGHT.touch(); note("dark", light=True); cap.release(); ok = False
-                for light in (True, False):   # a flash that doesn't work must not stop the throw
-                    if not light: own.LIGHT = False; note("no light")
-                    stop(); cam = start_camera(); began = time.time()
-                    while not ok and time.time() - began < 6:
-                        cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
-                        if not ok: cap.release(); time.sleep(.03)
-                    if ok: break
-                if not ok: return problem(own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
-                cap = eyes.Newest(cap)
+        stuck = lambda: problem(own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
+        if may_light(): time.sleep(.25)
+        some = [p for good, p in (cap.read() for _ in range(6 if may_light() else 2)) if good]
+        if may_light() and (eyes.too_dark(some) or dark_there() and eyes.too_dark(some, True)) and not lit("phone" if dark_there() else "camera"): return stuck()
         # The beep means "now": both cameras see. The phone's may need a moment more than this one, or never come (locked, away).
         mine, end = time.time(), time.time() + 2.5
-        while line and not line.eyes and time.time() < end and (line.tells and line.state == "ready" or not line.state and time.time() - mine < 1.2): cap.read()
-        sound("on"); beeped.append(1); note("ready", laptop=round(mine - T0, 2), phone=round(line.eyes - T0, 2) if line and line.eyes else None, beep=round(time.time() - T0, 2))
+        while line and not line.eyes and time.time() < end and (line.tells and line.state == "ready" or not line.state and time.time() - mine < 1.2):
+            good, f = cap.read(); some = [*some, f][-6:] if good else some
+            if dark_there() and may_light() and eyes.too_dark(some, True) and not lit("phone"): return stuck()   # its word came while waiting for it
+        sound("on"); beeped.append(1); note("ready", laptop=round(mine - T0, 2), phone=round(line.eyes - T0, 2) if line and line.eyes else None, beep=round(time.time() - T0, 2), room=eyes.room(some), light=night() and bool(cam))
         print(f"watching after {time.time() - T0:.2f}s", flush=True)
-        g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge(usual=carry.usual()) if carry else None; there = Gesture(); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0
+        g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge(usual=carry.usual()) if carry else None; there = Gesture(); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0; closed = card = None; both = []; looks = [0, 0, 1]
         while going or time.time() < end:
             ok, f = cap.read()
             for _ in range(20):   # one lost picture is no reason to stop
@@ -276,6 +293,8 @@ def main():
                 d = look.detect_for_video(rgb(f), ms).detections
                 k = [(q.x * W, q.y * H) for q in max(d, key=lambda q: q.bounding_box.width).keypoints[:3]] if d else None; you += ((hand.face(*k) if k else 0) - you) * .5
             seen_now = classify(seen[1]) if seen else "none"; count[seen_now] += 1
+            if not going and seen: closed = closed or time.time() if seen_now == "fist" else None if seen_now == "open" else closed   # when this fist was first seen, to time the card
+            if going: looks = [looks[0] + 1, looks[1] or time.time(), time.time()]
             points = 0
             if seen:
                 p, w = seen; at = palm(p)
@@ -290,7 +309,7 @@ def main():
                 if how is None:
                     if going.opening and (cam or own.CAMERA): cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
                     else: continue
-                note("carried", fault=getattr(going, "fault", None), both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], closing=getattr(going, "closing", None), look=going.look, cost=round(sight.cost * 1000), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
+                note("carried", fault=getattr(going, "fault", None), both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], look=going.look, cost=round(sight.cost * 1000), saw=both, speed={"laptop": {"looks": round((looks[0] - 1) / max(.1, looks[2] - looks[1])), "card": card}, "phone": getattr(line, "pace", None) or None}, front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
                 going_was, going = going, None
                 if how == "opened":
                     sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx); tell(held, going_was)
@@ -303,12 +322,19 @@ def main():
                     if e.get("t") != "see": continue
                     judge.feed("phone", e["shape"], e["score"], t, e.get("x")); was = there.stage
                     if there.feed(e["shape"]) != was: end = t + WAIT; was == "show" and sound("seen")
-                if line and there.stage == "grabbed" and judge.owner(t) == "phone" and judge.shape("phone", t) == "fist":
+                took = judge.grab("phone", t) if line and there.stage == "grabbed" else None
+                if took is False: there = Gesture()   # the hand is at the laptop
+                if took:
+                    both = judge.clear(t)
                     if not carry.Card().new: return problem("Log out of the laptop and back in once, then this works.")   # the desktop still runs an older version
                     judge.now = "phone"; held = {"kind": "from the phone", "send": "none", "value": []}
-                    carry.learn("phone", judge); going = carry.Bring(line, judge); marks["phone"] = round(t - T0, 2); continue
+                    carry.learn("phone", judge); going = carry.Bring(line, judge); sight.holding = True; marks["phone"] = round(t - T0, 2); continue
                 if judge and (there.stage == "thrown" or there.stage == "grabbed" and judge.shape("phone", t) == "none"): there = Gesture()
-                if now == "grabbed" and judge and judge.owner(t) == "phone": g = Gesture(); now = "show"   # the hand is at the S26
+                if judge and not held and now in ("grabbed", "thrown"):
+                    took = judge.grab("laptop", t, bool(line and line.state == "ready" and not line.over)) if now == "grabbed" else False
+                    if took is False: g = Gesture(); now = "show"   # the hand is at the S26, or opened before it was sure
+                    elif not took: now = "ready"
+                    else: both = judge.clear(t)
             if now != prev: end = time.time() + WAIT; marks[now] = round(time.time() - T0, 2); prev = now; now == "ready" and sound("seen")
             if now in ("grabbed", "thrown") and not held:
                 brain.join(5); items = box.get("items") or [i for i in [brain.is_alive() and pick.unasked(ctx)] if i]   # an app that doesn't answer in time: its picture
@@ -318,7 +344,7 @@ def main():
                     if held["send"] == "app": held["shot"] = ctx.get("shot")
                     try:
                         if not line or line.over or state in ("locked", "nocamera", "gone", "left"): line = call()   # it was locked or away a moment ago
-                        judge.now = "laptop"; judge.s.get("laptop") and carry.learn("laptop", judge); going = carry.Carry(held, ctx, *at, line, judge); sight.moving.grabbed(); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
+                        judge.now = "laptop"; judge.s.get("laptop") and carry.learn("laptop", judge); going = carry.Carry(held, ctx, *at, line, judge); sight.holding = True; card = closed and round((time.time() - closed) * 1000); sight.moving.grabbed(); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
                     except OSError as e: note("no floating window", why=repr(e))
             if now == "thrown":
                 if held["send"] == "none": return problem(held["why"])
@@ -339,6 +365,7 @@ def main():
         return "cancelled"
     finally:
         busy[0] = False; first_in_line(False)
+        if own.LIGHT and not own.CAMERA and not webcam_on and not lamp and dark_there() and not lately() and eyes.too_dark(some, True): found("dark")   # its word came too late for this throw, so the next one starts with the light
         if going_was: going_was.keep_side()
         if going: going.back()   # something failed on the way: the window goes home
         elif line and not line.over: line.stop(cancel=True)
