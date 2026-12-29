@@ -44,8 +44,10 @@ final class Care {
         if (c.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED && Settings.Global.getInt(c.getContentResolver(), "adb_wifi_enabled", 0) == 0) {
             Settings.Global.putInt(c.getContentResolver(), "adb_wifi_enabled", 1);   // you allowed the laptop in; Android switches it off after every restart
             SystemClock.sleep(600);
-            if (Settings.Global.getInt(c.getContentResolver(), "adb_wifi_enabled", 0) == 1) add(all, "fixed", "Calls can move to the laptop again");
+            if (Settings.Global.getInt(c.getContentResolver(), "adb_wifi_enabled", 0) == 1) add(all, "fixed", "Thrown apps close on your phone again");
         }
+        String wish = Headset.wish(c);
+        if (wish != null) add(all, "you", wish);
         if (all.length() == 0) add(all, "ok", "Your phone is ready");
         return all;
     }

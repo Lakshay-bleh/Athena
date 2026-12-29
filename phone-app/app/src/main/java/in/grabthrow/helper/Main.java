@@ -21,7 +21,7 @@ import java.util.ArrayList;
 
 /** Home. Everything Athena can do, one tap away, and whatever is still missing before she can. */
 public class Main extends Activity {
-    private static final int CAMERA = 1, FILES = 2;
+    private static final int CAMERA = 1, FILES = 2, CALLS = 3;
     private static final int LEFT = Gravity.START | Gravity.CENTER_VERTICAL;
 
     private Typeface hand;
@@ -64,6 +64,8 @@ public class Main extends Activity {
         setContentView(whole);
     }
 
+    @Override protected void onPause() { super.onPause(); Headset.watch(null); }
+
     @Override protected void onResume() {
         super.onResume();
         page.removeAllViews();
@@ -76,6 +78,7 @@ public class Main extends Activity {
         page.addView(notebooks(), below(18));
         page.addView(recent(), below(12));
         page.addView(sending(), below(22));
+        page.addView(calls(), below(22));
         page.addView(care(), below(24));
         page.addView(more(), below(34));
     }
@@ -309,6 +312,40 @@ public class Main extends Activity {
         return button(l, all, go);
     }
 
+    /** Once, and calls move for ever. Later the same button tries the whole way without a call. */
+    private View calls() {
+        LinearLayout all = panel(Ink.Is.NOTE, R.color.butter), found = column();
+        all.setPadding(dp(18), dp(26), dp(18), dp(16));
+        TextView says = words("", 17, R.color.ink);
+        all.addView(words("Calls on the laptop", 26, R.color.ink));
+        all.addView(says);
+        all.addView(found);
+        Runnable draw = () -> {
+            boolean trouble = false;
+            found.removeAllViews();
+            synchronized (Headset.steps) {
+                for (org.json.JSONObject s : Headset.steps) {
+                    trouble |= s.optString("state").equals("you");
+                    found.addView(result(s.optString("state"), s.optString("text")), new LinearLayout.LayoutParams(-1, -2));
+                }
+                says.setText(Headset.busy != null ? Headset.busy : trouble ? "One thing needs you:" : !Headset.steps.isEmpty() ? "Works! Just throw a call." : Headset.ready(this) ? "Ready. Tap to try it without a call." : "Pair once, then just throw a call.");
+            }
+        };
+        Headset.watch(draw);
+        draw.run();
+        return button(all, "Calls on the laptop. Pairs once, then tries it.", v -> startCalls(true));
+    }
+    private void startCalls(boolean ask) {
+        java.util.List<String> want = new ArrayList<>();
+        if (!Headset.may(this)) want.add(Manifest.permission.BLUETOOTH_CONNECT);
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) want.add(Manifest.permission.RECORD_AUDIO);
+        if (ask && !want.isEmpty()) { requestPermissions(want.toArray(new String[0]), CALLS); return; }
+        if (!Headset.may(this)) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); return; }   // refused before, so Android asks no more
+        if (!Headset.lit(this)) { startActivityForResult(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE), CALLS); return; }
+        Headset.begin(getApplicationContext());
+    }
+    @Override public void onRequestPermissionsResult(int which, String[] names, int[] said) { super.onRequestPermissionsResult(which, names, said); if (which == CALLS) startCalls(false); }
+
     private boolean checking;
 
     /** One button that looks at this phone, the laptop and the camera, and repairs what it can. */
@@ -393,6 +430,7 @@ public class Main extends Activity {
     }
 
     @Override protected void onActivityResult(int what, int result, Intent got) {
+        if (what == CALLS && result == RESULT_OK) Headset.begin(getApplicationContext());
         if (what != FILES || result != RESULT_OK || got == null) return;
         ArrayList<Uri> files = new ArrayList<>();
         ClipData many = got.getClipData();

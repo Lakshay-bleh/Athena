@@ -17,26 +17,28 @@ final class Line {
         try { open = new ServerSocket(); open.setReuseAddress(true); open.bind(new InetSocketAddress(notes.getInt("port", 0))); }
         catch (IOException e) { try { open = new ServerSocket(0); } catch (IOException x) { open = null; return; } }
         notes.edit().putInt("port", open.getLocalPort()).apply(); ServerSocket s = open;
-        Thread t = new Thread(() -> { while (!s.isClosed()) try (Socket who = s.accept()) { answer(c, who); } catch (Exception e) { SystemClock.sleep(50); } }, "line"); t.setDaemon(true); t.start();
+        Thread t = new Thread(() -> { while (!s.isClosed()) try { Socket who = s.accept(); boolean stays = false; try { stays = answer(c, who); } finally { if (!stays) who.close(); } } catch (Exception e) { SystemClock.sleep(50); } }, "line"); t.setDaemon(true); t.start();
         new Thread(() -> Near.show(c), "near").start();
     }
     static synchronized void stop() { Near.hide(); try { if (open != null) open.close(); } catch (IOException e) { /* closed */ } open = null; }
     static synchronized int port() { return open == null ? 0 : open.getLocalPort(); }
 
-    /** Who may call: the laptop, the phones this one was paired with, and while its code is on the screen, whoever scanned it. */
-    private static void answer(Context c, Socket s) throws Exception {
+    /** Who may call: the laptop, the phones this one was paired with, and while its code is on the screen, whoever scanned it. True when the line stays open for a call. */
+    private static boolean answer(Context c, Socket s) throws Exception {
         String door = Door.key(c); List<byte[]> keys = new ArrayList<>(); List<Friends.One> friends = Friends.all(c); Pairing p = Pairing.open;
         for (Friends.One f : friends) keys.add(f.key());
         int phones = keys.size(), laptop = door.isEmpty() ? -1 : phones; if (laptop >= 0) keys.add(Door.bytes(door)); if (p != null) keys.add(p.secret());
-        if (keys.isEmpty()) return;
+        if (keys.isEmpty()) return false;
         s.setSoTimeout(1500); s.setTcpNoDelay(true); byte[] mine = new byte[16], theirs = new byte[16]; new SecureRandom().nextBytes(mine); s.getOutputStream().write(mine);
         DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream())); in.readFully(theirs);
         for (int i = 0; i < keys.size(); i++) keys.set(i, Invite.mac(keys.get(i), "athena line", mine, theirs));
         Wire w = Wire.first(keys, s, in, 1); JSONObject asks = w.hear(); String say = asks.optString("call");
-        if (w.which < phones) { phone(c, friends.get(w.which), w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return; }
-        if (w.which != laptop) { p.met(w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return; }
-        if (asks.optString("ask").equals("health")) { w.send(new JSONObject().put("t", "health").put("steps", Care.look(c)).toString()); return; }
+        if (w.which < phones) { phone(c, friends.get(w.which), w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return false; }
+        if (w.which != laptop) { p.met(w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return false; }
+        if (asks.optString("ask").equals("health")) { w.send(new JSONObject().put("t", "health").put("steps", Care.look(c)).toString()); return false; }
+        if (asks.optString("ask").equals("call")) { s.setSoTimeout(0); new Thread(() -> Headset.serve(c, w, asks.optString("app")), "call").start(); return true; }
         if (Opener.is(say)) ring(c, w, say);
+        return false;
     }
     /** A paired phone calls. It is met where it really called from, whatever it says, and its throw is marked with a P: what comes over it is looked through first. */
     private static void phone(Context c, Friends.One f, Wire w, JSONObject asks, String host) throws Exception {
