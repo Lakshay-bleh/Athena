@@ -1,13 +1,22 @@
 // Works only when the shortcut asks: tells which tabs are in front or playing, and lifts out, puts back or closes the thrown tab.
+importScripts("chats.js");
 let port;
 const say = (m) => port?.postMessage(m);
 
+const kind = (url) => chrome.runtime.getManifest().host_permissions.find((p) => (url || "").startsWith(p.slice(0, -1)));
+// Which chat is open in this tab. A page that is too busy to say must not keep the hand waiting.
+const inChat = (id, ...args) => Promise.race([chrome.scripting.executeScript({ target: { tabId: id }, func: chat, args }).then((r) => r[0]?.result), new Promise((r) => setTimeout(r, args.length ? 2000 : 400))]).catch(() => undefined);
+async function find(site, name, seen) {
+  const all = kind(site) ? (await chrome.tabs.query({ url: kind(site) })).filter((t) => !t.incognito).sort((a, b) => b.id - a.id) : [];
+  return all.length ? await inChat(all[0].id, name, seen) ?? "wait" : "wait";
+}
 async function tabs() {
   const focused = (await chrome.windows.getLastFocused()).id;
   const all = (await chrome.tabs.query({})).filter((t) => !t.incognito), size = {};
   for (const w of await chrome.windows.getAll()) size[w.id] = w;
   const count = (id) => all.filter((t) => t.windowId === id).length;
-  return all.filter((t) => t.active || t.audible).map((t) => ({ id: t.id, url: t.url, title: t.title, active: t.active, audible: !!t.audible,
+  const front = all.find((t) => t.active && t.windowId === focused && kind(t.url)), open = front && await inChat(front.id);
+  return all.filter((t) => t.active || t.audible).map((t) => ({ ...(open && t.id === front.id && { chat: open }), id: t.id, url: t.url, title: t.title, active: t.active, audible: !!t.audible,
     focused: t.windowId === focused, alone: count(t.windowId) === 1, width: t.width, height: t.height, windowWidth: size[t.windowId]?.width, windowHeight: size[t.windowId]?.height }));
 }
 // The tab stays where it is; the window just shows its neighbour while the page is being carried.
@@ -35,6 +44,7 @@ function connect() {
       else if (m.do === "lift") say({ ok: await lift(m.id) });
       else if (m.do === "back") say({ ok: await putBack(m.id) });
       else if (m.do === "close") say({ ok: await close(m.id, m.url) });
+      else if (m.do === "chat") say({ ok: true, state: await find(m.site, m.name, m.seen) });
       else if (m.do === "open" && /^https?:\/\//.test(m.url)) say({ ok: await open(m.url) });
       else say({ ok: false });
     } catch (e) { say(m === "tabs" ? [] : { ok: false, why: String(e) }); }
