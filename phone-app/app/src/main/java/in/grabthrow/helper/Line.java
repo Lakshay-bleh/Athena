@@ -36,6 +36,7 @@ final class Line {
         if (w.which < phones) { phone(c, friends.get(w.which), w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return; }
         if (w.which != laptop) { p.met(w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return; }
         if (asks.optString("ask").equals("health")) { w.send(new JSONObject().put("t", "health").put("steps", Care.look(c)).toString()); return; }
+        JSONObject more = Together.hear(c, asks); if (more != null) { w.send(more.toString()); return; }
         if (Opener.is(say)) ring(c, w, say);
     }
     /** A paired phone calls. It is met where it really called from, whatever it says, and its throw is marked with a P: what comes over it is looked through first. */

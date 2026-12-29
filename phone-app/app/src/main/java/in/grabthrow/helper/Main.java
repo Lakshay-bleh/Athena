@@ -72,6 +72,7 @@ public class Main extends Activity {
         getReady();
         page.addView(moves(), below(16));
         page.addView(phones(), below(20));
+        if (Door.known(this)) page.addView(new Side(this), below(20));
         page.addView(snap(), below(26));
         page.addView(notebooks(), below(18));
         page.addView(sending(), below(22));

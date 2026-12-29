@@ -1,0 +1,28 @@
+package in.grabthrow.helper;
+
+import android.content.Context;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Phone and laptop as one: what each asks of the other between throws. Only the laptop that holds the key of {@link Door} gets here. */
+final class Together {
+    /** An answer for the laptop, or null when it asked for something else. */
+    static JSONObject hear(Context c, JSONObject asks) throws JSONException {
+        switch (asks.optString("ask")) {
+            case "ring": return said(Grabber.on != null && Ring.start(Grabber.on) ? "ringing" : "talking");
+            case "hush":
+                Ring.stop();
+                return said("quiet");
+            default: return null;
+        }
+    }
+
+    private static JSONObject said(String t) throws JSONException { return new JSONObject().put("t", t); }
+
+    /** Asks the laptop one thing. Null when it isn't there; not on the main thread. */
+    static JSONObject ask(Context c, JSONObject question) {
+        JSONObject[] said = {null};
+        Door.fetch(c, question, null, (j, picture) -> said[0] = j);
+        return said[0];
+    }
+}

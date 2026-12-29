@@ -30,15 +30,15 @@ public class Grabber extends AccessibilityService {
         void pause() { try { if (own() && media.getPlaybackState() != null && media.getPlaybackState().getState() == PlaybackState.STATE_PLAYING) { paused = true; media.getTransportControls().pause(); } } catch (RuntimeException e) { /* it ended */ } }
         void play() { try { if (paused) media.getTransportControls().play(); paused = false; } catch (RuntimeException e) { /* it ended */ } }
     }
-    @Override protected void onServiceConnected() { on = this; Line.start(this); new Thread(() -> Links.apps(this), "list").start(); }   // read once now, so no throw waits for it
+    @Override protected void onServiceConnected() { on = this; Ring.asBefore(this); Line.start(this); new Thread(() -> Links.apps(this), "list").start(); }   // read once now, so no throw waits for it
     /** Whether this app is only a small window over the others now. */
     boolean small(String app) {
         try { for (var w : getWindows()) if (w.isInPictureInPictureMode()) { var r = w.getRoot(); if (r != null && app.contentEquals(r.getPackageName())) return true; } } catch (RuntimeException e) { Log.w(Catch.TAG, "small", e); }
         return false;
     }
-    @Override protected boolean onKeyEvent(android.view.KeyEvent e) { Start.key(this, e); return false; }   // every key goes on to where it was meant
-    @Override public boolean onUnbind(Intent i) { on = null; Line.stop(); return super.onUnbind(i); }
-    @Override public void onDestroy() { on = null; Line.stop(); super.onDestroy(); }
+    @Override protected boolean onKeyEvent(android.view.KeyEvent e) { if (Ring.on()) { Ring.stop(); return true; } Start.key(this, e); return false; }   // every key goes on to where it was meant
+    @Override public boolean onUnbind(Intent i) { Ring.stop(); on = null; Line.stop(); return super.onUnbind(i); }
+    @Override public void onDestroy() { Ring.stop(); on = null; Line.stop(); super.onDestroy(); }
     /** Only the name of the last app that came to the front. With a question of the system over it, Android no longer tells what is behind. */
     static volatile long since;   // when the app in front came there, by the clock on the wall
     private volatile String last, shown;   // who was heard from last, and whose window came up last: a home screen still stirs behind an app that hides itself
