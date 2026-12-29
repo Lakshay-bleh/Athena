@@ -1,0 +1,45 @@
+# Athena on Windows
+
+For Windows 10 (2004 or later) and 11. **Early: it has only been tried on a stand-in for Windows, not on a Windows computer yet.**
+
+## Install
+
+1. Unzip `Athena-…-windows.zip` where it can stay and start `Athena.exe`.
+2. Windows doesn't know the program, because it isn't signed: *More info*, *Run anyway*. The version from the Microsoft Store will not ask.
+3. Windows Firewall asks once: allow Athena on private networks. The laptop and the phone have to be in the same network. If you said no, Settings of Windows, *Allow an app through firewall*.
+4. The code appears. Scan it with Athena on the phone.
+
+Then **Ctrl+Alt+G**: open hand, fist, carry it to the phone, open. The same keys again cancel. The keys, the camera and starting with Windows are in Athena beside the clock, under Settings.
+
+The Chrome add-on is in the folder `chrome-addon`; it works in Chrome and Edge: extensions page, *Developer mode*, *Load unpacked*.
+
+To remove it: Quit beside the clock, then delete the folder. Turn off starting with Windows first if you had chosen it.
+
+## From the source
+
+    pip install -r requirements-windows.txt
+    python -m windows
+
+`pyinstaller windows/package/athena.spec` and `python windows/package/package.py 0.1.0` make the zip and the package for the Store.
+
+## Tests
+
+    python -m unittest test_windows
+    python windows/stage.py <photos> <pictures>              any computer: real hand detection and messages, windows that are only numbers
+    python windows/proof.py <photos> <pictures> [Athena.exe]   a Windows computer only for tests: real windows, opened and closed
+
+`<photos>` holds `fist.jpg` and `woman_hands.jpg` from `https://storage.googleapis.com/mediapipe-assets/`.
+
+`windows/package/windows.yml` does all of it on GitHub's Windows machine, once it is in `.github/workflows`.
+
+## The Microsoft Store
+
+The Store signs the package, so no certificate is needed.
+
+1. Open a developer account in Partner Center and reserve the name.
+2. Copy the three values under *Product identity* into `ATHENA_NAME`, `ATHENA_PUBLISHER` and `ATHENA_SHOWN`, and run `package.py` again. The version's last number stays 0.
+3. Run the Windows App Certification Kit on the package.
+4. The listing needs a description and at least one screenshot (PNG, 1366 × 768 or larger; four are better), an age rating, and a privacy policy, because the camera is used.
+5. Say why the restricted capabilities are there:
+   - `runFullTrust`: a desktop program that shows a card over other windows and closes the window that was thrown.
+   - `unvirtualizedResources`: Chrome and Edge find the add-on's helper through their NativeMessagingHosts keys, and only those keys are written outside the package.

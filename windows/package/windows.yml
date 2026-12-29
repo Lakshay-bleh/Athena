@@ -1,3 +1,4 @@
+# Belongs in .github/workflows/windows.yml, which only a GitHub login with the workflow permission can add.
 name: Windows
 on:
   push:
