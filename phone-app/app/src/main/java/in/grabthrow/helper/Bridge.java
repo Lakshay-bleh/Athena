@@ -55,6 +55,7 @@ public final class Bridge {
         }
         AudioRecord voice = (AudioRecord) AudioManager.class.getMethod("getCallDownlinkExtractionAudioRecord", AudioFormat.class).invoke(sound, form(rate, AudioFormat.CHANNEL_IN_MONO));
         AudioTrack mine = (AudioTrack) AudioManager.class.getMethod("getCallUplinkInjectionAudioTrack", AudioFormat.class).invoke(sound, form(rate, AudioFormat.CHANNEL_OUT_MONO));
+        mine.setBufferSizeInFrames(rate / 25);
         voice.startRecording();
         mine.play();
         if (voice.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING || mine.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) throw new IllegalStateException("no sound");
@@ -71,8 +72,14 @@ public final class Bridge {
         thread(() -> {
             InputStream in = new FileInputStream(FileDescriptor.in);
             byte[] b = new byte[rate / 50];
-            int have = 0;
+            int have = 0, late = 0;
             while (true) {
+                late = in.available() > rate / 10 ? late + 1 : 0;   // more than a twentieth of a second is waiting
+                if (late > 30) {   // and it stays so: skip it, or your voice is late until the call ends
+                    byte[] old = new byte[in.available() / 2 * 2 - rate / 25];
+                    for (int k = 0, m; k < old.length; k += m) if ((m = in.read(old, k, old.length - k)) < 0) return;
+                    late = 0;
+                }
                 int n = in.read(b, have, b.length - have);
                 if (n < 0) return;
                 have += n;
