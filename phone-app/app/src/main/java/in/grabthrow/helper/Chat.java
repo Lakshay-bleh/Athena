@@ -1,7 +1,9 @@
 package in.grabthrow.helper;
 
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Rect;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -40,6 +42,19 @@ final class Chat {
         }
     }
 
+    /** Apps in which every chat has a number or name of its own, the same on both sides. */
+    static boolean numbered(String app) { return app.startsWith("com.whatsapp") || app.startsWith("org.telegram.messenger") || app.equals("com.instagram.android"); }
+
+    /** What opens the very chat, or null when the laptop couldn't tell which it was. */
+    static Intent exact(String app, String id) {
+        if (app.startsWith("com.whatsapp") && id.matches("\\d{5,20}(-\\d{5,20})?@(s\\.whatsapp\\.net|g\\.us)")) return new Intent("com.whatsapp.Conversation").setPackage(app).putExtra("jid", id);
+        String to = null;
+        if (app.startsWith("org.telegram.messenger") && id.matches("-?\\d{1,19}")) to = "tg://openmessage?" + (id.startsWith("-") ? "chat_id=" + id.substring(1) : "user_id=" + id);
+        if (app.equals("com.instagram.android") && id.matches("@[A-Za-z0-9._]{1,30}")) to = "https://ig.me/m/" + id.substring(1);
+        if (app.equals("com.instagram.android") && id.matches("t/\\d{5,40}")) to = "https://www.instagram.com/direct/" + id + "/";
+        return to == null ? null : new Intent(Intent.ACTION_VIEW, Uri.parse(to)).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(app);
+    }
+
     private static boolean says(String s) { return s.replaceAll("[^\\p{L}]", "").length() > 3; }
 
     /** What the laptop needs to open this chat, or null when the screen isn't a chat: one has a name on top and a box to write in at the bottom. */
@@ -54,7 +69,9 @@ final class Chat {
         for (Page.Bit x : p.bits) if (x != box && !x.spoken && x.t > name.b + 8 * p.dp && x.b <= box.t + 4 * p.dp && says(x.text)) said.add(x);
         said.sort((a, b) -> a.t - b.t);
         for (Page.Bit x : said.subList(Math.max(0, said.size() - TEXTS), said.size())) seen.put(mark(x.text));
-        return new JSONObject().put("name", p.title).put("seen", seen);
+        JSONObject chat = new JSONObject().put("name", p.title).put("seen", seen);
+        for (Page.Bit x : p.bits) if (x != name && x.t >= name.t + 8 * p.dp && x.b < name.b + 40 * p.dp && Math.abs(x.l - name.l) < 24 * p.dp && x.text.matches("(?!online$|typing)[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]")) chat.put("user", x.text);   // Instagram's own name of this person, under the one they gave themselves
+        return chat;
     }
 
     /** What one look at the app led to. */
