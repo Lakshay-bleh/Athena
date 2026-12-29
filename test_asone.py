@@ -108,4 +108,57 @@ class Ringing(Near):
         self.assertIsNone(asone.ringing())
 
 
+class Several(unittest.TestCase):
+    """Many files in one throw, both ways."""
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.dir = Path(d.name)
+        self.trip = self.dir / "Trip"; (self.trip / "Day 1").mkdir(parents=True)
+        for f, b in (("plan.txt", b"plan"), ("Day 1/sea.jpg", b"x" * 600_000), ("Day 1/empty.txt", b"")): (self.trip / f).write_bytes(b)
+
+    def test_what_goes(self):
+        import bundle
+        one = str(self.trip / "plan.txt"); t = str(self.trip)
+        self.assertEqual(bundle.spread([one]), ("", [(one, "")]))
+        self.assertEqual(bundle.spread([t]), ("Trip", [(one, ""), (t + "/Day 1/empty.txt", "Day 1"), (t + "/Day 1/sea.jpg", "Day 1")]))
+        label, all_ = bundle.spread([one, t], 1767052800); self.assertTrue(label.startswith("2 files ")); self.assertEqual({p for _, p in all_}, {"", "Trip", "Trip/Day 1"})
+
+    def test_better_zipped(self):
+        """Nothing that would get lost on the way: hidden files, links, empty folders, or far too many."""
+        import bundle
+        for make in (lambda d: (d / ".git").mkdir(), lambda d: (d / "l").symlink_to(d / "plan.txt"), lambda d: (d / "none").mkdir(), lambda d: [(d / f"{n}.txt").touch() for n in range(301)]):
+            with tempfile.TemporaryDirectory(dir=self.dir) as d: make(Path(d)); self.assertIsNone(bundle.spread([d]))
+
+    def test_to_the_phone(self):
+        """A phone that can takes the folder as it is; an older one still gets a zip."""
+        import carry, pick
+        for many, names in ((True, [("plan.txt", None), ("empty.txt", "Day 1"), ("sea.jpg", "Day 1")]), (False, [("Trip.zip", None)])):
+            p = carry.Phone.__new__(carry.Phone); out = []; p.conn, p.state, p.over, p.many, p.picture, p.uploaded, p.events = object(), "ready", False, many, None, None, __import__("queue").Queue()
+            p.item = pick.file_item("open folder", [str(self.trip)]); p._send = lambda kind, body: out.append((kind, body))
+            with mock.patch.object(pick, "ZIPS", self.dir / "zips"): p._upload()
+            said = [json.loads(b) for k, b in out if k == carry.JSON]; self.assertIsNone(p.event())
+            self.assertEqual([(m["name"], m.get("in")) for m in said if m["t"] == "file"], names); self.assertEqual(said[0].get("folder"), "Trip" if many else None)
+            self.assertEqual(said[0]["size"], sum(len(b) for k, b in out if k == carry.DATA))
+
+    FILES = [{"name": "a.txt", "size": 3}, {"name": "../b.txt", "size": 2, "in": "../In/.."}, {"name": "none.txt", "size": 0}]
+
+    def bundle(self, folder="Trip"):
+        import bundle
+        return bundle.Bundle(self.FILES, folder, self.dir / "box")
+
+    def fill(self, b):
+        b.add(b"ab"); b.add(b"c"); b.end(); b.add(b"de"); b.end(); b.end()
+
+    def test_from_the_phone(self):
+        """All in one new folder, none of them outside it, and nothing half beside it."""
+        for want in ("Trip", "Trip (2)"):
+            b = self.bundle(); self.fill(b); self.assertTrue(b.wait()); to = Path(b.keep()); self.assertEqual(to, self.dir / "box" / want)
+            self.assertEqual({str(f.relative_to(to)): f.read_bytes() for f in to.rglob("*") if f.is_file()}, {"a.txt": b"abc", "From the phone/In/From the phone/_b.txt": b"de", "none.txt": b""})
+        self.assertEqual(sorted(p.name for p in (self.dir / "box").iterdir()), ["Trip", "Trip (2)"])
+        import parcel; self.assertEqual(parcel.order(str(to)), ["xdg-open", str(to)])
+
+    def test_cut_off(self):
+        for end in (lambda b: b.lose(), lambda b: b.end(), lambda b: (b.add(b"abcd"), b.end())):
+            b = self.bundle(); b.add(b"a"); end(b); self.assertFalse(b.wait()); self.assertEqual(list((self.dir / "box").iterdir()), [])
+
+
 if __name__ == "__main__": unittest.main()

@@ -2,7 +2,7 @@
 import base64, errno, json, math, os, queue, secrets, socket, struct, subprocess, threading, time
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-import chat, diary, door, own, parcel, pick
+import bundle, chat, diary, door, own, parcel, pick
 
 SIDE = Path.home() / ".cache/grab-throw/s26-side"
 CARD_SOCK = pick.RUN / "card.sock"
@@ -58,7 +58,7 @@ def trouble(e):
 
 class Phone(threading.Thread):
     """Invites the S26 with a KDE Connect ping (address and a key for this one throw), then talks to its app directly."""
-    tell = None   # told how much of the files is on the phone
+    tell, many = None, False   # told how much of the files is on the phone; whether it takes folders as they are
     def __init__(self, device, peer, invite=None, keys=False):
         super().__init__(daemon=True)
         self.state, self.events, self.key = "", queue.Queue(), secrets.token_bytes(32)
@@ -110,7 +110,7 @@ class Phone(threading.Thread):
             self.srv.close(); self.conn.settimeout(None); self.conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             for o, v in ((socket.TCP_KEEPIDLE, 3), (socket.TCP_KEEPINTVL, 2), (socket.TCP_KEEPCNT, 4), (socket.TCP_USER_TIMEOUT, 11000)): self.conn.setsockopt(socket.IPPROTO_TCP, o, v)   # Wi-Fi that went away is noticed in 11 seconds
             self.conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-            self.say(t="hello", grab="pinch" if own.PINCH else "fist", light=own.LIGHT, **door.known()); self.tells = bool(first.get("tells")); self.state = first.get("t", ""); self.events.put(first)
+            self.say(t="hello", grab="pinch" if own.PINCH else "fist", light=own.LIGHT, **door.known()); self.tells = bool(first.get("tells")); self.many = bool(first.get("many")); self.state = first.get("t", ""); self.events.put(first)
             if isinstance(first.get("line"), int) and first["line"] > 1023: door.LINE.write_text(str(first["line"]))
             while True:
                 e = self._read()
@@ -119,6 +119,7 @@ class Phone(threading.Thread):
                 if e.get("t") == "dark": self.dark = time.time(); continue
                 if e.get("t") == "pace": self.pace = {k: round(min(e[k], 99999)) for k in ("looks", "look", "card") if isinstance(e.get(k), (int, float)) and e[k] >= 0}; continue
                 if e.get("t") == "part": continue
+                if e.get("t") == "what" and e.get("files"): self.parcel = bundle.Bundle(e["files"], e.get("folder"))
                 if e.get("t") == "endfile": self.parcel.end(); continue
                 if e.get("t") == "nofile": self.parcel.lose(); continue
                 if e.get("t") == "apps": keep_apps(e.get("list")); continue
@@ -144,14 +145,14 @@ class Phone(threading.Thread):
                 if self.over or self.state == "gone": return
                 time.sleep(.01)
             i = self.item; files = i["value"] if i["send"] == "files" else [i["shot"]] if i["send"] == "app" and i.get("shot") and os.path.isfile(i["shot"]) else []   # the picture, in case the S26 has no such app
-            files = [pick.zipped(f) if os.path.isdir(f) else f for f in files]   # here, so a big folder never keeps the window from lifting off
-            self._send(JSON, json.dumps({"t": "item", "judge": 1, "send": i["send"], "label": i.get("label") or "", "size": sum(os.path.getsize(f) for f in files), "at": int(i.get("at") or 0), "page": int(i.get("page") or 0),
+            folder, files = self.many and i["send"] == "files" and bundle.spread(files) or ("", [(pick.zipped(f) if os.path.isdir(f) else f, "") for f in files])   # here, so a big folder never keeps the window from lifting off
+            self._send(JSON, json.dumps({"t": "item", "judge": 1, "send": i["send"], "label": i.get("label") or "", "size": sum(os.path.getsize(f) for f, _ in files), **({"folder": folder} if folder else {}), "at": int(i.get("at") or 0), "page": int(i.get("page") or 0),
                                          **({"url": i["value"], "title": i.get("title") or "", **({"chat": i["chat"]} if i.get("chat") else {})} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {})}).encode())
             pic = self.picture() if callable(self.picture) else self.picture
             if pic: self._send(CARD, pic)
-            whole, sent, told = max(1, sum(os.path.getsize(f) for f in files)), 0, 0.
-            for f in files:
-                self._send(JSON, json.dumps({"t": "file", "name": os.path.basename(f)}).encode())
+            whole, sent, told = max(1, sum(os.path.getsize(f) for f, _ in files)), 0, 0.
+            for f, place in files:
+                self._send(JSON, json.dumps({"t": "file", "name": os.path.basename(f), **({"in": place} if place else {})}).encode())
                 with open(f, "rb") as h:
                     while (part := h.read(1 << 18)):
                         self._send(DATA, part); self.moved = now = time.time(); sent += len(part)
@@ -477,7 +478,7 @@ class Bring(Held):
         if w.get("lost") == "ask" and not w.get("url"): return self.back(own.words("Athena may not look for files on {phone} yet. Open Athena there and tap “Find the PDF you're reading”, then throw it again."))
         self.card.ask(do="land")
         if w.get("file"):
-            name = parcel.safe(w["file"])
+            name = getattr(self.phone.parcel, "label", None) or parcel.safe(w["file"])
             here = self.phone.parcel.wait(int(w.get("size") or 0), lambda share: wrapped(share, name)); wrapped(None)
             if not here:
                 return self.back(own.words(f"{self.phone.parcel.why or 'The file did not come through'}, so it is still on {{phone}}. Try again."))
