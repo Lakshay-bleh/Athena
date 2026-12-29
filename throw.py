@@ -351,7 +351,7 @@ def main():
                     both = judge.clear(t)
                     if not carry.Card().new: return problem("Log out of the laptop and back in once, then this works.")   # the desktop still runs an older version
                     judge.now = "phone"; held = {"kind": "from the phone", "send": "none", "value": []}
-                    judge.s.get("phone") and carry.learn("phone", judge); going = carry.Bring(line, judge); going.free = lambda: (cap.release(), stop(), dog.cancel()); sight.holding = True; marks["phone"] = round(t - T0, 2); continue
+                    judge.s.get("phone") and carry.learn("phone", judge); going = carry.Bring(line, judge); sight.holding = True; marks["phone"] = round(t - T0, 2); continue
                 if judge and (there.stage == "thrown" or there.stage == "grabbed" and judge.shape("phone", t) == "none"): there = Gesture(1)
                 if judge and not held and now in ("grabbed", "thrown"):
                     took = judge.grab("laptop", t, bool(line and line.state == "ready" and not line.over and not line.blind)) if now == "grabbed" else False

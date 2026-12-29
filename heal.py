@@ -109,7 +109,15 @@ def health():
     except Exception: ip = None
     if ip: yield from door.health(ip) or [(TIP, own.words("Athena on {phone} didn't answer. Open it there once"))]
 
-DEVICES = (("laptop", (stuck, windows, services, sound, chrome)), ("camera", (camera,)), ("phone", (link, health)))
+def calls():
+    """The straight way into the phone, once you have allowed it."""
+    import direct
+    if not direct.KNOWN.exists(): return TIP, "Throw a call once to let calls move to the laptop"
+    if direct.serial(): return OK, "Calls can move to the laptop"
+    if direct.serial(wake=True): return FIXED, "Calls can move to the laptop again"
+    return TIP, own.words("Calls can't move now: switch on Wireless debugging on {phone}")
+
+DEVICES = (("laptop", (stuck, windows, services, sound, chrome)), ("camera", (camera,)), ("phone", (link, health, calls)))
 
 def check(tell=lambda *a: None):
     """All devices at the same time. Returns every (device, state, words)."""
