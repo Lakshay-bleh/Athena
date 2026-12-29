@@ -140,12 +140,16 @@ final class Parcel {
     }
 
     private void heart(Canvas c, float r, int color) {
+        p.setColor(color);
+        c.drawPath(heart(path, r), p);
+    }
+
+    static Path heart(Path path, float r) {
         path.reset();
         path.moveTo(0, r * .95f);
         path.cubicTo(-r * 1.65f, -r * .1f, -r * .85f, -r * 1.25f, 0, -r * .42f);
         path.cubicTo(r * .85f, -r * 1.25f, r * 1.65f, -r * .1f, 0, r * .95f);
-        p.setColor(color);
-        c.drawPath(path, p);
+        return path;
     }
 
     private void words(Canvas c, float u, float done) {
