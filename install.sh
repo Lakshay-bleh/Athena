@@ -52,6 +52,16 @@ Icon=$here/docs/athena.svg
 Categories=Utility;
 J
 
+cat > "$apps/in.grabthrow.Recent.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: Recent throws
+Comment=What you threw, which way and when
+Exec=/usr/bin/python3 "$here/recent.py"
+Icon=$here/docs/athena.svg
+Categories=Utility;
+J
+
 cat > "$apps/in.grabthrow.Pair.desktop" <<J
 [Desktop Entry]
 Type=Application

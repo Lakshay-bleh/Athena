@@ -103,6 +103,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `page.py`, `book.py` | Straighten a page on paper, read handwriting, make documents and booklets |
 | `neat.py` | A page of notes, written again in a round hand |
 | `shelf.py` | All booklets on one shelf |
+| `recent.py` | The list of recent throws, kept only on this laptop, and its window |
 | `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |
 | `door.py` | Takes pages the phone sends without the shortcut |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
