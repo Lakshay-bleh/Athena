@@ -276,6 +276,49 @@ class T(unittest.TestCase):
             with mock.patch.object(book.booklet, "say", lambda **m: next(says)): self.assertEqual(book.show_page(d, 2), "Notes"); self.assertEqual(run.call_args[0][0][2:], [d, "2"]); pdf.assert_not_called()
             run.return_value.poll.return_value = 1
             with mock.patch.object(book.booklet, "say", lambda **m: None): self.assertIsNone(book.show_page(d, 2)); pdf.assert_called_once()
+    def test_a_paper_plane(self):
+        """The plane is said before the page. With or without it, and with or without an add-on that knows it, the page arrives; a page that fails ends its plane."""
+        import base64, cv2, door, hashlib, hmac, json, pathlib, socket, struct, tempfile, threading
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        jpeg = cv2.imencode(".jpg", self.page_with_a_drawing())[1].tobytes(); key, B = b"k" * 32, "0123456789abcdef"; plane = {"t": "plane", "book": B, "page": 2, "speed": 1e9, "side": "x", "in": 300, "picture": base64.b64encode(jpeg).decode()}
+        def go(*said, key=key, answer=True):
+            with socket.create_connection(at) as c:
+                x = AESGCM(hmac.new(key, b"athena door" + door.exact(c, 16) + b"p" * 16, hashlib.sha256).digest()); c.sendall(b"p" * 16)
+                for i, m in enumerate(said): m = x.encrypt(struct.pack(">IQ", 1, i), m if isinstance(m, bytes) else b"\0" + json.dumps(m).encode(), None); c.sendall(struct.pack(">I", len(m)) + m)
+                if answer: n, = struct.unpack(">I", door.exact(c, 4)); return json.loads(x.decrypt(struct.pack(">IQ", 0, 0), door.exact(c, n), None)[1:])
+        sheet = {"t": "sheet", "book": B, "page": 2}; page = b"\1" + jpeg; log, knows, is_open = [], [True], [False]
+        def add(b, n, w, j):
+            if j == b"bad": raise ValueError("no picture")
+            time.sleep(.6); log.append("kept"); return n
+        def desk(srv, say):   # stands in for the add-on and for the open book
+            def one(c):
+                with c:
+                    for l in c.makefile("r"): m = json.loads(l); log.append(m["do"]); a = say(m); c.sendall((json.dumps(a) + "\n").encode())
+                    log.append("line closed")
+            while True:
+                try: c, _ = srv.accept()
+                except OSError: return
+                threading.Thread(target=one, args=(c,), daemon=True).start()
+        def card(m):
+            if m["do"] == "plane": seen.append((m, cv2.imread(m["picture"]).shape, oct(os.stat(m["picture"]).st_mode)[-3:]))
+            return {"ok": knows[0]}
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(door, "RUN", pathlib.Path(d)), mock.patch.object(door, "print", lambda *a, **k: None, create=True):
+            srv = socket.create_server(("127.0.0.1", 0)); at = srv.getsockname(); seen = []; show = lambda folder, n: log.append(f"show {n}"); load = lambda b: {"folder": "/x"}
+            t = threading.Thread(target=door.serve, args=(srv, key, add, 3), kwargs={"there": lambda p, w: door.arrive(p, w, show, load)}); t.start()
+            def look(*want, quiet=("where", "line closed")):
+                end = time.time() + 5
+                while [x for x in log if x not in quiet] != list(want) and time.time() < end: time.sleep(.02)
+                time.sleep(.15); self.assertEqual([x for x in log if x not in quiet], list(want)); log.clear()
+            self.assertEqual(go(plane, sheet, page)["t"], "kept"); look("kept", "show 2")   # no add-on
+            u = [socket.socket(socket.AF_UNIX) for _ in "12"]; [(s.bind(d + n), s.listen()) for s, n in zip(u, ("/card.sock", "/book.sock"))]
+            for s, say in zip(u, (card, lambda m: {"ok": True, "open": is_open[0]})): threading.Thread(target=desk, args=(s, say), daemon=True).start()
+            go(plane, sheet, page); look("plane", "kept", "show 2", "planeland"); m, size, mode = seen[0]; self.assertTrue(m["left"] and m["side"] == 0 and m["speed"] == 6 and 0 <= m["in"] <= 300, m); self.assertEqual((size[1], mode), (620, "600"))
+            is_open[0] = True; go(plane, sheet, page); look("plane", "kept", "planeland", "show 2")   # the open book turns as the plane touches it
+            go(sheet, page); look("kept", "show 2")   # an older app on the phone
+            self.assertEqual(go(plane, sheet, b"\1bad")["t"], "failed"); look("plane", "line closed", quiet=("where",)); go(plane, answer=False); time.sleep(.5); look("plane", "line closed", quiet=("where",))
+            knows[0] = False; go(plane, sheet, page); look("plane", "kept", "show 2")   # an older add-on
+            for bad in ({"picture": "?"}, {"picture": base64.b64encode(b"no picture").decode()}, {"picture": None}): self.assertEqual(go({**plane, **bad}, sheet, page)["t"], "kept"); look("kept", "show 2")
+            self.assertRaises((OSError, ValueError), go, plane, sheet, page, key=b"x" * 32); look(); self.assertEqual([f for f in os.listdir(d) if f.endswith(".png")], []); [s.close() for s in u]; t.join(); srv.close()
     def test_never_a_wrong_video(self):
         """Copies of a film share its title. The channel must match, or the length to the second; else the search results open."""
         import bring

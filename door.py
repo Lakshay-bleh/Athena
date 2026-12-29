@@ -44,20 +44,20 @@ class Plane:
         f = RUN / f"plane-{secrets.token_hex(6)}.png"
         try:
             import cv2, numpy as np, page
-            num = lambda k, low, high: min(high, max(low, float(w.get(k) or 0))); im = cv2.imdecode(np.frombuffer(base64.b64decode(str(w.get("picture") or ""), validate=True), np.uint8), cv2.IMREAD_COLOR)
+            num = lambda k, low, high: min(high, max(low, w[k] if isinstance(w.get(k), (int, float)) else 0)); im = cv2.imdecode(np.frombuffer(base64.b64decode(str(w.get("picture") or ""), validate=True), np.uint8), cv2.IMREAD_COLOR)
             if im is None or max(im.shape[:2]) > 3000 or not .3 < im.shape[1] / im.shape[0] < 3: return
-            im = page.flat(im)[0]; k = 620 / im.shape[1]; im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im; ok, png = cv2.imencode(".png", im, [cv2.IMWRITE_PNG_COMPRESSION, 1])
+            im = page.flat(im)[0]; edge = round(max(im.shape[:2]) * .008); im = im[edge:-edge, edge:-edge]; k = 620 / im.shape[1]; im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im; ok, png = cv2.imencode(".png", im, [cv2.IMWRITE_PNG_COMPRESSION, 1])
             with open(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as o: o.write(png.tobytes())
-            s, a = tell("card.sock", 3, do="plane", picture=str(f), side=num("side", -2, 2), speed=num("speed", 0, 6), **{"in": max(0, num("in", 0, 3000) - (time.time() - self.came) * 1000)})
+            s, a = tell("card.sock", 3, do="plane", picture=str(f), left=int(num("page", 0, 999)) % 2 == 0, side=num("side", -2, 2), speed=num("speed", 0, 6), **{"in": max(0, num("in", 0, 3000) - (time.time() - self.came) * 1000)})
             if s and a.get("ok"): self.line = s
             elif s: s.close()
         except Exception as e: print("no plane", repr(e), flush=True)
         finally: f.unlink(missing_ok=True)
-    def land(self):
-        """The page is safe. Returns when the plane touches its place, at most a few seconds later."""
+    def land(self, book=0):
+        """The page is safe. Returns when the plane touches its place, at most a few seconds later. book: so long, in ms, it may wait for the book to open."""
         self.ready.join(4)
         if not self.line: return
-        try: self.line.settimeout(4); self.line.sendall(b'{"do": "planeland"}\n'); self.line.recv(200); time.sleep(.6)   # it fades by itself; closing earlier would be fine too
+        try: self.line.settimeout(8); self.line.sendall((json.dumps({"do": "planeland", "wait": book}) + "\n").encode()); self.line.recv(200); time.sleep(.6)   # it fades by itself; closing earlier would be fine too
         except OSError: pass
         self.gone()
     def gone(self):
@@ -67,12 +67,17 @@ class Plane:
 def arrive(plane, w, show=None, load=None):
     """The page lies in the booklet. An open book turns to it as the plane touches it; a closed one opens at once, below the plane."""
     def turn():
-        try: show(load(w["book"])["folder"], w["page"])
+        try: show(folder, w["page"])
         except Exception as e: print("not shown", repr(e), flush=True)
-    s, a = tell("book.sock", 1, do="where") if show else (None, {}); s and s.close(); is_open = s is not None
-    if show and not (plane and is_open): turn()
-    if plane: plane.land()
-    if show and plane and is_open: turn()
+    folder, is_open = load(w["book"])["folder"] if show else None, False
+    if show and plane: s, a = tell("book.sock", 1, do="where", folder=folder); s and s.close(); is_open = bool(a.get("open"))
+    opens = threading.Thread(target=turn) if show and not is_open else None   # a book may take seconds to open; the plane doesn't lie about that long
+    if opens: opens.start()
+    try:
+        if plane: plane.land(3000 if opens else 0)
+    finally:
+        if is_open: turn()
+        if opens: opens.join()
 
 def visit(c, key, add, there=None):
     """One visitor: a new key for this visit, then pages. Somebody without the key fails at the first message and hears nothing."""
@@ -113,5 +118,7 @@ def serve(srv, key, add, quiet=60, there=None):
 if __name__ == "__main__":
     if sys.argv[1:] == ["setup"]: setup()
     else:
-        import book
-        book.clean(); serve(socket.socket(fileno=3), bytes.fromhex(json.loads(NOTE.read_text())["key"]), book.add, there=lambda plane, w: arrive(plane, w, getattr(book, "show_page", None), book.load))
+        import book, functools, inspect
+        show, add = getattr(book, "show_page", None), book.add
+        if show and "turn" in inspect.signature(add).parameters: add = functools.partial(add, turn=False)   # it shows here, when the plane lands
+        book.clean(); serve(socket.socket(fileno=3), bytes.fromhex(json.loads(NOTE.read_text())["key"]), add, there=lambda plane, w: arrive(plane, w, show, book.load))
