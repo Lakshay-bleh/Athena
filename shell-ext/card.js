@@ -89,7 +89,7 @@ export class Card {
       if (p || this._flying.size >= 3 || Main.sessionMode.isLocked || !St.Settings.get().enable_animations || !Clutter.get_default_backend()) return false;
       const plane = new Plane(m, () => { if (this._flying?.get(conn) === plane) this._flying.delete(conn); }); this._flying.set(conn, plane); return true;
     }
-    if (m.do === 'planeland') { if (!p) return false; p.land((ok) => { try { conn.get_output_stream().write(`${JSON.stringify({ok})}\n`, null); } catch { /* gone */ } }); return undefined; }   // answered when it touches the page
+    if (m.do === 'planeland') { if (!p) return false; p.land(m.wait, (ok) => { try { conn.get_output_stream().write(`${JSON.stringify({ok})}\n`, null); } catch { /* gone */ } }); return undefined; }   // answered when it touches the page
     return false;
   }
 
@@ -369,7 +369,7 @@ const cut = (l, angle, keep) => {
 /** The same paper plane as on the phone (Plane.java): the page itself, folded along eight creases on each half. It comes in from below, where the phone lies, circles over the windows and unfolds into the book. */
 class Plane {
   constructor(m, gone) {
-    this._gone = gone; const book = this._book(), area = screen(book), side = clamp(m.side || 0, -1, 1) || (Math.random() < 0.5 ? -0.25 : 0.25); this._area = area; this._side = side;
+    this._gone = gone; this._left = !!m.left; const book = this._book(), area = screen(book), side = clamp(m.side || 0, -1, 1) || (Math.random() < 0.5 ? -0.25 : 0.25); this._area = area; this._side = side;
     const pic = Cairo.ImageSurface.createFromPNG(m.picture), pw = pic.getWidth(), ph = pic.getHeight();
     const H = this._H = Math.round(Math.min(area.height * 0.62, area.width * 0.5 * ph / pw)), W = this._W = Math.round(H * pw / ph); this._keel = Math.atan(0.12 * W / H);
     this._root = new Clutter.Actor({reactive: false, x: 0, y: 0}); Main.layoutManager.uiGroup.add_child(this._root);
@@ -399,7 +399,7 @@ class Plane {
 
   _goal(book) {
     const a = this._area; if (!book) return {x: a.x + a.width / 2, y: a.y + a.height / 2, scale: 1};
-    const f = book.get_frame_rect(); return {x: f.x + f.width * 0.70, y: f.y + f.height * 0.52, scale: Math.min(f.height * 0.80 / this._H, f.width * 0.44 / this._W)};
+    const f = book.get_frame_rect(); return {x: f.x + f.width * (this._left ? 0.30 : 0.70), y: f.y + f.height * 0.52, scale: Math.min(f.height * 0.80 / this._H, f.width * 0.44 / this._W)};
   }
 
   /** In from the bottom, up along one side, over the top, down the other side, and up into its place. */
@@ -421,7 +421,7 @@ class Plane {
   }
 
   /** The page has arrived and is in the book. done(true) when the plane touches its place. */
-  land(done) { this._landed = GLib.get_monotonic_time(); this._done = done; }
+  land(wait, done) { this._patience = clamp(wait || 1000, 0, 5000) / 1000; this._landed = GLib.get_monotonic_time(); this._done = done; }
   /** The page never came: the plane fades where it is. */
   leave() { if (this._landed || this._over || this._fading) return; this._fade(260); }
   _touch(ok) { const d = this._done; this._done = null; d?.(ok); }
@@ -437,16 +437,19 @@ class Plane {
     if (this._over) return; const now = GLib.get_monotonic_time(), t = (now - this._start) / 1e6 - this._wait; if (t < 0) return;
     if (this._seen) this._pictures.push((now - this._seen) / 1000); this._seen = now; if (!this._fading) this._root.opacity = 255;
     const a = this._area, f = this._flight, p = clamp(t / f, 0, 1), go = (q) => { return 1 - Math.pow(1 - q, 1.8); };   // fast in, slower and slower
-    const d = this._long * go(p), [x, y] = this._along(d), [x1, y1] = this._along(Math.max(0, d - 26)), [x2, y2] = this._along(Math.min(this._long, d + 26));
+    let [x, y] = this._along(this._long * go(p)); const d = this._long * go(p), [x1, y1] = this._along(Math.max(0, d - 26)), [x2, y2] = this._along(Math.min(this._long, d + 26));
     let to = Math.atan2(x2 - x1, y1 - y2); if (this._way !== undefined) while (Math.abs(to - this._way) > Math.PI) to -= Math.sign(to - this._way) * TAU;
     const dt = clamp((now - (this._was ?? now - 7000)) / 1e6, 0.001, 0.05); this._was = now; const rate = this._way === undefined ? 0 : (to - this._way) / dt; this._way = to; this._bank = mix(this._bank ?? 0, clamp(rate * 0.17, -0.95, 0.95), 1 - Math.exp(-dt * 11));   // it leans into the curve
     const straight = part(t, f - 0.24, f + 0.06), heading = mix(to, Math.round(to / TAU) * TAU, straight), open = t - (f - 0.16);
     const c = 1 - part(open, 0, OPEN * 0.42), b = 1 - part(open, OPEN * 0.26, OPEN * 0.72), k = 1 - part(open, OPEN * 0.58, OPEN);   // unfolds in the opposite order
-    const high = Math.sin(Math.PI * clamp(p * 1.06, 0, 1)), size = mix(0.46 + 0.13 * high, this._to.scale, part(open, 0, OPEN * 1.05)), hover = open > OPEN ? Math.sin((open - OPEN) * 3) * 2 : 0;
+    const g = this._goto; if (g) { const q = part((now - g.at) / 1e6, 0, 0.38); x = mix(x, g.to.x, q); y = mix(y, g.to.y, q); }
+    const high = Math.sin(Math.PI * clamp(p * 1.06, 0, 1)), size = mix(0.46 + 0.13 * high, this._to.scale, part(open, 0, OPEN * 1.05)) * (g ? mix(1, g.to.scale / this._to.scale, part((now - g.at) / 1e6, 0, 0.38)) : 1), hover = open > OPEN ? Math.sin((open - OPEN) * 3) * 2 : 0;
     const pitch = -0.30 * (1 - part(open, -0.15, 0.2)) + 0.10 * Math.sin(t * 7) * (1 - straight), roll = this._bank * (1 - straight) + 0.05 * Math.sin(t * 9) * (1 - straight);
     this._draw({a: k, b, c, x, y: y - hover, heading, pitch, roll, size, air: mix(30 + 90 * high, 10, part(open, 0, OPEN))});
     if (open > OPEN + 0.03 && !this._fading) {
-      if (this._landed) { const book = this._book(), long = (now - this._landed) / 1e6; if (book || long > 1.4) { this._touch(true); this._fade(book ? 240 : 380); } }
+      const book = this._landed ? this._book() : null, long = (now - this._landed) / 1e6;
+      if (book && !this._goto) { const to = this._goal(book); if (Math.hypot(to.x - x, to.y - y) > 30) this._goto = {to, at: now}; }   // the book opened somewhere else, or was moved: it glides over
+      if (this._landed && (book ? !this._goto || now - this._goto.at > 4e5 : long > this._patience)) { this._touch(true); this._fade(book ? 240 : 380); }
       else if (open > 7) this._fade(400);
     }
   }
