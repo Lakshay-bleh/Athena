@@ -107,6 +107,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `door.py` | Takes pages the phone sends without the shortcut |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
 | `call.py`, `direct.py` | Move a running call here over Wireless debugging, and close what was thrown on the phone |
+| `talk.py` | The other way: a call that runs on the laptop goes on at the phone |
 | `heal.py` | Checks all devices after a fault, or when asked, and repairs them |
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
 | `phone-app/` | The Android app: camera, floating window, opening and grabbing |
