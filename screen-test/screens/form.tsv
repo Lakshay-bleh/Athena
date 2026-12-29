@@ -1,0 +1,5 @@
+SCREEN	com.flipkart.android	Flipkart	Flipkart	0,0,1080,2340	2.625	false	false
+Back			0,105,126,231	tsb-	0.0
+Delivery address			126,105,593,206	-	0.0
+Some Body		Name	0,231,682,349	tf-	0.0
+12 Hidden Lane		Street	0,349,682,467	tf-	0.0

@@ -1,0 +1,50 @@
+SCREEN	de.danoeh.antennapod	AntennaPod	AntennaPod	0,0,1080,2340	2.625	false	false
+	drawer_layout		0,0,1080,2109	s-	0.0
+	overview_coordinator_layout		0,0,1080,2109	s-	0.0
+Home	bottom_navigation_home		0,2109,216,2277	sp-	0.0
+Queue	bottom_navigation_queue		216,2109,432,2277	ts-	0.0
+Inbox	bottom_navigation_inbox		432,2109,648,2277	ts-	0.0
+Subscriptions	bottom_navigation_subscriptions		648,2109,864,2277	ts-	0.0
+More	bottom_navigation_more		864,2109,1080,2277	ts-	0.0
+	coordinatorLayout		0,0,1080,2109	s-	0.0
+	toolbar		0,63,1080,231	s-	0.0
+Show information	butShowInfo		378,515,504,641	tsb-	0.0
+Filter	butFilter		504,515,630,641	tsb-	0.0
+Show podcast settings	butShowSettings		630,515,756,641	tsb-	0.0
+Planet Money	txtvTitle		410,344,1038,422	-	58.0
+NPR	txtvAuthor		410,422,1038,473	-	0.0
+	recyclerView		0,641,1080,2109	s-	0.0
+Back			0,73,147,220	tsb-	0.0
+Search	action_search		848,83,975,209	tsb-	0.0
+More options			975,83,1080,209	ts-	0.0
+The most economic holiday movie (Classic)	left_padding		32,646,43,892	s-	0.0
+Dec 26	txtvPubDate		232,675,328,714	-	0.0
+23 MB	size		358,675,446,714	-	0.0
+00:24:06	txtvDuration		232,824,354,863	-	0.0
+Download	secondaryActionButton		922,706,1048,832	ts-	0.0
+The Santa Suit (update)	left_padding		32,902,43,1107	s-	0.0
+Dec 23	txtvPubDate		232,937,328,976	-	0.0
+18 MB	size		358,937,446,976	-	0.0
+00:19:11	txtvDuration		232,1033,354,1072	-	0.0
+Download	secondaryActionButton		922,941,1048,1067	ts-	0.0
+Beware: the skincare sales trap	left_padding		32,1117,43,1322	s-	0.0
+Dec 19	txtvPubDate		232,1152,328,1191	-	0.0
+34 MB	size		358,1152,446,1191	-	0.0
+00:35:49	txtvDuration		232,1248,354,1287	-	0.0
+Download	secondaryActionButton		922,1156,1048,1282	ts-	0.0
+The rise of gift guides and the shop slop industrial complex	left_padding		32,1332,43,1578	s-	0.0
+Dec 16	txtvPubDate		232,1361,328,1400	-	0.0
+29 MB	size		358,1361,446,1400	-	0.0
+00:30:22	txtvDuration		232,1510,354,1549	-	0.0
+Download	secondaryActionButton		922,1392,1048,1518	ts-	0.0
+Beach houses are falling into the ocean. And you’re paying for it	left_padding		32,1588,43,1834	s-	0.0
+Dec 12	txtvPubDate		232,1617,328,1656	-	0.0
+25 MB	size		358,1617,446,1656	-	0.0
+00:26:24	txtvDuration		232,1766,354,1805	-	0.0
+Download	secondaryActionButton		922,1648,1048,1774	ts-	0.0
+The most important number in the economy is acting weird right now	left_padding		32,1844,43,2090	s-	0.0
+Dec 9	txtvPubDate		232,1873,311,1912	-	0.0
+21 MB	size		341,1873,429,1912	-	0.0
+00:21:37	txtvDuration		232,2022,354,2061	-	0.0
+Download	secondaryActionButton		922,1904,1048,2030	ts-	0.0
+How Warren Buffett actually got rich	left_padding		32,2100,43,2109	s-	0.0

@@ -30,6 +30,15 @@ class Card:
 def my_address(peer):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s: s.connect((peer or "8.8.8.8", 9)); return s.getsockname()[0]
 
+PHONE_APPS = Path.home() / ".cache/grab-throw/phone-apps.json"
+def keep_apps(apps):
+    """Which apps the phone has, told at most once a day. It stays in this one file, which only you can read."""
+    try:
+        apps = [{"package": str(a["package"])[:200], "label": str(a.get("label") or "")[:200]} for a in apps[:2000]]; PHONE_APPS.parent.mkdir(parents=True, exist_ok=True); new = PHONE_APPS.with_suffix(".new"); new.unlink(missing_ok=True)
+        with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f: json.dump(apps, f)
+        new.replace(PHONE_APPS)
+    except (OSError, TypeError, KeyError, AttributeError): pass   # the throw goes on without it
+
 class Phone(threading.Thread):
     """Invites the S26 with a KDE Connect ping (address and a key for this one throw), then talks to its app directly."""
     def __init__(self, device, peer, invite=None, keys=False):
@@ -72,6 +81,7 @@ class Phone(threading.Thread):
             while True:
                 e = self._read()
                 if e.get("t") == "looking": self.eyes = time.time(); continue
+                if e.get("t") == "apps": keep_apps(e.get("list")); continue
                 self.events.put(e)
         except Exception as e:
             self.state = "gone"
@@ -339,6 +349,7 @@ def rounded(jpg):
     for c in ((R, R), (2 * w - R, R), (R, 2 * h - R), (2 * w - R, 2 * h - R)): cv2.circle(mask, c, R, 255, -1)
     out = jpg.with_name("from-phone.png"); cv2.imwrite(str(out), np.dstack([im, cv2.resize(mask, (w, h), interpolation=cv2.INTER_AREA)]), [cv2.IMWRITE_PNG_COMPRESSION, 1]); out.chmod(0o600); return out
 
+MEET = ("com.google.android.apps.tachyon", "com.google.android.apps.meetings")
 class Bring(Held):
     """From the S26 to the laptop. The card is a picture of the S26's screen; the real thing opens here."""
     item, look = {"kind": "from the phone"}, "phone"
@@ -370,13 +381,15 @@ class Bring(Held):
     def land_laptop(self):
         import bring
         self.ready.wait(3)
-        if not self.found and (self.what or {}).get("private"): return self.back(own.words(f"{self.what.get('label') or 'This app'} keeps this screen private, and there is nothing like it on the laptop. It stays on {{phone}}."))
-        if (self.what or {}).get("call") and self.found and self.found[0] == "site": return self.back(own.words("Meet isn't showing the meeting's code, so the call stays on {phone}. Tap the meeting's name there, then grab again."))
+        w = self.what or {}; hidden = own.words(f"{w.get('label') or 'This app'} keeps this screen private, and there is nothing like it on the laptop. It stays on {{phone}}.")
+        if not self.found and w.get("private"): return self.back(hidden)
+        if w.get("call") and not (w.get("meeting") and self.found and self.found[0] in ("page", "address")):   # only a meeting that others can join too can go on here
+            return self.back(own.words("Meet isn't showing the meeting's code, so the call stays on {phone}. Tap the meeting's name there, then grab again." if w.get("app") in MEET else "A call can't move to the laptop, so it stays on {phone}."))
         self.card.ask(do="land")
         good, picture = bring.show(self.found, self.what or {}, self.shot)
         self.item = {"kind": "from the phone" + (", picture" if picture else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
-        return "opened" if good else "The laptop could not open it."
+        return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
     def back(self, why=None):
         if self.at == "laptop" and self.made: self.card.ask(do="off", side=self.side); time.sleep(.15)
         self.phone.say(t="stay"); time.sleep(.05); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); return why or "back"

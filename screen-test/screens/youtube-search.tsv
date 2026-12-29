@@ -1,0 +1,38 @@
+SCREEN	com.google.android.youtube	YouTube	YouTube	0,0,1080,2340	2.625	false	false
+	more_drawer_container		0,0,1080,2340	s-	0.0
+	slim_status_bar_player_container		0,0,1080,2340	s-	0.0
+	accessibility_layer_container		0,0,1080,2277	s-	0.0
+Minimized player	floaty_bar_controls_view		540,1712,1059,2130	ts-	0.0
+	watch_while_time_bar_view		540,1712,1059,2049	s-	0.0
+	floaty_bar_time_bar_view		540,1712,1059,2049	s-	0.0
+Minimized player			540,1712,1059,2004	s-	0.0
+	watch_while_layout_coordinator_layout		0,63,1080,2277	s-	0.0
+	pivot_bar		0,2151,1080,2277	s-	0.0
+Seek Backward	modern_miniplayer_rewind_button		610,2004,736,2130	ts-	0.0
+Play video	floaty_play_pause_button		736,2004,862,2130	ts-	0.0
+Seek Forward	modern_miniplayer_forward_button		862,2004,988,2130	ts-	0.0
+Close minimized player	modern_miniplayer_close		954,1712,1059,1817	ts-	0.0
+	modern_miniplayer_subtitle_text		561,1935,583,1983	s-	0.0
+	toolbar_container		0,63,1080,189	s-	0.0
+	results		0,189,1080,2151	s-	0.0
+	toolbar		0,63,1080,189	s-	0.0
+Home			0,2151,270,2277	tsb-	0.0
+Shorts			270,2151,540,2277	tsb-	0.0
+Subscriptions			540,2151,810,2277	tsb-	0.0
+You			810,2151,1080,2277	tsb-	0.0
+lofi beats	search_query		0,84,596,168	t-	0.0
+Clear	search_clear		596,63,722,189	ts-	0.0
+Voice search	voice_search		722,63,848,189	ts-	0.0
+Cast. Disconnected	media_route_button		848,63,975,189	tsb-	0.0
+More options			975,63,1080,189	ts-	0.0
+Go to channel			32,399,221,588	ts-	0.0
+Mix - Lo-Fi Beats - Curated by YouTube - 50 videos			0,757,1080,1490	ts-	0.0
+1 A.M Study Session 📚 [lofi hip hop] - 1 hour, 1 minute, 14 seconds -  - Lofi Girl - 139 million views - 7 years ago - 3 products 			0,1553,1080,2151	ts-	0.0
+Home	text		97,2233,174,2263	-	0.0
+Shorts	text		364,2233,446,2263	-	0.0
+Subscriptions	text		593,2233,757,2263	-	0.0
+You	text		920,2233,971,2263	-	0.0
+Subscribe to Lo-Fi Beats.			32,620,281,715	ts-	0.0
+View Channel			302,620,617,715	ts-	0.0
+YouTube Music			638,620,1054,715	ts-	0.0
+Action menu			975,1388,1038,1451	ts-	0.0

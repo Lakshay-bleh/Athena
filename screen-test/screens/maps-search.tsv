@@ -1,0 +1,32 @@
+SCREEN	com.google.android.apps.maps	Maps	Maps	0,0,1080,2340	2.625	false	false
+	search_omnibox_container		0,0,1080,242	s-	0.0
+Layers	layers_fab		928,257,1080,399	tsb-	0.0
+Close	terra_navigation_header_close_button		923,670,1049,796	tsb-	0.0
+	search_list_layout		0,797,1080,2340	s-	0.0
+pizza	search_omnibox_text_box		31,84,923,210	hts-	0.0
+	search_omnibox_text_clear		923,84,1049,210	tsb-	0.0
+pizza			0,696,187,781	-	0.0
+Close			944,691,1028,775	s-	0.0
+pizza			83,84,923,210	-	0.0
+Clear			954,115,1017,178	s-	0.0
+	recycler_view		0,797,1080,923	s-	0.0
+More filters			21,797,147,923	tsb-	0.0
+Relevance			147,797,430,923	tsx-	0.0
+Open now			451,797,688,923	tsxb-	0.0
+Find a table			709,797,972,923	tsxb-	0.0
+Price			993,797,1080,923	tsx-	0.0
+Sponsored			53,946,208,988	s-	0.0
+About this ad			219,944,266,991	ts-	0.0
+Wheelchair not accessible			268,1070,310,1112	s-	0.0
+Pizza Restaurant Near Me, Freshly made pizza, dine in today. Find your nearest Papa John's in Bengaluru., Visit Site			53,1563,1027,1774	ts-	0.0
+Sponsored			53,1998,208,2040	s-	0.0
+About this ad			219,1996,266,2043	ts-	0.0
+More filters			21,797,147,923	s-	0.0
+Relevance			147,797,430,923	xb-	0.0
+Open now			451,797,688,923	xb-	0.0
+Find a table			709,797,972,923	xb-	0.0
+Price			993,797,1080,923	xb-	0.0
+Directions			53,1807,362,1912	ts-	0.0
+Call			383,1807,587,1912	ts-	0.0
+Website			608,1807,884,1912	ts-	0.0
+Reserve a table			905,1807,1080,1912	ts-	0.0

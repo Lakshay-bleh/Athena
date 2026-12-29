@@ -2,7 +2,7 @@ plugins { id "com.android.application" version "9.1.0" }
 android {
   namespace "in.grabthrow.helper"
   compileSdk 36
-  defaultConfig { applicationId "in.grabthrow.helper"; minSdk 29; targetSdk 35; versionCode 10; versionName "3.4"; ndk { abiFilters "arm64-v8a" } }
+  defaultConfig { applicationId "in.grabthrow.helper"; minSdk 29; targetSdk 35; versionCode 11; versionName "3.5"; ndk { abiFilters "arm64-v8a" } }
   // Your own signing key: phone-helper/key.jks and its password in key.pass. Neither is in the repository; without them the debug key is used.
   def key = file("../../phone-helper/key.jks"), pass = file("../../phone-helper/key.pass")
   if (key.exists()) signingConfigs { own { storeFile key; storePassword pass.text.trim(); keyPassword pass.text.trim()

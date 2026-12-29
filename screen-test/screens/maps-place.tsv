@@ -1,0 +1,33 @@
+SCREEN	com.google.android.apps.maps	Maps	Maps	0,0,1080,2340	2.625	false	false
+	search_omnibox_container		0,0,1080,226	s-	0.0
+View Street view imagery for Gateway Of India Mumbai	street_view_thumbnail		36,992,272,1134	ts-	0.0
+	place_nested_scroll_view		0,1170,1080,2340	s-	0.0
+	card_stack_header		0,1170,1080,1330	s-	0.0
+Gateway of India Mumbai	search_omnibox_text_box		31,84,923,210	hts-	0.0
+	search_omnibox_text_clear		923,84,1049,210	tsb-	0.0
+See nearby attractions			313,247,767,331	-	36.75
+Gateway of India Mumbai			83,84,923,210	-	53.0
+Clear			954,115,1017,178	s-	0.0
+	recycler_view		0,1483,1080,1609	s-	0.0
+	recycler_view		0,1630,1080,2340	s-	0.0
+Share	card_stack_header_share_button		797,1201,923,1327	tsb-	0.0
+Close	terra_navigation_header_close_button		923,1201,1049,1327	tsb-	0.0
+Gateway Of India Mumbai			42,1201,722,1300	-	58.0
+4.6 stars (392,701)			42,1310,449,1366	-	37.0
+Historical landmark			42,1366,363,1422	-	37.0
+ · 			363,1366,391,1422	-	0.0
+Wheelchair accessible			391,1370,428,1417	s-	0.0
+Open now			42,1422,213,1478	-	37.0
+Share			818,1222,902,1306	s-	0.0
+Close			944,1222,1028,1306	s-	0.0
+Directions to Gateway Of India Mumbai			42,1483,359,1609	tsb-	0.0
+			382,1483,648,1609	tsxb-	0.0
+Directory			669,1483,972,1609	tsxb-	0.0
+Share Gateway Of India Mumbai			993,1483,1080,1609	tsxb-	0.0
+Photo			42,1630,714,2340	ts-	0.0
+Video			735,1630,1080,2039	ts-	0.0
+Photo			735,2060,1080,2340	ts-	0.0
+Directions			42,1493,359,1598	-	0.0
+Tickets			382,1493,648,1598	xb-	0.0
+Directory			669,1493,972,1598	xb-	0.0
+Share			993,1493,1080,1598	xb-	0.0

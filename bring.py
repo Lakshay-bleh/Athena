@@ -129,6 +129,8 @@ def exact(w, app, m, known, own):
     u = address(w)
     if u: return "page", u
     if re.fullmatch(r"[a-z]{3}-[a-z]{4}-[a-z]{3}", w.get("meeting") or ""): return "page", "https://meet.google.com/" + w["meeting"]
+    host = urlsplit(w.get("meeting") or "").hostname or ""   # an invitation others can join by too, only to the known makers of meetings
+    if str(w.get("meeting")).startswith("https://") and any(host == h or host.endswith("." + h) for h in ("zoom.us", "teams.microsoft.com", "teams.live.com", "webex.com", "meet.jit.si")) and pick.web(w["meeting"]): return "page", w["meeting"]
     if ours:
         for u in (m.get("uri"), m.get("id")):
             if isinstance(u, str) and on_site(u, known): return "page", u
