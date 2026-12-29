@@ -8,6 +8,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 - Capture a page: hold the app icon, or add the tile to the quick settings. The back camera takes a picture of a page on paper, the phone reads its printed text, and you throw it to the laptop like any other screen. Text arrives as a document in `Documents/Athena` with the page's drawings in their places; a drawing or a photo as a picture
 - "Send to laptop" next to "Again": a captured page goes to the laptop without the shortcut. The camera comes straight back for the next page.
+- Paper plane: a page sent with "Send to laptop" folds into a paper plane on the phone, flies off its top edge, crosses the laptop's screen and unfolds in the open booklet. Flick the page upwards to throw it yourself; the flight follows the speed and direction. If the laptop doesn't answer, the plane comes back with the page. With animations switched off on either device nothing flies there and the page is simply sent. Needs the new phone app and the updated desktop add-on; with an older one the page arrives as before.
 - Booklets: pages sent one after the other become one booklet, in order, in `Pictures/Athena`. It opens after the first page and grows with every other one. "New booklet" on the phone starts another.
 - Booklets open as a book with left and right pages that bend and turn over. Turn with the arrow keys, the wheel, a swipe, a click on a side, or by dragging a corner. `F` is full screen, `+` and `-` make it larger, `Home` and `End` go to the cover and the last page. Shadows on photos of paper are evened out on the screen only; `O` shows the photo as it was taken. The PDF is still in the folder, and opens instead if the book can't (it needs GTK 4.14 and OpenGL ES 3).
 - Handwriting: the phone can only read print, so handwritten pages are read on the laptop by a model that runs there ([Ollama](https://ollama.com) with a model that sees pictures, such as `qwen3.5:4b`). About two minutes a page on a small graphics card. Drawings are cut out and stay pictures. Numbers can still be misread, so the photo is always at the end of the document made straight, in `Pictures/Athena`. Leave out paragraphs with a tap, or send the whole page as a picture. (Latin letters only; not tried with a real camera yet.)
@@ -39,6 +40,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- A page sent while the one before was still on its way, from a reopened capture screen, could replace that page in the booklet.
 - The screen your hand is really at is grabbed. The laptop could take its own window because its camera saw the hand first, though the hand was in front of the phone. A hand that both cameras see about as well, or that is far away, may wait up to 0.4 seconds.
 - The camera phone's flash also comes on when only the other phone finds the room dark (needs the next phone app). If that is known too late, the next throw starts with the light. A flash that failed is left alone for 20 minutes.
 - The window stays closer to your hand. While you carry something, the laptop looks for one hand instead of two, which takes half the time.
