@@ -1,0 +1,22 @@
+{
+ "manifest_version": 3,
+ "name": "Athena calls",
+ "version": "1.0",
+ "description": "Takes over a call you throw from your phone: finds the same person here and calls them back with sound and picture.",
+ "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqOzp2XxInYnwUGuE82gaD2BCDwAVSG2Vp2yOJLwf4k9DT8ltJ9brOsgwo8oPiUaYkBRKotKPWQdgrzIXBIXaFsnTwDcSOo4YDBIEA8p564DlfmjG3nKEZWuKu9aRkqf/1OQ8Bv1lB4kOyJ11WUWkR/ug2/WLOV35fdcfT0dBqHTvYqVtRaS2i4qkgw+EGjOhCbqdvYZ/3iPreqMJPWfDalbE8S3FHfa+156J5kcxFG26pHw9Ck59KoawnoDOBSx0YLj2fxUtwgo1vu5iw6QQUkm/B7kXxoA8Hc1JOCkbHquv+8YAD3C6wWjPjVeHA+ctzTuRx34SkZVqODjyE+/8ywIDAQAB",
+ "permissions": [
+  "nativeMessaging",
+  "scripting",
+  "tabs",
+  "contentSettings",
+  "alarms"
+ ],
+ "host_permissions": [
+  "https://web.whatsapp.com/*",
+  "https://web.telegram.org/*",
+  "https://www.instagram.com/*"
+ ],
+ "background": {
+  "service_worker": "calls.js"
+ }
+}

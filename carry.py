@@ -486,12 +486,21 @@ class Bring(Held):
         self.item = {"kind": "from the phone" + (", picture" if picture else ", file" if w.get("file") else ", file not found" if w.get("lost") else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
         return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
+    free = staticmethod(lambda: None)   # lets go of the webcam, set by throw.py
     def take_call(self):
-        """Any other call: its sound and this microphone, over Bluetooth."""
+        """Any other call: this laptop calls the same person back, see call.py."""
         import call
-        if not call.possible(): return self.back(own.words("A call needs Bluetooth to move, and this laptop has none on. It stays on {phone}."))
-        self.card.ask(do="land"); self.item = {"kind": "from the phone, call"}
-        self.phone.say(t="landed" if call.start() else "stay"); time.sleep(.45); self.phone.stop(); self.card.leave(); return "opened"
+        self.card.ask(do="land"); good, said = call.move(self.what, self.hang_up, lambda: (self.free(), call.webcam()))
+        if not good: return self.back(said)
+        self.item = {"kind": "from the phone, call"}; self.phone.say(t="landed"); time.sleep(.45); self.phone.stop(); self.card.leave(); return said or "opened"
+    def hang_up(self):
+        self.phone.say(t="hangup"); end = time.time() + 6
+        while time.time() < end:
+            e = self.phone.event()
+            if e and e.get("t") == "hungup": return bool(e.get("ok"))
+            if e and e.get("t") in ("gone", "left"): return False
+            time.sleep(.02)
+        return False
     def back(self, why=None):
         self.phone.parcel.lose()
         if self.at == "laptop" and self.made: self.card.ask(do="off", side=self.side); time.sleep(.15)

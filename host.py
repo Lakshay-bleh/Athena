@@ -2,7 +2,7 @@
 """Chrome keeps this open. It sleeps until the shortcut asks which tabs are in front or playing."""
 import os, select, socket, struct, sys, time
 run = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "grab-throw"); os.makedirs(run, 0o700, exist_ok=True)
-path = os.path.join(run, f"chrome-{os.getpid()}.sock"); inp, out = sys.stdin.buffer.raw, sys.stdout.buffer
+path = os.path.join(run, f"{'calls' if 'pkldcoocgeilfjggekjiicdbnfkpbnij' in ' '.join(sys.argv) else 'chrome'}-{os.getpid()}.sock"); inp, out = sys.stdin.buffer.raw, sys.stdout.buffer
 def read(n):
     b = b""
     while len(b) < n:
