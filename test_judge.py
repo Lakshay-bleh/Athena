@@ -133,13 +133,51 @@ class T(unittest.TestCase):
         """Printed text becomes a file to work with, anything else a picture seen from above. Before the picture is taken, nothing moves."""
         import bring, page, cv2, tempfile, pathlib, numpy as np
         w = {"app": "in.grabthrow.helper", "label": "Page", "paper": "text", "text": "One\n\nTwo"}; self.assertEqual(bring.find(w), ("paper", "text")); self.assertIsNone(bring.offer(("paper", "text"), w, None))
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(pathlib.Path, "home", lambda: pathlib.Path(d)):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pathlib.Path, "home", lambda: pathlib.Path(d)), mock.patch.object(page, "tell"), mock.patch.object(page, "reader", lambda: None):
             self.assertEqual(pathlib.Path(bring.keep_page("text", w, None)).read_text(), "One\n\nTwo\n")
             im = np.full((1200, 900, 3), 60, np.uint8); q = np.array([[150, 120], [760, 160], [800, 1080], [90, 1040]]); cv2.fillPoly(im, [q], (245, 245, 245)); shot = pathlib.Path(d) / "s.png"; cv2.imwrite(str(shot), im)
             self.assertLess(abs(page.corners(im) - q).max(), 12); flat = cv2.imread(bring.keep_page("picture", w, shot)); self.assertGreater(flat[20:-20, 20:-20].min(), 200)
             self.assertIsNone(page.corners(np.full((900, 700, 3), 180, np.uint8))); (pathlib.Path(d) / "no.jpg").write_bytes(b"x"); page.save(pathlib.Path(d) / "no.jpg", pathlib.Path(d) / "o.jpg"); self.assertEqual((pathlib.Path(d) / "o.jpg").read_bytes(), b"x")
+            self.assertTrue(bring.keep_page("text", dict(w, sure=.9), shot).endswith(".odt")); self.assertTrue(bring.keep_page("text", dict(w, sure=.4), shot).endswith(".jpg")); self.assertIn("handwriting", page.tell.call_args[0][0])   # unsure means handwriting: never nonsense as text
         for say, words in (("none", "Take the picture"), ("reading", "still reading")):
             b = carry.Bring.__new__(carry.Bring); b.back = lambda why: why; self.assertIn(words, b.heard({"t": "what", "paper": say}))
+    def page_with_a_drawing(self):
+        import cv2, numpy as np
+        im = np.full((1400, 1000, 3), 235, np.uint8)
+        for x in range(0, 1000, 40): cv2.line(im, (x, 0), (x, 1400), (190, 190, 190), 2)
+        for y in range(0, 1400, 40): cv2.line(im, (0, y), (1000, y), (190, 190, 190), 2)   # squared paper
+        for y in (150, 230, 1100, 1180): cv2.putText(im, "some words on a line", (100, y), 0, 1.6, (120, 40, 40), 4)
+        cv2.rectangle(im, (350, 500), (700, 800), (120, 40, 40), 5); cv2.line(im, (350, 800), (700, 500), (120, 40, 40), 5); return im
+    def test_drawings(self):
+        """A drawing is cut out whole, though the model's box is only roughly right, and squared paper is no ink."""
+        import page
+        im = self.page_with_a_drawing(); self.assertLess(page.ink(im)[850:1000].mean(), .001); x1, y1, x2, y2 = page.around(im, (400, 540, 760, 860))
+        self.assertTrue(330 <= x1 <= 350 and 480 <= y1 <= 500 and 700 <= x2 <= 725 and 800 <= y2 <= 825, (x1, y1, x2, y2)); self.assertEqual(len(page.figures(im, [(80, 100, 800, 250), (80, 1050, 800, 1200)])), 1)
+        self.assertEqual(page.boxes("sorry", 100, 100), []); self.assertEqual(page.boxes('```json\n[{"bbox_2d": [100, 100, 500, 400]}, {"bbox_2d": [0, 0, 1000, 1000]}, {"bbox_2d": "x"}, 3]\n```', 1000, 2000), [(100, 200, 500, 800)])
+        self.assertEqual(page.tidy("a\n[DRAWING 1]\nb\n" + "c\n" * 50)[:4], ["a", "b", "c", "c"]); self.assertLess(len(page.tidy("a\nb\n" + "c\n" * 50)), 8); self.assertEqual(page.gap(["i. We assign", "weights here", "ii. Next"], 1), 0)
+        answers = iter(['[{"bbox_2d": [400, 386, 760, 614]}]', "i. first\ngoes on", "ii. last"])
+        with mock.patch.object(page, "ask", lambda *a: next(answers)): got = page.read(im, "m")
+        self.assertEqual([p for p in got if isinstance(p, str) and p], ["i. first", "goes on", "ii. last"]); self.assertEqual(sum(isinstance(p, tuple) for p in got), 1)
+    def test_a_booklet(self):
+        """Pages come through the door, in order, and only from the phone that has the key."""
+        import book, cv2, door, hashlib, hmac, json, pathlib, socket, struct, tempfile, threading
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        jpeg = cv2.imencode(".jpg", self.page_with_a_drawing())[1].tobytes(); key, B = b"k" * 32, "0123456789abcdef"; shown, started = [], []
+        def go(key, w, j=jpeg):
+            with socket.create_connection(at) as c:
+                x = AESGCM(hmac.new(key, b"athena door" + door.exact(c, 16) + b"p" * 16, hashlib.sha256).digest()); c.sendall(b"p" * 16)
+                for i, m in enumerate((b"\0" + json.dumps({"t": "sheet", "book": B, **w}).encode(), b"\1" + j)): m = x.encrypt(struct.pack(">IQ", 1, i), m, None); c.sendall(struct.pack(">I", len(m)) + m)
+                n, = struct.unpack(">I", door.exact(c, 4)); return json.loads(x.decrypt(struct.pack(">IQ", 0, 0), door.exact(c, n), None)[1:])
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pathlib.Path, "home", lambda: pathlib.Path(d)), mock.patch.object(book, "BOOKS", pathlib.Path(d) / "books"), mock.patch.object(book, "show", shown.append), mock.patch.object(book, "spread"), mock.patch.object(book, "later", started.append), mock.patch.object(book, "QUIET", 0):
+            srv = socket.create_server(("127.0.0.1", 0)); at = srv.getsockname();
+            with mock.patch.object(door, "print", lambda *a, **k: None, create=True):
+                t = threading.Thread(target=door.serve, args=(srv, key, book.add, 3)); t.start()
+                self.assertEqual([go(key, {"page": n, "paper": "picture"}).get("pages") for n in (1, 3, 2, 3)], [1, 2, 3, 3]); self.assertEqual(started, [])
+                self.assertEqual(go(key, {"page": 4, "paper": "text", "text": "Hello there", "sure": .95, "boxes": [[.1, .1, .9, .3]], "texts": [[.1, .1, .9, .3]]})["pages"], 4); self.assertEqual(started, [B])
+                for bad in ({"book": "../../x", "page": 1}, {"page": 0}, {"page": "1"}): self.assertEqual(go(key, bad)["t"], "failed")
+                self.assertEqual(go(key, {"page": 5}, b"no picture")["t"], "failed"); self.assertRaises((OSError, ValueError), go, b"x" * 32, {"page": 9}); t.join()
+            srv.close(); self.assertEqual(len(shown), 1); folder = shown[0].parent; self.assertEqual(sorted(p.name for p in folder.glob("*.jpg")), ["01.jpg", "02.jpg", "03.jpg", "04.jpg"]); self.assertEqual(shown[0].read_bytes().count(b"/Type/Page/"), 4)
+            book.read(B); self.assertEqual(shown[1].suffix, ".odt"); shown[1].write_bytes(b"my own words"); os.utime(shown[1], (1, 1)); book.read(B); self.assertNotEqual(shown[1], shown[2]); self.assertEqual(shown[1].read_bytes(), b"my own words")   # what you wrote into it stays
     def test_never_a_wrong_video(self):
         """Copies of a film share its title. The channel must match, or the length to the second; else the search results open."""
         import bring

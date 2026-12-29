@@ -34,7 +34,7 @@ PHONE_APPS = Path.home() / ".cache/grab-throw/phone-apps.json"
 def keep_apps(apps):
     """Which apps the phone has, told at most once a day. It stays in this one file, which only you can read."""
     try:
-        apps = [{"package": str(a["package"])[:200], "label": str(a.get("label") or "")[:200]} for a in apps[:2000]]; PHONE_APPS.parent.mkdir(parents=True, exist_ok=True); new = PHONE_APPS.with_suffix(".new"); new.unlink(missing_ok=True)
+        apps = [{"package": str(a["package"])[:200], "label": str(a.get("label") or "")[:200], **({"site": str(a["site"])[:500]} if a.get("site") else {})} for a in apps[:2000]]; PHONE_APPS.parent.mkdir(parents=True, exist_ok=True); new = PHONE_APPS.with_suffix(".new"); new.unlink(missing_ok=True)
         with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f: json.dump(apps, f)
         new.replace(PHONE_APPS)
     except (OSError, TypeError, KeyError, AttributeError): pass   # the throw goes on without it
