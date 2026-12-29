@@ -269,7 +269,7 @@ def main():
                 if how is None:
                     if going.opening and cam: cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
                     else: continue
-                note("carried", both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], look=going.look, cost=round(sight.cost * 1000), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
+                note("carried", fault=getattr(going, "fault", None), both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], look=going.look, cost=round(sight.cost * 1000), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
                 going_was, going = going, None
                 if how == "opened":
                     sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx)

@@ -213,6 +213,25 @@ class T(unittest.TestCase):
         t = {"url": TAB["url"], "title": "YouTube", "active": True, "focused": True}
         with mock.patch.object(pick, "from_history", lambda *_: t): i = pick.choices(CTX, [], [])[0]
         self.assertEqual((i["value"], carry.style(i, CTX)), (TAB["url"], "window"))
+    def sent(self, item, picture=b"jpg"):
+        """What really goes over the line to the phone for this item."""
+        import json
+        p = carry.Phone.__new__(carry.Phone); out = []; p.conn, p.state, p.over, p.item, p.picture = object(), "ready", False, item, picture; p.events = __import__("queue").Queue(); p.uploaded = None
+        p._send = lambda kind, body: out.append((kind, json.loads(body) if kind == carry.JSON else body)); p._upload(); return out, p
+    def test_everything_reaches_the_phone(self):
+        """A tab, chosen the real way, arrives with its address, its picture and the word that this was all."""
+        doc = __file__
+        for item, key, value in ((pick.choices(CTX, [TAB], [])[0], "url", TAB["url"]), (dict(pick.file_item("open file", [doc]), page=4), "page", 4), ({"kind": "text", "send": "text", "value": "hi"}, "text", "hi")):
+            out, _ = self.sent(item); self.assertEqual((out[0][1]["t"], out[0][1][key], out[1], out[-1][1]), ("item", value, (carry.CARD, b"jpg"), {"t": "all"}))
+    def test_silent_phone(self):
+        """The phone has everything but never says that it opened: the window comes back after seconds, not minutes. A big file still on its way is not that."""
+        class P: uploaded = None
+        c = carry.Carry.__new__(carry.Carry); c.phone, c.let_go = P(), 100
+        self.assertFalse(c.stuck(200)); P.uploaded = 99; self.assertFalse(c.stuck(107)); self.assertTrue(c.stuck(108.5)); P.uploaded = 150; self.assertFalse(c.stuck(157))
+    def test_broken_upload_is_told(self):
+        """Whatever goes wrong while sending, the window comes back at once and says so."""
+        def bad(): raise ValueError("x")
+        _, p = self.sent(pick.choices(CTX, [TAB], [])[0], bad); self.assertEqual(p.event()["t"], "failed")
     def test_firefox(self):
         """Firefox says its own address. A page that is open in Chrome is never taken for it, and a private window gives no address."""
         c = dict(CTX, wm_class="firefox", title="(3) Example \u2014 Mozilla Firefox", windows=[]); no = lambda *_: None
@@ -225,5 +244,5 @@ class T(unittest.TestCase):
             for dash in "-\u2014": self.assertEqual(pick.page_name(f"(2) A - B {dash} {end}"), "A - B")
     def test_video_goes_on(self):
         t = dict(TAB, url="https://www.youtube.com/watch?v=abc&t=3s", title="(4) A film - YouTube"); i = pick.choices(dict(CTX, title="A film - YouTube - Google Chrome"), [t], [{"title": "A film", "at": 450.7}])[0]
-        self.assertEqual((i["value"], i["page"]), ("https://www.youtube.com/watch?v=abc&t=450s", t["url"]))
+        self.assertEqual((i["value"], i["address"]), ("https://www.youtube.com/watch?v=abc&t=450s", t["url"]))
 if __name__ == "__main__": unittest.main()

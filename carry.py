@@ -35,6 +35,7 @@ class Phone(threading.Thread):
     def __init__(self, device, peer, invite=None, keys=False):
         super().__init__(daemon=True)
         self.state, self.events, self.key = "", queue.Queue(), secrets.token_bytes(32)
+        self.uploaded = None   # when the last of it was sent
         self.eyes = self.tells = False   # its camera sees now
         self.box, self.sent, self.got, self.lock, self.conn, self.over = AESGCM(self.key), 0, 0, threading.Lock(), None, False
         self.srv = socket.create_server((my_address(peer), 0)); self.srv.settimeout(12)
@@ -98,7 +99,10 @@ class Phone(threading.Thread):
                     while (part := h.read(1 << 18)): self._send(DATA, part)
                 self._send(JSON, b'{"t": "endfile"}')
             self._send(JSON, b'{"t": "all"}')
-        except (OSError, AttributeError): pass   # the reader reports it
+            self.uploaded = time.time()
+        except OSError: pass   # the line is gone, which the reader reports
+        except Exception as e:   # never leave the phone waiting for something that will not come
+            self.events.put({"t": "failed", "why": "It could not be sent, so it is back here.", "error": repr(e)})
     def event(self):
         try: return self.events.get_nowait()
         except queue.Empty: return None
@@ -221,6 +225,7 @@ class Held:
         except (OSError, ValueError): self.where = 0
         self.since = self.start = time.time(); self.answered = phone.state == "ready"; self.trace = []
     def heard(self, e): return None
+    def stuck(self, now): return False
     def way(self, new):
         """Which side of the laptop the S26 stands on, from where the hand is when each of them holds the window. Learned once, kept for next time."""
         old = self.places["phone" if new == "laptop" else "laptop"]
@@ -243,7 +248,7 @@ class Held:
             elif t in ("left", "gone") and self.answered: return self.back(own.words("{phone} let go of it, so it is back here."))
             elif (how := self.heard(e)): return how
         while self.soon and now >= self.soon[0][0]: self.soon.pop(0)[1]()
-        if self.opening: return None if now - self.start < 380 else self.back(own.words("{phone} took too long."))
+        if self.opening: return self.back(own.words("{phone} took too long.")) if now - self.start > 380 or self.stuck(now) else None
         if not gone and shape != "none":
             self.judge.feed("laptop", shape, score, now, raw); self.x, self.y, self.raw = x, y, raw
             if raw is not None: o = self.places[self.at]; self.places[self.at] = raw if o is None else o + (raw - o) * .1
@@ -300,9 +305,11 @@ class Carry(Held):
         if e.get("t") == "opened":
             if e.get("how") in ("picture", "missing"): self.missing = e["how"] == "missing"; self.item = dict(self.item, kind="screenshot")   # so the app stays here
             return self.opened()
-        if e.get("t") == "failed": return self.back(e.get("why") or own.words("{phone} could not open it."))
+        if e.get("t") == "failed": self.fault = e.get("error"); return self.back(e.get("why") or own.words("{phone} could not open it."))
     def land_laptop(self): return self.back()
-    def land_phone(self): self.opening = True; self.phone.say(t="open")
+    ANSWER = 8   # seconds the phone has to say that it opened, once it has everything
+    def land_phone(self): self.opening = True; self.let_go = time.time(); self.phone.say(t="open")
+    def stuck(self, now): return bool(self.phone.uploaded) and now - max(self.phone.uploaded, self.let_go) > self.ANSWER
     def back(self, why=None):
         self.phone.stop(cancel=True)
         self.card.ask(do="back"); time.sleep(.4); self.card.leave(); return why or "back"
@@ -313,9 +320,9 @@ class Carry(Held):
         else:
             by_key = bool(tab) and "id" not in tab   # the add-on is silent, so the window gets Ctrl+W
             others = bool(tab) and not tab.get("alone")   # the tab goes, and the window comes back with the others
-            if others and "id" in tab: pick.close_tab(tab, self.item.get("page", self.item["value"]))
+            if others and "id" in tab: pick.close_tab(tab, self.item.get("address", self.item["value"]))
             self.card.ask(do="close", window=self.look == "window" and not others, **({"key": tab["title"]} if by_key and self.look == "window" else {}))
-            if tab and "id" in tab and not others and self.look != "window": pick.close_tab(tab, self.item.get("page", self.item["value"]))
+            if tab and "id" in tab and not others and self.look != "window": pick.close_tab(tab, self.item.get("address", self.item["value"]))
         if kind == "song": pick.pause_music()
         self.card.leave(); return "opened"
 

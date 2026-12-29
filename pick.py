@@ -70,7 +70,7 @@ def page(tab, players=()):
     """A tab is a link, or the file itself when Chrome shows one from this laptop."""
     if tab["url"].startswith("file://"): i = file_item("open file", [unquote(urlsplit(tab["url"]).path)]); return i and dict(i, tab=tab)
     url = lan(tab["url"])
-    return url and dict(link(at_moment(url, tab.get("title") or "", players), tab.get("title"), tab=tab), title=bare(tab.get("title")), page=tab["url"])
+    return url and dict(link(at_moment(url, tab.get("title") or "", players), tab.get("title"), tab=tab), title=bare(tab.get("title")), address=tab["url"])
 
 # One list for the laptop and the phone, in the phone app's folder: docs/apps.md says how to add one.
 KNOWN = json.loads((Path(__file__).resolve().parent / "phone-app/app/src/main/assets/apps.json").read_text())
