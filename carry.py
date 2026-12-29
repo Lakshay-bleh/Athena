@@ -56,6 +56,7 @@ class Phone(threading.Thread):
         self.state, self.events, self.key = "", queue.Queue(), secrets.token_bytes(32)
         self.uploaded = self.moved = None   # when the last of it was sent; when a part of a file was
         self.eyes = self.tells = False   # its camera sees now
+        self.dark, self.pace = None, {}   # when it found the room dark; how quick it was in this throw
         self.box, self.sent, self.got, self.lock, self.conn, self.over = AESGCM(self.key), 0, 0, threading.Lock(), None, False
         self.srv = socket.create_server((my_address(peer), 0)); self.srv.settimeout(12)
         self.call = "GT1 %s %d %s" % (*self.srv.getsockname(), base64.urlsafe_b64encode(self.key).decode()) + (" K" if keys else "")   # K: no hand this time, so the phone leaves its camera off
@@ -92,6 +93,8 @@ class Phone(threading.Thread):
             while True:
                 e = self._read()
                 if e.get("t") == "looking": self.eyes = time.time(); continue
+                if e.get("t") == "dark": self.dark = time.time(); continue
+                if e.get("t") == "pace": self.pace = {k: round(min(e[k], 99999)) for k in ("looks", "look", "card") if isinstance(e.get(k), (int, float)) and e[k] >= 0}; continue
                 if e.get("t") == "apps": keep_apps(e.get("list")); continue
                 self.events.put(e)
         except Exception as e:
@@ -182,6 +185,7 @@ class Judge:
     LOST, BETTER, SURE = .3, 1.15, .08   # seconds without a hand; how much better the other must be; and for how long
     FIST, OPEN, PLAIN = .15, .2, .45   # a hand counts as opened after a clear fist and this long open; without a clear fist it takes longer
     RUSH = .8   # picture widths a second: a fist that moves this fast is a blur and can look open
+    WEAK, WAIT, BRIEF, FRESH = .4, .4, .15, .5   # only for the grab. Real grabs scored .41 and up at the laptop, wrong ones .09 and .33. A weaker fist, or one both cameras see about as well, waits this long for the other camera; a find younger than BRIEF proves nothing yet; and how long a find counts
     def __init__(self, now="laptop", usual=None):
         """usual: what each camera scores when the hand really is at it. A phone in front of you sees a hand far bigger than a camera at the side of the desk."""
         self.usual = usual or {"laptop": 1, "phone": 1}; self.s, self.now, self.lead, self.moved = {}, now, None, 0
@@ -190,13 +194,14 @@ class Judge:
         if shape == "none": return
         if o is None or t - o["t"] > self.LOST: 
             again = o if o and t - o["t"] < 1.5 else {}   # it was only out of view for a moment
-            o = self.s[side] = {"t": t, "shape": shape, "score": score, "armed": again.get("armed", False), "since": t, "closed": again.get("closed") or t, "proof": 0, "x": x, "rush": 0}
+            o = self.s[side] = {"t": t, "shape": shape, "score": score, "armed": again.get("armed", False), "since": t, "closed": again.get("closed") or t, "proof": 0, "x": x, "rush": 0, "born": t, "clear": score}
         if shape != o["shape"]: o["since"] = t
         dt = min(.1, t - o["t"])
         if x is not None and o["x"] is not None and dt > .005: o["rush"] += (abs(x - o["x"]) / dt - o["rush"]) * .4
         o["x"] = x
         if shape == "open": o["proof"] += dt if o["rush"] < self.RUSH else 0
         elif shape == "fist": o["proof"] = max(0, o["proof"] - 2 * dt)
+        o["clear"] += (score - o["clear"]) * (1 - math.exp(-(t - o["t"]) / .1))   # how well it is seen now, whatever its shape
         if shape == "fist":
             k = 1 - math.exp(-(t - o["t"]) / .1); o["score"] += (score - o["score"]) * k   # an opening hand looks bigger, so it no longer counts
             if t - o["since"] >= self.FIST: o["armed"] = True
@@ -204,6 +209,16 @@ class Judge:
         elif o["closed"] is None: o["closed"] = t
         elif t - o["closed"] >= .6: o["armed"] = True   # closed for long, though blurred by the movement
         o["t"], o["shape"] = t, shape
+    def grab(self, side, t, looks=True):
+        """Before anything is held: may this fist take what is on this screen? True: now. False: the hand is really at the other screen. None: not sure yet, ask again.
+        looks: the other camera is on. Without it there is nothing to wait for."""
+        o, p = self.s.get(side), self.s.get("phone" if side == "laptop" else "laptop")
+        if self.shape(side, t) != "fist": return None
+        if p and t - p["t"] > self.FRESH: p = None
+        if p and p["clear"] > self.BETTER * o["clear"]: return False if p["t"] - p["born"] >= self.BRIEF else None
+        if (not p or o["clear"] >= p["clear"] and o["t"] - o["born"] >= self.BRIEF) and (o["clear"] >= self.WEAK or not looks): return True
+        return True if t - o["since"] >= self.WAIT else None
+    def clear(self, t): return [round(o["clear"], 2) if (o := self.s.get(k)) and t - o["t"] <= self.FRESH else None for k in ("laptop", "phone")]
     def holds(self, side, t):
         """Something is being carried here. A moving fist is often blurred, so it need not be a perfect one."""
         o = self.s.get(side); return bool(o) and self.shape(side, t) in ("fist", "between") and (o["armed"] or o["closed"] is not None and t - o["closed"] >= .2 or not self.seen("phone" if side == "laptop" else "laptop", t, .35))

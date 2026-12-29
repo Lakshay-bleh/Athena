@@ -48,7 +48,7 @@ public class Catch extends ComponentActivity {
         Thread t = new Thread(() -> listen(i.getStringExtra("host"), i.getIntExtra("port", 0), i.getStringExtra("key"))); t.setDaemon(true); t.start();
         String demo = BuildConfig.DEBUG ? i.getStringExtra("demo") : null;
         boolean keys = i.getBooleanExtra("keys", false);
-        if (BuildConfig.DEBUG && i.hasExtra("dark")) ui.postDelayed(this::glow, 300);
+        if (BuildConfig.DEBUG && i.hasExtra("dark")) ui.postDelayed(() -> { lit = true; glow(); gloom(); }, 300);
         if (keys) { /* no hand this time, so no camera */ }
         else if (demo != null) pretend(demo);
         else if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) look();
@@ -69,7 +69,7 @@ public class Catch extends ComponentActivity {
         try {
             wire = Wire.reach(android.util.Base64.decode(key, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP), host, port, () -> done); Wire w = wire;
             boolean cam = getIntent().getBooleanExtra("keys", false) || (BuildConfig.DEBUG && getIntent().hasExtra("demo")) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1}"); online = true; looking();
+            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1}"); online = true; looking(); gloom();
             while (!done) {
                 byte[] m = w.read();
                 if (m[0] == Wire.CARD) { Bitmap pic = BitmapFactory.decodeByteArray(m, 1, m.length - 1); ui.post(() -> card.set(pic, item == null ? "" : item.optString("label"))); continue; }
@@ -78,12 +78,12 @@ public class Catch extends ComponentActivity {
                 switch (j.getString("t")) {
                     case "item": item = j; want = j.optLong("size"); ui.post(() -> card.set(null, j.optString("label"))); break;
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
-                    case "drop": have = false; boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
-                    case "open": ui.post(this::openHand); break;
-                    case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; Door.learn(this, j, host); apps(); break;
+                    case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
+                    case "open": pace(); ui.post(this::openHand); break;
+                    case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; apps(); break;
                     case "grab": ui.post(this::lift); break;
-                    case "stay": ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
-                    case "landed": done = true; ui.post(() -> { stopCamera(); if (home) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
+                    case "stay": pace(); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
+                    case "landed": pace(); done = true; ui.post(() -> { stopCamera(); if (home) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
                     case "file": now = create(j.getString("name")); saved.add(now); out = getContentResolver().openOutputStream(now); break;
                     case "endfile": if (out != null) { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(now, v, null, null); } break;
                     case "all": ready = true; if (opening) ui.post(this::openNow); break;
@@ -116,11 +116,21 @@ public class Catch extends ComponentActivity {
     private volatile boolean online, sees, told;
     /** The camera sees and the laptop hears: now it may beep. */
     private synchronized void looking() { if (online && sees && !told) { told = true; tell("{\"t\":\"looking\"}"); } }
+    /** The laptop hears that this room is dark, so its camera's light can go on too. Said once, as soon as both are there. */
+    private synchronized void gloom() { if (online && lit && light && !said) { said = true; tell("{\"t\":\"dark\"}"); } }
+    private boolean said;
+    /** For the diary, how quick this throw was: looks a second, ms a look, ms from the closed hand to the card in it. */
+    private volatile int seen, inHand = -1; private volatile long first, last, busy, closed;
+    private void pace() {
+        int n = seen; if (n < 2 || first == last) return;
+        tell("{\"t\":\"pace\",\"looks\":" + Math.round((n - 1) * 1000f / (last - first)) + ",\"look\":" + busy / n + (inHand < 0 ? "" : ",\"card\":" + inHand) + "}");
+    }
     private void see(ImageProxy i) {
         try (i) {
             if (model == null || done || opening) return;
             if (!sees) { sees = true; looking(); }
-            Bitmap raw = i.toBitmap(); if (light && !lit && shots++ > 12 && shots % 6 == 0 && dark(raw)) { lit = true; ui.post(this::glow); } Matrix m = new Matrix(); m.postRotate(i.getImageInfo().getRotationDegrees()); m.postScale(-1, 1);   // upright, and mirrored so right is right
+            long began = SystemClock.uptimeMillis();
+            Bitmap raw = i.toBitmap(); if (light && !lit && shots++ > 12 && shots % 6 == 0 && dark(raw)) { lit = true; ui.post(this::glow); gloom(); } Matrix m = new Matrix(); m.postRotate(i.getImageInfo().getRotationDegrees()); m.postScale(-1, 1);   // upright, and mirrored so right is right
             clock = Math.max(clock + 1, SystemClock.uptimeMillis());
             var pic = new BitmapImageBuilder(Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), m, true)).build(); int W = pic.getWidth(), H = pic.getHeight();
             HandLandmarkerResult r = model.detectForVideo(pic, clock);
@@ -130,7 +140,7 @@ public class Catch extends ComponentActivity {
                     best = d.boundingBox().width(); now = Hand.face(k.get(0).x() * W, k.get(0).y() * H, k.get(1).x() * W, k.get(1).y() * H, k.get(2).x() * W, k.get(2).y() * H); }
                 face += (now - face) * .5f;
             }
-            hand(Hand.of(r.worldLandmarks(), r.landmarks(), W, H, pinch));
+            hand(Hand.of(r.worldLandmarks(), r.landmarks(), W, H, pinch)); busy += SystemClock.uptimeMillis() - began;
         } catch (Exception e) { Log.w(TAG, "see", e); }
     }
     /** The front camera has no flash, so in a dark room the screen itself lights the hand: full brightness and a bright frame. */
@@ -142,8 +152,9 @@ public class Catch extends ComponentActivity {
     private void glow() { if (done) return; WindowManager.LayoutParams a = getWindow().getAttributes(); a.screenBrightness = 1; getWindow().setAttributes(a); card.glow(); }
     /** One look at the hand. A fist takes the card, an open hand opens it. */
     void hand(Hand h) {
-        long t = SystemClock.uptimeMillis(); if (!real.is(h, t)) h = Hand.NOTHING;
+        long t = SystemClock.uptimeMillis(); last = t; if (seen++ == 0) first = t; if (!real.is(h, t)) h = Hand.NOTHING;
         int s = steady.add(h.shape); if (h.shape != Hand.NONE) { if (!have && s != Hand.FIST) { fx.again(); fy.again(); } hx = fx.to(sx.add(h.x, t, .045f)); hy = fy.to(sy.add(h.y, t, .045f)); }
+        if (!have) closed = s == Hand.FIST || h.shape == Hand.FIST ? closed == 0 ? t : closed : h.shape == Hand.OPEN ? 0 : closed;   // when this fist was first seen
         if (!judged) return;   // the laptop compares both cameras and decides who has it
         if (h.shape != Hand.NONE && s != Hand.NONE) tell("{\"t\":\"see\",\"shape\":\"" + (s == Hand.FIST ? "fist" : s == Hand.OPEN ? "open" : "between") + "\",\"score\":" + h.score(face) + ",\"x\":" + h.x + "}");
         if (have && h.shape != Hand.NONE) ui.post(() -> { if (have) card.hold(hx, hy); });
@@ -156,7 +167,7 @@ public class Catch extends ComponentActivity {
         if (w != null) Grabber.guard(this, w);
         if (w != null && w.shot == null && Grabber.on != null && w.said.has("app")) { var m = card.getWidth() > 0 ? new android.util.Size(card.getWidth(), card.getHeight()) : new android.util.Size(1080, 2340); w.plain(this, m.getWidth() / 2, m.getHeight() / 2); }
         if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : Grabber.asleep() ? "asleep" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
-        w.lifted = have = true; buzz(18); card.lift(w.shot, () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))); card.hold(hx, hy);
+        w.lifted = have = true; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); card.lift(w.shot, () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))); card.hold(hx, hy);
         talk.execute(() -> { try {
             if (wire == null) return; Grabber.again(this, w); wire.send(w.said.put("t", "what").toString());
             var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); int wide = w.paper ? 2400 : 1080; float k = Math.min(1, wide / (float) soft.getWidth());

@@ -65,6 +65,72 @@ class T(unittest.TestCase):
     def test_leaves_the_phone_view(self):
         with mock.patch("bring.show", return_value=(True, False)):
             self.go([("none", 0, "fist", .3, .6), ("between", .25, "none", 0, .4)], bring=True); self.assertEqual(self.c.at, "laptop")   # blurred by the movement
+    def grabs(self, rows, looks=True):
+        """rows: (laptop shape, its score, phone shape, its score, seconds), before anything is held, 25 looks a second. Which screen is grabbed, and how long after its fist began."""
+        j = carry.Judge(); t = 0; fist = {}
+        for ls, lp, ps, pp, secs in rows:
+            for _ in range(round(secs * 25)):
+                t += .04
+                for side, shape, score in (("laptop", ls, lp), ("phone", ps, pp)):
+                    j.feed(side, shape, score, t); fist[side] = 0 if shape == "open" else t if shape == "fist" and fist.get(side) == 0 else fist.get(side)   # 0: it was open
+                for side in ("phone", "laptop"):
+                    if fist.get(side): 
+                        took = j.grab(side, t, looks or side == "phone")
+                        if took: return side, t - fist[side]
+                        if took is False: fist[side] = None
+        return None, 0
+    def test_the_screen_the_hand_is_at(self):
+        """29 December, 16:35: the hand was in front of the phone, .53 there, and under the table for the laptop's camera, .33. The laptop saw it first, and its fist first."""
+        for early in (0, .12, .4):   # how long the laptop saw it alone
+            self.assertEqual(self.grabs([("open", .33, "none", 0, early), ("open", .33, "open", .53, .4), ("fist", .33, "open", .53, .2), ("fist", .33, "fist", .53, .5)])[0], "phone", early)
+        self.assertEqual(self.grabs([("open", .33, "open", .53, .4), ("fist", .33, "open", .53, 1)])[0], None)   # the phone sees it better, and sees it open
+        self.assertEqual(self.grabs([("open", .33, "none", 0, .4), ("fist", .33, "none", 0, .12), ("fist", .33, "fist", .9, .6)])[0], None)   # the phone finds it only a moment later: nothing wrong is lifted, and the next fist counts
+    def test_a_grab_at_the_laptop_is_not_kept_waiting(self):
+        """The scores of real grabs at the laptop, .41 to 1.56, with and without the phone seeing the hand too."""
+        for mine in (.41, .61, .81, .98, 1.56):
+            for looks in (True, False): side, late = self.grabs([("open", mine, "none", 0, .4), ("fist", mine, "none", 0, .6)], looks); self.assertEqual(side, "laptop"); self.assertLess(late, .05)
+        side, late = self.grabs([("open", .98, "open", .45, .4), ("fist", .98, "fist", .45, .6)]); self.assertEqual(side, "laptop"); self.assertLess(late, .05)
+        side, late = self.grabs([("open", .09, "none", 0, .4), ("fist", .09, "none", 0, .8)]); self.assertEqual(side, "laptop"); self.assertLess(late, .5)   # far away, and nobody sees it better: a short wait
+        self.assertLess(self.grabs([("open", .09, "none", 0, .4), ("fist", .09, "none", 0, .8)], False)[1], .05)   # the phone is away or locked: no wait
+    def test_a_grab_at_the_phone(self):
+        for mine, there in ((.3, 1.21), (.14, 1.13), (.7, .95), (.75, .97), (0, .46), (0, 1.33)):
+            side, late = self.grabs([("open" if mine else "none", mine, "open", there, .4), ("open" if mine else "none", mine, "fist", there, .6)]); self.assertEqual(side, "phone"); self.assertLess(late, .05)
+        side, late = self.grabs([("none", 0, "open", .8, .4), ("open", 1, "fist", .8, .04), ("none", 0, "fist", .8, .8)]); self.assertEqual(side, "phone"); self.assertLess(late, .6)   # one wrong find at the laptop only holds it up for a moment
+    def test_seen_as_well_by_both(self): self.assertLess(self.grabs([("open", .8, "open", .85, .4), ("fist", .8, "open", .85, 1)])[1], .5); self.assertEqual(self.grabs([("open", .8, "open", .85, .4), ("fist", .8, "open", .85, 1)])[0], "laptop")
+    def test_the_carry_has_its_own_rule(self):
+        """An open hand on either side still keeps the window where it is while it is carried."""
+        j = carry.Judge()
+        for i in range(30): j.feed("laptop", "fist", .3, i / 30); j.feed("phone", "open", 1, i / 30); self.assertEqual(j.owner(i / 30), "laptop")
+    def test_one_hand_is_followed(self):
+        """While something is carried only one hand is looked for, starting where it was. A second hand is still searched for now and then."""
+        import eyes, numpy as np; from types import SimpleNamespace as N
+        class R: pass
+        def res(*at):
+            r = R(); pts = lambda x, y: [N(x=x, y=y - .05 if i == 9 else y + .05 if i == 0 else y, z=0) for i in range(21)]; r.hand_landmarks = r.hand_world_landmarks = [pts(*a) for a in at]; return r
+        said = []; gone = []; f = np.full((480, 640, 3), 200, np.uint8)
+        video = lambda im, ms: (said.append("all"), res((.3, .5), (.8, .8)))[1]; still = lambda im: res()
+        def one(im, ms): said.append("one"); self.covered = float((im[5, 5] == 110).mean()); return res() if gone else res((.3 + ms / 1e5, .5))
+        e = eyes.Eyes(video, [still] * 4, one); [e.look(f, 33 * i) for i in range(1, 4)]; e.moving.mine = min(e.moving.spots, key=lambda s: s["x"]); e.moving.grabbed(); e.moving.mine["alive"] = True; e.last = (100, 150, 200, 200); e.holding = True; said.clear()
+        e.look(f, 140); self.assertEqual((said, self.covered), (["one"], 1)); e.look(f, 173); self.assertEqual((said, self.covered), (["one"] * 2, 0))   # first only its own place, then the whole picture
+        gone.append(1); self.assertIsNotNone(e.look(f, 206)); self.assertEqual(said[-2:], ["one", "all"])   # lost: everything is searched, in the same picture
+        e.pool.shutdown()
+    def test_the_phone_tells(self):
+        """The phone says that the room is dark and how quick it was. An old app says neither."""
+        import json, struct, socket as so
+        p = carry.Phone("x", "127.0.0.1", lambda text: None); p.start(); c = so.create_connection(p.srv.getsockname()); n = 0
+        for m in ({"t": "ready", "tells": 1}, {"t": "dark"}, {"t": "pace", "looks": 24, "look": 18.4, "card": 9e9, "name": "x"}, {"t": "see", "shape": "fist", "score": 1}):
+            q = p.box.encrypt(struct.pack(">IQ", 1, n), b"\0" + json.dumps(m).encode(), None); n += 1; c.sendall(struct.pack(">I", len(q)) + q)
+        end = time.time() + 3
+        while p.events.qsize() < 2 and time.time() < end: time.sleep(.01)
+        self.assertTrue(p.dark); self.assertEqual(p.pace, {"looks": 24, "look": 18, "card": 99999}); self.assertEqual([p.event()["t"], p.event()["t"]], ["ready", "see"]); p.stop(); c.close()
+    def test_a_dark_room_that_does_not_look_so(self):
+        """At night the camera makes its picture brighter, or sees a face in front of the lit screen."""
+        import eyes, numpy as np
+        def p(dark, light, share): q = np.full((480, 640, 3), dark, np.uint8); q[:, :int(640 * share)] = light; return [q] * 6
+        self.assertTrue(eyes.too_dark(p(5, 230, .1)))   # a lit face, black around it
+        self.assertFalse(eyes.too_dark(p(44, 60, .3))); self.assertTrue(eyes.too_dark(p(44, 60, .3), True))   # made brighter: only with the phone's word
+        for day in (p(17, 138, .3), p(15, 250, .2), p(88, 120, .3)): self.assertFalse(eyes.too_dark(day, True))   # a dark shirt by day, a window behind, a lamp: also when the phone lies on its face
+        self.assertEqual(eyes.room(p(44, 60, .5)), [52, 60, 0.0]); self.assertIsNone(eyes.room([]))
     def test_things_that_keep_still(self):
         import eyes
         def find(x, y, size): return ([(x, y - size / 2 if i == 9 else y + size / 2 if i == 0 else y) for i in range(21)], size)

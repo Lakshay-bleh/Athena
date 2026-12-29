@@ -5,9 +5,19 @@ import cv2, numpy as np
 SHADOWS = (255 * (np.arange(256) / 255.0) ** .5).astype(np.uint8)   # brightens the dark parts, leaves the light ones
 
 DARK = 32   # of 255: at night without a lamp, after the camera has done its best
-def too_dark(pictures):
-    """Whether these pictures, taken after the camera got used to the light, are all too dark to see a hand."""
-    return len(pictures) > 2 and all(float(p[::8, ::8].mean()) < DARK for p in pictures)
+DIM = 80   # of 255: the lighter part of a room with a lamp on is well above this
+def lighter(p):
+    """How bright the lighter part of a picture is. A dark shirt in daylight still has a wall beside it; at night only a face in front of the screen is lit."""
+    return float(np.percentile(p[::8, ::8].mean(2), 85))
+def too_dark(pictures, told=False):
+    """Whether these pictures, taken after the camera got used to the light, are all too dark to see a hand. told: the phone found the room dark. A phone that lies
+    on its face finds that too, so a picture that is clearly light still says no."""
+    return len(pictures) > 2 and all(float(p[::8, ::8].mean()) < DARK or lighter(p) < (DIM if told else DARK) for p in pictures)
+def room(pictures):
+    """For the diary: the middle brightness, that of the lighter part, and the noise between two pictures, which grows when a camera brightens a dark room."""
+    if not pictures: return None
+    a, b = pictures[-1], pictures[-2] if len(pictures) > 1 else pictures[-1]; d = cv2.absdiff(a, b).mean(2); h, w = d.shape[0] // 16 * 16, d.shape[1] // 16 * 16
+    return [round(float(a.mean())), round(lighter(a)), round(float(np.percentile(d[:h, :w].reshape(h // 16, 16, w // 16, 16).mean((1, 3)), 40)), 1)]
 
 def crisp(im):
     """Harder edges. This finds other fists than the plain picture does, so the two take turns."""
@@ -61,8 +71,10 @@ class Newest:
         self.cap.release()
 
 class Eyes:
-    """video: follows the hands it has found, quickly. stills: several close-up lookers that work at the same time. All take a BGR picture and give a MediaPipe result."""
-    def __init__(self, video, stills):
+    """video: follows the hands it has found, quickly. stills: several close-up lookers that work at the same time. All take a BGR picture and give a MediaPipe result.
+    one: follows a single hand in half the time, because it never searches for a second one. It is used while something is carried."""
+    def __init__(self, video, stills, one=None):
+        self.one, self.on, self.holding, self.wide = one, False, False, None
         self.video, self.stills, self.last, self.lost, self.turn, self.moving = video, stills, None, 99, 0, Moving(); self.cost, self.n = 0, 0; self.pool = ThreadPoolExecutor(len(stills))
     def look(self, frame, ms):
         """Returns (landmarks as (x, y), 0..1 of the whole picture; world landmarks as (x, y, z)), or None."""
@@ -73,6 +85,10 @@ class Eyes:
     SLOW = .05   # seconds a picture; above this the laptop is busy or saving power, and looking often beats looking everywhere
     def _look(self, frame, ms):
         im = cv2.LUT(frame, SHADOWS); H, W = im.shape[:2]; self.n += 1; slow = self.cost > self.SLOW
+        if self.holding and self.one and self.last and self.lost < 3 and not self.moving.resting():
+            found = self.follow(im, ms, W, H)
+            if found: return self.keep(found, W, H)
+        if self.wide: self.wide.result(); self.wide = None   # its looker is needed below
         if slow and self.last and self.lost < 3 and self.n % 6:   # first only where the hand just was; now and then everywhere, for the other hand
             finds = self.close(self.stills[0], im, *self.last, 0); found = self.moving.pick(finds, ms / 1000)
             if found and not self.moving.resting(): return self.keep(found, W, H)
@@ -86,6 +102,19 @@ class Eyes:
             more = [f for part in self.pool.map(lambda s, q: self.close(s, im, *q), self.stills, spots) for f in part]
             if more: found = self.moving.pick(finds + more, ms / 1000) or found
         return self.keep(found, W, H)
+    def follow(self, im, ms, W, H):
+        """Only the hand that carries. Now and then another looker searches the whole picture meanwhile, so a second hand is still known."""
+        only = im
+        if not self.on:   # it starts with the hand it was, not with another one in the picture
+            x, y, w, h = self.last; a, b, c, d = max(0, x), max(0, y), min(W, x + w), min(H, y + h); only = np.full_like(im, 110); only[b:d, a:c] = im[b:d, a:c]
+        finds = self.read(self.one(only, ms), 0, 0, W, H, W, H); self.on = bool(finds)
+        if not finds: return None
+        if self.wide and self.wide.done():
+            mid = lambda f: (sum(f[0][i][0] for i in (0, 5, 9, 13, 17)) / 5, sum(f[0][i][1] for i in (0, 5, 9, 13, 17)) / 5); at = mid(finds[0])
+            finds += [f for f in self.wide.result() if math.dist(mid(f), at) > .15]; self.wide = None   # it saw the carrying hand too, where it was a moment ago
+        elif not self.wide and self.n % 6 == 0: self.wide = self.pool.submit(self.close, self.stills[-1], im, 0, 0, W, H, 0)
+        found = self.moving.pick(finds, ms / 1000); self.on = found is finds[0] and not self.moving.resting()
+        return found if found and not self.moving.resting() else None
     def keep(self, found, W, H):
         if found:
             xs, ys = [p[0] * W for p in found[0]], [p[1] * H for p in found[0]]; side = int(max(120, 2.6 * max(max(xs) - min(xs), max(ys) - min(ys))))
