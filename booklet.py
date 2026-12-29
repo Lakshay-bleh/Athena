@@ -19,7 +19,7 @@ def pictures(folder): return {int(f.stem): f for f in Path(folder).glob("*.jpg")
 def leaves(n):
     """The sheets of a book with n pages, each as (front, back). Boards at both ends; page 1 lies on the right, as in every book."""
     pages = [("page", i) for i in range(1, n + 1)] + ([("blank", 0)] if n % 2 else [])
-    return [(("cover", 0), ("end", 0)), *zip(pages[::2], pages[1::2]), (("end", 0), ("back", 0))]
+    return [(("cover", 0), ("end", 0)), *zip(pages[::2], pages[1::2]), (("end", 1), ("back", 0))]
 def place(n): return n // 2 + 1   # so many sheets are turned when page n shows
 def shown(turned, n):
     """The pages that lie open: (left, right), 0 for none."""
@@ -74,7 +74,7 @@ void main() {
 }"""
 FRAG = """#version 300 es
 precision highp float; in vec2 uv; in float slope; in vec3 spot; out vec4 color;
-uniform sampler2D front, back; uniform vec4 frontAt, backAt; uniform vec3 frontTone, backTone; uniform vec2 have; uniform float A, still, board, night; uniform int casts; uniform vec4 shade[8];
+uniform sampler2D front, back; uniform vec4 frontAt, backAt; uniform vec3 frontTone, backTone; uniform vec2 have; uniform float A, still, board, last, night; uniform int casts; uniform vec4 shade[8];
 vec3 read(sampler2D s, vec2 p) { vec2 x = dFdx(p), y = dFdy(p); return (texture(s, p + x * .125 + y * .375, -1.).rgb + texture(s, p - x * .125 - y * .375, -1.).rgb + texture(s, p + x * .375 - y * .125, -1.).rgb + texture(s, p - x * .375 + y * .125, -1.).rgb) * .25; }
 vec3 face(sampler2D s, vec4 r, vec3 tone, float there, vec2 p) {
   vec2 q = (p - r.xy) / r.zw, e = min(q, 1. - q) * r.zw / max(fwidth(p), vec2(1e-5)); vec3 c = read(s, clamp(q, .001, .999)); return mix(tone, c, there * clamp(min(e.x, e.y) + .5, 0., 1.)); }
@@ -84,6 +84,7 @@ void main() {
   vec2 n = top ? vec2(-sin(slope), cos(slope)) : vec2(sin(slope), -cos(slope)); float light = dot(n, normalize(vec2(-.42, .9)));
   c *= .56 + .44 * clamp(light / .906, 0., 1.12);
   if (board < .5) { float g = uv.x * A; c *= 1. - .34 * exp(-g * 46.) - .13 * exp(-g * 9.); c *= 1. - .035 * smoothstep(.985, 1., uv.x); }
+  else if (top == (last > .5)) { float g = uv.x * A; c *= 1. - .22 * exp(-g * 46.) - .12 * exp(-g * 7.); }   // the inside of a cover
   if (still > .5) for (int i = 0; i < casts; i++) {   // the shadow of a sheet that is in the air, softer the higher it is
     float x = mix(shade[i].x, shade[i].y, uv.y), h = shade[i].z, soft = .012 + .42 * h; float k = spot.x > 0. ? 1. - smoothstep(x + .16 * h - soft, x + .16 * h + soft, spot.x) : smoothstep(x - soft, x + soft * .7, spot.x) * step(x, soft);
     c *= 1. - shade[i].w * k; }
@@ -173,7 +174,7 @@ def app():
             super().__init__(application=app); self.folder = Path(folder); n = self.folder.name; self.set_title(n if n.startswith("Notes ") else "Notes " + n); self.set_default_size(1280, 860); self.maximize()
             self.files, self.stamp, self.sizes, self.A, self.n, self.leaves = {}, {}, {}, .75, 0, leaves(0)
             self.tex, self.old, self.want, self.busy, self.ready, self.born, self.pen = {}, [], [], False, [], {}, None
-            self.evened = True; self.first, self.since, self.waited = page or 1, time.monotonic(), 0; self.turned, self.t, self.move, self.skip, self.twist, self.hand, self.panned = 0, {}, {}, set(), {}, None, None
+            self.evened, self.moved = True, False; self.first, self.since, self.waited = page or 1, time.monotonic(), 0; self.turned, self.t, self.move, self.skip, self.twist, self.hand, self.panned = 0, {}, {}, set(), {}, None, None
             self.hover, self.hovering, self.last, self.at, self.tick, self.heard = 0., None, None, (0, 0), 0, 0
             self.zoom, self.pan, self.was, self.rolled, self.rolled_at, self.used, self.frames, self.later = 1., [0., 0.], 1., 0., 0., False, [], 0
             self.title = Adw.WindowTitle(title=self.get_title()); bar = Adw.HeaderBar(title_widget=self.title)
@@ -194,7 +195,7 @@ def app():
             if "cover" not in self.tex and self.waited < 50: self.waited += 1; self.since += .06; return True
             if late < .5 or late < 3 and not all((n, 0) in self.tex or (n, 1) in self.tex for n in l if n in self.files): return True
             if self.turned == 0 and not self.hand: self.go_page(self.first, quiet=True)
-            return False
+            self.first = 1; return False
 
         # what is in the folder
         def changed(self, *_):
@@ -229,7 +230,8 @@ def app():
         def ask(self):
             mid = self.turned or place(self.first); on = lambda far: {f[1] for i in range(mid - far, mid + far) if 0 <= i < len(self.leaves) for f in self.leaves[i] if f[0] == "page"}; full, small = on(2), on(6) | {f[1] for i in self.move for f in self.leaves[i] if f[0] == "page"}
             now = [x for x in shown(self.turned, self.n) if x] or [self.first if self.turned == 0 else self.n]; order = lambda s: sorted(s, key=lambda n: min(abs(n - x) for x in now)); have = {r[0] for r in self.ready} | set(self.tex)
-            for k in [k for k in self.tex if not isinstance(k, str) and k[0] not in (full if k[1] else small)]: self.drop(k)
+            self.near_ = small, full
+            for k in [k for k in (*self.tex, *(r[0] for r in self.ready)) if not isinstance(k, str) and k[0] not in self.near_[k[1]]]: self.drop(k)
             self.want = [k for k in dict.fromkeys(("cover", *((n, 0) for n in now), *((n, 1) for n in now), *((n, 0) for n in order(small)), *((n, 1) for n in order(full)), "back")) if k not in have and (isinstance(k, str) or k[0] in self.files)]
             if self.want and not self.busy: self.busy = True; threading.Thread(target=self.fetch, daemon=True).start()
         def fetch(self):
@@ -249,6 +251,7 @@ def app():
         def again(self):
             if self.want and not self.busy: self.ask()
         def came(self, k, got, mark, evened):
+            if not isinstance(k, str) and k[0] not in self.near_[k[1]]: return   # turned on meanwhile
             if got and evened == self.evened and mark == (self.n if isinstance(k, str) else self.stamp.get(k[0])): self.ready.append((k, got)); self.area.queue_render()
         def upload(self):
             """One picture at a time, and the large ones only while nothing moves, so that no turn ever stutters."""
@@ -278,7 +281,8 @@ def app():
             for i, (a, b, start, long, free) in list(self.move.items()):
                 x = min(1, max(0, (now - start) / long)); self.t[i] = a + (b - a) * (1 - (1 - x) ** 3 if free else x * x * x * (x * (6 * x - 15) + 10))
                 if x >= 1: del self.move[i], self.t[i]; self.twist.pop(i, None)
-            if not self.move and self.skip: self.skip = set()
+            if not self.move and not self.hand and self.moved: self.moved = False; self.skip = set(); self.ask()   # what is far away now may go
+            self.moved = self.moved or bool(self.move)
             goal = .05 if self.hovering and not self.move and not self.hand and self.zoom == 1 else 0.; self.hover += (goal - self.hover) * .16
             if abs(goal - self.hover) < .001: self.hover = goal
             fading = any(b and now - b < .7 for b in self.born.values()); self.area.queue_render()
@@ -360,13 +364,13 @@ def app():
             kind, n = f; whole = (0., 0., 1., 1.)
             if kind in ("cover", "back"): return self.tex.get(kind), whole, CLOTH, 1. if kind in self.tex else 0.
             t = (self.tex.get((n, 1)) or self.tex.get((n, 0))) if kind == "page" else None
-            if kind == "end": k = OVER / (1 + 2 * OVER); return self.pen.endpaper, (0., k, 1 - OVER / self.A, 1 - 2 * k) if n == 0 else whole, CLOTH, 1.
+            if kind == "end": k = OVER / (1 + 2 * OVER); return self.pen.endpaper, ((1 - n) * OVER / self.A, k, 1 - OVER / self.A, 1 - 2 * k), CLOTH, 1.
             if not t: return None, whole, PAPER, 0.
             b = self.born.get(n, 0); return t, fit(*self.sizes[n], self.A), PAPER, 0. if b is None else smooth((time.monotonic() - b) / .6)
         def sheet(self, i, t, twist=0., lift=0., still=True):
             d = self.pen; board = float(i in (0, len(self.leaves) - 1)); a, b = map(self.face, self.leaves[i])
             for unit, x in ((0x84C0, a), (0x84C1, b)): d.g.glActiveTexture(unit); d.g.glBindTexture(0x0DE1, x[0] or d.nothing)
-            d.set(T=float(t), twist=0. if board else float(twist), stiff=board, board=board, grow=OVER * board, lift=float(lift), still=float(still), front=0, back=1, frontAt=a[1], backAt=b[1], frontTone=a[2], backTone=b[2], have=(a[3], b[3])); d.mesh()
+            d.set(T=float(t), twist=0. if board else float(twist), stiff=board, board=board, last=float(i > 0), grow=OVER * board, lift=float(lift), still=float(still), front=0, back=1, frontAt=a[1], backAt=b[1], frontTone=a[2], backTone=b[2], have=(a[3], b[3])); d.mesh()
         def rect(self, kind, box, tone, inner, lines=1., soft=1.): self.pen.set(kind=kind, box=box, tone=tone, inner=inner, lines=float(lines), soft=float(soft)); self.pen.mesh()
         def render(self, area, _ctx):
             d, k = self.pen, area.get_scale_factor(); w, h = area.get_width(), area.get_height()
