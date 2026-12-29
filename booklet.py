@@ -179,7 +179,7 @@ def app():
             self.zoom, self.pan, self.was, self.rolled, self.rolled_at, self.used, self.frames, self.later = 1., [0., 0.], 1., 0., 0., False, [], 0
             self.title = Adw.WindowTitle(title=self.get_title()); bar = Adw.HeaderBar(title_widget=self.title)
             home = Gtk.Button(icon_name="go-home-symbolic", tooltip_text="All your notes", focusable=False); home.connect("clicked", lambda _: app.shelf()); bar.pack_start(home)
-            self.kind = shelf.kinds(folder)[-1]; self.picked, self.pick = False, {}; group = Gtk.Box(css_classes=["linked"])
+            self.kind = shelf.usual(folder); self.picked, self.pick = False, {}; group = Gtk.Box(css_classes=["linked"])
             for k, tip in zip(shelf.KINDS, ("The page as you photographed it", "Your own writing on fresh paper", "Written again in a round hand (V changes between them)")):
                 b = Gtk.ToggleButton(label=k, tooltip_text=tip, focusable=False, group=self.pick.get("Photo")); self.pick[k] = b; group.append(b); b.connect("toggled", lambda b, k=k: b.get_active() and self.as_(k))
             self.pick[self.kind].set_active(True); bar.pack_start(group)
@@ -219,7 +219,7 @@ def app():
             if self.later and not timer: GLib.source_remove(self.later)
             self.later = 0; have = shelf.kinds(self.folder); fresh = False
             for k, b in self.pick.items(): b.set_sensitive(k in have)
-            if not self.picked and have[-1] != self.kind: self.kind = have[-1]; self.pick[self.kind].set_active(True)   # a better version has come
+            if not self.picked and shelf.usual(self.folder) != self.kind: self.kind = shelf.usual(self.folder); self.pick[self.kind].set_active(True)   # a better version has come
             new = shelf.pages(self.folder, self.kind)
             for n, f in new.items():
                 try: st = f.stat()

@@ -201,7 +201,7 @@ def alike(text, row, wide):
 
 
 LINES = """Each row of this picture is one line of handwritten notes, with its number in red in front of it.
-Copy every row exactly, as `number: text`. Copy short forms and signs such as w/, b/w, +ve, -ve, i.e., &, ∴, → and every digit. Never fix or explain anything.
+Copy every row exactly, as `number: text`. Copy short forms such as +ve, -ve, i.e., signs such as &, ∴, →, small letters below a line such as xᵢ, and every digit. Never fix or explain anything.
 Write `number: ?` for a row that is a drawing, a formula or not readable.
 Output only these rows."""
 
@@ -286,7 +286,7 @@ def cute(im, read):
         level = lambda x: min(r, key=lambda w: abs((w[0] + w[2]) / 2 - x))[5]   # a line may climb
         for w in rest:   # dots and tails that belong to it
             x = (w[0] + w[2]) / 2
-            if x1 - .3 * tall < x < x2 + .3 * tall and -.85 * tall < w[5] - level(x) < .85 * tall and not any(w in lined[k] and k != j for k in sure.values()): gone[w[4]] = True
+            if x1 - .3 * tall < x < x2 + .3 * tall and -.85 * tall < w[5] - level(x) < (1.15 if w[3] - w[1] < .5 * tall and w[2] - w[0] < tall else .85) * tall and not any(w in lined[k] and k != j for k in sure.values()): gone[w[4]] = True
         below = [u for u in under if u[0] < x2 and u[0] + u[2] > x1 and -.6 * tall < u[1] + u[3] / 2 - level(u[0] + u[2] / 2) < 1.4 * tall]
         head = sum(u[2] for u in below if u[1] + u[3] / 2 > level(u[0] + u[2] / 2) + .2 * tall) > .5 * (x2 - x1)
         write.append((lines[i], x1, x2, y, head))
