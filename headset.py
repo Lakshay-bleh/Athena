@@ -250,7 +250,7 @@ def pair(bonded=False, wait=60):
     if not me.get("Powered") and not set_radio(at, "Powered", "b", "true")[0]: yield {"t": "begun", "ok": False, "why": "Switch Bluetooth on on the laptop first."}; return
     phones = [(p, d) for p, d in known.items() if d.get("Paired") and GATE in (d.get("UUIDs") or [])]; mine = [x for x in phones if x[1]["Address"] == noted()] or (phones if len(phones) == 1 else [])
     hello = {"t": "headset", "address": me.get("Address"), "name": me.get("Alias") or socket.gethostname()}
-    if mine and bonded: keep_note(address=mine[0][1]["Address"]); yield hello; yield {"t": "begun", "ok": True}; return
+    if mine and bonded: keep_note(address=mine[0][1]["Address"]); yield {**hello, "paired": True}; yield {"t": "begun", "ok": True}; return
     old = next((p for p, d in known.items() if noted() and d.get("Address") == noted()), None)
     if old: bus(at, "org.bluez.Adapter1", "RemoveDevice", "o", old)   # the phone has forgotten it, so the old key would only be in the way
     p = subprocess.Popen(["/usr/bin/python3", str(HERE / "headset.py"), "agent", str(wait)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True); lines = queue.Queue()
@@ -321,6 +321,7 @@ def test(wait=9):
     good = lambda t: {"t": "step", "state": "ok", "text": t}; bad = lambda t: {"t": "step", "state": "you", "text": t}
     import own
     s = state()
+    if s in ("once", "again"): yield {"t": "again"}   # the phone pairs then, and asks once more
     if s != "ready": yield bad({"once": "Tap “Calls on the laptop” first", "again": "The phone and the laptop have to be paired once more", "no radio": "This laptop has no Bluetooth"}[s]); return
     link, sound = Link(noted()), Sound(noted()); box = None
     try:

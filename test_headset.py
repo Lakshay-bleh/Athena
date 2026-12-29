@@ -143,6 +143,9 @@ class Whole(unittest.TestCase):
                 threading.Thread(target=lambda: ear.append(b.stdout.read(headset.RATE * 2 * 5)), daemon=True).start()
         p.wait(9); p.stdout.close(); self.quiet(); time.sleep(.2); self.assertEqual([s["state"] for s in steps if s["t"] == "step"], ["ok"] * 3, steps); self.assertIn("tried", json.loads((self.d / "headset.json").read_text()))
         part = headset.RATE * 2; self.assertGreater(max(headset.share(ear[0][i:i + part], 1250) for i in range(0, len(ear[0]) - part, part // 2)), .8)
+    def test_tried_after_the_laptop_forgot(self):
+        (self.d / "headset.json").unlink(); out = subprocess.run([sys.executable, str(HERE / "headset.py"), "test"], capture_output=True, text=True, env=self.env, timeout=25).stdout.splitlines(); self.assertEqual(json.loads(out[0]), {"t": "again"}); self.assertNotIn("ConnectProfile", self.log.read_text())
+        out = subprocess.run([sys.executable, "-c", "import headset, json\nfor m in headset.pair(True): print(json.dumps(m))"], capture_output=True, text=True, env=self.env, cwd=HERE, timeout=25).stdout.splitlines(); self.assertTrue(json.loads(out[0])["paired"]); self.assertEqual(json.loads(out[1]), {"t": "begun", "ok": True}); self.assertEqual(json.loads((self.d / "headset.json").read_text())["address"], ADDRESS)
     def test_tried_when_the_phone_sends_nothing(self):
         out = subprocess.run([sys.executable, str(HERE / "headset.py"), "test"], capture_output=True, text=True, env=self.env, timeout=25).stdout.splitlines(); self.assertEqual(json.loads(out[-1])["state"], "you"); self.assertTrue(self.back())
 
