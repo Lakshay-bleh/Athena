@@ -159,14 +159,14 @@ public class Catch extends ComponentActivity {
         w.lifted = have = true; buzz(18); card.lift(w.shot, () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))); card.hold(hx, hy);
         talk.execute(() -> { try {
             if (wire == null) return; Grabber.again(this, w); wire.send(w.said.put("t", "what").toString());
-            var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); float k = Math.min(1, 1080f / soft.getWidth());
-            (k < 1 ? Bitmap.createScaledBitmap(soft, 1080, Math.round(soft.getHeight() * k), true) : soft).compress(Bitmap.CompressFormat.JPEG, 88, out); wire.send(Wire.CARD, out.toByteArray());
+            var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); int wide = w.said.optString("paper").equals("picture") ? 2400 : 1080; float k = Math.min(1, wide / (float) soft.getWidth());
+            (k < 1 ? Bitmap.createScaledBitmap(soft, wide, Math.round(soft.getHeight() * k), true) : soft).compress(Bitmap.CompressFormat.JPEG, 88, out); wire.send(Wire.CARD, out.toByteArray());
         } catch (Exception e) { Log.w(TAG, "what", e); } });
     }
     /** Puts another screen right behind this see-through one, while the card still covers everything. */
     private boolean home; private long moving;
     private void under(Intent i) {
-        Grabber.What w = Grabber.seen; if (i == null || w == null || getPackageManager().getLaunchIntentForPackage(w.said.optString("app")) == null) return;   // an app that could not be brought back stays where it is
+        Grabber.What w = Grabber.seen; if (i == null || w == null || w.paper || getPackageManager().getLaunchIntentForPackage(w.said.optString("app")) == null) return;   // an app that could not be brought back stays where it is
         home = i.hasCategory(Intent.CATEGORY_HOME); moving = SystemClock.uptimeMillis(); if (home) w.pause();   // before home, so a video does not turn into a small player
         try { show(this, i.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); show(this, new Intent(this, Catch.class)); }
         catch (RuntimeException e) { home = false; Log.w(TAG, "under", e); }

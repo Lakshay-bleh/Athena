@@ -1,0 +1,1 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"><shortcut android:shortcutId="page" android:enabled="true" android:icon="@drawable/page" android:shortcutShortLabel="@string/capture"><intent android:action="android.intent.action.VIEW" android:targetPackage="in.grabthrow.helper" android:targetClass="in.grabthrow.helper.Capture"/></shortcut></shortcuts>

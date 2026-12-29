@@ -128,6 +128,17 @@ class T(unittest.TestCase):
     def test_a_dark_room(self):
         import eyes, numpy as np
         p = lambda v: np.full((480, 640, 3), v, np.uint8); self.assertTrue(eyes.too_dark([p(12)] * 6)); self.assertFalse(eyes.too_dark([p(12)] * 5 + [p(60)])); self.assertFalse(eyes.too_dark([p(12)]))   # one bright picture: the camera was still getting used to it
+    def test_a_page_on_paper(self):
+        """Printed text becomes a file to work with, anything else a picture seen from above. Before the picture is taken, nothing moves."""
+        import bring, page, cv2, tempfile, pathlib, numpy as np
+        w = {"app": "in.grabthrow.helper", "label": "Page", "paper": "text", "text": "One\n\nTwo"}; self.assertEqual(bring.find(w), ("paper", "text")); self.assertIsNone(bring.offer(("paper", "text"), w, None))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pathlib.Path, "home", lambda: pathlib.Path(d)):
+            self.assertEqual(pathlib.Path(bring.keep_page("text", w, None)).read_text(), "One\n\nTwo\n")
+            im = np.full((1200, 900, 3), 60, np.uint8); q = np.array([[150, 120], [760, 160], [800, 1080], [90, 1040]]); cv2.fillPoly(im, [q], (245, 245, 245)); shot = pathlib.Path(d) / "s.png"; cv2.imwrite(str(shot), im)
+            self.assertLess(abs(page.corners(im) - q).max(), 12); flat = cv2.imread(bring.keep_page("picture", w, shot)); self.assertGreater(flat[20:-20, 20:-20].min(), 200)
+            self.assertIsNone(page.corners(np.full((900, 700, 3), 180, np.uint8))); (pathlib.Path(d) / "no.jpg").write_bytes(b"x"); page.save(pathlib.Path(d) / "no.jpg", pathlib.Path(d) / "o.jpg"); self.assertEqual((pathlib.Path(d) / "o.jpg").read_bytes(), b"x")
+        for say, words in (("none", "Take the picture"), ("reading", "still reading")):
+            b = carry.Bring.__new__(carry.Bring); b.back = lambda why: why; self.assertIn(words, b.heard({"t": "what", "paper": say}))
     def test_never_a_wrong_video(self):
         """Copies of a film share its title. The channel must match, or the length to the second; else the search results open."""
         import bring
