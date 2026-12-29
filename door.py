@@ -59,6 +59,21 @@ def health(ip):
             return [(x["state"], str(x["text"])[:200]) for x in json.loads(box.decrypt(struct.pack(">IQ", 1, 0), exact(s, size), None)[1:])["steps"] if x.get("state") in ("ok", "fixed", "you", "tip")]
     except Exception as e: print("health", type(e).__name__, file=sys.stderr, flush=True)
 
+def edit(w, jpeg=None):
+    """What you did to a notebook on the phone. ok: also when there is nothing left to do."""
+    import book, shelf
+    f, do = book.find(w.get("book")), w.get("do")
+    try:
+        if do == "delete": why = f and book.trash(f); return {"t": "begun", "ok": not why, "why": why or ""}
+        if do == "page" and not f and jpeg and w.get("begin"): f = book.begin(jpeg, w.get("book"), w.get("name") or ""); return {"t": "begun", "ok": True, "page": 1, "mark": mark(f / "01.jpg")}
+        if not f: return {"t": "begun", "ok": False, "why": "This notebook is not on the laptop any more."}
+        if do == "rename": book.rename(f, w.get("name") or ""); return {"t": "begun", "ok": True}
+        if do == "page" and jpeg: n, p = book.write_on(f, w.get("page"), jpeg, w.get("kind") or "Photo", bool(w.get("new"))); return {"t": "begun", "ok": True, "page": n, "mark": mark(p)}
+    except Exception as e: print("not changed", repr(e), flush=True); return {"t": "begun", "ok": False, "why": "The laptop's disk is full." if getattr(e, "errno", 0) in (28, 122) else "The laptop could not keep this change."}
+    return {"t": "begun", "ok": False, "why": "Update Athena on the laptop."}
+
+def mark(p): st = p.stat(); return f"{st.st_mtime_ns // 1000000}-{st.st_size}"
+
 def notes(w):
     """The notebooks for the phone, only what it doesn't have yet. w["have"]: {"notebook/kind/page": mark}. Each page comes right after its name. "cute" lets one be written again."""
     import shelf
@@ -73,15 +88,15 @@ def notes(w):
         for kind in ("Photo", "Cute"):
             for n, p in sorted(shelf.pages(f).items()):
                 p = p if kind == "Photo" else f / kind / p.name
-                try: st = p.stat()
+                try: now = mark(p)
                 except OSError: continue
-                mark = f"{st.st_mtime_ns // 1000000}-{st.st_size}"; one["pages"].setdefault(kind, {})[str(n)] = mark
-                if have.get(f"{f.name}/{kind}/{n}") != mark: send.append((f.name, kind, n, mark, p))
+                one["pages"].setdefault(kind, {})[str(n)] = now
+                if have.get(f"{f.name}/{kind}/{n}") != now: send.append((f.name, kind, n, now, p))
         said.append(one)
-    yield {"t": "books", "books": said, "coming": len(send)}
-    for book, kind, n, mark, p in send:
+    yield {"t": "books", "books": said, "coming": len(send), "all": shelf.HOME.is_dir()}   # all: what isn't here was deleted, not only out of reach
+    for book, kind, n, now, p in send:
         jpeg = leaf(p)
-        if jpeg: yield {"t": "leaf", "book": book, "kind": kind, "page": n, "mark": mark}; yield jpeg
+        if jpeg: yield {"t": "leaf", "book": book, "kind": kind, "page": n, "mark": now}; yield jpeg
     yield {"t": "done", "whole": True}
 
 def leaf(p, most=1_900_000):
@@ -170,6 +185,9 @@ def visit(c, key, add, there=None):
             p = box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None); got += 1; c.settimeout(20)
             if p[0] == 0:
                 w = json.loads(p[1:])
+                if w.get("t") == "edit" and w.get("picture"): continue   # the page comes next
+                if w.get("t") == "edit":
+                    a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(edit(w)).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a); return
                 if w.get("t") in ("notes", "cute"):
                     for say in notes(w):
                         a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode() if isinstance(say, dict) else b"\1" + say, None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
@@ -179,6 +197,8 @@ def visit(c, key, add, there=None):
                     return
                 if w.get("t") == "plane": plane = plane or Plane(w)   # said before the page, which takes longer
                 continue
+            if w and w.get("t") == "edit":
+                a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(edit(w, p[1:])).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a); return
             if not w or w.get("t") != "sheet": raise OSError("no page")
             try: say = {"t": "kept", "pages": add(w.get("book"), w.get("page"), w, p[1:])}
             except Exception as e: print("not kept", repr(e), flush=True); say = {"t": "failed", "why": "The laptop's disk is full." if getattr(e, "errno", 0) in (28, 122) else "The laptop could not keep this page."}

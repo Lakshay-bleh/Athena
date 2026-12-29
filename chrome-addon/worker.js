@@ -1,21 +1,27 @@
 // Works only when the shortcut asks: tells which tabs are in front or playing, and lifts out, puts back or closes the thrown tab.
-importScripts("chats.js");
+importScripts("chats.js", "whatsapp.js");
 let port;
 const say = (m) => port?.postMessage(m);
 
 const kind = (url) => chrome.runtime.getManifest().host_permissions.find((p) => (url || "").startsWith(p.slice(0, -1)));
 // Which chat is open in this tab. A page that is too busy to say must not keep the hand waiting.
-const inChat = (id, ...args) => Promise.race([chrome.scripting.executeScript({ target: { tabId: id }, func: chat, args }).then((r) => r[0]?.result), new Promise((r) => setTimeout(r, args.length ? 2000 : 400))]).catch(() => undefined);
+const WA = "https://web.whatsapp.com/", ask = (id, func, ...args) => Promise.race([chrome.scripting.executeScript({ target: { tabId: id }, func, args, world: func === whatsapp ? "MAIN" : "ISOLATED" }).then((r) => r[0]?.result), new Promise((r) => setTimeout(r, args.length ? 2200 : 400))]).catch(() => undefined);
+async function inChat(tab) {
+  if (!tab.url.startsWith(WA)) return ask(tab.id, chat);
+  const [is, on] = await Promise.all([ask(tab.id, whatsapp), ask(tab.id, chat)]); return is ? { seen: [], ...on, ...is } : on;
+}
 async function find(site, name, seen) {
   const all = kind(site) ? (await chrome.tabs.query({ url: kind(site) })).filter((t) => !t.incognito).sort((a, b) => b.id - a.id) : [];
-  return all.length ? await inChat(all[0].id, name, seen) ?? "wait" : "wait";
+  if (!all.length) return "wait";
+  if (site !== WA) return await ask(all[0].id, chat, name, seen) ?? "wait";
+  return await ask(all[0].id, whatsapp, name, seen) ?? (await ask(all[0].id, chat, null, []), "wait");   // null: only "Use here", never the search
 }
 async function tabs() {
   const focused = (await chrome.windows.getLastFocused()).id;
   const all = (await chrome.tabs.query({})).filter((t) => !t.incognito), size = {};
   for (const w of await chrome.windows.getAll()) size[w.id] = w;
   const count = (id) => all.filter((t) => t.windowId === id).length;
-  const front = all.find((t) => t.active && t.windowId === focused && kind(t.url)), open = front && await inChat(front.id);
+  const front = all.find((t) => t.active && t.windowId === focused && kind(t.url)), open = front && await inChat(front);
   return all.filter((t) => t.active || t.audible).map((t) => ({ ...(open && t.id === front.id && { chat: open }), id: t.id, url: t.url, title: t.title, active: t.active, audible: !!t.audible,
     focused: t.windowId === focused, alone: count(t.windowId) === 1, width: t.width, height: t.height, windowWidth: size[t.windowId]?.width, windowHeight: size[t.windowId]?.height }));
 }

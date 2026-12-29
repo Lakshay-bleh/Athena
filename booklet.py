@@ -181,6 +181,10 @@ def app():
             home = Gtk.Button(icon_name="go-home-symbolic", tooltip_text="All your notes", focusable=False); home.connect("clicked", lambda _: app.shelf()); bar.pack_start(home)
             self.kind, self.note = "Photo", ""; self.cute = Gtk.ToggleButton(label="Cute notes", tooltip_text="Your notes written again in a round hand. Click again for your own page (C)", focusable=False, css_classes=["cute"])
             self.cute.connect("toggled", lambda b: self.as_("Cute" if b.get_active() else "Photo")); bar.pack_start(self.cute)
+            pen = Gtk.Button(label="Draw", tooltip_text="Draw on this page (D)", focusable=False, css_classes=["cute"]); pen.connect("clicked", lambda _: self.draw()); bar.pack_start(pen)
+            menu = Gio.Menu(); acts = Gio.SimpleActionGroup(); self.insert_action_group("book", acts)
+            for k, t, do in (("name", "Rename…", self.rename), ("blank", "Add an empty page", self.blank), ("delete", "Delete notebook…", self.delete)): a = Gio.SimpleAction.new(k, None); a.connect("activate", lambda *_, do=do: do()); acts.add_action(a); menu.append(t, "book." + k)
+            bar.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="This notebook", focusable=False))
             for icon, tip, do in (("document-print-symbolic", "Open as PDF, to print or send", self.paper), ("view-fullscreen-symbolic", "Full screen (F)", self.fullscreen), ("zoom-in-symbolic", "Larger (+)", lambda: self.closer(1.35)), ("zoom-out-symbolic", "Smaller (-)", lambda: self.closer(1 / 1.35))): b = Gtk.Button(icon_name=icon, tooltip_text=tip, focusable=False); b.connect("clicked", lambda _b, do=do: do()); bar.pack_end(b)
             self.area = Gtk.GLArea(hexpand=True, vexpand=True, focusable=True); self.area.set_allowed_apis(Gdk.GLAPI.GLES); self.area.set_required_version(3, 0)
             for s, f in (("render", self.render), ("realize", self.realized), ("unrealize", self.gone)): self.area.connect(s, f)
@@ -209,6 +213,31 @@ def app():
             own_ = HERE / ".venv/bin/python"
             try: subprocess.Popen([str(own_ if own_.exists() else sys.executable), str(HERE / "book.py"), "cute", str(self.folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             except OSError: self.note = "It could not be started"; self.tell()
+        # your changes
+        def draw(self):
+            """The page that lies open; of two, the one the mouse is on."""
+            import book, sketch
+            two = [n for n in shown(self.turned, self.n) if n in self.files]
+            if not two: return
+            n = two[-1 if self.at[0] > self.area.get_width() / 2 else 0]; kind = self.files[n].parent.name; kind = kind if kind in shelf.KINDS else "Photo"
+            def save(jpeg, new):
+                try: at, _ = book.write_on(self.folder, n, jpeg, kind, new)
+                except (OSError, ValueError) as e: print("not saved", repr(e), flush=True); return "The page could not be saved"
+                self.look(); self.go_page(at)
+            self.drawing = sketch.window(self, self.files[n], save)
+        def rename(self):
+            import book, sketch
+            sketch.ask_name(self, shelf.name(self.folder)[0], lambda name: book.rename(self.folder, name))
+        def blank(self):
+            import book, sketch
+            n, _ = book.write_on(self.folder, book.free(self.folder), sketch.blank(), new=True); self.look(); self.go_page(n)
+        def delete(self):
+            import book, sketch
+            def yes():
+                why = book.trash(self.folder)
+                if why: self.note = why; self.title.set_subtitle(why)
+                else: app.shelf(); self.close()
+            app = self.get_application(); sketch.ask_delete(self, shelf.name(self.folder)[0], yes)
         def paper(self):
             f = self.folder / (f"{self.folder.name} ({self.kind.lower()}).pdf" if self.kind != "Photo" else f"{self.folder.name}.pdf")
             subprocess.Popen(["xdg-open", str(f if f.exists() else next(iter(self.folder.glob("*.pdf")), self.folder))], start_new_session=True)
@@ -367,6 +396,7 @@ def app():
             elif n in ("plus", "equal", "Add"): self.closer(1.35, self.at)
             elif n in ("minus", "Subtract"): self.closer(1 / 1.35, self.at)
             elif n in ("c", "C") and not mods & Gdk.ModifierType.CONTROL_MASK: self.cute.set_active(not self.cute.get_active())
+            elif n in ("d", "D") and not mods & Gdk.ModifierType.CONTROL_MASK: self.draw()
             elif n in ("o", "O"): self.evened = not self.evened; self.ready = []; [self.drop(k) for k in list(self.tex) if not isinstance(k, str)]; self.ask()   # the photo as it was taken
             elif n in ("w", "q") and mods & Gdk.ModifierType.CONTROL_MASK: self.close()
             else: return False
@@ -437,6 +467,7 @@ def app():
         def do_(self, m):
             f = Path(m["folder"]).resolve() if m.get("folder") else None; w = next((w for w in self.get_windows() if isinstance(w, Book) and f in (None, w.folder)), None)
             if m.get("do") == "shelf": self.shelf(); return {"ok": True}
+            if m.get("do") == "gone": w and w.close(); return {"ok": True}
             if m.get("do") == "look":
                 if w: w.note = str(m.get("note") or w.note); w.look()
                 return {"ok": True}

@@ -36,12 +36,25 @@ def here(ip):
         m = re.match(r"(\S+)\s+device\b", l)
         if m and m[1] != redmi.REDMI and (m[1].startswith(ip + ":") or m[1].startswith("adb-") and ip in adb("-s", m[1], "shell", "ip -4 -o addr show scope global")[1]): return m[1]
 
+def sweep(ip):
+    """A line that died while the phone slept stays in adb's list and keeps a new one from opening."""
+    for l in adb("devices")[1].splitlines():
+        m = re.match(r"(\S+)\s+(?!device\b)\w", l)
+        if m and m[1] != redmi.REDMI and m[1].startswith(ip + ":"): adb("disconnect", m[1])
+
+def own_port():
+    """The Athena app's own port on the phone; adb has no business there."""
+    import door
+    try: return int(door.LINE.read_text())
+    except (OSError, ValueError): return 0
+
 def serial(wake=False):
     """Finds the phone, and connects when it is only waiting for that. wake: asks the Athena app there to switch its side on first."""
     ip = phone.address()
     if not ip or not KNOWN.exists(): return None
     s = here(ip)
     if s: return s
+    sweep(ip)
     if wake:
         import door
         door.health(ip)   # Care.java switches it on while it looks after itself
@@ -52,8 +65,12 @@ def serial(wake=False):
         if s: return s
     if wake:   # some routers keep phones from announcing themselves
         for p in asyncio.run(redmi.open_ports(ip)):
-            if p >= 30000: adb("connect", f"{ip}:{p}", t=3)
-        return here(ip)
+            if p >= 30000 and p != own_port(): adb("connect", f"{ip}:{p}", t=8)
+        end = time.time() + 3
+        while time.time() < end:
+            if s := here(ip): return s
+            time.sleep(.3)
+        sweep(ip)
 
 def sh(s, command, t=6): return adb("-s", s, "shell", command, t=t)[1]
 

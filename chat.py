@@ -33,7 +33,7 @@ def begin(c):
     """On its own, because the page may need longer than the throw."""
     p = subprocess.Popen([sys.executable, str(Path(__file__).resolve())], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, text=True); p.stdin.write(json.dumps(c)); p.stdin.close()
 
-WHY = {"many": "There are several chats called {0}. Tap the right one.", "none": "{1} on the laptop doesn't have the chat with {0}.", "late": "{1} is open, but it didn't show its chats in time. Tap {0} there."}
+WHY = {"many": "{1} has several chats called {0}, so none was opened.", "none": "{1} on the laptop doesn't have the chat with {0}.", "late": "{1} is open, but it didn't show its chats in time. Tap {0} there."}
 if __name__ == "__main__":
     c = json.load(sys.stdin); s = follow(c)
     if s in WHY: subprocess.run(["notify-send", "-e", "-a", "Athena", "Athena", WHY[s].format(c["name"], c["app"] or "The app")])

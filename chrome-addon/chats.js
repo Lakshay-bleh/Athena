@@ -16,7 +16,7 @@ async function chat(name, seen) {
   const said = async () => Promise.all(inPane.filter((e) => !top.includes(e) && at(e).bottom < at(box).top + 4 && /(\p{L}.*){4}/u.test(own(e))).slice(-14).map((e) => mark(own(e))));
   if (name === undefined) return title ? { name: title.title || own(title), seen: await said() } : null;
 
-  const my = window.athena ??= { tries: 0 }; my.tries++; const want = plain(name), same = (e) => plain(own(e)) === want || !!e.title && plain(e.title) === want;
+  const my = window.athena ??= { tries: 0 }; my.tries++; const want = plain(name ?? ""), same = (e) => plain(own(e)) === want || !!e.title && plain(e.title) === want;
   const clean = () => { if (my.typed) { my.typed = false; const f = fields.find((e) => e !== box && plain(e.value ?? e.textContent) === want); if (f) write(f, ""); } };
   const write = (f, s) => {
     f.focus();
@@ -25,7 +25,7 @@ async function chat(name, seen) {
   };
   const press = (e) => { const r = at(e), o = { bubbles: true, cancelable: true, view: window, button: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
     for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) e.dispatchEvent(new (t[0] === "p" ? PointerEvent : MouseEvent)(t, { ...o, buttons: t.endsWith("down") ? 1 : 0 })); };
-  if (title && same(title)) { if (my.pressed || !seen.length || (await said()).some((m) => seen.includes(m))) { clean(); delete window.athena; return "open"; } }
+  if (name !== null && title && same(title)) { if (my.pressed || !seen.length || (await said()).some((m) => seen.includes(m))) { clean(); delete window.athena; return "open"; } }
   if (my.pressed && my.tries - my.pressed < 6) return "wait";   // the chat is on its way
 
   const search = fields.filter((e) => e !== box && at(e).top < innerHeight * .4 && at(e).left < innerWidth * .45).sort((a, b) => at(a).top - at(b).top)[0];
@@ -34,6 +34,7 @@ async function chat(name, seen) {
     if (b?.length === 2 && my.tries > 2 && !my.asked) { my.asked = true; press(b.sort((x, y) => at(x).left - at(y).left)[1]); }
     return "wait";
   }
+  if (name === null) return "wait";
   const row = (e) => { let r = e; while (r.parentElement && at(r.parentElement).height < 130 && at(r.parentElement).width < innerWidth * .6) r = r.parentElement; return r; };
   const hits = []; for (const e of list.filter(same).sort((a, b) => at(a).top - at(b).top)) { const r = row(e); if (at(r).height > 34 && !r.contains(search) && !hits.some((h) => h === r || h.contains(e))) hits.push(r); }
   const last = async (r) => { for (const e of texts(r)) if (!same(e)) for (const t of [own(e), own(e).replace(/^[^:]{1,40}: /, "")]) if (/(\p{L}.*){4}/u.test(t) && seen.includes(await mark(t))) return true; return false; };

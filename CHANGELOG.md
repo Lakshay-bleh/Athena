@@ -11,6 +11,9 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - Check & fix: after a throw that failed, Athena looks at the laptop, the camera and the phone by itself, repairs what it can and says only what needs you. Also among the laptop's apps, and as a button in the phone app from version 3.12.
 - A throw can start on the phone (version 3.12): press both volume buttons together, or "Throw" among the quick settings.
 - A camera phone that was left on as a webcam and has frozen is started afresh, so the shortcut no longer waits in silence.
+- WhatsApp chats open by their own number on both sides, never by a search. Chats with the same name are told apart by their messages.
+- Notebooks can be changed on both sides: draw with a pen, marker and eraser, undo and redo, save on the page or as a new one, rename, add empty pages, begin a new notebook, delete. The laptop and the phone always show the same; a deleted notebook lies in the laptop's trash. Changes made without the laptop are sent later. Needs the phone app 3.16.
+- The line to the phone comes back by itself after the phone slept.
 - The phone is connected once, from "Athena: Connect phone" in the laptop's app menu, and stays connected until you remove the laptop on the phone. Android no longer forgets it after a week without use.
 - A thrown chat opens as the same chat on the other side, in both directions: WhatsApp, Telegram, Instagram, Messenger and Google Messages. Two people with the same name are told apart by fingerprints of the messages on the screen. Needs the phone app 3.15.
 - Notebooks are easy to find again: "Athena Notes" stands on the laptop's desktop, and the phone app (3.14) has "My notebooks", with pages to turn, the cute version one tap away, and everything kept there for when the laptop is off. An open notebook thrown to the phone opens there as a notebook, not as a PDF.

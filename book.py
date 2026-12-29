@@ -67,12 +67,14 @@ def add(book, n, w, jpeg, turn=True):
         fcntl.flock(l, fcntl.LOCK_EX); b = load(book)
         if not b or not Path(b["folder"]).is_dir():
             name = time.strftime("Notes %d %b %H.%M.%S"); folder = shelf.HOME / name; folder.mkdir(parents=True, exist_ok=True); b = b or {"pages": {}}; b.update(folder=str(folder), name=name)
-        f = Path(b["folder"]) / f"{n:02}.jpg"; raw = box / "photo.jpg"; raw.write_bytes(jpeg); way = page.save(raw, f); text = str(w.get("text") or "").strip(); [(old).unlink(missing_ok=True) for old in (box / f"{n}.json", box / f"{n}.rows.json", *(Path(b["folder"]) / k / f.name for k in ("Clean", "Cute")))]; read = "no"
+        f = Path(b["folder"]) / f"{n:02}.jpg"
+        if str(n) not in b["pages"] and f.exists(): make_room(b["folder"], n)
+        raw = box / "photo.jpg"; raw.write_bytes(jpeg); way = page.save(raw, f); text = str(w.get("text") or "").strip(); [(old).unlink(missing_ok=True) for old in (box / f"{n}.json", box / f"{n}.rows.json", *(Path(b["folder"]) / k / f.name for k in ("Clean", "Cute")))]; read = "no"
         if w.get("paper") == "text" and way is not None:
             read = "yes"
             if text and float(w.get("sure") or 1) >= page.SURE: store(box / f"{n}.json", page.printed(text, w.get("boxes") or [], w.get("texts") or [], f, raw, way)[0])
         raw.unlink(missing_ok=True); b["pages"][str(n)] = read; b["last"] = time.time(); store(about(book), b)
-        pages = [p for k in sorted(b["pages"], key=int) if (p := Path(b["folder"]) / f"{int(k):02}.jpg").exists()]; doc = Path(b["folder"]) / (b["name"] + ".pdf"); pdf(pages, doc)
+        there = shelf.pages(b["folder"]); pages = [there[k] for k in sorted(there)]; doc = Path(b["folder"]) / (b["name"] + ".pdf"); pdf(pages, doc)
     if turn: threading.Thread(target=show_page, args=(b["folder"], n)).start()   # the phone doesn't wait for the window
     if read == "yes": later(book)
     return len(pages)
@@ -162,6 +164,54 @@ def finish(book, told):
     with open(BOOKS / book / "lock", "w") as k: fcntl.flock(k, fcntl.LOCK_EX); b = load(book); b["wrote"] = doc.stat().st_mtime; store(about(book), b)
     if told: page.tell("Your cute notes are ready: click Cute notes in the booklet.")
     else: show(doc)
+
+# What you do with a notebook, here or on the phone
+def find(name):
+    """Only a notebook that is on the shelf."""
+    return next((f for f in shelf.booklets() if f.name == name), None)
+
+def bound(folder):
+    """The PDFs again, after a page has changed."""
+    folder = Path(folder); pages = shelf.pages(folder); pdf([pages[n] for n in sorted(pages)], folder / (folder.name + ".pdf")); bind({"folder": str(folder), "name": folder.name}); booklet.say(1, do="look", folder=str(folder))
+
+def trash(folder):
+    """Into the trash, never gone at once. Returns what went wrong, or None."""
+    r = subprocess.run(["gio", "trash", str(folder)], capture_output=True, text=True, timeout=20)
+    if Path(folder).exists(): return "The laptop couldn't move it to the trash."
+    booklet.say(1, do="gone", folder=str(folder))
+
+def rename(folder, name):
+    """The folder keeps its name, so the phone still knows which one it is."""
+    f = Path(folder) / ".name"; name = " ".join(str(name).split())[:60]
+    if name: f.write_text(name)
+    else: f.unlink(missing_ok=True)
+    booklet.say(1, do="look", folder=str(folder))
+
+def free(folder): return max(shelf.pages(folder), default=0) + 1
+
+def write_on(folder, n, jpeg, kind="Photo", new=False):
+    """A page with your drawing on it: over the old one, whose first version is kept in .before, or as a new page at the end. Returns (its number, its file)."""
+    size(jpeg); folder = Path(folder)
+    if kind not in shelf.KINDS or not isinstance(n, int) or not 1 <= n <= 999: raise ValueError("not a page")
+    if new or not (folder / f"{n:02}.jpg").exists(): kind, n = "Photo", free(folder) if (folder / f"{n:02}.jpg").exists() else n
+    f = (folder if kind == "Photo" else folder / kind) / f"{n:02}.jpg"; f.parent.mkdir(exist_ok=True); first = folder / ".before" / f"{kind}-{f.name}"
+    if f.exists() and not first.exists(): first.parent.mkdir(exist_ok=True); first.write_bytes(f.read_bytes())
+    part = f.with_name("." + f.name); part.write_bytes(jpeg); part.replace(f); bound(folder); return n, f
+
+def begin(jpeg, name=None, title=""):
+    """A new notebook with one page. name: as the phone already calls it."""
+    size(jpeg); name = name or time.strftime("Notes %d %b %H.%M.%S")
+    if not re.fullmatch(shelf.MADE, name): raise ValueError("not a name")
+    folder = shelf.HOME / name; folder.mkdir(parents=True, exist_ok=True)
+    if title: rename(folder, title)
+    write_on(folder, 1, jpeg); return folder
+
+def make_room(folder, n):
+    """The phone snaps page n, but a page you drew has this number: that one goes to the end."""
+    to = free(folder)
+    for k in shelf.KINDS:
+        f = (Path(folder) if k == "Photo" else Path(folder) / k) / f"{n:02}.jpg"
+        if f.exists(): f.rename(f.with_name(f"{to:02}.jpg"))
 
 def clean():
     """What was noted about booklets older than a week goes. The booklets themselves stay."""

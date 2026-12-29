@@ -36,6 +36,12 @@ class Direct(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(direct, "KNOWN", Path(d) / "direct"), mock.patch.object(direct, "adb", lambda *a, **k: (True, "Successfully paired to x")), mock.patch.object(direct, "seen", lambda k: {}), mock.patch.object(direct, "here", lambda ip: "s"), mock.patch.object(direct, "sh", lambda s, c, **k: did.append(c) or ""):
             self.assertTrue(direct.finish("10.0.0.7:4001", "word")); self.assertTrue(direct.KNOWN.exists())
         self.assertTrue(any("WRITE_SECURE_SETTINGS" in c for c in did)); self.assertIn("settings put global adb_allowed_connection_time 0", did)
+    def test_dead_lines_are_cleared(self):
+        """Only those of this phone, and never one that works."""
+        did = []
+        def adb(*a, **k): did.append(a); return True, "List of devices attached\n10.0.0.7:40001\toffline\n10.0.0.7:40002\tdevice\n10.0.0.70:40003\toffline\n"
+        with mock.patch.object(direct, "adb", adb): direct.sweep("10.0.0.7")
+        self.assertEqual(did[1:], [("disconnect", "10.0.0.7:40001")])
     def test_not_allowed_yet(self):
         """The first time the picture code opens and the call stays where it is."""
         with mock.patch.object(direct, "serial", lambda wake=False: None), mock.patch.object(direct, "begin") as begin: good, said = call.move({"app": "com.whatsapp"}); self.assertFalse(good); self.assertIn("picture code", said); begin.assert_called_once()
@@ -82,3 +88,37 @@ class Chats(unittest.TestCase):
         may = json.loads((Path(pick.__file__).parent / "chrome-addon/manifest.json").read_text())["host_permissions"]; have = {a["chat"] for a in pick.PUBLIC if a.get("chat")}
         for c in have: self.assertTrue(any(c.startswith(m[:-1]) for m in may), c)
         for m in may: self.assertTrue(any(c.startswith(m[:-1]) for c in have), m)
+
+class YourChanges(unittest.TestCase):
+    """What you do to a notebook, from the phone's side of the door."""
+    def setUp(self):
+        import book, cv2, numpy as np, shelf, tempfile
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.home = Path(d.name)
+        for p in (mock.patch.object(shelf, "HOME", self.home), mock.patch.object(shelf, "OLD", self.home / "none"), mock.patch.object(book.booklet, "say", lambda *a, **k: None)): p.start(); self.addCleanup(p.stop)
+        self.picture = lambda tone: cv2.imencode(".jpg", np.full((40, 30, 3), tone, np.uint8))[1].tobytes()
+        self.name = "Notes 29 Dec 17.35.25"; book.begin(self.picture(200), self.name)
+    def ask(self, jpeg=None, **w):
+        import door
+        return door.edit(dict({"t": "edit", "book": self.name}, **w), jpeg)
+    def test_drawing(self):
+        f = self.home / self.name; first = (f / "01.jpg").read_bytes(); a = self.ask(self.picture(90), do="page", page=1, kind="Photo")
+        self.assertTrue(a["ok"]); self.assertEqual((f / "01.jpg").read_bytes(), self.picture(90)); self.ask(self.picture(50), do="page", page=1, kind="Photo")
+        self.assertEqual((f / ".before/Photo-01.jpg").read_bytes(), first)   # the page as it was before anything was drawn
+        self.assertEqual(self.ask(self.picture(90), do="page", page=1, new=True)["page"], 2); self.assertTrue((f / (self.name + ".pdf")).exists())
+    def test_name(self):
+        import shelf
+        self.ask(do="rename", name="  Maths \n one "); self.assertEqual(shelf.name(self.home / self.name), ("Maths one", "29 Dec, 17:35")); self.ask(do="rename", name=""); self.assertEqual(shelf.name(self.home / self.name)[0], "Notes")
+    def test_only_what_is_on_the_shelf(self):
+        for name in ("..", "/etc", "", None, "nothing"): self.assertFalse(self.ask(self.picture(1), book=name, do="page", page=1)["ok"])
+        self.assertFalse(self.ask(self.picture(1), book="../x", do="page", page=1, begin=True)["ok"]); self.assertFalse(self.ask(self.picture(1), do="page", page=1, kind="../..")["ok"]); self.assertFalse(self.ask(b"no picture", do="page", page=1)["ok"])
+    def test_delete_goes_to_the_trash(self):
+        import book, shutil
+        did = []
+        def run(a, **k): did.append(a); shutil.rmtree(a[-1]); return mock.Mock()
+        with mock.patch.object(book.subprocess, "run", run): self.assertTrue(self.ask(do="delete")["ok"])
+        self.assertEqual(did, [["gio", "trash", str(self.home / self.name)]]); self.assertTrue(self.ask(do="delete")["ok"])   # said twice
+    def test_undo(self):
+        import sketch
+        s = sketch.Strokes(); a, b = ({"at": [(x, .1), (x, .9)], "wide": .01, "color": "#000000", "marker": False} for x in (.2, .6)); s.add(a); s.add(b)
+        s.undo(); self.assertEqual(s.all, [a]); s.redo(); self.assertEqual(s.all, [a, b]); self.assertTrue(s.rub(.2, .5)); self.assertEqual(s.all, [b]); s.undo(); self.assertEqual(s.all, [a, b]); self.assertFalse(s.rub(.4, .5))
+        s.undo(); s.add(a); s.redo(); self.assertEqual(s.all, [a, a])   # after something new there is nothing to bring back

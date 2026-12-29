@@ -4,6 +4,7 @@ from pathlib import Path
 
 HOME = Path.home() / "Athena/Notes"
 OLD = Path.home() / "Pictures/Athena"   # where booklets were kept before
+MADE = r"Notes (\d+) (\w+) (\d\d)\.(\d\d)\.\d\d"   # how a new notebook's folder is called
 KINDS = ("Photo", "Clean", "Cute")
 WIDE, TALL = 176, 226
 SPINES = ("#F0503C", "#3558E6", "#F6B73C", "#FF7FA0", "#4FA97A")
@@ -46,11 +47,13 @@ def booklets():
 def name(folder):
     """(what the notes are about, when they were made). Their first heading names them; a renamed folder keeps its own name."""
     folder = Path(folder)
-    m = re.fullmatch(r"Notes (\d+) (\w+) (\d\d)\.(\d\d)\.\d\d", folder.name)
+    m = re.fullmatch(MADE, folder.name)
+    try: own = (folder / ".name").read_text().strip()[:60]
+    except OSError: own = ""
     try: about = (folder / ".about").read_text().strip()[:60]
     except OSError: about = ""
-    if not m: return folder.name, ""
-    return about or "Notes", f"{m[1]} {m[2]}, {m[3]}:{m[4]}"
+    if not m: return own or folder.name, ""
+    return own or about or "Notes", f"{m[1]} {m[2]}, {m[3]}:{m[4]}"
 
 
 def dress():
@@ -69,6 +72,7 @@ def window(app, open_):
         def __init__(self):
             super().__init__(application=app, title="Athena Notes", default_width=1080, default_height=760)
             bar = Adw.HeaderBar()
+            fresh = Gtk.Button(label="New notebook", css_classes=["cute"]); fresh.connect("clicked", lambda _: self.begin()); bar.pack_start(fresh)
             files = Gtk.Button(icon_name="folder-symbolic", tooltip_text="Show the folder")
             files.connect("clicked", lambda _: subprocess.Popen(["xdg-open", str(HOME)], start_new_session=True))
             bar.pack_end(files)
@@ -88,6 +92,18 @@ def window(app, open_):
             self.connect("notify::is-active", lambda *_: self.is_active() and self.later())
             self.wait, self.seen = 0, None
             self.fill()
+
+        def begin(self):
+            import book, sketch
+            open_(book.begin(sketch.blank(), title="New notebook"))
+
+        def menu(self, folder, title):
+            """Rename and delete, behind three dots."""
+            import book, sketch
+            one, box = Gtk.Popover(), Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            for text, do in (("Rename…", lambda: sketch.ask_name(self, title, lambda name: (book.rename(folder, name), self.fill()))), ("Delete…", lambda: sketch.ask_delete(self, title, lambda: (book.trash(folder), self.fill())))):
+                b = Gtk.Button(label=text, css_classes=["flat"]); b.connect("clicked", lambda _, do=do: (one.popdown(), do())); box.append(b)
+            one.set_child(box); return Gtk.MenuButton(icon_name="view-more-symbolic", popover=one, css_classes=["flat"], valign=Gtk.Align.CENTER, tooltip_text=f"Rename or delete {title}")
 
         def later(self):
             if not self.wait: self.wait = GLib.timeout_add(400, self.fill)
@@ -109,7 +125,7 @@ def window(app, open_):
                 button.connect("clicked", lambda _, f=folder: open_(f))
                 card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, halign=Gtk.Align.START)
                 card.append(button)
-                card.append(Gtk.Label(label=title, xalign=0, margin_start=10, ellipsize=3, max_width_chars=20, css_classes=["name"]))
+                line = Gtk.Box(); line.append(Gtk.Label(label=title, xalign=0, hexpand=True, margin_start=10, ellipsize=3, max_width_chars=18, css_classes=["name"])); line.append(self.menu(folder, title)); card.append(line)
                 card.append(Gtk.Label(label=f"{when}{' · ' if when else ''}{count} page{'s' * (count != 1)}", xalign=0, margin_start=10, css_classes=["when"]))
                 self.box.append(card)
                 shown = pages(folder, kind)
