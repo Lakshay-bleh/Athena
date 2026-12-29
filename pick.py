@@ -371,10 +371,9 @@ def picture_of(ctx): return {"kind": "screenshot", "send": "files", "value": [ct
 
 def call_in(ctx, app, tab=None):
     """The call that runs in the program in front. It goes to the phone as it is, see talk.py."""
-    import direct, talk
+    import talk
     if not app or not app.get("chat") or not talk.running(ctx.get("pid")): return None
-    item = {"kind": "call", "tab": tab, "send": "link", "value": f"athena:call/{quote(app['name'], safe='')}", "title": app["name"], "label": f"{app['name']} call", "stay": True}
-    return item if direct.KNOWN.exists() else dict(item, send="none", why="Calls need to be allowed once: open “Athena: Connect phone” from your apps.")
+    return {"kind": "call", "tab": tab, "send": "link", "value": talk.door_for(app["name"]), "title": app["name"], "label": f"{app['name']} call", "stay": True}
 
 def choices(ctx, tabs, players, thrown_copy=None):
     """ctx: from the desktop add-on. tabs: active/audible Chrome tabs. players: Spotify and similar."""

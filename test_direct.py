@@ -55,9 +55,25 @@ class Direct(unittest.TestCase):
         with mock.patch.object(talk, "sound", return_value="4"), mock.patch.object(talk, "family", return_value={7, 71}), mock.patch.object(talk, "told", side_effect=lambda w: into if w == "sink-inputs" else out):
             self.assertEqual(talk.streams(7), {"sink": {5: 8}, "source": {4: 9}}); self.assertTrue(talk.running(7)); out.clear(); self.assertFalse(talk.running(7))   # a video alone is no call
         tab = {"id": 5, "active": True, "focused": True, "url": "https://web.telegram.org/k/#1", "title": "Telegram Web", "browser": [7]}
-        def thrown(on, known=True):
-            with mock.patch.object(pick, "inside", return_value={}), mock.patch.object(talk, "running", return_value=on), mock.patch.object(direct, "KNOWN", mock.Mock(exists=lambda: known)): return pick.choices({"wm_class": "google-chrome", "title": "Telegram Web - Google Chrome", "pid": 7, "fresh": True, "windows": ["x"]}, [tab], [])[0]
-        self.assertEqual((thrown(True)["kind"], thrown(True)["value"]), ("call", "athena:call/Telegram")); self.assertEqual(thrown(False)["kind"], "page"); self.assertIn("allowed once", thrown(True, False)["why"])
+        def thrown(on):
+            with mock.patch.object(pick, "inside", return_value={}), mock.patch.object(talk, "running", return_value=on), mock.patch.object(talk, "door_for", lambda n: "athena:call/" + n): return pick.choices({"wm_class": "google-chrome", "title": "Telegram Web - Google Chrome", "pid": 7, "fresh": True, "windows": ["x"]}, [tab], [])[0]
+        self.assertEqual((thrown(True)["kind"], thrown(True)["value"]), ("call", "athena:call/Telegram")); self.assertEqual(thrown(False)["kind"], "page")
+    def test_call_line(self):
+        """Only the phone with this call's key gets in, both hear each other, and a phone that falls silent is noticed."""
+        import base64, carry, socket, struct, talk; from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        with mock.patch.object(carry, "my_address", lambda p: "127.0.0.1"): url = talk.door_for("Tele gram")
+        _, name, ip, port, key = url.split("/"); key = base64.urlsafe_b64decode(key); srv, k = talk.waiting[url]; self.assertEqual((name, k), ("Tele%20gram", key)); lines = []
+        t = threading.Thread(target=lambda: lines.append(talk.Line(srv, k, 5))); t.start(); a = socket.create_connection((ip, int(port))); a.sendall(struct.pack(">I", 40) + b"x" * 40)   # a stranger
+        def seal(n, kind, b): c = AESGCM(key).encrypt(struct.pack(">IQ", 1, n), bytes([kind]) + b, None); return struct.pack(">I", len(c)) + c
+        b = socket.create_connection((ip, int(port))); b.sendall(seal(0, 0, b'{"t": "ready"}') + seal(1, 3, b"abcd")); t.join(5); l = lines[0]
+        self.assertEqual(l.first, (0, b'{"t": "ready"}')); self.assertEqual(l.read(), (3, b"abcd")); l.send(3, b"hello"); n, = struct.unpack(">I", b.recv(4)); self.assertEqual(AESGCM(key).decrypt(struct.pack(">IQ", 0, 0), b.recv(n), None), b"\x03hello")
+        l.c.settimeout(.1); self.assertRaises(OSError, l.read); l.close(); a.close(); b.close(); srv.close()
+    def test_call_sound_catches_up(self):
+        import talk
+        over, slow, got = threading.Event(), threading.Event(), []
+        f = talk.Flow(lambda p: (slow.wait(), got.append(p)), over)
+        for n in range(200): f.put(n)
+        self.assertLessEqual(len(f.parts), 20); slow.set(); time.sleep(.2); self.assertEqual(got[-1], 199); self.assertLess(len(got), 25); over.set()
     def test_user_name_goes_along(self):
         import chat
         w = {"app": "com.instagram.android", "label": "Instagram", "chat": {"name": "Asha", "seen": [], "user": "asha_two"}}
