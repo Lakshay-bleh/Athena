@@ -40,9 +40,13 @@ def spread(f):
 
 def show(f): subprocess.Popen(["xdg-open", str(f)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
+ONE = threading.Lock()   # two pages at once open one book
 def show_page(folder, n, wait=8):
     """Opens the booklet at page n. If it is open already it turns there by itself. Returns the title of its window, or None when only the PDF could be opened."""
-    folder = Path(folder); a = booklet.say(do="page", folder=str(folder), page=n)
+    folder = Path(folder)
+    with ONE: return _show_page(folder, n, wait)
+def _show_page(folder, n, wait):
+    a = booklet.say(do="page", folder=str(folder), page=n)
     if not a:
         run = subprocess.Popen(["/usr/bin/python3", booklet.__file__, str(folder), str(n)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); end = time.time() + wait
         while time.time() < end and not (a := booklet.say(do="where", folder=str(folder))):

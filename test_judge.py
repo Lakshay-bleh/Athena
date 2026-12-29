@@ -232,13 +232,13 @@ class T(unittest.TestCase):
         """Pages come through the door, in order, and only from the phone that has the key."""
         import book, cv2, door, hashlib, hmac, json, pathlib, socket, struct, tempfile, threading
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-        jpeg = cv2.imencode(".jpg", self.page_with_a_drawing())[1].tobytes(); key, B = b"k" * 32, "0123456789abcdef"; shown, started = [], []
+        jpeg = cv2.imencode(".jpg", self.page_with_a_drawing())[1].tobytes(); key, B = b"k" * 32, "0123456789abcdef"; shown, started, turned = [], [], []
         def go(key, w, j=jpeg):
             with socket.create_connection(at) as c:
                 x = AESGCM(hmac.new(key, b"athena door" + door.exact(c, 16) + b"p" * 16, hashlib.sha256).digest()); c.sendall(b"p" * 16)
                 for i, m in enumerate((b"\0" + json.dumps({"t": "sheet", "book": B, **w}).encode(), b"\1" + j)): m = x.encrypt(struct.pack(">IQ", 1, i), m, None); c.sendall(struct.pack(">I", len(m)) + m)
                 n, = struct.unpack(">I", door.exact(c, 4)); return json.loads(x.decrypt(struct.pack(">IQ", 0, 0), door.exact(c, n), None)[1:])
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(pathlib.Path, "home", lambda: pathlib.Path(d)), mock.patch.object(book, "BOOKS", pathlib.Path(d) / "books"), mock.patch.object(book, "show", shown.append), mock.patch.object(book, "spread"), mock.patch.object(book, "later", started.append), mock.patch.object(book, "QUIET", 0):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pathlib.Path, "home", lambda: pathlib.Path(d)), mock.patch.object(book, "BOOKS", pathlib.Path(d) / "books"), mock.patch.object(book, "show", shown.append), mock.patch.object(book, "show_page", lambda f, n: turned.append(n)), mock.patch.object(book, "later", started.append), mock.patch.object(book, "QUIET", 0):
             srv = socket.create_server(("127.0.0.1", 0)); at = srv.getsockname();
             with mock.patch.object(door, "print", lambda *a, **k: None, create=True):
                 t = threading.Thread(target=door.serve, args=(srv, key, book.add, 3)); t.start()
@@ -246,8 +246,36 @@ class T(unittest.TestCase):
                 self.assertEqual(go(key, {"page": 4, "paper": "text", "text": "Hello there", "sure": .95, "boxes": [[.1, .1, .9, .3]], "texts": [[.1, .1, .9, .3]]})["pages"], 4); self.assertEqual(started, [B])
                 for bad in ({"book": "../../x", "page": 1}, {"page": 0}, {"page": "1"}): self.assertEqual(go(key, bad)["t"], "failed")
                 self.assertEqual(go(key, {"page": 5}, b"no picture")["t"], "failed"); self.assertRaises((OSError, ValueError), go, b"x" * 32, {"page": 9}); t.join()
-            srv.close(); self.assertEqual(len(shown), 1); folder = shown[0].parent; self.assertEqual(sorted(p.name for p in folder.glob("*.jpg")), ["01.jpg", "02.jpg", "03.jpg", "04.jpg"]); self.assertEqual(shown[0].read_bytes().count(b"/Type/Page/"), 4)
+            srv.close(); self.assertEqual(sorted(turned), [1, 2, 3, 3, 4]); folder, = (pathlib.Path(d) / "Pictures/Athena").iterdir(); shown.append(next(folder.glob("*.pdf"))); self.assertEqual(sorted(p.name for p in folder.glob("*.jpg")), ["01.jpg", "02.jpg", "03.jpg", "04.jpg"]); self.assertEqual(shown[0].read_bytes().count(b"/Type/Page/"), 4)
             book.read(B); self.assertEqual(shown[1].suffix, ".odt"); shown[1].write_bytes(b"my own words"); os.utime(shown[1], (1, 1)); book.read(B); self.assertNotEqual(shown[1], shown[2]); self.assertEqual(shown[1].read_bytes(), b"my own words")   # what you wrote into it stays
+    def test_an_open_book(self):
+        """Page 1 lies on the right. Every page is shown once, and the way to it ends where it shows."""
+        import booklet
+        for n in (1, 2, 3, 7, 100):
+            open_ = [booklet.shown(i, n) for i in range(len(booklet.leaves(n)) + 1)]; self.assertEqual([p for two in open_ for p in two if p], list(range(1, n + 1))); self.assertEqual((open_[0], open_[-1], open_[1][1]), ((0, 0), (0, 0), 1))
+            for p in range(1, n + 1): self.assertIn(p, open_[booklet.place(p)])
+        for stiff in (False, True):
+            self.assertEqual([round(x, 6) for t in (0, 1) for x in booklet.edge(t, stiff)], [1, 0, -1, 0]); self.assertTrue(all(booklet.edge(i / 50, stiff)[1] >= -1e-9 for i in range(51)))
+            back = booklet.reach(stiff, .1)
+            for i in range(20, 81, 10): x, z = booklet.edge(i / 100, stiff); self.assertAlmostEqual(back(x / (1 - z * .1)), i / 100, delta=.02)   # the page stays under the pointer
+        self.assertEqual(booklet.fit(200, 100, .5), (0, .375, 1, .25)); self.assertEqual(booklet.aspect([(3, 4), (3, 4), (4, 3)]), .75)
+        for a, b in ((0, 3), (3, 0), (1, 51), (51, 0)):
+            way, over = booklet.plan(a, b); self.assertEqual(sorted(way + over), list(range(min(a, b), max(a, b)))); self.assertLessEqual(len(way), 6)
+    def test_paper_without_shadows(self):
+        """A photo of a page gets even paper. Its ink stays, and a picture that isn't paper is left alone."""
+        import booklet, numpy as np
+        a = np.zeros((600, 450, 3), np.uint8); a[:] = np.linspace(110, 230, 450)[None, :, None]; a[100:110, 50:400] = (30, 30, 90); b = booklet.even(a); paper = b[300]
+        self.assertLess(int(paper.max()) - int(paper.min()), 30); self.assertLess(b[105, 60:390].max(), 200); c = np.zeros((300, 300, 3), np.uint8); c[:] = (200, 40, 30); self.assertIs(booklet.even(c), c)
+    def test_the_book_or_the_pdf(self):
+        """An open book is told the page. Without one it is started, and if it can't start the PDF opens."""
+        import book, pathlib, tempfile
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(book, "spread"), mock.patch.object(book, "show") as pdf, mock.patch.object(book.subprocess, "Popen") as run:
+            (pathlib.Path(d) / "Notes.pdf").write_bytes(b""); run.return_value.poll.return_value = None
+            with mock.patch.object(book.booklet, "say", lambda **m: {"ok": True, "window": "Notes"}): self.assertEqual(book.show_page(d, 2), "Notes"); run.assert_not_called()
+            says = iter([None, None, {"ok": True, "window": "Notes"}])
+            with mock.patch.object(book.booklet, "say", lambda **m: next(says)): self.assertEqual(book.show_page(d, 2), "Notes"); self.assertEqual(run.call_args[0][0][2:], [d, "2"]); pdf.assert_not_called()
+            run.return_value.poll.return_value = 1
+            with mock.patch.object(book.booklet, "say", lambda **m: None): self.assertIsNone(book.show_page(d, 2)); pdf.assert_called_once()
     def test_never_a_wrong_video(self):
         """Copies of a film share its title. The channel must match, or the length to the second; else the search results open."""
         import bring
