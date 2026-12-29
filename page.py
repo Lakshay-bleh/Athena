@@ -119,7 +119,7 @@ def tidy(said):
 
 def gap(lines, at):
     """The place nearest to `at` where a new thought begins, so that a drawing doesn't split a sentence."""
-    new = lambda i: i in (0, len(lines)) or not lines[i] or not lines[i - 1] or re.match(r"[ivx]+[.)]|\d+[.)]|[^\w\s(\[{\"']|[A-Z]", lines[i])
+    new = lambda i: i in (0, len(lines)) or not lines[i] or not lines[i - 1] or isinstance(lines[i], tuple) or isinstance(lines[i - 1], tuple) or re.match(r"[ivx]+[.)]|\d+[.)]|[^\w\s(\[{\"']|[A-Z]", lines[i])
     return min((i for i in range(len(lines) + 1) if new(i)), key=lambda i: abs(i - at))
 
 def read(im, model):
@@ -161,7 +161,8 @@ def document(pages, to, note):
       for p in parts:
         if isinstance(p, tuple): x1, y1, x2, y2 = p; body.append(f'<text:p text:style-name="Line">{frame(im[y1:y2, x1:x2], max(5, 17 * (x2 - x1) / im.shape[1]))}</text:p>')
         else: body.append(f'<text:p text:style-name="Line">{escape(re.sub(r"[^\t -\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]", "", p))}</text:p>')
-    for _, im in pages: body.append(f'<text:p text:style-name="New">{frame(im, 17)}</text:p>')
+    for parts, im in pages:
+      if parts != [(0, 0, im.shape[1], im.shape[0])]: body.append(f'<text:p text:style-name="New">{frame(im, 17)}</text:p>')
     names = " ".join(f'xmlns:{k}="urn:oasis:names:tc:opendocument:xmlns:{v}:1.0"' for k, v in (("office", "office"), ("text", "text"), ("style", "style"), ("draw", "drawing"), ("svg", "svg-compatible"), ("fo", "xsl-fo-compatible"))) + ' xmlns:xlink="http://www.w3.org/1999/xlink"'
     look = ('<style:style style:name="Line" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.12cm"/><style:text-properties fo:font-size="12pt"/></style:style>'
             '<style:style style:name="Note" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.4cm"/><style:text-properties fo:font-size="9pt" fo:color="#777777"/></style:style><style:style style:name="New" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style>')
