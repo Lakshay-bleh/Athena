@@ -22,7 +22,7 @@ def read(p, w, W=640, H=480):
         at = way(p[5], p[8]); return at and f"point {at}"
     if out[0] and out[1] and all(shut[2:]) and far(8, 5) > FLAT * flat and far(12, 9) > FLAT * flat:
         at = way([(p[5][i] + p[9][i]) / 2 for i in (0, 1)], [(p[8][i] + p[12][i]) / 2 for i in (0, 1)]); return at and f"two {at}"
-    if all(shut) and d(4, 6) > .6 * palm and d(4, 5) > .6 * palm and far(4, 2) > .4 * flat and way(p[2], p[4], 42) == "up": return "thumb up"
+    if all(shut) and d(4, 6) > .55 * palm and d(4, 5) > .52 * palm and far(4, 2) > .4 * flat and way(p[2], p[4], 42) == "up": return "thumb up"
     return ""
 
 DOES = {"point right": "next", "point left": "previous", "point up": "louder", "point down": "quieter", "two up": "scroll up", "two down": "scroll down",
