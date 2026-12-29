@@ -31,7 +31,7 @@ What lands is the real thing: the same web page, the same second of the video, t
 
 ## Set it up
 
-New here? The [step-by-step tutorial](https://athena-by-hand.vercel.app/docs/tutorial) shows what you should see after every step.
+New here? The [step-by-step tutorial](https://athena.escanor.in/docs/tutorial) shows what you should see after every step.
 
 You need:
 
