@@ -12,7 +12,7 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const WIDTH = 0.30, GROW = 420, PULL = 30, GHOSTS = 3;   // share of the screen; ms; how tightly it follows; shadows of itself trailing behind
+const WIDTH = 0.30, GROW = 420, PULL = 55, GHOSTS = 3;   // share of the screen; ms; how tightly it follows; shadows of itself trailing behind
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 const real = (w) => w && !w.minimized && !w.is_skip_taskbar() && [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG].includes(w.get_window_type());

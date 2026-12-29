@@ -51,7 +51,7 @@ final class Hand {
         /** ahead: seconds to look forward along the path, to make up for the camera's delay. */
         float add(float n, long ms, float ahead) {
             if (t == 0 || ms - t > 300) { v = n; d = lead = 0; t = ms; return n; }
-            float dt = Math.max(1, ms - t) / 1000f; d += ((n - v) / dt - d) * a(3, dt); v += (n - v) * a(1.3f + 5 * Math.abs(d), dt); t = ms;
+            float dt = Math.max(1, ms - t) / 1000f; d += ((n - v) / dt - d) * a(3, dt); v += (n - v) * a(1.3f + 9 * Math.abs(d), dt); t = ms;
             if ((n - v) * lead < 0) lead *= .4f;   // it turned round: don't push on the old way
             lead += ((Math.abs(d) > .12f ? d : 0) * ahead - lead) * a(5, dt); return v + lead;
         }

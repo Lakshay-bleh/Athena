@@ -1,6 +1,6 @@
 """A photo of a page on a table: made straight as if seen from above, and turned into a document with its text and its drawings.
 Print is read on the phone. Handwriting is read here, by a model that runs on this laptop (Ollama). Nothing of a page goes to the internet."""
-import base64, json, re, shutil, subprocess, sys, time, urllib.request, zipfile
+import base64, http.client, json, os, re, shutil, socket, subprocess, sys, threading, time, urllib.request, zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 import own
@@ -88,10 +88,36 @@ COPY = """Transcribe this photographed page of notes exactly, line by line, from
 - A drawing or graph is marked with a red sign such as [DRAWING 1]. Copy that sign on a line of its own, and leave out the labels inside the drawing.
 Output only the transcription."""
 FIND = 'Find every drawing, diagram and graph on this page (not the text, not a printed logo, not the rings). For each give the box around the whole drawing with its labels. Answer as JSON: [{"bbox_2d": [x1, y1, x2, y2], "label": "short name"}]. Answer [] if there is none.'
+LOCK = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "grab-throw/lock"
+def throwing():
+    """Somebody is throwing right now: the camera needs the whole processor to follow the hand."""
+    try: pid = int(LOCK.read_text() or 0); return pid != os.getpid() and b"throw.py" in Path(f"/proc/{pid}/cmdline").read_bytes()
+    except (OSError, ValueError): return False
+def aside(body, most=600):
+    """Reading takes minutes and most of the processor. It stops at once when a throw begins, and starts this question again after it."""
+    while True:
+        while throwing(): time.sleep(.5)
+        line, got = http.client.HTTPConnection("127.0.0.1", 11434, timeout=most), {}
+        def read():
+            try:
+                line.request("POST", "/api/chat", json.dumps(body), {"Content-Type": "application/json"}); r = line.getresponse(); said = r.read()
+                if r.status != 200: raise OSError(f"the reader said {r.status}")
+                got["said"] = json.loads(said)
+            except Exception as e: got["error"] = e
+        t = threading.Thread(target=read, daemon=True); t.start(); stopped = False
+        while t.is_alive():
+            t.join(.15)
+            if t.is_alive() and not stopped and throwing():
+                stopped = True
+                try: line.sock and line.sock.shutdown(socket.SHUT_RDWR)   # the reader notices and stops working
+                except OSError: pass
+        line.close()
+        if "said" in got: return got["said"]
+        if not stopped: raise got["error"]
 def ask(model, im, side, words, most):
     import cv2
     k = min(1, side / max(im.shape[:2])); small = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); pic = base64.b64encode(cv2.imencode(".png", small)[1]).decode()
-    return call("chat", {"model": model, "stream": False, "think": False, "keep_alive": "40s", "messages": [{"role": "user", "content": words, "images": [pic]}], "options": {"temperature": 0, "presence_penalty": 0, "num_ctx": 8192, "num_predict": most}}, 600)["message"]["content"]
+    return aside({"model": model, "stream": False, "think": False, "keep_alive": "40s", "messages": [{"role": "user", "content": words, "images": [pic]}], "options": {"num_thread": max(2, (os.cpu_count() or 4) // 2), "temperature": 0, "presence_penalty": 0, "num_ctx": 8192, "num_predict": most}})["message"]["content"]
 
 def boxes(said, W, H):
     """The model counts from 0 to 1000 across the page. Anything odd is left out."""

@@ -8,6 +8,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 - Capture a page: hold the app icon, or add the tile to the quick settings. The back camera takes a picture of a page on paper, the phone reads its printed text, and you throw it to the laptop like any other screen. Text arrives as a document in `Documents/Athena` with the page's drawings in their places; a drawing or a photo as a picture
 - "Send to laptop" next to "Again": a captured page goes to the laptop without the shortcut. The camera comes straight back for the next page.
+- Works during calls and films: the laptop calls the phone directly instead of through a notification, and Athena no longer needs "appear on top" for that. A video call keeps its camera; the laptop's camera then does the watching alone.
+- The window follows the hand with about a third less delay, and reading notes stops while something is thrown.
 - The small pink window with the bar shows on the laptop too while a file is on its way.
 - Paper plane: a page sent with "Send to laptop" folds into a paper plane on the phone, flies off its top edge, crosses the laptop's screen and unfolds in the open booklet. Flick the page upwards to throw it yourself; the flight follows the speed and direction. If the laptop doesn't answer, the plane comes back with the page. With animations switched off on either device nothing flies there and the page is simply sent. Needs the new phone app and the updated desktop add-on; with an older one the page arrives as before.
 - Booklets: pages sent one after the other become one booklet, in order, in `Athena/Notes` in your home folder. It opens after the first page and grows with every other one. "New booklet" on the phone starts another.

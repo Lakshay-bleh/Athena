@@ -48,7 +48,7 @@ final class CardView extends View implements Choreographer.FrameCallback {
         if (shown || show > .01f || (opening && grow < 1)) Choreographer.getInstance().postFrameCallback(this); else running = false;
     }
     private void step(float dt) {
-        float pull = 28, k = (float) Math.exp(-dt * pull), ox = x - gx, oy = y - gy, ax = (vx + pull * ox) * dt, ay = (vy + pull * oy) * dt;   // a spring without bounce
+        float pull = 52, k = (float) Math.exp(-dt * pull), ox = x - gx, oy = y - gy, ax = (vx + pull * ox) * dt, ay = (vy + pull * oy) * dt;   // a spring without bounce
         vx = (vx - pull * ax) * k; x = gx + (ox + ax) * k; vy = (vy - pull * ay) * k; y = gy + (oy + ay) * k; show += ((shown ? 1 : 0) - show) * (1 - (float) Math.exp(-dt * 16));
         spin += (150 * (Math.max(-5, Math.min(5, vx * 2.5f)) - turn) - 13 * spin) * dt; turn += spin * dt;   // swings round with its speed and settles with a wobble
         whirl += (150 * (Math.max(-16, Math.min(16, vx * 7)) - round) - 13 * whirl) * dt; round += whirl * dt; dip += (150 * (Math.max(-11, Math.min(11, -vy * 7)) - nod) - 13 * dip) * dt; nod += dip * dt;

@@ -815,4 +815,41 @@ class Fetching(unittest.TestCase):
         import page
         self.assertEqual(page.gap(["a", (1, 2, 3, 4), "b"], 1), 1)
 
+class BusyPhone(unittest.TestCase):
+    """During a call or a film the phone must still answer, and a video call keeps its camera."""
+    def carry(self):
+        p = FakePhone(); p.blind = True; card = mock.Mock(); clock = [1000.]
+        with mock.patch.object(carry, "style", lambda *a: "window"), mock.patch.object(carry, "picture", lambda *a: None): c = carry.Carry({"kind": "page", "send": "link", "value": "https://example.com/"}, {}, .5, .5, p, carry.Judge(), card)
+        c.start = c.since = clock[0]; return p, c, clock
+    def play(self, c, clock, shape, raw, seconds):
+        for _ in range(round(seconds * 30)):
+            clock[0] += 1 / 30
+            with mock.patch.object(carry.time, "time", lambda: clock[0]): how = c.hand(shape, 0 if shape != "none" else 9, .5, .5, .1, raw)
+            if how or c.opening: return how or "opens there"
+    def test_out_of_the_picture_goes_to_the_phone(self):
+        p, c, clock = self.carry(); self.assertIsNone(self.play(c, clock, "fist", .5, .6)); self.assertIsNone(self.play(c, clock, "fist", .92, .3))
+        self.assertEqual(self.play(c, clock, "none", None, 1.5), "opens there"); self.assertEqual(p.said, ["hold", "open"])
+    def test_a_short_blink_keeps_it_here(self):
+        p, c, clock = self.carry(); self.play(c, clock, "fist", .5, .6); self.play(c, clock, "none", None, .5); self.play(c, clock, "fist", .5, .3); self.assertEqual((c.at, p.said), ("laptop", []))
+    def test_opened_here_stays_here(self):
+        p, c, clock = self.carry(); self.play(c, clock, "fist", .5, .6)
+        with mock.patch.object(carry.time, "sleep"): self.assertEqual(self.play(c, clock, "open", .5, 1), "back")
+    def test_direct_line(self):
+        """The laptop calls the phone itself. Without the right key nobody is heard."""
+        import hashlib, hmac, json, socket, struct, tempfile, threading, door; from pathlib import Path; from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        key = "ab" * 32; got = []; srv = socket.create_server(("127.0.0.1", 0))
+        def phone():
+            c, _ = srv.accept(); mine = os.urandom(16); c.sendall(mine); theirs = door.exact(c, 16); box = AESGCM(hmac.new(bytes.fromhex(key), b"athena line" + mine + theirs, hashlib.sha256).digest())
+            try: got.append(json.loads(box.decrypt(struct.pack(">IQ", 0, 0), door.exact(c, struct.unpack(">I", door.exact(c, 4))[0]), None)[1:]))
+            except Exception: c.close(); return
+            for n, t in enumerate(("heard", "up")): b = box.encrypt(struct.pack(">IQ", 1, n), b"\0" + json.dumps({"t": t}).encode(), None); c.sendall(struct.pack(">I", len(b)) + b)
+            c.close()
+        with tempfile.TemporaryDirectory() as d:
+            note, line = Path(d) / "door.json", Path(d) / "line"; line.write_text(str(srv.getsockname()[1])); heard = []
+            for k, want in ((key, "up"), ("cd" * 32, None)):
+                note.write_text(json.dumps({"key": k, "port": 1})); t = threading.Thread(target=phone); t.start()
+                with mock.patch.object(door, "NOTE", note), mock.patch.object(door, "LINE", line), mock.patch("builtins.print"): self.assertEqual(door.ring("127.0.0.1", "GT1 x", lambda: heard.append(1)), want)
+                t.join()
+        srv.close(); self.assertEqual((got, heard), ([{"call": "GT1 x"}], [1]))
+
 if __name__ == "__main__": unittest.main()

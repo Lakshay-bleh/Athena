@@ -30,15 +30,23 @@ public class Opener extends NotificationListenerService {
             }
         } catch (Exception e) { android.util.Log.w(Catch.TAG, "now", e); }
     }
+    static boolean is(String said) { return said.matches("GT1 \\d+\\.\\d+\\.\\d+\\.\\d+ \\d{4,5} [\\w=-]{43,44}( K)?"); }
+    private static String heard = "";
+    /** The laptop calls. The same call may come twice, by the direct line and by KDE Connect. Android can take "appear on top" away for a while, for example during a call; the accessibility service may start a screen all the same. */
+    static void answer(android.content.Context c, String call) {
+        synchronized (Opener.class) { if (call.equals(heard)) return; heard = call; }
+        android.content.Context a = Grabber.on != null ? Grabber.on : c; if (Grabber.on == null && !Settings.canDrawOverlays(c)) return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            if (!call.endsWith(" K")) { Warm.up(a); androidx.camera.lifecycle.ProcessCameraProvider.getInstance(a); }   // both take a moment, so they start before anything else
+            Runnable go = () -> { try { Catch.start(a, call); } catch (RuntimeException e) { android.util.Log.e(Catch.TAG, "start", e); } };
+            Grabber.look(a, go); new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { if (!Catch.up(call)) go.run(); }, 1300);
+        });
+    }
     @Override public void onNotificationPosted(StatusBarNotification n) {
         if (!"org.kde.kdeconnect_tp".equals(n.getPackageName())) return;
         CharSequence said = n.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT);
-        if (said != null && said.toString().matches("GT1 \\d+\\.\\d+\\.\\d+\\.\\d+ \\d{4,5} [\\w=-]{43,44}( K)?") && Settings.canDrawOverlays(this)) {   // the laptop has grabbed something
-            cancelNotification(n.getKey());
-            String call = said.toString();
-            if (!call.endsWith(" K")) { Warm.up(this); androidx.camera.lifecycle.ProcessCameraProvider.getInstance(this); }   // both take a moment, so they start before anything else
-            Grabber.look(this, () -> { try { Catch.start(this, call); } catch (RuntimeException e) { android.util.Log.e(Catch.TAG, "start", e); } });
-            return;
+        if (said != null && is(said.toString())) {   // the laptop has grabbed something
+            cancelNotification(n.getKey()); answer(this, said.toString()); return;
         }
         String url = link(n.getPackageName(), n.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE));
         if (url == null || !Settings.canDrawOverlays(this)) return;
