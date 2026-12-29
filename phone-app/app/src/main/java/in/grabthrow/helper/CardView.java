@@ -30,7 +30,8 @@ final class CardView extends View implements Choreographer.FrameCallback {
             c.drawRect(flat ? 0 : Math.min(far, in), flat ? Math.min(far, in) : 0, flat ? getWidth() : Math.max(far, in), flat ? Math.max(far, in) : getHeight(), lamp); }
         if (glow < 1) postInvalidateOnAnimation();
     }
-    void progress(float v) { bar = v; invalidate(); }
+    private final Parcel parcel = new Parcel();
+    void progress(float v) { if (bar < 0) parcel.reset(); bar = v; invalidate(); }
     void open(Runnable then) { if (mine && !shown) { x = y = gx = gy = .5f; grow = .4f; } shown = true; show = 1; leaving = false; opening = true; after = then; go(); }
     void calm() { opening = false; grow = 0; go(); }
     private void go() { if (!running) { running = true; last = System.nanoTime(); Choreographer.getInstance().postFrameCallback(this); } }
@@ -81,7 +82,7 @@ final class CardView extends View implements Choreographer.FrameCallback {
         } else if (!label.isEmpty()) {   // no picture: its first letter, large, and its name
             text.setColor(Color.WHITE); text.setAlpha((int) (255 * on)); text.setTextSize(84 * d); c.drawText(label.substring(0, label.offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT), 0, 18 * d, text);
             text.setTextSize(18 * d); c.drawText(fit(label, w - 32 * d), 0, 58 * d, text); }
-        if (real && bar >= 0 && bar < 1) { Paint q = new Paint(Paint.ANTI_ALIAS_FLAG); q.setColor(Color.rgb(60, 130, 246)); q.setStrokeWidth(5 * d); q.setStrokeCap(Paint.Cap.ROUND); c.drawLine(-w / 2 + 20 * d, h / 2 - 14 * d, -w / 2 + 20 * d + (w - 40 * d) * bar, h / 2 - 14 * d, q); }
+        if (real && bar >= 0 && bar < 1) { parcel.draw(c, w, h, bar, d); postInvalidateOnAnimation(); }
         c.restore();
     }
     private static final int[] TINTS = {0xFF2546E8, 0xFFF4401F, 0xFF0E7C5A, 0xFF7A3FF2, 0xFFB8330F, 0xFF0B6E99};
