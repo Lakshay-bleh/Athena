@@ -1,0 +1,275 @@
+package in.grabthrow.helper;
+
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Matrix;
+import android.os.Bundle;
+import android.util.Log;
+import android.util.Size;
+import android.view.Gravity;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import androidx.activity.ComponentActivity;
+import androidx.camera.core.CameraSelector;
+import androidx.camera.core.ImageAnalysis;
+import androidx.camera.core.ImageProxy;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.ReaderException;
+import com.google.zxing.WriterException;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeReader;
+import com.google.zxing.qrcode.QRCodeWriter;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
+
+/** Makes two phones friends: one shows a code, the other scans it. Both then keep a key of their own, so this is needed only once. */
+public class Pairing extends ComponentActivity {
+    static volatile Pairing open;
+
+    private final ExecutorService eye = Executors.newSingleThreadExecutor();
+    private Invite mine;
+    private ImageView picture;
+    private TextView title, says, other;
+    private ProcessCameraProvider camera;
+    private boolean scanning;
+    private volatile boolean busy, done;
+
+    /** Good for one phone, as long as the code is on the screen. */
+    synchronized byte[] secret() { return mine.secret; }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(Gravity.CENTER_HORIZONTAL);
+        l.setPadding(dp(22), dp(22), dp(22), dp(22));
+        title = words("Pair a phone", 30, R.color.ink);
+        says = words("", 18, R.color.soft);
+        picture = new ImageView(this);
+        picture.setAdjustViewBounds(true);
+        other = words("", 21, R.color.ink);
+        other.setBackground(new Ink(this, Ink.Is.PANEL, R.color.butter));
+        other.setPadding(dp(18), dp(16), dp(18), dp(16));
+        other.setOnClickListener(v -> next());
+        l.addView(title, across(0));
+        l.addView(says, across(6));
+        l.addView(picture, new LinearLayout.LayoutParams(-1, 0));
+        l.addView(other, across(18));
+        int wide = getResources().getDisplayMetrics().widthPixels, tall = getResources().getDisplayMetrics().heightPixels;
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Math.min(wide - dp(60), tall / 2), Math.min(wide - dp(60), tall / 2));
+        p.topMargin = dp(18);
+        picture.setLayoutParams(p);
+        ScrollView all = new ScrollView(this);
+        all.setBackgroundColor(getColor(R.color.paper));
+        all.setFillViewport(true);
+        all.addView(l);
+        all.setOnApplyWindowInsetsListener((v, i) -> {
+            v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
+            return i;
+        });
+        setContentView(all);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | android.view.WindowManager.LayoutParams.FLAG_SECURE);   // no picture of the code leaves this phone
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (done) return;
+        Line.start(getApplicationContext());
+        mine = new Invite();
+        mine.secret = Friends.fresh(32);
+        mine.id = Friends.me(this);
+        mine.name = Friends.name(this);
+        mine.port = Line.port();
+        mine.hosts.addAll(Friends.addresses());
+        open = this;
+        if (scanning) scan(); else show();
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        if (open == this) open = null;
+        if (camera != null) camera.unbindAll();
+        if (Grabber.on == null) Line.stop();
+    }
+
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        eye.shutdown();
+    }
+
+    private void show() {
+        scanning = false;
+        if (camera != null) camera.unbindAll();
+        title.setText("Pair a phone");
+        other.setText("Scan the other phone instead");
+        if (mine.hosts.isEmpty() || mine.port == 0) {
+            says.setText("Join a Wi-Fi first, the same one on both phones.");
+            picture.setImageDrawable(null);
+            return;
+        }
+        says.setText("On the other phone, open Athena, tap Phone to phone, then Scan, and point it here.");
+        try {
+            BitMatrix m = new QRCodeWriter().encode(mine.text(), BarcodeFormat.QR_CODE, 640, 640);
+            int[] dots = new int[640 * 640];
+            for (int i = 0; i < dots.length; i++) dots[i] = m.get(i % 640, i / 640) ? 0xFF000000 : 0xFFFFFFFF;
+            picture.setImageBitmap(Bitmap.createBitmap(dots, 640, 640, Bitmap.Config.ARGB_8888));
+            picture.setContentDescription("Code for the other phone");
+            if (BuildConfig.DEBUG) Log.d("GrabPair", mine.text());
+        } catch (WriterException e) {
+            says.setText("The code couldn't be drawn. Use the other phone's code instead.");
+        }
+    }
+
+    private void next() {
+        if (done) finish();
+        else if (scanning) show();
+        else scan();
+    }
+
+    private void scan() {
+        scanning = true;
+        title.setText("Scan the other phone");
+        says.setText("Point the camera at the code on the other phone.");
+        other.setText("Show my code instead");
+        picture.setImageDrawable(null);
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
+            return;
+        }
+        var f = ProcessCameraProvider.getInstance(this);
+        f.addListener(() -> {
+            try {
+                camera = f.get();
+                if (!scanning || isFinishing() || open != this) return;
+                camera.unbindAll();
+                ImageAnalysis a = new ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setTargetResolution(new Size(720, 960)).build();
+                a.setAnalyzer(eye, this::see);
+                camera.bindToLifecycle(this, camera.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA, a);
+            } catch (Exception e) {
+                Log.w(Catch.TAG, "scan", e);
+                says.setText("The camera didn't start. Close other camera apps, or show this phone's code instead.");
+            }
+        }, getMainExecutor());
+    }
+
+    @Override public void onRequestPermissionsResult(int n, String[] p, int[] got) {
+        super.onRequestPermissionsResult(n, p, got);
+        if (got.length > 0 && got[0] == PackageManager.PERMISSION_GRANTED) scan();
+        else says.setText("Athena needs the camera to scan. Or show this phone's code instead.");
+    }
+
+    private void see(ImageProxy i) {
+        try (i) {
+            Bitmap raw = i.toBitmap();
+            Matrix turn = new Matrix();
+            turn.postRotate(i.getImageInfo().getRotationDegrees());
+            Bitmap up = Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), turn, true);
+            runOnUiThread(() -> {
+                if (scanning && !done) picture.setImageBitmap(up);
+            });
+            if (busy || done) return;
+            String text = read(up);
+            if (text != null) scanned(text);
+        }
+    }
+
+    private static String read(Bitmap b) {
+        int[] dots = new int[b.getWidth() * b.getHeight()];
+        b.getPixels(dots, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+        try {
+            return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(b.getWidth(), b.getHeight(), dots)))).getText();
+        } catch (ReaderException e) {
+            return null;
+        }
+    }
+
+    static void scanned(String text) {
+        Pairing p = open;
+        if (p != null && !p.busy && !p.done) p.join(text);
+    }
+
+    private void join(String text) {
+        Invite i = Invite.read(text);
+        if (i == null || i.id.equals(mine.id)) {
+            say(i == null ? "That's another kind of code. Open Phone to phone in Athena on the other phone." : "That's this phone's own code.");
+            return;
+        }
+        busy = true;
+        say("Found " + i.name + "…");
+        new Thread(() -> {
+            for (String host : i.hosts) try (Wire w = Friends.dial(i.secret, host, i.port, 1500)) {
+                w.send(new JSONObject().put("pair", mine.id).put("name", mine.name).put("line", mine.port).toString());
+                if (!w.hear().optString("t").equals("paired")) continue;
+                keep(i.id, i.name, host, i.port, i.lasting(mine.id));
+                return;
+            } catch (Exception e) {
+                Log.i(Catch.TAG, "pair " + e.getClass().getSimpleName());
+            }
+            say("Couldn't reach " + i.name + ". Both phones must be on the same Wi-Fi, and its code still on the screen.");
+            busy = false;
+        }, "pair").start();
+    }
+
+    /** The other phone has scanned this one's code. */
+    void met(Wire w, JSONObject asks, String host) throws Exception {
+        String id = asks.optString("pair");
+        int port = asks.optInt("line");
+        byte[] key;
+        synchronized (this) {
+            if (done || !Invite.id(id) || id.equals(mine.id) || !Invite.port(port) || !Invite.address(host)) return;
+            key = mine.lasting(id);
+            mine.secret = Friends.fresh(32);   // this code is used up
+        }
+        w.send("{\"t\":\"paired\"}");
+        keep(id, Invite.name(asks.optString("name")), host, port, key);
+    }
+
+    private void keep(String id, String name, String host, int port, byte[] key) {
+        Friends.One f = new Friends.One();
+        f.id = id;
+        f.name = name;
+        f.host = host;
+        f.port = port;
+        f.key = Friends.hex(key);
+        Friends.keep(getApplicationContext(), f);
+        done = true;
+        if (BuildConfig.DEBUG) Log.d("GrabPair", "paired with " + name);
+        Near.show(getApplicationContext());
+        runOnUiThread(() -> {
+            if (camera != null) camera.unbindAll();
+            title.setText("You're friends now!");
+            says.setText("Paired with " + name + ". Open something, press both volume buttons, grab it here and let go there.");
+            says.announceForAccessibility(says.getText());
+            picture.setImageResource(R.drawable.athena);
+            other.setText("Done");
+        });
+    }
+
+    private void say(String s) { runOnUiThread(() -> says.setText(s)); }
+
+    private TextView words(String s, int size, int color) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(size);
+        t.setTextColor(getColor(color));
+        t.setTypeface(getResources().getFont(R.font.patrick_hand));
+        t.setGravity(Gravity.CENTER);
+        return t;
+    }
+
+    private LinearLayout.LayoutParams across(int gap) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(gap);
+        return p;
+    }
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+}
