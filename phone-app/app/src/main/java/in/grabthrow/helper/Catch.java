@@ -242,7 +242,7 @@ public class Catch extends ComponentActivity {
             String[] gone = kind.equals("link") && !item.getString("url").startsWith("athena:") ? Links.missing(this, item.getString("url")) : null;
             if (kind.equals("link") && item.getString("url").startsWith("athena:notes/")) { String[] at = item.getString("url").split("/"); startActivity(Notes.at(this, Uri.decode(at[1]), Integer.parseInt(at[2]), at[3].equals("Cute"))); }
             else if (gone != null) { how = "missing"; ask(gone[0], gone[1], item.getString("url")); }
-            else if (kind.equals("link")) Links.open(this, item.getString("url"), item.optString("title"));
+            else if (kind.equals("link")) { String to = item.has("chat") ? Links.chat(this, item.getString("url")) : null, at = Links.open(this, item.getString("url"), item.optString("title")); if (to != null && !"same place".equals(at)) chat(to, item.getJSONObject("chat")); }
             else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name")));
                 if (app != null) { startActivity(app); talk.execute(this::forget); } else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }
             else if (kind.equals("text")) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Thrown", item.getString("text"))); Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show(); }
@@ -251,6 +251,11 @@ public class Catch extends ComponentActivity {
         tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); done = true; if (!how.equals("missing")) ui.postDelayed(this::end, 350);
     }); }
     /** The app is not on this phone. Nothing is installed by itself: this only leads to the store. */
+    /** The app is open; now the chat in it. Goes on after this screen has gone. */
+    private void chat(String app, JSONObject what) {
+        Context all = getApplicationContext(); String name = what.optString("name").trim();
+        Chat.find(all, app, what, s -> { if (s != Chat.Step.OPEN) new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(all, s == Chat.Step.MANY ? "There are several chats called " + name + ". Tap the right one." : "Couldn't find the chat with " + name + " here.", Toast.LENGTH_LONG).show()); });
+    }
     private void ask(String name, String app, String page) {
         float d = getResources().getDisplayMetrics().density; int pad = (int) (22 * d);
         var sheet = new android.widget.LinearLayout(this); sheet.setOrientation(android.widget.LinearLayout.VERTICAL); sheet.setPadding(pad, pad, pad, (int) (34 * d));

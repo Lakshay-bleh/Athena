@@ -153,12 +153,13 @@ public class Grabber extends AccessibilityService {
             if (!x.text.isEmpty()) {
                 if (ADDRESS.contains(x.id) && !said.has("url") && x.text.matches("(?i)(https?://)?[\\w-]+(\\.[\\w-]+)+(:\\d+)?([/?#]\\S*)?")) said.put("url", x.text);
                 if (SUBJECT.contains(x.id) && !said.has("subject")) said.put("subject", x.text.replaceAll("\\s+(Inbox|External)\\s*$", "").trim()); }
-            if (o.getWindowId() == main && (!x.text.isEmpty() || !x.id.isEmpty() || x.box)) page.bits.add(x);
+            if (o.getWindowId() == main && (!x.text.isEmpty() || !x.id.isEmpty() || x.box || x.field)) page.bits.add(x);
             for (int i = 0; i < o.getChildCount(); i++) { AccessibilityNodeInfo k = o.getChild(i); if (k != null && k.isVisibleToUser()) line.add(k); }
         }
         String to = said.has("url") ? null : page.address(); if (to != null && browser(app)) said.put("url", to);
         page.judge(this::size); if (page.dialog()) said.remove("name"); if (page.link != null && !said.has("url")) said.put("link", page.link);
         if (!said.optBoolean("call")) { if (page.search != null && !said.has("url")) said.put("search", page.search); if (page.title != null && !said.has("title") && !settings(app)) said.put("title", page.title); } else said.remove("title");
+        if (!said.optBoolean("call") && !said.optBoolean("private") && Links.chats(this, app)) { JSONObject chat = Chat.of(page); if (chat != null) said.put("chat", chat); }
         if (!said.has("url") && !said.optBoolean("private")) { String s = browser(app) ? Links.page(this, title) : Links.site(this, app); if (s != null) said.put("site", s); }
         if (BuildConfig.DEBUG) { Log.d("GrabPage", "SCREEN\t" + app + "\t" + own + "\t" + title + "\t" + page.l + "," + page.t + "," + page.r + "," + page.b + "\t" + page.dp + "\t" + page.login + "\t" + page.typing + "\tnodes " + n + " ms " + (SystemClock.uptimeMillis() - start)); for (Page.Bit x : page.bits) Log.d("GrabPage", Page.line(x)); Log.d("GrabPage", "SAID\t" + said); }
         return app;
@@ -179,6 +180,18 @@ public class Grabber extends AccessibilityService {
             try { if (w.file == null && Shown.named(called)) w.said.put("lost", Shown.may() ? "gone" : "ask"); } catch (JSONException e) { /* cannot be */ }
         }, "search");
         w.search.start();
+    }
+    static Grabber eyes() { return on; }
+    /** Everything on one screen, judged. */
+    Page page(AccessibilityNodeInfo root) {
+        Page page = new Page(); Rect at = new Rect(); root.getBoundsInScreen(at); page.dp = getResources().getDisplayMetrics().density; page.up = UP; page.l = at.left; page.t = at.top; page.r = at.right; page.b = at.bottom; page.label = label(root.getPackageName().toString());
+        for (AccessibilityWindowInfo i : getWindows()) if (i.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) page.typing = true;
+        ArrayDeque<AccessibilityNodeInfo> line = new ArrayDeque<>(); line.add(root); long end = SystemClock.uptimeMillis() + 700;
+        for (int n = 0; !line.isEmpty() && n < 1500 && SystemClock.uptimeMillis() < end; n++) {
+            AccessibilityNodeInfo o = line.poll(); Page.Bit x = bit(o, at); if (!x.text.isEmpty() || !x.id.isEmpty() || x.box || x.field) page.bits.add(x);
+            for (int i = 0; i < o.getChildCount(); i++) { AccessibilityNodeInfo k = o.getChild(i); if (k != null && k.isVisibleToUser()) line.add(k); }
+        }
+        page.judge(this::size); return page;
     }
     private static Page.Bit bit(AccessibilityNodeInfo o, Rect at) {
         Page.Bit x = new Page.Bit(); CharSequence t = o.getText(), d = o.getContentDescription(), h = o.getHintText(), c = o.getClassName(); String id = o.getViewIdResourceName(), k = c == null ? "" : c.toString();

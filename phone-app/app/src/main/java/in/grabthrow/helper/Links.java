@@ -16,6 +16,11 @@ final class Links {
     }
     /** Apps for money, identity and passwords: marked private in apps.json. Nothing on their screen ever leaves the phone. */
     private static final java.util.Set<String> closed = new java.util.HashSet<>();
+    /** Apps with chats that can go on at the other side: "chat" in apps.json. */
+    private static final java.util.Set<String> chats = new java.util.HashSet<>();
+    static synchronized boolean chats(Context c, String app) { apps(c); return chats.contains(app); }
+    /** The app on this phone for the chat website at this address, or null. */
+    static String chat(Context c, String url) { Uri u = Uri.parse(url); for (String[] a : apps(c)) if (matches(a[0], u) && chats.contains(a[1]) && c.getPackageManager().getLaunchIntentForPackage(a[1]) != null) return a[1]; return null; }
     static synchronized boolean closed(Context c, CharSequence app) { apps(c); return app != null && closed.contains(app.toString()); }
     /** Where an installed web page begins: the address stands in the app itself, put there by the browser that made it or by the maker who wrapped a website as an app. Null for every other app. */
     static String site(Context c, String app) {
@@ -39,7 +44,7 @@ final class Links {
         java.util.List<String[]> l = new java.util.ArrayList<>();
         try (java.io.InputStream in = c.getAssets().open("apps.json")) {
             var all = new org.json.JSONArray(new String(in.readAllBytes(), "UTF-8"));
-            for (int i = 0; i < all.length(); i++) { var o = all.getJSONObject(i);
+            for (int i = 0; i < all.length(); i++) { var o = all.getJSONObject(i); if (o.has("chat")) for (int k = 0; k < o.getJSONArray("android").length(); k++) chats.add(o.getJSONArray("android").getString(k));
                 var same = o.optJSONArray("links"); for (int n = 0; same != null && n < same.length(); n++) for (int k = 0; k < o.getJSONArray("android").length(); k++) inside.add(new String[]{same.getJSONArray(n).getString(0), same.getJSONArray(n).getString(1), o.getJSONArray("android").getString(k)}); var sites = o.optJSONArray("sites"); var ids = o.getJSONArray("android"); if (o.optBoolean("private")) for (int k = 0; k < ids.length(); k++) closed.add(ids.getString(k));
                 for (int s = 0; sites != null && s < sites.length(); s++) for (int k = 0; k < ids.length(); k++) l.add(new String[]{sites.getString(s), ids.getString(k), o.optString("open"), o.optString("web"), o.getString("name")}); }
         } catch (Exception e) { android.util.Log.e(Catch.TAG, "apps", e); }

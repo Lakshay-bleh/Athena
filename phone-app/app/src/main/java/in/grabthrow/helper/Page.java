@@ -56,6 +56,8 @@ final class Page {
         for (Bit x : bits) if (at(x) < .2f && leads(x)) return x;
         return null;
     }
+    /** A way back is shown, so this is not the app's first page. */
+    boolean leads() { return back() != null; }
     private boolean leads(Bit x) { return (x.tap || x.spoken) && x.high() < 90 * dp && x.r - x.l < 160 * dp && (BACK.matcher(x.text).matches() || !up.isEmpty() && x.text.equals(up) || BACK_ID.matcher(x.id).find()); }
     private boolean level(Bit x, Bit y) { return Math.abs(x.t + x.b - y.t - y.b) < 60 * dp; }
     /** Buttons often say what they are for: "Directions to the museum", "Share The Long Way Home". */
