@@ -10,10 +10,14 @@ import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
+import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const WIDTH = 0.30, GROW = 420, PULL = 55, DRIFT = 8, GHOSTS = 3;   // share of the screen; ms; how tightly it follows; shadows of itself trailing behind
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const backend = () => Clutter.get_default_backend?.() ?? global.stage.context.get_backend();   // the first is gone since GNOME 51
+const FREE = parseInt(Config.PACKAGE_VERSION) < 50 ? {affectsInputRegion: false} : {};   // clicks go through; on Wayland they do anyway, so 50 no longer knows the word
+const DOWN = () => ('orientation' in St.BoxLayout.prototype ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true});   // the first is new in 48, the second gone in 51
 
 const real = (w) => w && !w.minimized && !w.is_skip_taskbar() && [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG].includes(w.get_window_type());
 /** How much of the largest screen a window has: the desktop's own picture of a window is always as large as that screen. */
@@ -93,7 +97,7 @@ export class Card {
   _planes(conn, m) {
     this._flying ??= new Map(); const p = this._flying.get(conn);
     if (m.do === 'plane') {
-      if (p || this._flying.size >= 3 || Main.sessionMode.isLocked || !St.Settings.get().enable_animations || !Clutter.get_default_backend()) return false;
+      if (p || this._flying.size >= 3 || Main.sessionMode.isLocked || !St.Settings.get().enable_animations || !backend()) return false;
       const plane = new Plane(m, () => { if (this._flying?.get(conn) === plane) this._flying.delete(conn); }); this._flying.set(conn, plane); return true;
     }
     if (m.do === 'planeland') { if (!p) return false; p.land(m.wait, (ok) => { try { conn.get_output_stream().write(`${JSON.stringify({ok})}\n`, null); } catch { /* gone */ } }); return undefined; }   // answered when it touches the page
@@ -114,7 +118,7 @@ export class Card {
       this._sign = new St.BoxLayout({style: 'background-color: rgba(28,26,23,.92); border-radius: 20px; padding: 9px 18px; spacing: 10px;'});
       this._sign.add_child(new St.Widget({style: 'background-color: #ff5a4d; border-radius: 5px; width: 10px; height: 10px;', y_align: Clutter.ActorAlign.CENTER}));
       this._sign._words = new St.Label({style: 'color: white; font-size: 14px;', y_align: Clutter.ActorAlign.CENTER}); this._sign.add_child(this._sign._words);
-      Main.layoutManager.addTopChrome(this._sign, {affectsInputRegion: false});
+      Main.layoutManager.addTopChrome(this._sign, FREE);
     }
     this._sign._words.text = text; const m = Main.layoutManager.primaryMonitor, [, w] = this._sign.get_preferred_width(-1);
     this._sign.set_position(Math.round(m.x + (m.width - w) / 2), m.y + Main.panel.height + 14); return true;
@@ -200,7 +204,8 @@ export class Card {
 
   _content(pic) {
     const content = St.ImageContent.new_with_preferred_size(pic.get_width(), pic.get_height());
-    content.set_bytes(pic.read_pixel_bytes(), pic.get_has_alpha() ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888, pic.get_width(), pic.get_height(), pic.get_rowstride());
+    const all = [pic.read_pixel_bytes(), pic.get_has_alpha() ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888, pic.get_width(), pic.get_height(), pic.get_rowstride()];
+    if (content.set_bytes.length > all.length) content.set_bytes(backend().get_cogl_context(), ...all); else content.set_bytes(...all);   // since GNOME 48 it also wants to know where to draw
     return content;
   }
 
@@ -213,7 +218,7 @@ export class Card {
   }
 
   _draw(item, w, h) {
-    const b = new St.BoxLayout({vertical: true, width: w, height: h, style: 'background-color: #f7f5f0; border-radius: 18px; padding: 22px; spacing: 14px;'});
+    const b = new St.BoxLayout({...DOWN(), width: w, height: h, style: 'background-color: #f7f5f0; border-radius: 18px; padding: 22px; spacing: 14px;'});
     const file = item.path ? Gio.File.new_for_path(item.path) : null;
     if (file) {
       let gicon = null, pic = null;
@@ -357,7 +362,7 @@ export class Card {
   _closeTab(win, title) {
     if (!win || !(win.get_title() ?? '').replace(/^\(\d+\+?\)\s*/, '').startsWith(title)) return;
     Main.activateWindow(win);   // leaves the overview too, or its search box would get the keys
-    this._keys ??= Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    this._keys ??= backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
     let tries = 0, ready = 0;
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
       ready = global.display.focus_window === win && !Main.overview.visible ? ready + 1 : 0;
@@ -527,7 +532,7 @@ class Parcel {
     this._box = new St.DrawingArea({width: Math.round(290 * u), height: Math.round(200 * u), opacity: 0, accessible_name: 'A file is on its way'});
     this._box.set_pivot_point(0.5, 0.5); this._box.set_position(Math.round(m.x + (m.width - 290 * u) / 2), Math.round(m.y + m.height * 0.62 - 100 * u));
     this._box.connect('repaint', () => { const cr = this._box.get_context(); try { this._draw(cr); } finally { cr.$dispose(); } });
-    Main.layoutManager.addTopChrome(this._box, {affectsInputRegion: false, trackFullscreen: false});
+    Main.layoutManager.addTopChrome(this._box, {...FREE, trackFullscreen: false});
     if (this._moves) { this._box.set_scale(0.8, 0.8); this._box.ease({scale_x: 1, scale_y: 1, delay: 200, duration: 380, mode: Clutter.AnimationMode.EASE_OUT_BACK}); }
     this._box.ease({opacity: 255, delay: 200, duration: 180});   // most files are there sooner, and a flash of pink would only be noise
     this._tick = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
