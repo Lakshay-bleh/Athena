@@ -67,7 +67,7 @@ public class Catch extends ComponentActivity {
     private void listen(String host, int port, String key) {
         OutputStream out = null; Uri now = null;
         try {
-            Wire w = new Wire(android.util.Base64.decode(key, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP)); w.open(host, port); wire = w;
+            wire = Wire.reach(android.util.Base64.decode(key, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP), host, port, () -> done); Wire w = wire;
             boolean cam = getIntent().getBooleanExtra("keys", false) || (BuildConfig.DEBUG && getIntent().hasExtra("demo")) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
             tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1}"); online = true; looking();
             while (!done) {
