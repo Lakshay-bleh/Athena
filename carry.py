@@ -475,7 +475,9 @@ class Bring(Held):
             return self.take_call()
         if not self.found and w.get("private"): return self.back(hidden)
         if w.get("lost") == "ask" and not w.get("url"): return self.back(own.words("Athena may not look for files on {phone} yet. Open Athena there and tap “Find the PDF you're reading”, then throw it again."))
+        if w.get("copied") == "file" and not w.get("file"): return self.back(own.words("What you copied on {phone} did not come through. Try again."))
         self.card.ask(do="land")
+        if w.get("copied") == "text": return self.take_copy(w)
         if w.get("file"):
             name = parcel.safe(w["file"])
             here = self.phone.parcel.wait(int(w.get("size") or 0), lambda share: wrapped(share, name)); wrapped(None)
@@ -488,8 +490,19 @@ class Bring(Held):
         if c: chat.begin(c)
         self.item = {"kind": "from the phone" + (", chat" if c else ", picture" if picture else ", file" if w.get("file") else ", file not found" if w.get("lost") else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
-        if good and not picture and not w.get("call"): self.close_there(w.get("app"))
+        if good and w.get("more"): bring.tell("Only the first of the copied files came. Throw the others one by one.")
+        if good and not picture and not w.get("call") and not w.get("copied"): self.close_there(w.get("app"))
         return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
+    def take_copy(self, w):
+        """Copied text is ready to paste here. A copied link opens as well."""
+        import bring
+        here = self.card.ask(do="copy", text=str(w.get("text") or "")); page = self.found and self.found[0] == "page"
+        good = bring.show(self.found, w, None)[0] if page else here
+        diary.note("copied", link=bool(page), copied=here, good=good)
+        if not good: return self.back(own.words("The laptop could not take what you copied, so it is still on {phone}."))
+        self.item = {"kind": "from the phone, copy"}; self.phone.say(t="landed"); time.sleep(.45); self.phone.stop(); self.card.ask(do="gone"); self.card.leave()
+        if not page: bring.tell("Copied. It was very long, so only the first part came." if w.get("cut") else "Copied. Paste it anywhere.")
+        return "opened"
     def close_there(self, app):
         """It is here now, so it doesn't stay open there. Only with the straight way into the phone; else it is just put away."""
         import direct

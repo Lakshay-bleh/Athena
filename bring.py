@@ -157,6 +157,9 @@ def sites(path=None):
 
 def find(w):
     """w: what the S26's app says it shows. Returns (kind, what): page, site (a whole app that is a website), front (only a website's front page), app or address of the laptop's own app. None: only a picture."""
+    if w.get("copied"):   # copied on the phone a moment ago, whatever app is in front there
+        if w["copied"] == "file": return ("file", None) if w.get("file") else None
+        return ("page", pick.web(w.get("text"))) if pick.web(w.get("text")) else ("copied", None)
     if w.get("app") == "in.grabthrow.helper" and w.get("paper") in ("text", "picture"): return "paper", w["paper"]
     if w.get("file") and not private(w): return "file", None   # still on its way; the carry fills in where it lies
     app, m = w.get("app") or "", w.get("media") or {}; known = KNOWN.get(app, {}); own = laptop_app(w.get("label"), KNOWN.get(app))
@@ -259,6 +262,10 @@ def offer(found, w, shot):
     if set(acts) - set(each): seen[app] = int(time.time()); f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(seen))
     text = f"{name} opened, but not at that place." if kind == "app" else f"{name} isn't on this laptop." if "install" in acts else f"There is no {name} for this laptop, so it came as a picture." if not kind else f"{name} opened at its front page. The exact place can't be read from the phone."
     return text, acts
+
+def tell(text):
+    import page
+    page.tell(text)
 
 def ask_later(found, w, shot):
     """Shows the offer in a small program of its own, so the throw itself is over."""

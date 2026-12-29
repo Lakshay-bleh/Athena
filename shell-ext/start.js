@@ -22,6 +22,7 @@ export default class GrabThrow {
     } catch (e) { logError(e, 'grab-throw'); }
     this._card = new this._cards.Card(GLib.build_filenamev([GLib.get_user_runtime_dir(), 'grab-throw', 'card.sock']));
     this._card.press = () => this._press(null).catch((e) => logError(e, 'grab-throw'));
+    this._card.copy = (text) => { St.Clipboard.get_default().set_text(CLIP, text); this._copiedAt = null; return true; };   // it came from the phone, so it is no copy of the laptop's to throw next
     this._selection = global.display.get_selection();
     // Its own place in the queue for the processor, before background jobs. Only while a throw runs, and only where systemd is there.
     this._first = [];
