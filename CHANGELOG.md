@@ -11,6 +11,9 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - Check & fix: after a throw that failed, Athena looks at the laptop, the camera and the phone by itself, repairs what it can and says only what needs you. Also among the laptop's apps, and as a button in the phone app from version 3.12.
 - A throw can start on the phone (version 3.12): press both volume buttons together, or "Throw" among the quick settings.
 - A camera phone that was left on as a webcam and has frozen is started afresh, so the shortcut no longer waits in silence.
+- Chats also go along from WhatsApp installed as an app of its own, whose window has another name than its page.
+- Calls can move from Samsung phones. Needs the phone app 3.17.
+- The diary says whether a chat or a call went along, and why not; never which one.
 - WhatsApp chats open by their own number on both sides, never by a search. Chats with the same name are told apart by their messages.
 - Notebooks can be changed on both sides: draw with a pen, marker and eraser, undo and redo, save on the page or as a new one, rename, add empty pages, begin a new notebook, delete. The laptop and the phone always show the same; a deleted notebook lies in the laptop's trash. Changes made without the laptop are sent later. Needs the phone app 3.16.
 - The line to the phone comes back by itself after the phone slept.

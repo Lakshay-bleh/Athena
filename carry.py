@@ -2,7 +2,7 @@
 import base64, errno, json, math, os, queue, secrets, socket, struct, subprocess, threading, time
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-import chat, door, own, parcel, pick
+import chat, diary, door, own, parcel, pick
 
 SIDE = Path.home() / ".cache/grab-throw/s26-side"
 CARD_SOCK = pick.RUN / "card.sock"
@@ -484,6 +484,7 @@ class Bring(Held):
             self.found = "file", self.phone.parcel.keep(name)
         good, picture = bring.show(self.found, self.what or {}, self.shot)
         c = good and not picture and self.found and (self.found[0] == "site" or self.found[0] == "app" and "/chrome-" in self.found[1]) and chat.of(w)   # a chat program of the laptop's own can't be asked
+        diary.note("from the phone", app=w.get("app"), chat=diary.chat_facts(w.get("chat")), asked=bool(c), found=self.found and self.found[0], good=good)
         if c: chat.begin(c)
         self.item = {"kind": "from the phone" + (", chat" if c else ", picture" if picture else ", file" if w.get("file") else ", file not found" if w.get("lost") else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
@@ -497,7 +498,7 @@ class Bring(Held):
     def take_call(self):
         """Any other call: the very same call goes on here, see call.py."""
         import call
-        self.card.ask(do="land"); good, said = call.move(self.what, lambda: self.phone.say(t="callscreen"))
+        self.card.ask(do="land"); good, said = call.move(self.what, lambda: self.phone.say(t="callscreen")); diary.note("call", app=self.what.get("app"), sim=bool(self.what.get("sim")), moved=good, why=said)
         if not good: return self.back(said)
         self.item = {"kind": "from the phone, call"}; self.phone.say(t="landed"); time.sleep(.45); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); return "opened"
     def back(self, why=None):

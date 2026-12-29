@@ -389,7 +389,8 @@ def choices(ctx, tabs, players, thrown_copy=None):
         act = [t for t in tabs if t.get("active") and ok(t.get("url")) and not is_fox(cls) and (not t.get("browser") or not ctx.get("pid") or ctx["pid"] in t["browser"])]   # another browser's tabs say nothing about this one
         said = inside(ctx, "name" if act else "wake")
         if private(ctx, said): add({"kind": "private window", "send": "none", "value": ["private"], "label": "", "why": "This is a private window, so it stays on the laptop."}); return out
-        hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if shows(title, t)] or [t for t in [from_window(ctx, said) or attempt(from_history, title, cls=cls)] if t] or [t for t in act if t.get("focused")]
+        ctx["chrome"] = {"tabs": len(tabs), "front": sum(bool(t.get("focused")) for t in tabs), "this": len(act), "title": any(shows(title, t) for t in act), "installed": any(installed(cls, t) for t in act)}   # for the diary
+        hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if shows(title, t) or installed(cls, t)] or [t for t in [from_window(ctx, said) or attempt(from_history, title, cls=cls)] if t] or [t for t in act if t.get("focused")]
         if hit: add(attempt(page, hit[0], players))
         add(picture)   # what you see beats a song in some other tab
     elif cls or title: attempt(from_app, ctx, players, cls, title, add); add(picture)
@@ -420,6 +421,10 @@ def close_tab(tab, url):
     return chrome_do(tab["sock"], do="close", id=tab["id"], url=now)
 
 def web_app(cls): return bool(re.match(r"(chrome|msedge|brave|vivaldi|opera)-[a-p]{32}-|crx_[a-p]{32}", cls or "", re.I))
+
+def installed(cls, tab):
+    """The page of an installed web app in front. Its window has the app's name, whatever the page calls itself: "WhatsApp Web" and "web.whatsapp.com"."""
+    return web_app(cls) and bool(tab.get("focused") and tab.get("alone")) and tab.get("app") is not False
 
 def tab_again(tab, url, pid=None):
     """Chrome was too busy to answer when the page was grabbed. By now the phone has it, so ask once more which tab it was. Only a sure answer counts: one single tab in front with this address."""
