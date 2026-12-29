@@ -110,7 +110,7 @@ def deliver(item):
         if not phone.send(S26, item["value"]): return False
         subprocess.Popen(["/usr/bin/python3", str(HERE / "phone.py"), S26, *item["value"]], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
-    if item["send"] == "app": return False
+    if item["send"] in ("app", "tabs"): return False
     base = ["kdeconnect-cli", "-d", S26]
     jobs = {"link": lambda v: [["--share", v]], "text": lambda v: [["--share-text", v]]}[item["send"]](item["value"])
     return all(subprocess.run(base + j, capture_output=True, timeout=10).returncode == 0 for j in jobs)

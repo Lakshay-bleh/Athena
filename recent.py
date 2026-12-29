@@ -47,6 +47,7 @@ def _leaving(item, ctx):
     kind, cls = item["kind"], (ctx.get("wm_class") or "").lower() if item["kind"] in HERS else ""
     if item.get("secret") or item["send"] == "none" or kind.startswith("private") or cls and re.search(pick.SECRETS, cls): return "no"
     if item["send"] == "text": return "no" if word(item["value"]) else ""
+    if item["send"] == "tabs": every = {quiet(t["url"], (t.get("title"),)) for t in item["tabs"]}; return "no" if "no" in every else "app" if "app" in every else ""
     name = next(iter((pick.phone_app(cls) or {}).get("android", ())), "") if cls and not pick.is_browser(cls) else ""
     files = [os.path.basename(f) for f in item["value"]] if item["send"] == "files" and kind != "screenshot" else []
     return quiet(item["value"] if item["send"] == "link" else "", (item.get("name"), item.get("title"), item.get("label"), *files), name or ("" if pick.is_browser(cls) else cls), bool(item.get("chat")))
@@ -100,6 +101,7 @@ def chat_name(c): return str(c.get("name") or "")[:80] if isinstance(c, dict) el
 def sent(item, ctx):
     how = leaving(item, ctx); kind, send, v = item["kind"], item["send"], item["value"]
     if how == "no": return
+    if send == "tabs": return add(one("sent", "tabs", item["title"], "" if how else " ".join(v)))
     if how == "app":
         name = send == "link" and app_of(v) or item.get("name") or (pick.phone_app((ctx.get("wm_class") or "").lower()) or {}).get("name") or ctx.get("app") or "Chat"
         address = next((a.get("chat") for a in pick.KNOWN if a["name"] == name), "")
@@ -152,6 +154,9 @@ def order(i):
     """The program and what it opens, or None when there is nothing left to open."""
     o, kind = i.get("open") or "", i.get("kind")
     if o.startswith("athena:notes/"): return ["/usr/bin/python3", str(Path(__file__).with_name("booklet.py")), *notebook(o)]
+    if kind == "tabs":
+        import bring
+        return bring.tabs(o.split())
     if kind == "file": return ["xdg-open", o] if o and os.path.exists(o) else None
     if re.match(r"https?://|spotify:", o): return ["xdg-open", o]
     if kind in ("app", "chat", "call"):
@@ -165,7 +170,7 @@ def notebook(o, named=False):
 
 def again(i):
     """To the phone once more, through KDE Connect. Only what can go without its window."""
-    o = i.get("open") or ""; return ["kdeconnect-cli", "-d", own.PHONE, "--share", o] if own.PHONE and (pick.web(o) or i.get("kind") == "file" and os.path.isfile(o)) else None
+    o = i.get("open") or ""; return ["kdeconnect-cli", "-d", own.PHONE, "--share", o] if own.PHONE and i.get("kind") != "tabs" and (pick.web(o) or i.get("kind") == "file" and os.path.isfile(o)) else None
 
 # ---- the window
 
@@ -188,7 +193,7 @@ STYLE = """
 .recent.dark .pick:checked { background: #FF9DB5; color: #3B1F33; }
 .dot0 { background: #FFC4D1; } .dot1 { background: #FFE08A; } .dot2 { background: #DCCDFB; } .dot3 { background: #BFE6CF; } .dot4 { background: #BBD6FF; }
 """
-ICONS = {"file": "text-x-generic-symbolic", "picture": "image-x-generic-symbolic", "text": "edit-paste-symbolic", "call": "call-start-symbolic", "notebook": "accessories-dictionary-symbolic"}
+ICONS = {"file": "text-x-generic-symbolic", "picture": "image-x-generic-symbolic", "text": "edit-paste-symbolic", "tabs": "view-paged-symbolic", "call": "call-start-symbolic", "notebook": "accessories-dictionary-symbolic"}
 
 def main():
     import gi

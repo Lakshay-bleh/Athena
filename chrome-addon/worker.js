@@ -22,7 +22,8 @@ async function tabs() {
   for (const w of await chrome.windows.getAll()) size[w.id] = w;
   const count = (id) => all.filter((t) => t.windowId === id).length;
   const front = all.find((t) => t.active && t.windowId === focused && kind(t.url)), open = front && await inChat(front);
-  return all.filter((t) => t.active || t.audible).map((t) => ({ ...(open && t.id === front.id && { chat: open }), id: t.id, url: t.url, title: t.title, active: t.active, audible: !!t.audible,
+  const picked = (w) => { const l = all.filter((t) => t.highlighted && t.windowId === w); return l.length > 1 && { picked: l.map((t) => ({ id: t.id, url: t.url, title: t.title })) }; };
+  return all.filter((t) => t.active || t.audible).map((t) => ({ ...(open && t.id === front.id && { chat: open }), ...(t.active && t.windowId === focused && picked(focused)), id: t.id, url: t.url, title: t.title, active: t.active, audible: !!t.audible,
     focused: t.windowId === focused, alone: count(t.windowId) === 1, app: size[t.windowId]?.type === "app", width: t.width, height: t.height, windowWidth: size[t.windowId]?.width, windowHeight: size[t.windowId]?.height }));
 }
 // The tab stays where it is; the window just shows its neighbour while the page is being carried.
@@ -40,6 +41,15 @@ async function close(id, url) {   // only the very page that was thrown, never o
 async function open(url) {
   const t = await chrome.tabs.create({ url, active: true }); await chrome.windows.update(t.windowId, { focused: true }); return true;
 }
+
+// The button of the add-on: all tabs of this window are picked, the one in front stays there, and the throw begins.
+async function every(tab) {
+  if (tab.incognito) return;
+  const all = await chrome.tabs.query({ windowId: tab.windowId }), front = all.find((t) => t.active) ?? tab;
+  await chrome.tabs.highlight({ windowId: tab.windowId, tabs: [front.index, ...all.map((t) => t.index).filter((i) => i !== front.index)] });
+  connect(); say({ press: true });
+}
+chrome.action.onClicked.addListener(every);
 
 function connect() {
   if (port) return;

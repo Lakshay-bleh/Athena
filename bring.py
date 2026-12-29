@@ -311,6 +311,10 @@ def window(url, app=False):
     except (OSError, ValueError, KeyError): profile = "Default"
     return [chrome, f"--profile-directory={profile}", *([f"--app={url}"] if app else ["--new-window", url])]
 
+def tabs(urls):
+    """All of them in one new window."""
+    urls = [u for u in urls if pick.web(u)]; return [*window(urls[0]), *(urls[1:] if shutil.which("google-chrome") else [])] if urls else None
+
 def show(found, w, shot):
     """Returns (it opened, it is only a picture)."""
     kind, what = found or (None, None)

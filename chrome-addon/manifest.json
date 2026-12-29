@@ -17,6 +17,9 @@
   "https://www.messenger.com/*",
   "https://messages.google.com/web/*"
  ],
+ "action": {
+  "default_title": "Throw all tabs"
+ },
  "background": {
   "service_worker": "worker.js"
  }

@@ -546,7 +546,7 @@ class T(unittest.TestCase):
     def test_silent_phone(self):
         """The phone has everything but never says that it opened: the window comes back after seconds, not minutes. A big file still on its way is not that."""
         class P: uploaded = None
-        c = carry.Carry.__new__(carry.Carry); c.phone, c.let_go = P(), 100
+        c = carry.Carry.__new__(carry.Carry); c.item = {"send": "files"}; c.phone, c.let_go = P(), 100
         self.assertFalse(c.stuck(200)); P.uploaded = 99; self.assertFalse(c.stuck(107)); self.assertTrue(c.stuck(108.5)); P.uploaded = 150; self.assertFalse(c.stuck(157))
     def test_broken_upload_is_told(self):
         """Whatever goes wrong while sending, the window comes back at once and says so."""
@@ -649,7 +649,7 @@ class T(unittest.TestCase):
         self.go([("fist", .3, "none", 0, .1)]); self.c.answered = False; self.c.phone.queue.append({"t": "gone"}); self.assertIn("didn't answer", self.c.hand("fist", 0, .5, .5, .3)); self.assertEqual(self.c.card.log[-1], "back")
     def test_big_file_takes_its_time(self):
         class P: uploaded = None; moved = 1000
-        c = carry.Carry.__new__(carry.Carry); c.phone, c.let_go, c.start = P(), 100, 90; self.assertFalse(c.stuck(1050)); self.assertTrue(c.stuck(1061))
+        c = carry.Carry.__new__(carry.Carry); c.item = {"send": "link"}; c.phone, c.let_go, c.start = P(), 100, 90; self.assertFalse(c.stuck(1050)); self.assertTrue(c.stuck(1061))
     def test_no_wifi(self):
         """By key, without any connection: a message at once, and nothing is lifted."""
         import throw

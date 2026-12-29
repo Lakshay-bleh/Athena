@@ -75,8 +75,14 @@ def from_history(title, home=Path.home(), cls=""):
         except sqlite3.Error: pass
     return {"url": best[0], "title": name, "active": True, "focused": True} if best else None
 
+def tabs_item(tab):
+    """Several tabs that are picked in this window. Pages that only this laptop can show stay."""
+    go = [t for t in tab.get("picked") or () if web(t.get("url")) and web(lan(t["url"]))][:60]
+    return {"tab": tab, "kind": "tabs", "send": "tabs", "value": [lan(t["url"]) for t in go], "tabs": go, "front": next((n for n, t in enumerate(go) if t["id"] == tab.get("id")), 0), "label": f"{len(go)} tabs", "title": f"{len(go)} tabs"} if len(go) > 1 else None
+
 def page(tab, players=()):
     """A tab is a link, or the file itself when Chrome shows one from this laptop."""
+    if several := tabs_item(tab): return several
     if tab["url"].startswith("file://"): i = file_item("open file", [unquote(urlsplit(tab["url"]).path)]); return i and dict(i, tab=tab, address=tab["url"])
     url = lan(tab["url"])
     return url and dict(link(at_moment(url, tab.get("title") or "", players), tab.get("title"), tab=tab), title=bare(tab.get("title")), address=tab["url"], **({"chat": tab["chat"]} if (tab.get("chat") or {}).get("name") else {}))
@@ -420,6 +426,10 @@ def close_tab(tab, url):
     chrome_do(tab["sock"], do="back", id=tab["id"]); now = next((t["url"] for t in chrome_tabs() if t.get("id") == tab["id"] and t["sock"] == tab["sock"]), None)
     if not now or now == url or urlsplit(now)[:2] != urlsplit(url)[:2]: return False   # it is gone, or it asks about unsaved work, or it is another site by now
     return chrome_do(tab["sock"], do="close", id=tab["id"], url=now)
+
+def close_tabs(tab, tabs):
+    """Every one that was thrown, and none that was opened since."""
+    return all([close_tab(dict(t, sock=tab["sock"]), t["url"]) for t in tabs])
 
 def web_app(cls): return bool(re.match(r"(chrome|msedge|brave|vivaldi|opera)-[a-p]{32}-|crx_[a-p]{32}", cls or "", re.I))
 

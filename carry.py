@@ -146,7 +146,7 @@ class Phone(threading.Thread):
             i = self.item; files = i["value"] if i["send"] == "files" else [i["shot"]] if i["send"] == "app" and i.get("shot") and os.path.isfile(i["shot"]) else []   # the picture, in case the S26 has no such app
             files = [pick.zipped(f) if os.path.isdir(f) else f for f in files]   # here, so a big folder never keeps the window from lifting off
             self._send(JSON, json.dumps({"t": "item", "judge": 1, "send": i["send"], "label": i.get("label") or "", "size": sum(os.path.getsize(f) for f in files), "at": int(i.get("at") or 0), "page": int(i.get("page") or 0), "keep": i.get("keep") or "",
-                                         **({"url": i["value"], "title": i.get("title") or "", **({"chat": i["chat"]} if i.get("chat") else {})} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {})}).encode())
+                                         **({"url": i["value"], "title": i.get("title") or "", **({"chat": i["chat"]} if i.get("chat") else {})} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {"urls": i["value"], "front": i["front"], "title": i["title"]} if i["send"] == "tabs" else {})}).encode())
             pic = self.picture() if callable(self.picture) else self.picture
             if pic: self._send(CARD, pic)
             whole, sent, told = max(1, sum(os.path.getsize(f) for f in files)), 0, 0.
@@ -402,7 +402,7 @@ class Carry(Held):
         if getattr(self.phone, "tell", None) is wrapped: self.phone.tell = None; wrapped(None)
     def stuck(self, now):
         """A big file may take many minutes, as long as it keeps moving."""
-        if self.phone.uploaded: return now - max(self.phone.uploaded, self.let_go) > self.ANSWER
+        if self.phone.uploaded: return now - max(self.phone.uploaded, self.let_go) > (40 if self.item["send"] == "tabs" else self.ANSWER)   # a browser that is only starting takes its time
         moved = getattr(self.phone, "moved", None); return now - max(moved or 0, self.let_go) > (60 if moved else 380)
     def back(self, why=None):
         self.phone.stop(cancel=True); self.unwrap()
@@ -411,6 +411,7 @@ class Carry(Held):
         """Only now does it leave the laptop. Files themselves are never touched."""
         self.phone.stop(); self.unwrap(); tab, kind = self.item.get("tab"), self.item["kind"]
         if kind in ("screenshot", "text", "page in app") or self.item.get("stay"): self.card.ask(do="back"); time.sleep(.4)   # a laptop-only app: the phone got a picture, the app stays
+        elif kind == "tabs": self.closing = "tabs" if pick.close_tabs(tab, self.item["tabs"]) else "tabs failed"; self.card.ask(do="close", window=False)
         else:
             address, cls = self.item.get("address", self.item["value"]), self.ctx.get("wm_class") or ""
             if tab and "id" not in tab and not pick.is_fox(cls.lower()): tab = pick.tab_again(tab, address, self.ctx.get("pid"))
