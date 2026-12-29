@@ -42,6 +42,7 @@ final class Thing {
         if (page != null) return link(item, page, what.optString("window"));
         if (what.has("chat")) return itself.put("chat", what.getJSONObject("chat"));
         if ("ask".equals(what.optString("lost"))) throw new Stays("Athena may not look for files on {from} yet. Open Athena there and tap \"Find the PDF you're reading\", then throw it again.");
+        if ("slow".equals(what.optString("lost"))) throw new Stays("{from} is still looking for this file. Throw it again in a moment.");
         if (what.has("lost")) throw new Stays("This file isn't saved on {from}. Download it there, then throw it again.");
         String place = place(what, known, videos);
         return place == null ? itself : link(item, place, what.optString("subject").isEmpty() ? "" : what.optString("subject") + " - me@gmail.com - Gmail");

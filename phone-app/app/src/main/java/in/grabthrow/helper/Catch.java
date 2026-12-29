@@ -207,7 +207,7 @@ public class Catch extends ComponentActivity {
         } catch (Exception e) { Log.w(TAG, "what", e); } });
     }
     private void what(Grabber.What w) throws Exception {
-        if (w.search != null) w.search.join(4500);
+        if (w.search != null) { w.search.join(peer ? 9000 : 4500); if (peer && w.search.isAlive()) w.said.put("lost", "slow"); }   // without this, only the app would open there
         Shown got = w.secret ? null : w.file; java.io.File f = got == null ? null : got.file;
         if (f != null) w.said.put("file", f.getName()).put("size", f.length()).put("page", got.page);
         wire.send(w.said.put("t", "what").toString());

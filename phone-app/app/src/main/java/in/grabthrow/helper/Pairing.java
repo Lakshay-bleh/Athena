@@ -176,16 +176,17 @@ public class Pairing extends ComponentActivity {
                 if (scanning && !done) picture.setImageBitmap(up);
             });
             if (busy || done) return;
-            String text = read(up);
+            int[] dots = new int[up.getWidth() * up.getHeight()];
+            up.getPixels(dots, 0, up.getWidth(), 0, 0, up.getWidth(), up.getHeight());
+            String text = read(up.getWidth(), up.getHeight(), dots);
             if (text != null) scanned(text);
         }
     }
 
-    private static String read(Bitmap b) {
-        int[] dots = new int[b.getWidth() * b.getHeight()];
-        b.getPixels(dots, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+    /** What the code in this picture says, or null when there is none. */
+    static String read(int wide, int tall, int[] dots) {
         try {
-            return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(b.getWidth(), b.getHeight(), dots)))).getText();
+            return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(wide, tall, dots)))).getText();
         } catch (ReaderException e) {
             return null;
         }

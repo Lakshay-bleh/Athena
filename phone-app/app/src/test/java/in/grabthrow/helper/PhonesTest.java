@@ -175,6 +175,14 @@ public class PhonesTest {
         assertFalse(Arrays.equals(i.secret, i.lasting("fedcba9876543210")));
     }
 
+    @Test public void thePictureOfTheCodeReadsBack() throws Exception {
+        String text = invite().text();
+        var m = new com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, 640, 640);
+        int[] dots = new int[640 * 640];
+        for (int i = 0; i < dots.length; i++) dots[i] = m.get(i % 640, i / 640) ? 0xFF303030 : 0xFFD0D0D0;   // as pale as a camera sees it
+        assertEquals(text, Pairing.read(640, 640, dots));
+    }
+
     @Test public void otherCodesAreRefused() {
         String good = invite().text();
         for (String s : new String[]{null, "", "https://example.com", good.replace("192.168.1.7", "8.8.8.8"), good.replace("192.168.1.7", "evil.example.com"), good.replace("40001", "80"), good.replace("0123456789abcdef", "xyz"), good + " more"}) assertNull(s, Invite.read(s));
