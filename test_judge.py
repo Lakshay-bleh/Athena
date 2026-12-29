@@ -226,6 +226,7 @@ class T(unittest.TestCase):
         self.assertEqual(page.tidy("a\n[DRAWING 1]\nb\n" + "c\n" * 50)[:4], ["a", "b", "c", "c"]); self.assertLess(len(page.tidy("a\nb\n" + "c\n" * 50)), 8); self.assertEqual(page.gap(["i. We assign", "weights here", "ii. Next"], 1), 0)
         answers = iter(['[{"bbox_2d": [400, 386, 760, 614]}]', "i. first\ngoes on", "ii. last"])
         with mock.patch.object(page, "ask", lambda *a: next(answers)): got = page.read(im, "m")
+        with mock.patch.object(page, "ask", lambda *a: "[]" if a[3] == page.FIND else self.fail("asked about an empty page")): import numpy as np; self.assertEqual(page.read(np.full((1400, 1000, 3), 240, np.uint8), "m"), [])
         self.assertEqual([p for p in got if isinstance(p, str) and p], ["i. first", "goes on", "ii. last"]); self.assertEqual(sum(isinstance(p, tuple) for p in got), 1)
     def test_a_booklet(self):
         """Pages come through the door, in order, and only from the phone that has the key."""
