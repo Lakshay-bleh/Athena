@@ -1,0 +1,39 @@
+"""Opens the same chat on the laptop that was open on the phone. The website itself opens like any app; then the add-on in Chrome looks for the chat, step by step, while the page is still loading.
+The name comes from the top of the phone's screen. Of the messages only fingerprints come along: they tell two people of the same name apart. Nothing of it is written down."""
+import json, re, socket, subprocess, sys, time
+from pathlib import Path
+import own, pick
+
+def of(w):
+    """The chat from the phone's words, or None."""
+    c = w.get("chat"); site = next((a["chat"] for a in pick.KNOWN if w.get("app") in a["android"] and a.get("chat")), None)
+    if not site or not isinstance(c, dict) or not isinstance(c.get("name"), str) or not 0 < len(c["name"].strip()) <= 200: return None
+    return {"site": site, "app": str(w.get("label") or ""), "name": c["name"].strip(), "seen": marks(c.get("seen"))}
+
+def marks(l): return [m for m in l if isinstance(m, str) and re.fullmatch("[0-9a-f]{16}", m)][:14] if isinstance(l, list) else []
+
+def step(order):
+    """What the browsers say: open, many, none or wait."""
+    said = []
+    for s in pick.RUN.glob("chrome-*.sock"):
+        try:
+            with socket.socket(socket.AF_UNIX) as c: c.settimeout(6); c.connect(str(s)); c.sendall(json.dumps(order).encode()); a = json.loads(c.recv(65536) or b"{}"); said.append(a.get("state") if isinstance(a, dict) else None)
+        except (OSError, ValueError): pass
+    return next((x for x in ("open", "many", "none") if x in said), "wait")
+
+def follow(c, most=40, pause=.35):
+    order, end = {"do": "chat", "site": c["site"], "name": c["name"], "seen": c["seen"]}, time.time() + most
+    while time.time() < end:
+        s = step(order)
+        if s != "wait": return s
+        time.sleep(pause)
+    return "late"
+
+def begin(c):
+    """On its own, because the page may need longer than the throw."""
+    p = subprocess.Popen([sys.executable, str(Path(__file__).resolve())], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, text=True); p.stdin.write(json.dumps(c)); p.stdin.close()
+
+WHY = {"many": "There are several chats called {0}. Tap the right one.", "none": "{1} on the laptop doesn't have the chat with {0}.", "late": "{1} is open, but it didn't show its chats in time. Tap {0} there."}
+if __name__ == "__main__":
+    c = json.load(sys.stdin); s = follow(c)
+    if s in WHY: subprocess.run(["notify-send", "-e", "-a", "Athena", "Athena", WHY[s].format(c["name"], c["app"] or "The app")])

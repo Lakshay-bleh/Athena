@@ -2,7 +2,7 @@
 import base64, errno, json, math, os, queue, secrets, socket, struct, subprocess, threading, time
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-import door, own, parcel, pick
+import chat, door, own, parcel, pick
 
 SIDE = Path.home() / ".cache/grab-throw/s26-side"
 CARD_SOCK = pick.RUN / "card.sock"
@@ -146,7 +146,7 @@ class Phone(threading.Thread):
             i = self.item; files = i["value"] if i["send"] == "files" else [i["shot"]] if i["send"] == "app" and i.get("shot") and os.path.isfile(i["shot"]) else []   # the picture, in case the S26 has no such app
             files = [pick.zipped(f) if os.path.isdir(f) else f for f in files]   # here, so a big folder never keeps the window from lifting off
             self._send(JSON, json.dumps({"t": "item", "judge": 1, "send": i["send"], "label": i.get("label") or "", "size": sum(os.path.getsize(f) for f in files), "at": int(i.get("at") or 0), "page": int(i.get("page") or 0),
-                                         **({"url": i["value"], "title": i.get("title") or ""} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {})}).encode())
+                                         **({"url": i["value"], "title": i.get("title") or "", **({"chat": i["chat"]} if i.get("chat") else {})} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {})}).encode())
             pic = self.picture() if callable(self.picture) else self.picture
             if pic: self._send(CARD, pic)
             whole, sent, told = max(1, sum(os.path.getsize(f) for f in files)), 0, 0.
@@ -483,7 +483,9 @@ class Bring(Held):
                 return self.back(own.words(f"{self.phone.parcel.why or 'The file did not come through'}, so it is still on {{phone}}. Try again."))
             self.found = "file", self.phone.parcel.keep(name)
         good, picture = bring.show(self.found, self.what or {}, self.shot)
-        self.item = {"kind": "from the phone" + (", picture" if picture else ", file" if w.get("file") else ", file not found" if w.get("lost") else "")}
+        c = good and not picture and self.found and (self.found[0] == "site" or self.found[0] == "app" and "/chrome-" in self.found[1]) and chat.of(w)   # a chat program of the laptop's own can't be asked
+        if c: chat.begin(c)
+        self.item = {"kind": "from the phone" + (", chat" if c else ", picture" if picture else ", file" if w.get("file") else ", file not found" if w.get("lost") else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
         if good and not picture and not w.get("call"): self.close_there(w.get("app"))
         return "opened" if good else hidden if w.get("private") else "The laptop could not open it."

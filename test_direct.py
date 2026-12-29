@@ -51,3 +51,27 @@ class Notebooks(unittest.TestCase):
             self.assertEqual([x["t"] for x in door.notes({"t": "notes", "have": have})], ["books", "done"])
             os.utime(Path(d) / "Maths/02.jpg", (5, 5)); again = [x for x in door.notes({"t": "notes", "have": have}) if isinstance(x, dict) and x["t"] == "leaf"]; self.assertEqual([x["page"] for x in again], [2])
             self.assertEqual(list(door.notes({"t": "cute", "book": "../../etc"}))[0]["ok"], False)
+
+class Chats(unittest.TestCase):
+    SAID = {"app": "com.whatsapp", "label": "WhatsApp", "chat": {"name": " Asha ", "seen": ["0123456789abcdef", "not one", 7]}}
+    def test_what_the_phone_said(self):
+        """Only a name and fingerprints are taken, and only from an app that has chats."""
+        import chat
+        self.assertEqual(chat.of(self.SAID), {"site": "https://web.whatsapp.com/", "app": "WhatsApp", "name": "Asha", "seen": ["0123456789abcdef"]})
+        for w in ({}, dict(self.SAID, app="some.bank"), dict(self.SAID, chat="Asha"), dict(self.SAID, chat={"name": " "}), dict(self.SAID, chat={"name": "x" * 201})): self.assertIsNone(chat.of(w))
+    def test_asks_until_it_is_open(self):
+        import chat
+        said = iter(["wait", "wait", "open"]); asked = []
+        with mock.patch.object(chat, "step", lambda o: asked.append(o) or next(said)): self.assertEqual(chat.follow(chat.of(self.SAID), pause=0), "open")
+        self.assertEqual((len(asked), asked[0]["do"], asked[0]["name"]), (3, "chat", "Asha"))
+        with mock.patch.object(chat, "step", lambda o: "wait"): self.assertEqual(chat.follow(chat.of(self.SAID), most=.05, pause=.01), "late")
+    def test_open_chat_goes_along(self):
+        import pick
+        tab = {"url": "https://web.whatsapp.com/", "title": "WhatsApp", "active": True, "id": 1, "chat": {"name": "Asha", "seen": []}}
+        self.assertEqual(pick.page(tab)["chat"]["name"], "Asha"); self.assertNotIn("chat", pick.page(dict(tab, chat=None)))
+    def test_websites_may_be_asked(self):
+        """Each chat website of the list is one the add-on may look at, and no other site is."""
+        import json, pick
+        may = json.loads((Path(pick.__file__).parent / "chrome-addon/manifest.json").read_text())["host_permissions"]; have = {a["chat"] for a in pick.PUBLIC if a.get("chat")}
+        for c in have: self.assertTrue(any(c.startswith(m[:-1]) for m in may), c)
+        for m in may: self.assertTrue(any(c.startswith(m[:-1]) for c in have), m)

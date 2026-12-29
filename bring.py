@@ -163,6 +163,7 @@ def find(w):
     if not private(w):
         got = exact(w, app, m, known, own) or looked_up(w, app, m, known, own)
         if got: return got
+    if w.get("chat") and known.get("chat") and not own and not private(w): return "site", known["chat"]
     if own: return "app", own
     if app in SITES: return "site", SITES[app]
     if start(w) and not private(w): return "site", start(w)
