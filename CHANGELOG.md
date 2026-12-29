@@ -31,6 +31,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- A web page closes on the laptop after a throw also when Chrome is slow to answer. A late answer used to pass for the answer to the next question, so the page sometimes stayed open on both screens.
+- An installed web app, such as WhatsApp Web, closes its window after a throw also when its title has changed.
 - A call in any app stays on the phone and a message says so, unless the app shows a meeting that others can join, as in Meet, Zoom, Teams or Webex (Zoom, Teams and Webex not tried with the real apps yet).
 - With a question of the system or the share sheet on the screen, the app behind it is meant.
 - YouTube: a video grabbed while it was still starting opened only the front page. Now the phone waits a moment for the title.

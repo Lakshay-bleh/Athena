@@ -169,6 +169,37 @@ class T(unittest.TestCase):
         """Gmail on the phone opens Gmail's website, not whatever mail program is here."""
         import bring
         self.assertNotIn("thunderbird", str(bring.find({"app": "com.google.android.gm", "label": "Gmail"})).lower())
+    def test_a_slow_chrome_still_closes(self):
+        """Chrome answered the first question too late; its answer must never pass for the answer to the next one."""
+        import json, socket, struct, subprocess, tempfile, threading
+        with tempfile.TemporaryDirectory() as d:
+            p = subprocess.Popen(["/usr/bin/python3", "-IS", __file__.replace("test_judge", "host")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={"XDG_RUNTIME_DIR": d}); late = [3.2, 0, 1.8]
+            def addon():
+                while h := p.stdout.read(4):
+                    m = json.loads(p.stdout.read(struct.unpack("=I", h)[0])); time.sleep(late.pop(0)); a = json.dumps([{"id": 7}] if m == "tabs" else {"ok": True, "did": m["do"]}).encode()
+                    p.stdin.write(struct.pack("=I", len(a)) + a); p.stdin.flush()
+            threading.Thread(target=addon, daemon=True).start(); s = f"{d}/grab-throw/chrome-{p.pid}.sock"
+            def ask(o):
+                with socket.socket(socket.AF_UNIX) as c: c.settimeout(8); c.connect(s); c.sendall(json.dumps(o).encode()); return json.loads(c.recv(65536))
+            try:
+                for _ in range(100):
+                    if __import__("os").path.exists(s): break
+                    time.sleep(.02)
+                self.assertEqual(ask("tabs"), []); self.assertEqual(ask({"do": "lift"})["did"], "lift"); self.assertEqual(ask({"do": "close"})["did"], "close")
+            finally: p.kill(); p.wait(); p.stdin.close(); p.stdout.close()
+    def test_chrome_was_slow_at_the_grab(self):
+        """The add-on said nothing at the grab, but answers by the time the phone has the page: then that very tab closes, without pressing keys."""
+        tab = {k: v for k, v in TAB.items() if k in ("url", "title", "active", "focused")}; item = pick.choices(CTX, [tab], [])[0]
+        for now, log in (([dict(TAB)], ["grab", "close"]), ([dict(TAB, alone=True)], ["grab", "close window"]), ([dict(TAB), dict(TAB, id=99)], ["grab", "close"]), ([], ["grab", "close"])):
+            with mock.patch.object(pick, "chrome_do", return_value=True) as do, mock.patch.object(pick, "chrome_tabs", return_value=now): self.go([("fist", .3, "none", 0, .1)], item, CTX); self.c.opened()
+            self.assertEqual(self.c.card.log, log); self.assertEqual([c.kwargs["do"] for c in do.call_args_list], ["close"] if len(now) == 1 and "alone" not in log[1] and not now[0].get("alone") else [])
+    def test_the_same_page_in_another_browser_stays(self):
+        with mock.patch.object(pick, "chrome_tabs", return_value=[dict(TAB, browser=[50, 40])]): self.assertNotIn("id", pick.tab_again({"url": TAB["url"]}, TAB["url"], 99)); self.assertEqual(pick.tab_again({"url": TAB["url"]}, TAB["url"], 40)["id"], 4)
+    def test_web_app_window_closes(self):
+        """An installed web app has no tabs, and its title starts with the app's own name, so its window closes."""
+        ctx = dict(CTX, wm_class="chrome-hnpfjngllnobngcgfapefoaidbinmjnm-Profile_1", title="WhatsApp Web - WhatsApp"); item = pick.choices(ctx, [{"url": "https://web.whatsapp.com/", "title": "WhatsApp", "active": True, "focused": True}], [])[0]
+        with mock.patch.object(pick, "chrome_tabs", return_value=[]): self.go([("fist", .3, "none", 0, .1)], item, ctx); self.c.opened()
+        self.assertEqual(self.c.card.log, ["grab", "close window"])
     def test_the_right_tab_closes(self):
         import pick
         keep = pick.chrome_do, pick.chrome_tabs; now, done = {}, []

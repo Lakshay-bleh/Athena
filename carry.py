@@ -351,11 +351,15 @@ class Carry(Held):
         self.phone.stop(); tab, kind = self.item.get("tab"), self.item["kind"]
         if kind in ("screenshot", "text", "page in app") or self.item.get("stay"): self.card.ask(do="back"); time.sleep(.4)   # a laptop-only app: the phone got a picture, the app stays
         else:
+            address, cls = self.item.get("address", self.item["value"]), self.ctx.get("wm_class") or ""
+            if tab and "id" not in tab and not pick.is_fox(cls.lower()): tab = pick.tab_again(tab, address, self.ctx.get("pid"))
+            if tab and "id" not in tab and self.look == "window" and pick.web_app(cls): tab = dict(tab, alone=True)   # an installed web app has no other tabs
             by_key = bool(tab) and "id" not in tab   # the add-on is silent, so the window gets Ctrl+W
-            others = bool(tab) and not tab.get("alone")   # the tab goes, and the window comes back with the others
-            if others and "id" in tab: pick.close_tab(tab, self.item.get("address", self.item["value"]))
+            closed = None; others = bool(tab) and not tab.get("alone")   # the tab goes, and the window comes back with the others
+            if others and "id" in tab: closed = pick.close_tab(tab, address)
             self.card.ask(do="close", window=self.look == "window" and not others, **({"key": tab["title"]} if by_key and self.look == "window" else {}))
-            if tab and "id" in tab and not others and self.look != "window": pick.close_tab(tab, self.item.get("address", self.item["value"]))
+            if tab and "id" in tab and not others and self.look != "window": closed = pick.close_tab(tab, address)
+            self.closing = "keys" if by_key and others else "window" if closed is None else "tab" if closed else "tab failed"   # for the diary
         if kind == "song" or self.item.get("pause"): pick.pause_music()
         self.card.leave(); return "opened"
 

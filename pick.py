@@ -385,7 +385,7 @@ def chrome_do(sock, **order):
     """Lift, put back or close one tab, in the Chrome that owns it."""
     try:
         with socket.socket(socket.AF_UNIX) as c:
-            c.settimeout(2.5); c.connect(sock); c.sendall(json.dumps(order).encode()); return bool(json.loads(c.recv(65536) or b"{}").get("ok"))
+            c.settimeout(6); c.connect(sock); c.sendall(json.dumps(order).encode()); return bool(json.loads(c.recv(65536) or b"{}").get("ok"))
     except (OSError, ValueError, AttributeError): return False
 
 def close_tab(tab, url):
@@ -394,6 +394,12 @@ def close_tab(tab, url):
     chrome_do(tab["sock"], do="back", id=tab["id"]); now = next((t["url"] for t in chrome_tabs() if t.get("id") == tab["id"] and t["sock"] == tab["sock"]), None)
     if not now or now == url or urlsplit(now)[:2] != urlsplit(url)[:2]: return False   # it is gone, or it asks about unsaved work, or it is another site by now
     return chrome_do(tab["sock"], do="close", id=tab["id"], url=now)
+
+def web_app(cls): return bool(re.match(r"(chrome|msedge|brave|vivaldi|opera)-[a-p]{32}-|crx_[a-p]{32}", cls or "", re.I))
+
+def tab_again(tab, url, pid=None):
+    """Chrome was too busy to answer when the page was grabbed. By now the phone has it, so ask once more which tab it was. Only a sure answer counts: one single tab in front with this address."""
+    hit = [t for t in chrome_tabs() if t.get("active") and "id" in t and t.get("url") == url and (not pid or not t.get("browser") or pid in t["browser"])]; return hit[0] if len(hit) == 1 else tab
 
 def parents(pid, most=4):
     """The programs that started this one; the browser is among them."""
@@ -408,7 +414,7 @@ def chrome_tabs():
     for s in RUN.glob("chrome-*.sock"):
         try:
             with socket.socket(socket.AF_UNIX) as c:
-                c.settimeout(1.5); c.connect(str(s)); c.sendall(b'"tabs"'); data = b""
+                c.settimeout(3); c.connect(str(s)); c.sendall(b'"tabs"'); data = b""
                 while part := c.recv(65536): data += part
             up = parents(int(s.stem.split("-")[1])); tabs += [dict(t, sock=str(s), browser=up) for t in json.loads(data or b"[]")]
         except ConnectionRefusedError: s.unlink(missing_ok=True)

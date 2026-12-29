@@ -306,7 +306,7 @@ export class Card {
     let tries = 0, ready = 0;
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
       ready = global.display.focus_window === win && !Main.overview.visible ? ready + 1 : 0;
-      if (ready < 2) return ++tries < 12 ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE;
+      if (ready < 2) return ++tries < 50 ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE;
       const press = (k, on) => this._keys.notify_keyval(GLib.get_monotonic_time(), k, on ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
       press(Clutter.KEY_Control_L, true); press(Clutter.KEY_w, true); press(Clutter.KEY_w, false); press(Clutter.KEY_Control_L, false);
       return GLib.SOURCE_REMOVE;
