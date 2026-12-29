@@ -123,5 +123,27 @@ class Whole(unittest.TestCase):
         (self.d / "headset.json").write_text(json.dumps({"address": "00:11:22:33:44:99"})); p = self.call(); said = self.go(p); self.assertIn("once more", said["why"]); p.wait(6); self.assertNotIn("ConnectProfile", self.log.read_text())
     def test_no_call_any_more(self):
         self.app.on = False; p = self.call(); said = self.go(p); self.assertIn("no call", said["why"]); self.assertTrue(self.back()); p.wait(6)
+    def test_set_up_once(self):
+        """The phone pairs while the app asks for it. Its music is turned down, and the radio is as before afterwards."""
+        (self.d / "headset.json").unlink(); self.order("unpair"); time.sleep(.3)
+        p = subprocess.Popen([sys.executable, "-c", "import headset, json\nfor m in headset.pair(wait=15): print(json.dumps(m), flush=True)"], stdout=subprocess.PIPE, text=True, env=self.env, cwd=HERE); hello = json.loads(p.stdout.readline())
+        try:
+            self.assertEqual((hello["t"], hello["address"]), ("headset", "00:11:22:33:44:77")); self.order("pairs"); rest = [json.loads(l) for l in p.stdout]
+            self.assertIn({"t": "code", "code": "004711"}, rest); self.assertEqual(rest[-1], {"t": "begun", "ok": True}); self.assertEqual(json.loads((self.d / "headset.json").read_text())["address"], ADDRESS)
+            self.assertTrue(self.until(lambda: "MUSIC refused" in self.log.read_text())); self.assertTrue(self.until(lambda: "Set Pairable False" in self.log.read_text(), 6), self.log.read_text())
+        finally: p.wait(9); p.stdout.close(); "PAIR done" in self.log.read_text() or self.order("pairs")
+    def test_tried_without_a_call(self):
+        """The phone plays a note into the line and hears one from here; no microphone is listened to."""
+        p = subprocess.Popen([sys.executable, str(HERE / "headset.py"), "test"], stdout=subprocess.PIPE, text=True, env=self.env); steps, mark, ear = [], f"--property=api.bluez5.address={ADDRESS}", []; form = ["--raw", "--format=s16le", f"--rate={headset.RATE}", "--channels=1", mark]
+        for l in p.stdout:
+            m = json.loads(l); steps.append(m)
+            if m["t"] == "tone":
+                a = self.start("pacat", "--playback", *form, stdin=subprocess.PIPE); a.stdin.write(b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * m["note"] * i / headset.RATE))) for i in range(headset.RATE))); b = self.start("parec", *form, "--latency-msec=30", stdout=subprocess.PIPE); self.voice = [a, b]
+                more = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * m["note"] * i / headset.RATE))) for i in range(headset.RATE * 6)); threading.Thread(target=lambda: a.stdin.write(more), daemon=True).start()
+                threading.Thread(target=lambda: ear.append(b.stdout.read(headset.RATE * 2 * 5)), daemon=True).start()
+        p.wait(9); p.stdout.close(); self.quiet(); time.sleep(.2); self.assertEqual([s["state"] for s in steps if s["t"] == "step"], ["ok"] * 3, steps); self.assertIn("tried", json.loads((self.d / "headset.json").read_text()))
+        part = headset.RATE * 2; self.assertGreater(max(headset.share(ear[0][i:i + part], 1250) for i in range(0, len(ear[0]) - part, part // 2)), .8)
+    def test_tried_when_the_phone_sends_nothing(self):
+        out = subprocess.run([sys.executable, str(HERE / "headset.py"), "test"], capture_output=True, text=True, env=self.env, timeout=25).stdout.splitlines(); self.assertEqual(json.loads(out[-1])["state"], "you"); self.assertTrue(self.back())
 
 if __name__ == "__main__": unittest.main()

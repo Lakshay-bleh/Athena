@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """For the tests only: a made-up BlueZ with one paired phone, on a D-Bus of its own. PipeWire's own Bluetooth part talks to it as to a real one, up to the sound itself, which needs a radio.
-It plays the phone's side of the hands-free line and writes down what was asked. Commands come on stdin: talk, drop, off, on, unpair, pair."""
+It plays the phone's side of the hands-free line and writes down what was asked. Commands come on stdin: talk, drop, off, on, unpair, pairs."""
 import os, socket, sys, threading
 from gi.repository import Gio, GLib
 
@@ -26,7 +26,7 @@ def device(mac, name, icon, uuids, cls): return {"Address": V("s", mac), "Addres
 objects = {"/org/bluez": {"org.bluez.ProfileManager1": {}, "org.bluez.AgentManager1": {}}, HCI: {"org.bluez.Adapter1": adapter, "org.bluez.Media1": {}},
            path(PHONE): {"org.bluez.Device1": device(PHONE, "Test phone", "phone", [AG, MUSIC], 0x5a020c)}, path(BUDS): {"org.bluez.Device1": device(BUDS, "Test buds", "audio-headset", [HF], 0x240404)}}
 if "unpaired" in sys.argv: del objects[path(PHONE)]
-profiles, line, range_ = {}, [None], [True]
+profiles, line, range_, agent = {}, [None], [True], [None]
 bus = Gio.DBusConnection.new_for_address_sync(os.environ["DBUS_SYSTEM_BUS_ADDRESS"], Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
 
 def change(p, iface, **props):
@@ -82,6 +82,7 @@ def asked(_b, sender, p, iface, method, args, call):
     if method == "Get":
         v = o.get(a[0], {}).get(a[1]); return call.return_value(V("(v)", (v,))) if v is not None else call.return_dbus_error("org.freedesktop.DBus.Error.InvalidArgs", "no such property")
     say("CALL", iface.rsplit(".", 1)[-1], method, *([a[0]] if method in ("RegisterProfile", "ConnectProfile", "DisconnectProfile") else []), *([a[1], a[2]] if method in ("Set", "RegisterProfile")and method == "Set" else [a[1]] if method == "RegisterProfile" else []))
+    if method == "RegisterAgent": agent[0] = (sender, a[0])
     if method == "Set": call.return_value(None); return change(p, a[0], **{a[1]: args.get_child_value(2).get_variant()})
     if method == "RegisterProfile": profiles[a[1]] = (sender, a[0]); return call.return_value(None)
     if method == "ConnectProfile":
@@ -91,11 +92,29 @@ def asked(_b, sender, p, iface, method, args, call):
     if method == "RemoveDevice": objects.pop(a[0], None); bus.emit_signal(None, "/", "org.freedesktop.DBus.ObjectManager", "InterfacesRemoved", V("(oas)", (a[0], ["org.bluez.Device1"]))); return call.return_value(None)
     call.return_value(None)
 
+def pairs():
+    """The phone asks to pair, and once it is allowed it tries to bring its music along."""
+    if not agent[0]: return say("NO AGENT")
+    p, tell = path(PHONE), lambda m, v, then: bus.call(*agent[0], "org.bluez.Agent1", m, v, None, 0, 5000, None, then)
+    def answered(b, r):
+        try: b.call_finish(r)
+        except GLib.Error: return say("PAIR refused")
+        fresh = p not in objects; objects[p] = {"org.bluez.Device1": device(PHONE, "Test phone", "phone", [AG, MUSIC], 0x5a020c)}; say("PAIR done")
+        if fresh:
+            for i in info.interfaces:
+                if i.name in ("org.freedesktop.DBus.Properties", "org.bluez.Device1") and not shown.get((p, i.name)): shown[(p, i.name)] = bus.register_object(p, i, asked, None, None)
+        bus.emit_signal(None, "/", "org.freedesktop.DBus.ObjectManager", "InterfacesAdded", V("(oa{sa{sv}})", (p, objects[p]))); tell("AuthorizeService", V("(os)", (p, MUSIC.replace("110a", "110d"))), music)
+    def music(b, r):
+        try: b.call_finish(r); say("MUSIC allowed")
+        except GLib.Error: say("MUSIC refused")
+    tell("RequestConfirmation", V("(ou)", (p, 4711)), answered)
+
+shown = {}
 info = Gio.DBusNodeInfo.new_for_xml(XML)
 def show(p):
     for i in info.interfaces:
         if i.name == "org.freedesktop.DBus.ObjectManager" and p != "/" or i.name.startswith("org.bluez") and i.name not in objects.get(p, {}): continue
-        bus.register_object(p, i, asked, None, None)
+        shown[(p, i.name)] = bus.register_object(p, i, asked, None, None)
 for p in ("/", *objects): show(p)
 
 def heard():
@@ -104,6 +123,7 @@ def heard():
         def do(w=w):
             if w == "drop": close_line()
             elif w == "talk" and line[0]: talk(line[0])
+            elif w == "pairs": pairs()
             elif w == "off": range_[0] = False; close_line()
             elif w == "on": range_[0] = True
             elif w == "unpair" and path(PHONE) in objects: close_line(); del objects[path(PHONE)]; bus.emit_signal(None, "/", "org.freedesktop.DBus.ObjectManager", "InterfacesRemoved", V("(oas)", (path(PHONE), ["org.bluez.Device1"])))
