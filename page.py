@@ -145,17 +145,19 @@ def read(im, model):
         out += lines + [""]
     return out[:-1]
 
-def document(parts, im, to, note):
-    """An ordinary document (.odt) to go on working with: the text, the drawings cut out of the photo, and the whole page behind them."""
+def document(pages, to, note):
+    """An ordinary document (.odt) to go on working with: the text, the drawings cut out of the photo, and after that the photo itself. pages: (what read() found, the page) for each of them."""
     import cv2
     pics, body = [], [f'<text:p text:style-name="Note">{escape(note)}</text:p>']
     def frame(pic, wide):
         h, w = pic.shape[:2]; wide = min(wide, 23.5 * w / h); n = f"Pictures/{len(pics)}.jpg"; pics.append((n, cv2.imencode(".jpg", pic, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()))
         return f'<draw:frame draw:name="p{len(pics)}" text:anchor-type="as-char" svg:width="{wide:.2f}cm" svg:height="{wide * h / w:.2f}cm"><draw:image xlink:href="{n}" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>'
-    for p in parts:
+    for n, (parts, im) in enumerate(pages):
+      if n: body.append(f'<text:p text:style-name="New">Page {n + 1}</text:p>')
+      for p in parts:
         if isinstance(p, tuple): x1, y1, x2, y2 = p; body.append(f'<text:p text:style-name="Line">{frame(im[y1:y2, x1:x2], max(5, 17 * (x2 - x1) / im.shape[1]))}</text:p>')
         else: body.append(f'<text:p text:style-name="Line">{escape(re.sub(r"[^\t -\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]", "", p))}</text:p>')
-    body.append(f'<text:p text:style-name="New">{frame(im, 17)}</text:p>')
+    for _, im in pages: body.append(f'<text:p text:style-name="New">{frame(im, 17)}</text:p>')
     names = " ".join(f'xmlns:{k}="urn:oasis:names:tc:opendocument:xmlns:{v}:1.0"' for k, v in (("office", "office"), ("text", "text"), ("style", "style"), ("draw", "drawing"), ("svg", "svg-compatible"), ("fo", "xsl-fo-compatible"))) + ' xmlns:xlink="http://www.w3.org/1999/xlink"'
     look = ('<style:style style:name="Line" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.12cm"/><style:text-properties fo:font-size="12pt"/></style:style>'
             '<style:style style:name="Note" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.4cm"/><style:text-properties fo:font-size="9pt" fo:color="#777777"/></style:style><style:style style:name="New" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style>')
@@ -166,7 +168,7 @@ def document(parts, im, to, note):
         z.writestr("META-INF/manifest.xml", '<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">' + "".join(f'<manifest:file-entry manifest:full-path="{p}" manifest:media-type="{t}"/>' for p, t in [("/", kind), ("content.xml", "text/xml")] + [(n, "image/jpeg") for n, _ in pics]) + "</manifest:manifest>")
         for n, data in pics: z.writestr(n, data, zipfile.ZIP_STORED)
 
-def printed(text, boxes, texts, f, shot, way, to):
+def printed(text, boxes, texts, f, shot, way):
     """The text the phone read, with the drawings between the paragraphs they stand between on the page. boxes: where each paragraph is, texts: all text on the page, in parts of the photo's width and height."""
     import cv2, numpy as np
     im = cv2.imread(str(f)); H, W = im.shape[:2]; h, w = cv2.imread(str(shot)).shape[:2]
@@ -180,8 +182,10 @@ def printed(text, boxes, texts, f, shot, way, to):
             for d in [d for d in left if (d[1] + d[3]) / 2 < (b[1] + b[3]) / 2 and min(d[2], b[2]) > max(d[0], b[0])]: parts.append(d); left.remove(d)
             parts += l.split("\n") + [""]
         found = left
-    document(parts + found, im, to, "Read by the phone. The photo of the page is at the end.")
+    return parts + found, im
 
+SURE = .72   # how sure the phone must be of its reading on average; below this it is handwriting
+PRINT, HAND = "Read by the phone. The photo of the page is at the end.", "Read from handwriting by this laptop. Check numbers and formulas against the photo at the end."
 TOOK = Path.home() / ".cache/grab-throw/reading"
 def tell(text, *more): subprocess.Popen(["notify-send", "-a", "Athena", *more, "Athena", text], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def handwriting(photo, to, model):
@@ -193,7 +197,7 @@ def handwriting(photo, to, model):
     try:
         im = cv2.imread(str(photo)); parts = read(im, model)
         if not any(isinstance(p, str) and p for p in parts): return tell("No text could be read on this page. The picture is in Pictures/Athena.")
-        document(parts, im, to, "Read from handwriting by this laptop. Check numbers and formulas against the photo of the page at the end.")
+        document([(parts, im)], to, HAND)
     except Exception as e: print("not read", repr(e), flush=True); return tell("The handwriting could not be read. The picture is in Pictures/Athena.")
     TOOK.parent.mkdir(parents=True, exist_ok=True); TOOK.write_text(str(round(time.time() - t))); subprocess.Popen(["xdg-open", str(to)], start_new_session=True)
 
