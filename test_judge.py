@@ -460,30 +460,29 @@ class T(unittest.TestCase):
     def test_bring_and_put_back(self):
         self.assertEqual(self.go([("none", 0, "fist", .3, .5), ("fist", .3, "none", 0, 1), ("none", 0, "fist", .3, 1), ("none", 0, "open", .3, .4)], bring=True), "back"); self.assertEqual(self.c.phone.said, ["grab", "drop", "hold", "stay", "bye"])
     def test_calls(self):
-        """A meeting others can join opens by its address. Any other call moves with its sound, and leaves the phone's screen only when the two are paired."""
-        def land(what, found, bluetooth=True, paired=True):
+        """A meeting others can join opens by its address. Any other call is made again from here; when that can't be, it stays on the phone."""
+        def land(what, found, good=True):
             c = carry.Bring(FakePhone(), carry.Judge("phone"), FakeCard()); c.ready.set(); c.what, c.found = what, found
-            with mock.patch.object(carry.time, "sleep", lambda s: None), mock.patch("bring.show", return_value=(True, False)) as show, mock.patch("bring.ask_later"), mock.patch("call.possible", return_value=bluetooth), mock.patch("call.start", return_value=paired) as start: how = c.land_laptop()
-            return how, "landed" in c.phone.said, start.called, show.called
-        for what, found in (({"app": "com.whatsapp", "call": True}, ("app", "x.desktop")), ({"app": "com.whatsapp", "call": True, "private": True}, None), ({"app": "org.telegram.messenger", "call": True}, ("page", "https://web.telegram.org/")), ({"app": "us.zoom.videomeetings", "call": True, "meeting": "https://zoom.us/j/85212345678"}, None)):
-            self.assertEqual(land(what, found), ("opened", True, True, False)); self.assertEqual(land(what, found, paired=False), ("opened", False, True, False))
-            how, landed, started, _ = land(what, found, bluetooth=False); self.assertIn("needs Bluetooth", how); self.assertFalse(landed or started)
+            with mock.patch.object(carry.time, "sleep", lambda s: None), mock.patch("bring.show", return_value=(True, False)) as show, mock.patch("bring.ask_later"), mock.patch("call.move", return_value=(good, "" if good else "it stays")) as move: how = c.land_laptop()
+            return how, "landed" in c.phone.said, move.called, show.called
+        for what, found in (({"app": "com.whatsapp", "call": True}, ("app", "x.desktop")), ({"app": "com.whatsapp", "call": True, "private": True}, None), ({"app": "org.telegram.messenger", "call": True}, ("page", "https://web.telegram.org/"))):
+            self.assertEqual(land(what, found), ("opened", True, True, False)); self.assertEqual(land(what, found, False), ("it stays", False, True, False))
         self.assertIn("meeting's code", land({"app": carry.MEET[0], "call": True}, ("site", "https://meet.google.com/"))[0])
         for what in ({"app": carry.MEET[0], "call": True, "meeting": "abc-defg-hij"}, {"app": "com.whatsapp"}): self.assertEqual(land(what, ("page", "https://meet.google.com/abc-defg-hij")), ("opened", True, False, True))
-    def test_a_call_moves_and_goes_back(self):
-        """The hands-free side, with a made-up phone: paired late, told to pick this laptop, heard, hung up. The line to the phone is always closed at the end."""
-        import call, json
-        def play(heard, paired=0, works=True, stop=None):
-            clock, said, closed = [0.], [], []
-            def sleep(s): clock[0] += s; m.stop = m.stop or stop is not None and clock[0] >= stop
-            m = call.Move(said.append, lambda: clock[0], sleep)
-            with mock.patch.object(call, "phone", lambda: ("/dev", "AA") if clock[0] >= paired else None), mock.patch.object(call, "connect", return_value=works), mock.patch.object(call, "disconnect", closed.append), mock.patch.object(call, "sounds", lambda a: heard[0] <= clock[0] < heard[1]): m.go()
-            return said, closed
-        self.assertEqual(play((1, 30)), (["connect", "here", "over"], ["/dev"])); self.assertEqual(play((12, 30), paired=3), (["pair", "connect", "pick", "here", "over"], ["/dev"]))
-        self.assertEqual(play((999, 999)), (["connect", "pick", "failed"], ["/dev"])); self.assertEqual(play((1, 999), stop=20), (["connect", "here"], ["/dev"])); self.assertEqual(play((1, 9), works=False), (["connect", "failed"], [])); self.assertEqual(play((1, 9), paired=99, stop=5), (["pair"], []))
-        note = lambda **p: json.dumps([{"info": {"state": "running", "props": {"api.bluez5.address": "AA", **p}}}])
-        for out, want in ((note(**{"api.bluez5.profile": "headset-audio-gateway"}), True), (note(**{"api.bluez5.profile": "a2dp-source"}), False), ("", False)):
-            with mock.patch.object(call, "run", return_value=out): self.assertEqual(call.sounds("AA"), want)
+    def test_the_phone_hangs_up_last(self):
+        """Nobody is called and nothing is hung up until the right person is found here."""
+        import call
+        def play(answers, w=None, ends=True):
+            did, answers = [], list(answers)
+            def step(wait, **m): did.append(m["do"]); return answers.pop(0)
+            with mock.patch.object(call, "step", step), mock.patch.object(call.time, "sleep"): good, said = call.move(w or {"app": "com.whatsapp", "caller": "Asha", "video": True}, lambda: (did.append("hang up"), ends)[1], lambda: did.append("camera"))
+            return good, did, said
+        self.assertEqual(play(["ready", "called"]), (True, ["ready", "camera", "hang up", "call"], ""))
+        for bad in ("signin", "several", "nobody", "nobutton", "slow", None): good, did, said = play([bad]); self.assertEqual((good, did), (False, ["ready"])); self.assertTrue(said)
+        self.assertEqual(play(["ready"], ends=False)[:2], (False, ["ready", "camera", "hang up"]))
+        good, did, said = play(["ready", "nobutton", "ready", "called"]); self.assertEqual((good, did[-3:], said), (True, ["call", "ready", "call"], ""))
+        self.assertIn("press the call button", play(["ready", "slow", "slow"])[2])
+        for w in ({"app": "com.samsung.android.dialer", "caller": "Asha"}, {"app": "com.whatsapp"}, {"app": "com.whatsapp", "caller": "Family", "group": True}): self.assertEqual(play([], w)[:2], (False, []))
     def test_private_app_with_nothing_here(self):
         for found, opens in ((None, True), (("site", "https://example.com/"), False)):
             c = carry.Bring(FakePhone(), carry.Judge("phone"), FakeCard()); c.ready.set(); c.what, c.found = {"app": "com.phonepe.app", "label": "PhonePe", "private": True}, found
