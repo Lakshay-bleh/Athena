@@ -279,7 +279,10 @@ def keep_picture(shot):
 def keep_page(what, w, shot):
     """A page on paper, taken with the phone's camera. Returns what to open now: the page seen from above, or for print a document with its text and drawings. Handwriting is read afterwards, and its document opens by itself."""
     import page
-    name = time.strftime("Page %d %b %H.%M.%S"); box = Path.home() / "Pictures/Athena"; box.mkdir(parents=True, exist_ok=True); f = box / (name + ".jpg"); way = page.save(shot, f)
+    name = time.strftime("Page %d %b %H.%M.%S")
+    if not shot or not Path(shot).exists():   # the picture got lost on the way, the text did not
+        box = Path.home() / "Documents/Athena"; box.mkdir(parents=True, exist_ok=True); f = box / (name + ".txt"); f.write_text(str(w.get("text") or "").strip() + "\n"); return str(f)
+    box = Path.home() / "Pictures/Athena"; box.mkdir(parents=True, exist_ok=True); f = box / (name + ".jpg"); way = page.save(shot, f)
     if what != "text" or way is None: return str(f)
     box = Path.home() / "Documents/Athena"; box.mkdir(parents=True, exist_ok=True); doc = box / (name + ".odt"); text = str(w.get("text") or "").strip()
     if text and float(w.get("sure") or 1) >= page.SURE:

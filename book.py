@@ -32,7 +32,15 @@ def pdf(pictures, to):
     x = len(out); out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(at) + 1) + b"".join(b"%010d 00000 n \n" % a for a in at) + b"trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % (len(at) + 1, x)
     new = Path(to).with_name("." + Path(to).name + ".new"); new.write_bytes(out); new.replace(to)
 
+def spread(f):
+    """GNOME's reader remembers how each file was looked at. A booklet starts large, one whole page at a time, so that an arrow key is a page. Other readers don't mind."""
+    try:
+        for k, v in (("continuous", "0"), ("dual-page", "0"), ("sizing_mode", "fit-page"), ("window_maximized", "1"), ("sidebar_visibility", "0")): subprocess.run(["gio", "set", str(f), "metadata::evince::" + k, v], capture_output=True, timeout=3)
+    except (OSError, subprocess.TimeoutExpired): pass
+
 def show(f): subprocess.Popen(["xdg-open", str(f)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+def later(book): subprocess.Popen(["systemd-run", "--user", "-q", "--collect", "--nice=10", sys.executable, os.path.abspath(__file__), "read", book], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 def add(book, n, w, jpeg):
     """Page n of a booklet has arrived. The same number again replaces that page. Returns how many pages it has."""
@@ -48,8 +56,8 @@ def add(book, n, w, jpeg):
             if text and float(w.get("sure") or 1) >= page.SURE: store(box / f"{n}.json", page.printed(text, w.get("boxes") or [], w.get("texts") or [], f, raw, way)[0])
         raw.unlink(missing_ok=True); b["pages"][str(n)] = read; b["last"] = time.time(); store(about(book), b)
         pages = [p for k in sorted(b["pages"], key=int) if (p := Path(b["folder"]) / f"{int(k):02}.jpg").exists()]; doc = Path(b["folder"]) / (b["name"] + ".pdf"); pdf(pages, doc)
-    if first: show(doc)
-    if read == "yes": subprocess.Popen(["systemd-run", "--user", "-q", "--collect", "--nice=10", sys.executable, os.path.abspath(__file__), "read", book], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if first: spread(doc); show(doc)
+    if read == "yes": later(book)
     return len(pages)
 
 def read(book):

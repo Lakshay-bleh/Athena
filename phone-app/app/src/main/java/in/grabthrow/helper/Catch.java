@@ -58,7 +58,7 @@ public class Catch extends ComponentActivity {
         SharedPreferences p = getSharedPreferences("apps", 0); long day = System.currentTimeMillis() / 86_400_000; if (p.getLong("day", 0) == day || getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
         Thread t = new Thread(() -> { try {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); Thread.sleep(700); JSONArray l = new JSONArray(); Set<String> seen = new HashSet<>(); var m = getPackageManager();
-            for (var a : m.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) { if (done) return; if (seen.add(a.activityInfo.packageName) && !a.activityInfo.packageName.equals(getPackageName())) l.put(new JSONObject().put("package", a.activityInfo.packageName).put("label", a.activityInfo.applicationInfo.loadLabel(m).toString())); }
+            for (var a : m.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) { if (done) return; if (seen.add(a.activityInfo.packageName) && !a.activityInfo.packageName.equals(getPackageName())) l.put(new JSONObject().put("package", a.activityInfo.packageName).put("site", Links.site(this, a.activityInfo.packageName)).put("label", a.activityInfo.applicationInfo.loadLabel(m).toString())); }
             if (done || wire == null) return; wire.send(new JSONObject().put("t", "apps").put("list", l).toString()); p.edit().putLong("day", day).apply();
         } catch (Exception e) { Log.w(TAG, "apps", e); } }, "apps"); t.setDaemon(true); t.start();
     }
