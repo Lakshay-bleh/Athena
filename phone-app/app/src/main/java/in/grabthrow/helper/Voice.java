@@ -53,6 +53,7 @@ public class Voice extends Service {
         AudioAttributes talk = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
         AudioRecord ear = new AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION).setAudioFormat(f.setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()).setBufferSizeInBytes(Math.max(PART * 8, AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT))).build();   // with the phone's own echo canceller, as in any call
         AudioTrack mouth = new AudioTrack.Builder().setAudioAttributes(talk).setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build();
+        mouth.setBufferSizeInFrames(RATE / 25);   // it would always be full, and twice as late
         try {
             moded = true; focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(talk).build(); sound.requestAudioFocus(focus); sound.setMode(AudioManager.MODE_IN_COMMUNICATION); loud(sound);
             awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "athena:call"); awake.acquire(4 * 3600_000L);
