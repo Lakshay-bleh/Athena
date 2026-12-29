@@ -48,6 +48,7 @@ final class Care {
         }
         String wish = Headset.wish(c);
         if (wish != null) add(all, "you", wish);
+        Setup.check(c, all);
         if (all.length() == 0) add(all, "ok", "Your phone is ready");
         return all;
     }

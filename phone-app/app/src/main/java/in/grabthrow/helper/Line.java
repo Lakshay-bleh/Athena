@@ -51,7 +51,7 @@ final class Line {
     }
     private static void ring(Context c, Wire w, String say) throws Exception {
         w.send("{\"t\":\"heard\"}"); Opener.answer(c, say);
-        for (long end = SystemClock.uptimeMillis() + 3000; SystemClock.uptimeMillis() < end; SystemClock.sleep(40)) if (Catch.up(say)) { w.send("{\"t\":\"up\"}"); return; }
-        w.send("{\"t\":\"covered\"}");   // something on this phone lets no other screen in front
+        for (long end = SystemClock.uptimeMillis() + 3000; SystemClock.uptimeMillis() < end; SystemClock.sleep(40)) if (Catch.up(say)) { Setup.came(c, true); w.send("{\"t\":\"up\"}"); return; }
+        Setup.came(c, false); w.send("{\"t\":\"covered\"}");   // something on this phone lets no other screen in front
     }
 }

@@ -56,7 +56,7 @@ public class Catch extends ComponentActivity {
     }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
-        WindowManager.LayoutParams fast = getWindow().getAttributes(); fast.preferredRefreshRate = 120; fast.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; getWindow().setAttributes(fast);
+        WindowManager.LayoutParams fast = getWindow().getAttributes(); fast.preferredRefreshRate = 120; fast.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; getWindow().setAttributes(fast);
         setContentView(card = new CardView(this)); Intent i = getIntent(); if (i.hasExtra("key")) key = i.getStringExtra("key"); peer = i.getBooleanExtra("peer", false); if (peer) withPhone = this;
         ui.postDelayed(() -> { if (!opening) end(); }, 240_000);
         Thread t = new Thread(() -> listen(i.getStringExtra("host"), i.getIntExtra("port", 0), i.getStringExtra("key"))); t.setDaemon(true); t.start();

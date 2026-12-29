@@ -27,7 +27,7 @@ public final class Bridge {
         @Override public String getPackageName() { return "com.android.shell"; }
         @Override public String getOpPackageName() { return "com.android.shell"; }
         @Override public Context getApplicationContext() { return this; }
-        @Override public AttributionSource getAttributionSource() { return new AttributionSource.Builder(2000).setPackageName("com.android.shell").build(); }
+        @androidx.annotation.RequiresApi(31) @Override public AttributionSource getAttributionSource() { return new AttributionSource.Builder(2000).setPackageName("com.android.shell").build(); }
         @Override public int getDeviceId() { return 0; }
     }
 
@@ -47,6 +47,7 @@ public final class Bridge {
     }
 
     private static void run(int rate, OutputStream out) throws Exception {
+        if (android.os.Build.VERSION.SDK_INT < 33) throw new UnsupportedOperationException("needs Android 13");
         Looper.prepareMainLooper();
         AudioManager sound = sound();
         if (sound.getMode() != AudioManager.MODE_IN_COMMUNICATION) {

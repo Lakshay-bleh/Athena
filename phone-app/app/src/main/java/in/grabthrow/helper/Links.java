@@ -39,11 +39,15 @@ final class Links {
         }
         return found;
     }
+    /** Android before 13 can't read a stream to its end by itself. */
+    private static byte[] all(java.io.InputStream in) throws java.io.IOException {
+        var out = new java.io.ByteArrayOutputStream(); byte[] b = new byte[16384]; for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n); return out.toByteArray();
+    }
     static synchronized java.util.List<String[]> apps(Context c) {
         if (known != null) return known;
         java.util.List<String[]> l = new java.util.ArrayList<>();
         try (java.io.InputStream in = c.getAssets().open("apps.json")) {
-            var all = new org.json.JSONArray(new String(in.readAllBytes(), "UTF-8"));
+            var all = new org.json.JSONArray(new String(android.os.Build.VERSION.SDK_INT >= 33 ? in.readAllBytes() : all(in), "UTF-8"));
             for (int i = 0; i < all.length(); i++) { var o = all.getJSONObject(i); if (o.has("chat")) for (int k = 0; k < o.getJSONArray("android").length(); k++) chats.add(o.getJSONArray("android").getString(k));
                 var same = o.optJSONArray("links"); for (int n = 0; same != null && n < same.length(); n++) for (int k = 0; k < o.getJSONArray("android").length(); k++) inside.add(new String[]{same.getJSONArray(n).getString(0), same.getJSONArray(n).getString(1), o.getJSONArray("android").getString(k)}); var sites = o.optJSONArray("sites"); var ids = o.getJSONArray("android"); if (o.optBoolean("private")) for (int k = 0; k < ids.length(); k++) closed.add(ids.getString(k));
                 for (int s = 0; sites != null && s < sites.length(); s++) for (int k = 0; k < ids.length(); k++) l.add(new String[]{sites.getString(s), ids.getString(k), o.optString("open"), o.optString("web"), o.getString("name")}); }
