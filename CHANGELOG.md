@@ -35,8 +35,10 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
-- A web page closes on the laptop after a throw also when Chrome is slow to answer. A late answer used to pass for the answer to the next question, so the page sometimes stayed open on both screens.
-- An installed web app, such as WhatsApp Web, closes its window after a throw also when its title has changed.
+- The screen your hand is really at is grabbed. The laptop could take its own window because its camera saw the hand first, though the hand was in front of the phone. A hand that both cameras see about as well, or that is far away, may wait up to 0.4 seconds.
+- The camera phone's flash also comes on when only the other phone finds the room dark (needs the next phone app). If that is known too late, the next throw starts with the light. A flash that failed is left alone for 20 minutes.
+- The window stays closer to your hand. While you carry something, the laptop looks for one hand instead of two, which takes half the time.
+- The diary says how bright the room looked, how well each camera saw the hand at the grab, and how quick both devices were.
 - A call in any app stays on the phone and a message says so, unless the app shows a meeting that others can join, as in Meet, Zoom, Teams or Webex (Zoom, Teams and Webex not tried with the real apps yet).
 - With a question of the system or the share sheet on the screen, the app behind it is meant.
 - YouTube: a video grabbed while it was still starting opened only the front page. Now the phone waits a moment for the title.
