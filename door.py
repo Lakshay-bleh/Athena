@@ -1,6 +1,6 @@
 """The laptop's door for the phone: the button "Send to laptop" works without the shortcut. systemd holds the port and starts this only when somebody knocks; it ends by itself after a quiet minute.
 Only the paired phone gets in: it learns the key over the private line of a throw, and every visit makes a new key out of it."""
-import hashlib, hmac, json, os, secrets, socket, struct, subprocess, sys, threading, time
+import base64, hashlib, hmac, json, os, secrets, socket, struct, subprocess, sys, threading, time
 from pathlib import Path
 
 NOTE = Path(os.environ.get("ATHENA_DOOR") or Path.home() / ".config/grab-throw/door.json"); UNITS = Path.home() / ".config/systemd/user"
@@ -29,25 +29,78 @@ def exact(c, n):
         b += p
     return b
 
-def visit(c, key, add):
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "grab-throw"
+def tell(sock, wait, **m):
+    """Asks one thing of a program on this desktop. Returns (the open line, its answer); (None, {}) when nobody is there."""
+    s = socket.socket(socket.AF_UNIX); s.settimeout(wait)
+    try: s.connect(str(RUN / sock)); s.sendall((json.dumps(m) + "\n").encode()); return s, json.loads(s.makefile("r").readline() or "{}")
+    except (OSError, ValueError): s.close(); return None, {}
+
+class Plane:
+    """The page flies in as a paper plane while it is still on its way (shell-ext/card.js). Without the desktop add-on, or with an older one, nothing flies and the page simply arrives."""
+    def __init__(self, w):
+        self.line, self.came = None, time.time(); self.ready = threading.Thread(target=self._start, args=(w,), daemon=True); self.ready.start()
+    def _start(self, w):
+        f = RUN / f"plane-{secrets.token_hex(6)}.png"
+        try:
+            import cv2, numpy as np, page
+            num = lambda k, low, high: min(high, max(low, float(w.get(k) or 0))); im = cv2.imdecode(np.frombuffer(base64.b64decode(str(w.get("picture") or ""), validate=True), np.uint8), cv2.IMREAD_COLOR)
+            if im is None or max(im.shape[:2]) > 3000 or not .3 < im.shape[1] / im.shape[0] < 3: return
+            im = page.flat(im)[0]; k = 620 / im.shape[1]; im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im; ok, png = cv2.imencode(".png", im, [cv2.IMWRITE_PNG_COMPRESSION, 1])
+            with open(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as o: o.write(png.tobytes())
+            s, a = tell("card.sock", 3, do="plane", picture=str(f), side=num("side", -2, 2), speed=num("speed", 0, 6), **{"in": max(0, num("in", 0, 3000) - (time.time() - self.came) * 1000)})
+            if s and a.get("ok"): self.line = s
+            elif s: s.close()
+        except Exception as e: print("no plane", repr(e), flush=True)
+        finally: f.unlink(missing_ok=True)
+    def land(self):
+        """The page is safe. Returns when the plane touches its place, at most a few seconds later."""
+        self.ready.join(4)
+        if not self.line: return
+        try: self.line.settimeout(4); self.line.sendall(b'{"do": "planeland"}\n'); self.line.recv(200); time.sleep(.6)   # it fades by itself; closing earlier would be fine too
+        except OSError: pass
+        self.gone()
+    def gone(self):
+        """Ends its line. A plane whose page never came fades where it is."""
+        s, self.line = self.line, None; s and s.close()
+
+def arrive(plane, w, show=None, load=None):
+    """The page lies in the booklet. An open book turns to it as the plane touches it; a closed one opens at once, below the plane."""
+    def turn():
+        try: show(load(w["book"])["folder"], w["page"])
+        except Exception as e: print("not shown", repr(e), flush=True)
+    s, a = tell("book.sock", 1, do="where") if show else (None, {}); s and s.close(); is_open = s is not None
+    if show and not (plane and is_open): turn()
+    if plane: plane.land()
+    if show and plane and is_open: turn()
+
+def visit(c, key, add, there=None):
     """One visitor: a new key for this visit, then pages. Somebody without the key fails at the first message and hears nothing."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     with c:
-        c.settimeout(6); mine = secrets.token_bytes(16); c.sendall(mine); box = AESGCM(hmac.new(key, b"athena door" + mine + exact(c, 16), hashlib.sha256).digest()); got = sent = 0; w = None
-        while True:
+        c.settimeout(6); mine = secrets.token_bytes(16); c.sendall(mine); box = AESGCM(hmac.new(key, b"athena door" + mine + exact(c, 16), hashlib.sha256).digest()); got = sent = 0; w = plane = None
+        try:
+          while True:
             n, = struct.unpack(">I", exact(c, 4))
             if not 17 <= n <= (1 << 23 if got else 1 << 20): raise OSError("bad size")
             p = box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None); got += 1; c.settimeout(20)
-            if p[0] == 0: w = json.loads(p[1:]); continue
+            if p[0] == 0:
+                w = json.loads(p[1:])
+                if w.get("t") == "plane": plane = plane or Plane(w)   # said before the page, which takes longer
+                continue
             if not w or w.get("t") != "sheet": raise OSError("no page")
             try: say = {"t": "kept", "pages": add(w.get("book"), w.get("page"), w, p[1:])}
             except Exception as e: print("not kept", repr(e), flush=True); say = {"t": "failed", "why": "The laptop's disk is full." if getattr(e, "errno", 0) in (28, 122) else "The laptop could not keep this page."}
-            a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a); w = None
+            a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
+            if say["t"] == "kept" and (there or plane): (there or arrive)(plane, w); plane = None
+            w = None
+        finally:
+            if plane: plane.ready.join(4); plane.gone()
 
-def serve(srv, key, add, quiet=60):
+def serve(srv, key, add, quiet=60, there=None):
     srv.settimeout(1); busy, last = threading.Semaphore(8), time.time(); on = [0]
     def one(c):
-        try: visit(c, key, add)
+        try: visit(c, key, add, there)
         except Exception as e: str(e) == "closed" or print("visitor left", type(e).__name__, flush=True)
         finally: on[0] -= 1; busy.release()
     while on[0] or time.time() - last < quiet:
@@ -61,4 +114,4 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["setup"]: setup()
     else:
         import book
-        book.clean(); serve(socket.socket(fileno=3), bytes.fromhex(json.loads(NOTE.read_text())["key"]), book.add)
+        book.clean(); serve(socket.socket(fileno=3), bytes.fromhex(json.loads(NOTE.read_text())["key"]), book.add, there=lambda plane, w: arrive(plane, w, getattr(book, "show_page", None), book.load))

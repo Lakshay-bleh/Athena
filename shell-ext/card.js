@@ -1,10 +1,12 @@
 // The carried window: shrinks to a card, follows the hand, grows back. throw.py drives it over a private socket.
 // When that connection ends for any reason, the window goes back to its place, so nothing can stay small.
 import Clutter from 'gi://Clutter';
+import Cairo from 'gi://cairo';
 import Cogl from 'gi://Cogl';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
@@ -41,7 +43,7 @@ export class Card {
 
   destroy() {
     this._service.stop(); this._service.close(); GLib.unlink(this._path);
-    this._conn?.close(null); this._conn = null; this._finish(); this.sign('');
+    this._conn?.close(null); this._conn = null; this._finish(); this.sign(''); this._flying?.forEach((p) => p.end()); this._flying = null;
   }
 
   _serve(conn) {
@@ -50,10 +52,11 @@ export class Card {
     const next = () => input.read_line_async(GLib.PRIORITY_DEFAULT, null, (s, r) => {
       let line = null;
       try { [line] = s.read_line_finish_utf8(r); } catch { /* closed */ }
-      if (line === null) { if (this._conn === conn) { this._conn = null; this.back(); } return; }
+      if (line === null) { if (this._conn === conn) { this._conn = null; this.back(); } this._flying?.get(conn)?.leave(); this._flying?.delete(conn); return; }
       let ok = false, m = {};
       try { m = JSON.parse(line); } catch { /* answered with false */ }
       if (m.do === 'sign') ok = this.sign(m.text);
+      else if (m.do?.startsWith('plane')) try { ok = this._planes(conn, m); } catch (e) { logError(e, 'athena plane'); }   // beside a throw, never instead of it
       else {
         if (!taken) { taken = true; this._conn?.close(null); this._conn = conn; }
         if (this._conn !== conn) return;
@@ -76,6 +79,17 @@ export class Card {
       case 'gone': this._finish(); return true;
       case 'close': return this.close(m.window, m.key);
     }
+    return false;
+  }
+
+  /** A page that the phone sent by its button comes in as a paper plane. Every plane has a line of its own; when that ends, the plane goes. */
+  _planes(conn, m) {
+    this._flying ??= new Map(); const p = this._flying.get(conn);
+    if (m.do === 'plane') {
+      if (p || this._flying.size >= 3 || Main.sessionMode.isLocked || !St.Settings.get().enable_animations || !Clutter.get_default_backend()) return false;
+      const plane = new Plane(m, () => { if (this._flying?.get(conn) === plane) this._flying.delete(conn); }); this._flying.set(conn, plane); return true;
+    }
+    if (m.do === 'planeland') { if (!p) return false; p.land((ok) => { try { conn.get_output_stream().write(`${JSON.stringify({ok})}\n`, null); } catch { /* gone */ } }); return undefined; }   // answered when it touches the page
     return false;
   }
 
@@ -334,5 +348,125 @@ export class Card {
     const b = this._box; this._box = null; this._mode = null;
     this._ghosts?.forEach((g) => g.destroy()); this._ghosts = []; b?.destroy(); const d = this._dim; this._dim = null;
     d?.ease({opacity: 0, duration: 200, onStopped: () => d.destroy()});
+  }
+}
+
+const TAU = Math.PI * 2, R = Math.PI / 8, HALF = 76 * Math.PI / 180, WING = 68 * Math.PI / 180, FLIGHT = 1.35, OPEN = 0.55;
+const part = (t, from, to) => { const p = clamp((t - from) / (to - from), 0, 1); return p * p * p * (p * (6 * p - 15) + 10); };
+const mix = (a, b, p) => a + (b - a) * p;
+/** Turns a point around a crease that runs out of the nose at this angle. */
+const turn = (p, crease, by) => {
+  const s = Math.sin(crease), k = Math.cos(crease), along = p[0] * s + p[1] * k, off = p[0] * k - p[1] * s, o = off * Math.cos(by) - p[2] * Math.sin(by);
+  p[2] = off * Math.sin(by) + p[2] * Math.cos(by); p[0] = along * s + o * k; p[1] = along * k - o * s;
+};
+/** The part of the sheet on one side of a crease. */
+const cut = (l, angle, keep) => {
+  const c = Math.cos(angle), s = Math.sin(angle), out = [];
+  l.forEach((a, i) => { const b = l[(i + 1) % l.length], p = keep * (a[0] * c - a[1] * s), q = keep * (b[0] * c - b[1] * s); if (p >= -1e-6) out.push(a); if ((p > 1e-6 && q < -1e-6) || (p < -1e-6 && q > 1e-6)) { const t = p / (p - q); out.push([mix(a[0], b[0], t), mix(a[1], b[1], t)]); } });
+  return out;
+};
+
+/** The same paper plane as on the phone (Plane.java): the page itself, folded along eight creases on each half. It comes in from below, where the phone lies, circles over the windows and unfolds into the book. */
+class Plane {
+  constructor(m, gone) {
+    this._gone = gone; const book = this._book(), area = screen(book), side = clamp(m.side || 0, -1, 1) || (Math.random() < 0.5 ? -0.25 : 0.25); this._area = area; this._side = side;
+    const pic = Cairo.ImageSurface.createFromPNG(m.picture), pw = pic.getWidth(), ph = pic.getHeight();
+    const H = this._H = Math.round(Math.min(area.height * 0.62, area.width * 0.5 * ph / pw)), W = this._W = Math.round(H * pw / ph); this._keel = Math.atan(0.12 * W / H);
+    this._root = new Clutter.Actor({reactive: false, x: 0, y: 0}); Main.layoutManager.uiGroup.add_child(this._root);
+    this._shadow = this._soft(); this._root.add_child(this._shadow);
+    const k = this._keel, Q = Math.PI / 4, cuts = [0, k, R, Q - k, Q, Q + k, 3 * R, 2 * Q - k, 2 * Q], layers = [0, 0, 1, 1, 2, 2, 3, 3], wing = [0, 1, 1, 0, 0, 1, 1, 0]; this._pieces = [];
+    for (const s of [-1, 1]) for (let i = 0; i < 8; i++) {
+      const edge = cut(cut([[0, 0], [W / 2, 0], [W / 2, H], [0, H]], cuts[i], 1), cuts[i + 1], -1).map(([x, y]) => [x * s, y]); if (edge.length < 3) continue;
+      const xs = edge.map((e) => e[0]), ys = edge.map((e) => e[1]), x = Math.floor(Math.min(...xs)) - 2, y = Math.floor(Math.min(...ys)) - 2, w = Math.ceil(Math.max(...xs)) + 2 - x, h = Math.ceil(Math.max(...ys)) + 2 - y;
+      const p = {side: s, layer: layers[i], wing: wing[i], x, y}; p.actor = new Clutter.Actor({width: w, height: h, reactive: false}); p.actor.set_pivot_point(0, 0);
+      const sheet = (draw) => { const a = new St.DrawingArea({width: w, height: h, reactive: false}); a.connect('repaint', () => { const cr = a.get_context(), [aw] = a.get_surface_size(); cr.scale(aw / w, aw / w); cr.translate(-x, -y); edge.forEach(([ex, ey], n) => (n ? cr.lineTo(ex, ey) : cr.moveTo(ex, ey))); cr.closePath(); draw(cr); cr.$dispose(); }); p.actor.add_child(a); return a; };
+      const fill = (cr) => { cr.setLineWidth(2.6); cr.fillPreserve(); cr.stroke(); };   // the pieces overlap by a hair, so no gap shows between them
+      const page = (cr, alpha) => { cr.save(); cr.clip(); cr.translate(-W / 2, 0); cr.scale(W / pw, H / ph); cr.setSourceSurface(pic, 0, 0); cr.getSource().setExtend(Cairo.Extend.PAD); cr.paintWithAlpha(alpha); cr.restore(); };
+      p.front = sheet((cr) => { cr.translate(-W / 2, 0); cr.scale(W / pw, H / ph); cr.setSourceSurface(pic, 0, 0); cr.getSource().setExtend(Cairo.Extend.PAD); cr.scale(pw / W, ph / H); cr.translate(W / 2, 0); fill(cr); });
+      p.back = sheet((cr) => { cr.setSourceRGB(0.965, 0.95, 0.915); fill(cr); edge.forEach(([ex, ey], n) => (n ? cr.lineTo(ex, ey) : cr.moveTo(ex, ey))); cr.closePath(); page(cr, 0.1); });
+      p.dark = sheet((cr) => { cr.setSourceRGB(0.10, 0.09, 0.07); fill(cr); });
+      p.creases = [0, 1].map((e) => { const n = i + e; if (n === 8) return null; const g = cuts[n], far = Math.min(W / 2 / Math.max(1e-9, Math.sin(g)), H / Math.max(1e-9, Math.cos(g))); const l = sheet((cr) => { cr.newPath(); cr.moveTo(0, 0); cr.lineTo(s * far * Math.sin(g), far * Math.cos(g)); cr.setSourceRGBA(0.27, 0.23, 0.18, 0.22); cr.setLineWidth(1.1); cr.stroke(); }); return [l, n === 4 ? 0 : n === 2 || n === 6 ? 1 : 2]; }).filter(Boolean);
+      this._pieces.push(p); this._root.add_child(p.actor);
+    }
+    this._route(book); this._root.opacity = 0; this._speed = clamp(m.speed || 0, 0, 4); this._flight = FLIGHT - 0.07 * this._speed; this._wait = clamp(m.in || 0, 0, 3000) / 1000;
+    this._start = GLib.get_monotonic_time(); this._pictures = []; this._clock = new Clutter.Timeline({actor: this._root, duration: 1000, repeat_count: -1}); this._clock.connect('new-frame', () => { try { this._frame(); } catch (e) { logError(e, 'athena plane'); this.end(); } }); this._clock.start(); this._frame();
+    this._late = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 12000, () => { this._late = 0; this.end(); return GLib.SOURCE_REMOVE; });   // whatever happens, it never stays
+    this._lock = Main.sessionMode.connect('updated', () => { if (Main.sessionMode.isLocked) this.end(); });
+  }
+
+  /** The open book, if there is one that can be seen. */
+  _book() { return visible().find((w) => (w.get_title() ?? '').startsWith('Notes ')) ?? null; }
+
+  _goal(book) {
+    const a = this._area; if (!book) return {x: a.x + a.width / 2, y: a.y + a.height / 2, scale: 1};
+    const f = book.get_frame_rect(); return {x: f.x + f.width * 0.70, y: f.y + f.height * 0.52, scale: Math.min(f.height * 0.80 / this._H, f.width * 0.44 / this._W)};
+  }
+
+  /** In from the bottom, up along one side, over the top, down the other side, and up into its place. */
+  _route(book) {
+    const a = this._area, s = Math.sign(this._side), g = this._to = this._goal(book), at = (x, y) => [a.x + a.width * (0.5 + s * x), a.y + a.height * y];
+    const pts = [at(-0.10 - Math.abs(this._side) * 0.1, 1.42), at(-0.02, 0.98), at(0.27, 0.55), at(0.20, 0.17), at(-0.06, 0.13), at(-0.29, 0.42), [mix(at(-0.2, 0)[0], g.x, 0.35), a.y + a.height * 0.86], [g.x - s * a.width * 0.012, g.y + a.height * 0.20], [g.x, g.y]];
+    const line = []; let long = 0; const q = (i) => pts[clamp(i, 0, pts.length - 1)];   // a smooth line through all of them, measured, so its speed can be chosen
+    for (let i = 0; i < pts.length - 1; i++) for (let n = 0; n < 40; n++) { const t = n / 40, p = [0, 1].map((k) => 0.5 * (2 * q(i)[k] + (q(i + 1)[k] - q(i - 1)[k]) * t + (2 * q(i - 1)[k] - 5 * q(i)[k] + 4 * q(i + 1)[k] - q(i + 2)[k]) * t * t + (3 * q(i)[k] - q(i - 1)[k] - 3 * q(i + 1)[k] + q(i + 2)[k]) * t * t * t)); if (line.length) long += Math.hypot(p[0] - line.at(-1)[0], p[1] - line.at(-1)[1]); line.push([...p, long]); }
+    line.push([...pts.at(-1), long + Math.hypot(pts.at(-1)[0] - line.at(-1)[0], pts.at(-1)[1] - line.at(-1)[1])]); this._line = line; this._long = line.at(-1)[2];
+  }
+
+  _along(d) { const l = this._line; let i = 1; while (i < l.length - 1 && l[i][2] < d) i++; const a = l[i - 1], b = l[i], p = clamp((d - a[2]) / (b[2] - a[2] || 1), 0, 1); return [mix(a[0], b[0], p), mix(a[1], b[1], p)]; }
+
+  _soft() {   // drawn once: a blurred outline of the plane, and one of the open sheet
+    const W = this._W, H = this._H, pad = 50, a = new St.Widget({reactive: false, width: W + 2 * pad, height: H + 2 * pad}); a.set_pivot_point(0.5, 0.5);
+    const one = (pts) => { const d = new St.DrawingArea({width: W + 2 * pad, height: H + 2 * pad}); d.connect('repaint', () => { const cr = d.get_context(), [aw] = d.get_surface_size(); cr.scale(aw / (W + 2 * pad), aw / (W + 2 * pad)); cr.translate(pad, pad); cr.setLineJoin(Cairo.LineJoin.ROUND);
+      cr.setOperator(Cairo.Operator.SOURCE); for (let i = 24; i >= 0; i--) { const p = 1 - i / 24; cr.setSourceRGBA(0, 0, 0, 0.40 * Math.pow(p, 1.7)); pts.forEach(([x, y], n) => (n ? cr.lineTo(x * W, y * H) : cr.moveTo(x * W, y * H))); cr.closePath(); cr.setLineWidth(Math.max(0.1, i * 3.8)); cr.fillPreserve(); cr.stroke(); } cr.$dispose(); }); a.add_child(d); return d; };
+    a._plane = one([[0.5, 0.03], [0.87, 0.84], [0.87, 0.97], [0.13, 0.97], [0.13, 0.84]]); a._sheet = one([[0.03, 0.03], [0.97, 0.03], [0.97, 0.97], [0.03, 0.97]]); return a;
+  }
+
+  /** The page has arrived and is in the book. done(true) when the plane touches its place. */
+  land(done) { this._landed = GLib.get_monotonic_time(); this._done = done; }
+  /** The page never came: the plane fades where it is. */
+  leave() { if (this._landed || this._over || this._fading) return; this._fade(260); }
+  _touch(ok) { const d = this._done; this._done = null; d?.(ok); }
+  _fade(ms) { if (this._fading) return; this._fading = true; this._root.ease({opacity: 0, duration: ms, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onStopped: () => this.end()}); }
+
+  end() {
+    if (this._over) return; this._over = true; this._clock?.stop(); this._clock = null; if (this._late) GLib.source_remove(this._late); this._late = 0; if (this._lock) Main.sessionMode.disconnect(this._lock); this._lock = 0;
+    this._touch(false); const g = this._pictures.sort((a, b) => a - b); if (g.length > 20) globalThis.athenaPlane = [g.length, g[g.length >> 1], g[Math.floor(g.length * 0.98)], g.at(-1)];
+    this._root.destroy(); this._gone();
+  }
+
+  _frame() {
+    if (this._over) return; const now = GLib.get_monotonic_time(), t = (now - this._start) / 1e6 - this._wait; if (t < 0) return;
+    if (this._seen) this._pictures.push((now - this._seen) / 1000); this._seen = now; if (!this._fading) this._root.opacity = 255;
+    const a = this._area, f = this._flight, p = clamp(t / f, 0, 1), go = (q) => { return 1 - Math.pow(1 - q, 1.8); };   // fast in, slower and slower
+    const d = this._long * go(p), [x, y] = this._along(d), [x1, y1] = this._along(Math.max(0, d - 26)), [x2, y2] = this._along(Math.min(this._long, d + 26));
+    let to = Math.atan2(x2 - x1, y1 - y2); if (this._way !== undefined) while (Math.abs(to - this._way) > Math.PI) to -= Math.sign(to - this._way) * TAU;
+    const dt = clamp((now - (this._was ?? now - 7000)) / 1e6, 0.001, 0.05); this._was = now; const rate = this._way === undefined ? 0 : (to - this._way) / dt; this._way = to; this._bank = mix(this._bank ?? 0, clamp(rate * 0.17, -0.95, 0.95), 1 - Math.exp(-dt * 11));   // it leans into the curve
+    const straight = part(t, f - 0.24, f + 0.06), heading = mix(to, Math.round(to / TAU) * TAU, straight), open = t - (f - 0.16);
+    const c = 1 - part(open, 0, OPEN * 0.42), b = 1 - part(open, OPEN * 0.26, OPEN * 0.72), k = 1 - part(open, OPEN * 0.58, OPEN);   // unfolds in the opposite order
+    const high = Math.sin(Math.PI * clamp(p * 1.06, 0, 1)), size = mix(0.46 + 0.13 * high, this._to.scale, part(open, 0, OPEN * 1.05)), hover = open > OPEN ? Math.sin((open - OPEN) * 3) * 2 : 0;
+    const pitch = -0.30 * (1 - part(open, -0.15, 0.2)) + 0.10 * Math.sin(t * 7) * (1 - straight), roll = this._bank * (1 - straight) + 0.05 * Math.sin(t * 9) * (1 - straight);
+    this._draw({a: k, b, c, x, y: y - hover, heading, pitch, roll, size, air: mix(30 + 90 * high, 10, part(open, 0, OPEN))});
+    if (open > OPEN + 0.03 && !this._fading) {
+      if (this._landed) { const book = this._book(), long = (now - this._landed) / 1e6; if (book || long > 1.4) { this._touch(true); this._fade(book ? 240 : 380); } }
+      else if (open > 7) this._fade(400);
+    }
+  }
+
+  _draw(q) {
+    const W = this._W, H = this._H, s = this._shadow, far = 1 / (2.6 * H); s.set_position(q.x - s.width / 2 + q.air * 0.45, q.y - s.height / 2 + q.air); s.rotation_angle_z = q.heading * 180 / Math.PI; s.set_scale(q.size * mix(1, Math.cos(q.roll), 0.8), q.size * 0.98);
+    s._plane.opacity = 255 * q.b; s._sheet.opacity = 255 * (1 - q.b);
+    const order = q.b <= 0 ? [0, 1, 3, 2] : q.b < 0.5 ? [0, 3, 1, 2] : [0, 3, 2, 1], key = order.join('') ;
+    if (key !== this._order) { this._order = key; for (const up of [0, 1]) for (const l of order) for (const p of this._pieces) if (p.layer === l && !!p.wing === !!up) this._root.set_child_above_sibling(p.actor, null); }
+    const world = (p) => { const [cr, sr, cp, sp, ch, sh] = [Math.cos(q.roll), Math.sin(q.roll), Math.cos(q.pitch), Math.sin(q.pitch), Math.cos(q.heading), Math.sin(q.heading)], x = p[0] * cr + p[2] * sr, z = -p[0] * sr + p[2] * cr, y = p[1] * cp - z * sp; p[2] = p[1] * sp + z * cp; p[0] = x * ch - y * sh; p[1] = x * sh + y * ch; return p; };
+    const o = world([0, -H * (0.5 + 0.06 * q.c), -0.06 * W * q.c]);
+    for (const p of this._pieces) {
+      const place = (x, y) => { const v = [x * p.side, y, 0]; if (p.layer > 1) turn(v, Math.PI / 4, q.a * Math.PI); if (p.layer === 1 || p.layer === 2) turn(v, R, q.b * Math.PI); if (p.wing) turn(v, this._keel, -q.c * WING); turn(v, 0, q.c * HALF); v[0] *= p.side; return world(v); };
+      const u = place(1, 0), w = place(0, 1); let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const face = n[2] >= 0; if (!face) n = n.map((v) => -v);
+      p.actor.visible = n[2] > 0.012; p.front.visible = face; p.back.visible = !face;
+      let light = 1 + 0.5 * (-0.36 * n[0] - 0.48 * n[1] + 0.8 * n[2] - 0.8); if (p.layer < 2) light -= 0.07 * Math.sin(q.a * Math.PI); if (p.layer === 0 || p.layer === 3) light -= 0.07 * Math.sin(q.b * Math.PI); p.dark.opacity = clamp(1 - light, 0, 0.65) * 255;
+      for (const [l, fold] of p.creases) l.opacity = 255 * Math.max(0.3, clamp(2 * [q.a, q.b, q.c][fold], 0, 1));
+      // One matrix from the piece to the screen, with depth. Its own corner lies at (p.x, p.y) on the sheet.
+      const m = [u, w, o].map((v, i) => { const deep = (i === 2 ? 1 : 0) - v[2] * far * q.size; return [v[0] * q.size + q.x * deep, v[1] * q.size + q.y * deep, deep]; }), e = [0, 1, 2].map((i) => m[0][i] * p.x + m[1][i] * p.y + m[2][i]);
+      const g = new Graphene.Matrix(); g.init_from_float([m[0][0], m[0][1], 0, m[0][2], m[1][0], m[1][1], 0, m[1][2], 0, 0, 1, 0, e[0], e[1], 0, e[2]]); p.actor.set_transform(g);
+    }
   }
 }
