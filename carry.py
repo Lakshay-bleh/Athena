@@ -517,4 +517,4 @@ class Bring(Held):
     def back(self, why=None):
         self.phone.parcel.lose()
         if self.at == "laptop" and self.made: self.card.ask(do="off", side=self.side); time.sleep(.15)
-        self.phone.say(t="stay"); time.sleep(.05); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); return why or "back"
+        self.phone.say(t="stay", fault=bool(why)); time.sleep(.05); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); return why or "back"

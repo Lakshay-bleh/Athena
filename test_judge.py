@@ -469,6 +469,13 @@ class T(unittest.TestCase):
             self.assertEqual(land(what, found), ("opened", True, True, False)); self.assertEqual(land(what, found, False), ("it stays", False, True, False))
         self.assertIn("meeting's code", land({"app": carry.MEET[0], "call": True}, ("site", "https://meet.google.com/"))[0])
         for what in ({"app": carry.MEET[0], "call": True, "meeting": "abc-defg-hij"}, {"app": "com.whatsapp"}): self.assertEqual(land(what, ("page", "https://meet.google.com/abc-defg-hij")), ("opened", True, False, True))
+    def test_the_copy_or_the_window(self):
+        """Just copied: the copy. Another window opened by accident: still the copy. Stayed there, put it back, or thrown already: the window."""
+        import pick
+        def first(age, there=None, thrown=None):
+            got = pick.choices({"wm_class": "x", "title": "Notes", "clip_text": "milk", "clip_age": age, "copy_id": "7", "front_age": there}, [], [], thrown); return bool(got) and got[0]["kind"] == "copied text"
+        self.assertTrue(first(3, 60)); self.assertTrue(first(12, 2)); self.assertTrue(first(3)); self.assertTrue(first(18, 40))
+        self.assertFalse(first(18, 9)); self.assertFalse(first(21, 60)); self.assertFalse(first(3, 60, "7"))
     def test_copied_on_the_phone(self):
         """Copied text lands on the clipboard, a link opens too, a file opens, and the app it was copied in stays where it is."""
         import bring

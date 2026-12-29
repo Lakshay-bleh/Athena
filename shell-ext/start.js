@@ -34,6 +34,10 @@ export default class GrabThrow {
     this._ownerId = this._selection.connect('owner-changed', (_s, type) => {
       if (type === Meta.SelectionType.SELECTION_CLIPBOARD) this._copiedAt = now();
     });
+    this._front_ = global.display.focus_window; this._frontAt = now();
+    this._focusId = global.display.connect('notify::focus-window', () => {   // nothing in focus is only a moment between two windows
+      const w = global.display.focus_window; if (w && w !== this._front_) { this._front_ = w; this._frontAt = now(); }
+    });
     // the name must be unique: Ubuntu's dock also has one called 'shortcut'
     this._keys = Object.entries({'grab-throw-start': null, 'grab-throw-send': 'send', 'grab-throw-fetch': 'fetch'}).filter(([k]) => this._settings.settings_schema.has_key(k));   // GNOME stops altogether on a key it doesn't know
     for (const [k, way] of this._keys) Main.wm.addKeybinding(k, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
@@ -43,7 +47,7 @@ export default class GrabThrow {
   disable() {
     this._card.destroy(); this._card = null;
     this._keys.forEach(([k]) => Main.wm.removeKeybinding(k));
-    this._selection.disconnect(this._ownerId);
+    this._selection.disconnect(this._ownerId); global.display.disconnect(this._focusId); this._front_ = null;
     this._selection = this._settings = null;
   }
 
@@ -95,7 +99,7 @@ export default class GrabThrow {
     const ctx = {};
     const types = St.Clipboard.get_default().get_mimetypes(CLIP);
     if (types.length && !types.includes('x-kde-passwordManagerHint')) {
-      if (this._copiedAt) { ctx.clip_age = now() - this._copiedAt; ctx.copy_id = String(this._copiedAt); }
+      if (this._copiedAt) { ctx.clip_age = now() - this._copiedAt; ctx.copy_id = String(this._copiedAt); ctx.front_age = now() - this._frontAt; }
       if (types.includes('text/uri-list')) {
         const b = await soon(this._bytes('text/uri-list'), 700);
         ctx.clip_uris = b ? new TextDecoder().decode(b).split(/\r?\n/).filter((l) => l && !l.startsWith('#')) : [];
