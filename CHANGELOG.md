@@ -19,8 +19,16 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - Files on a USB stick or a network folder can be thrown, and so can a single file open in VS Code.
 - Athena and the desktop go before background jobs while something is in your hand.
 
+- The phone app says what is open in any app, not only in the ones it knows: the product, article, place, podcast or chat, what you searched for, the page's address, and whether a map is showing the way. When it isn't sure, it says nothing.
+- Browsers the app doesn't know by name tell their address too.
+- Apps for banking, payments, identity and passwords, marked `private` in `apps.json`, never send their screen: the laptop hears only which app it is.
+- Once a day the phone tells the laptop which apps it has. The list stays in one file on the laptop.
+
 ### Fixed
 
+- A call in any app stays on the phone and a message says so, unless the app shows a meeting that others can join, as in Meet, Zoom, Teams or Webex (Zoom, Teams and Webex not tried with the real apps yet).
+- With a question of the system or the share sheet on the screen, the app behind it is meant.
+- With two apps side by side, only the one you used last is grabbed, and only its part of the screen is in the picture. If that part is private, nothing of it is sent.
 - A video or a call on the phone no longer shrinks into a mini window when you grab it. If it is already in one, that is what you grab, not the home screen behind it.
 - A Google Meet call opens the same meeting on the laptop, when Meet shows its code. Otherwise the call stays on the phone and a message says so.
 - An empty home screen is not sent as a picture any more.

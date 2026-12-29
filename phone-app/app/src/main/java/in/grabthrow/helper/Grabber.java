@@ -1,6 +1,7 @@
 package in.grabthrow.helper;
 import android.accessibilityservice.AccessibilityService;
 import android.content.*;
+import android.content.pm.*;
 import android.graphics.*;
 import android.media.MediaMetadata;
 import android.media.session.*;
@@ -28,7 +29,7 @@ public class Grabber extends AccessibilityService {
         void pause() { try { if (own() && media.getPlaybackState() != null && media.getPlaybackState().getState() == PlaybackState.STATE_PLAYING) { paused = true; media.getTransportControls().pause(); } } catch (RuntimeException e) { /* it ended */ } }
         void play() { try { if (paused) media.getTransportControls().play(); paused = false; } catch (RuntimeException e) { /* it ended */ } }
     }
-    @Override protected void onServiceConnected() { on = this; }
+    @Override protected void onServiceConnected() { on = this; new Thread(() -> Links.apps(this), "list").start(); }   // read once now, so no throw waits for it
     @Override public boolean onUnbind(Intent i) { on = null; return super.onUnbind(i); }
     @Override public void onDestroy() { on = null; super.onDestroy(); }
     /** Only the name of the last app that came to the front. With a question of the system over it, Android no longer tells what is behind. */
@@ -49,17 +50,22 @@ public class Grabber extends AccessibilityService {
         boolean[] pic = {Build.VERSION.SDK_INT < 30}; Runnable both = () -> { if (w.read && pic[0]) once.run(); }; ui.postDelayed(once, 500);
         ui.postDelayed(() -> { pic[0] = true; both.run(); }, 60);   // the picture of the screen is asked for first; what starts next is see-through and still empty
         new Thread(() -> {   // an app that is still starting answers late, or not at all the first time
-            JSONObject said = new JSONObject(); int[] window = {-1}; Rect at = new Rect(); long end = SystemClock.uptimeMillis() + 450;
-            do { try { if (!g.read(said, window, at).isEmpty()) break; Thread.sleep(50); } catch (Exception e) { Log.w(Catch.TAG, "read", e); break; } } while (SystemClock.uptimeMillis() < end);
+            JSONObject said = new JSONObject(); int[] window = {-1, 0}; Rect at = new Rect(); long end = SystemClock.uptimeMillis() + 450;
+            do { try { if (!g.read(said, window, at, end).isEmpty() && window[1] == 0) break; Thread.sleep(50); } catch (Exception e) { Log.w(Catch.TAG, "read", e); break; } } while (SystemClock.uptimeMillis() < end);
             ui.post(() -> { try { for (var k = said.keys(); k.hasNext(); ) { String n = k.next(); w.said.put(n, said.get(n)); } } catch (JSONException e) { /* cannot be */ }
-                w.window = window[0]; if (!at.isEmpty()) { w.at = at; cut(w); } w.mini = said.optBoolean("mini"); media(c, w, said.optString("app")); w.read = true; if (w.mini && on == g && Build.VERSION.SDK_INT >= 34) { w.shot = null; pic[0] = false; g.shoot(w, () -> { pic[0] = true; both.run(); }, 1); } else both.run(); });
+                w.secret |= said.optBoolean("private"); w.window = window[0]; if (!at.isEmpty()) { w.at = at; cut(w); } w.mini = said.optBoolean("mini"); media(c, w, said.optString("app")); w.read = true; if (w.mini && on == g && Build.VERSION.SDK_INT >= 34) { w.shot = null; pic[0] = false; g.shoot(w, () -> { pic[0] = true; both.run(); }, 1); } else both.run(); });
         }, "look").start();
         if (Build.VERSION.SDK_INT >= 30) g.shoot(w, () -> { pic[0] = true; both.run(); }, 0);
     }
+    /** The last look before anything is sent: a private app never leaves more than its name and icon, also when it was too slow to be read. */
+    static void guard(Context c, What w) {
+        Grabber g = on; if (!w.read && g != null && g.last != null) try { if (!w.said.has("app")) w.said.put("app", g.last).put("label", g.label(g.last)); } catch (JSONException e) { /* cannot be */ }
+        if (Links.closed(c, w.said.optString("app"))) w.secret = true; if (w.secret) w.shot = null;
+    }
     /** Android can lose its line to this service, for example in the middle of an update. Then not a single window is known. */
     static boolean asleep() { Grabber g = on; try { return g == null || g.getWindows().isEmpty(); } catch (RuntimeException e) { return true; } }
-    /** What only lies over an app for a moment: a question of the system, the share sheet, the notifications. The app behind is meant. */
-    private static boolean over(CharSequence p) { return p != null && p.toString().matches("android|com\\.android\\.systemui|.*\\.(permissioncontroller|packageinstaller|intentresolver)"); }
+    /** What only lies over an app for a moment: a question of the system, the share sheet, the notifications, Google asking for an account. The app behind is meant. */
+    private static boolean over(CharSequence p) { return p != null && p.toString().matches("android|com\\.android\\.systemui|com\\.google\\.android\\.gms|.*\\.(permissioncontroller|packageinstaller|intentresolver)"); }
     /** The app in front. Our own see-through screen, the keyboard and the bars don't count. */
     private AccessibilityNodeInfo front() {
         AccessibilityNodeInfo r = getRootInActiveWindow(), top = null; int layer = -1; AccessibilityWindowInfo small = null; List<AccessibilityWindowInfo> all = getWindows();
@@ -71,7 +77,7 @@ public class Grabber extends AccessibilityService {
     }
     private boolean home(AccessibilityNodeInfo r) { return home(r.getPackageName()); }
     private boolean home(CharSequence p) { var h = getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0); return h != null && h.activityInfo.packageName.contentEquals(p); }
-    private static final Pattern MEETING = Pattern.compile("(?<![\\w-])[a-z]{3}-[a-z]{4}-[a-z]{3}(?![\\w-])"), ZOOM = Pattern.compile("(?<![\\d-])(\\d{3}[ -]?\\d{4}[ -]?\\d{4}|\\d{3}[ -]?\\d{3}[ -]?\\d{4})(?![\\d-])"),
+    private static final Pattern MEETING = Pattern.compile("(?<![\\w-])[a-z]{3}-[a-z]{4}-[a-z]{3}(?![\\w-])"), ZOOM = Pattern.compile("(?<![\\d-])(?<!\\+\\d{1,3}[ -])(\\d{3}[ -]?\\d{4}[ -]?\\d{4}|\\d{3}[ -]?\\d{3}[ -]?\\d{4})(?![\\d-])"),
         INVITE = Pattern.compile("(?i)https://([\\w-]+\\.)*(zoom\\.us/(j|my|wc)/|teams\\.(microsoft|live)\\.com/(l/meetup-join|meet)/|webex\\.com/|meet\\.jit\\.si/)[^\\s<>\"]+");
     private static final Set<String> MEET = Set.of("com.google.android.apps.tachyon", "com.google.android.apps.meetings");
     /** Where others can join this very call: Meet's code, else a full address. */
@@ -95,7 +101,8 @@ public class Grabber extends AccessibilityService {
     private void shoot(What w, Runnable once, int turn) {
         Handler ui = new Handler(Looper.getMainLooper()); Runnable again = () -> { once.run(); if (turn < 5) ui.postDelayed(() -> { if (seen == w && w.shot == null && on == this) shoot(w, once, turn + 1); }, 350); };
         boolean alone = turn % 2 == 1 && Build.VERSION.SDK_INT >= 34 && w.window >= 0; TakeScreenshotCallback got = new TakeScreenshotCallback() {
-            @Override public void onSuccess(ScreenshotResult r) { try (var b = r.getHardwareBuffer()) { if (turn == 0 && w.mini) return; w.shot = Bitmap.wrapHardwareBuffer(b, r.getColorSpace()); w.whole = !alone; cut(w); if (w.secret) { once.run(); return; } } catch (Exception e) { Log.w(Catch.TAG, "shot", e); } if (w.shot != null && black(w.shot)) { w.shot = null; w.secret = true; once.run(); return; } if (w.shot == null) again.run(); else once.run(); }
+            @Override public void onSuccess(ScreenshotResult r) { try (var b = r.getHardwareBuffer()) { if (turn == 0 && w.mini) return; w.shot = Bitmap.wrapHardwareBuffer(b, r.getColorSpace()); w.whole = !alone; cut(w); if (w.secret) { once.run(); return; } } catch (Exception e) { Log.w(Catch.TAG, "shot", e); } if (w.shot != null && black(w.shot)) { w.shot = null; w.secret = true; once.run(); if (!alone && Build.VERSION.SDK_INT >= 34) ui.postDelayed(() -> { if (seen == w && !w.lifted && w.window >= 0) shoot(w, () -> {}, 5); }, 400); return; }   // black is also how some apps start, so its own window is looked at once more
+                if (alone && w.shot != null) w.secret = false; if (w.shot == null) again.run(); else once.run(); }
             @Override public void onFailure(int code) { Log.w(Catch.TAG, "no picture " + code + ", try " + turn); if (code == 6) { w.secret = true; once.run(); } else again.run(); }   // 6: this window is private
         };
         try { if (alone) takeScreenshotOfWindow(w.window, getMainExecutor(), got);   // the other way: only the app's own window
@@ -104,31 +111,34 @@ public class Grabber extends AccessibilityService {
 
     private static final Set<String> ADDRESS = Set.of("url_bar", "location_bar_edit_text", "mozac_browser_toolbar_url_view", "ADDRESSBAR_URL_VIEW", "url_field", "addressbarEdit", "omnibarTextInput", "url_bar_title");
     private static final Set<String> SUBJECT = Set.of("subject_and_folder_view", "conversation_subject", "subject");
-    /** window: gets its number. part: gets its place when another app is beside or behind it. */
-    private String read(JSONObject said, int[] window, Rect part) throws JSONException {
-        AccessibilityNodeInfo root = front(); if (root == null) return "";
-        String app = root.getPackageName().toString(); if (over(app) && last != null) {   // only which app it is: what can be read here is the question, not the app
-            said.put("app", last).put("label", label(last)); if (home(last)) said.put("home", true); return last; }
-        said.put("app", app); window[0] = root.getWindowId(); List<AccessibilityWindowInfo> all = getWindows(); Page page = new Page(); page.dp = getResources().getDisplayMetrics().density; page.up = UP;
-        ArrayDeque<AccessibilityNodeInfo> line = new ArrayDeque<>(); line.add(root); int main = window[0], most = 0; boolean others = false; Rect at = new Rect();
+    /** window: gets its number, and 1 while a web page in it has nothing to tell yet, because it starts telling only when it is first asked. part: gets its place when another app is beside or behind it. */
+    private String read(JSONObject said, int[] window, Rect part, long latest) throws JSONException {
+        AccessibilityNodeInfo root = front(); boolean shut = false; if (root == null) for (AccessibilityWindowInfo i : getWindows()) shut |= i.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && i.isActive();   // something is in front that no other app may read, such as the question for a permission
+        if (root == null && !shut) return "";
+        if ((shut || over(root.getPackageName())) && last != null) {   // only which app it is: what can be read here is the question, not the app
+            said.put("app", last).put("label", label(last)); if (home(last)) said.put("home", true); if (Links.closed(this, last)) said.put("private", true); return last; }
+        if (shut) return ""; String app = root.getPackageName().toString();
+        said.put("app", app); if (Links.closed(this, app)) { said.put("label", label(app)).put("private", true); window[0] = root.getWindowId(); window[1] = 0; return app; }   // not even read
+        window[0] = root.getWindowId(); List<AccessibilityWindowInfo> all = getWindows(); Page page = new Page(); page.dp = getResources().getDisplayMetrics().density; page.up = UP;
+        ArrayDeque<AccessibilityNodeInfo> line = new ArrayDeque<>(); line.add(root); int main = window[0], most = 0; boolean others = false, shown = false; Rect at = new Rect();
         for (AccessibilityWindowInfo i : all) {
             if (i.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) page.typing = true;
             boolean it = i.getId() == window[0]; if (it) { if (i.getTitle() != null) said.put("window", i.getTitle().toString()); if (i.isInPictureInPictureMode()) said.put("mini", true); }
             AccessibilityNodeInfo o = it ? root : i.getRoot(); if (o == null || o.getPackageName() == null) continue;
-            if (!app.contentEquals(o.getPackageName())) { others |= i.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && !i.isInPictureInPictureMode() && theirs(o) && !over(o.getPackageName()); continue; }
-            if (!it) line.add(o);   // a pop-up must not hide the page behind it
-            i.getBoundsInScreen(at); if (at.width() * at.height() > most) { most = at.width() * at.height(); main = i.getId(); page.l = at.left; page.t = at.top; page.r = at.right; page.b = at.bottom; }
+            if (!app.contentEquals(o.getPackageName())) { others |= i.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && !i.isInPictureInPictureMode() && theirs(o) && !over(o.getPackageName()); shown |= Links.closed(this, o.getPackageName()); continue; }
+            if (!it) line.add(o);   // a pop-up must not hide the page behind it, but the other half of a divided screen is not that page
+            i.getBoundsInScreen(at); int big = at.width() * at.height() * (it ? 3 : 2); if (big > most) { most = big; main = i.getId(); page.l = at.left; page.t = at.top; page.r = at.right; page.b = at.bottom; }
         }
         Point screen = new Point(); getSystemService(android.hardware.display.DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getRealSize(screen);
         if (most == 0) { page.r = screen.x; page.b = screen.y; }   // it is only just coming up
-        if (others && !said.has("mini") && most < screen.x * screen.y * .8f) part.set(page.l, page.t, page.r, page.b);
+        if (others && !said.has("mini") && (page.r - page.l) * (page.b - page.t) < screen.x * screen.y * .8f) part.set(page.l, page.t, page.r, page.b); else if (shown) said.put("private", true);   // a private app would be in the picture too
         String own = label(app), title = said.optString("window"); said.put("label", own); page.label = own; page.window = title; if (!title.isEmpty() && !title.equals(own)) said.put("name", title);
         if (home(root)) { said.put("home", true); return app; }
         Opener.now(this, app, said, MEET.contains(app), t -> meeting(said, app, t));
-        boolean call = said.optBoolean("call") || MEET.contains(app) || app.startsWith("us.zoom."); int n = 0; long end = SystemClock.uptimeMillis() + 250;
+        boolean call = said.optBoolean("call") || MEET.contains(app) || app.startsWith("us.zoom."); int n = 0; window[1] = 0; long start = SystemClock.uptimeMillis(); long end = Math.min(latest, SystemClock.uptimeMillis() + 250);
         while (!line.isEmpty() && n++ < 1500 && SystemClock.uptimeMillis() < end) {
             AccessibilityNodeInfo o = line.poll(); if (o.isPassword()) { page.login = true; continue; }
-            Page.Bit x = bit(o, at);
+            Page.Bit x = bit(o, at); if (x.web && o.getChildCount() == 0 && o.isVisibleToUser()) window[1] = 1;
             if (call && !x.field) { meeting(said, app, o.getText()); meeting(said, app, o.getContentDescription()); }
             if (!x.text.isEmpty()) {
                 if (ADDRESS.contains(x.id) && !said.has("url") && x.text.matches("(?i)(https?://)?[\\w-]+(\\.[\\w-]+)+(:\\d+)?([/?#]\\S*)?")) said.put("url", x.text);
@@ -137,16 +147,16 @@ public class Grabber extends AccessibilityService {
             for (int i = 0; i < o.getChildCount(); i++) { AccessibilityNodeInfo k = o.getChild(i); if (k != null && k.isVisibleToUser()) line.add(k); }
         }
         String to = said.has("url") ? null : page.address(); if (to != null && browser(app)) said.put("url", to);
-        page.judge(this::size); if (page.dialog()) said.remove("name"); if (page.link != null) said.put("link", page.link);
-        if (!said.optBoolean("call")) { if (page.search != null) said.put("search", page.search); if (page.title != null && !said.has("title")) said.put("title", page.title); } else said.remove("title");
-        if (BuildConfig.DEBUG) { Log.d("GrabPage", "SCREEN\t" + app + "\t" + own + "\t" + title + "\t" + page.l + "," + page.t + "," + page.r + "," + page.b + "\t" + page.dp + "\t" + page.login + "\t" + page.typing + "\tnodes " + n + " ms " + (SystemClock.uptimeMillis() - end + 250)); for (Page.Bit x : page.bits) Log.d("GrabPage", Page.line(x)); Log.d("GrabPage", "SAID\t" + said); }
+        page.judge(this::size); if (page.dialog()) said.remove("name"); if (page.link != null && !said.has("url")) said.put("link", page.link);
+        if (!said.optBoolean("call")) { if (page.search != null && !said.has("url")) said.put("search", page.search); if (page.title != null && !said.has("title") && !settings(app)) said.put("title", page.title); } else said.remove("title");
+        if (BuildConfig.DEBUG) { Log.d("GrabPage", "SCREEN\t" + app + "\t" + own + "\t" + title + "\t" + page.l + "," + page.t + "," + page.r + "," + page.b + "\t" + page.dp + "\t" + page.login + "\t" + page.typing + "\tnodes " + n + " ms " + (SystemClock.uptimeMillis() - start)); for (Page.Bit x : page.bits) Log.d("GrabPage", Page.line(x)); Log.d("GrabPage", "SAID\t" + said); }
         return app;
     }
     private static Page.Bit bit(AccessibilityNodeInfo o, Rect at) {
         Page.Bit x = new Page.Bit(); CharSequence t = o.getText(), d = o.getContentDescription(), h = o.getHintText(), c = o.getClassName(); String id = o.getViewIdResourceName(), k = c == null ? "" : c.toString();
         x.spoken = t == null || t.length() == 0; if (x.spoken) t = d; x.field = o.isEditable(); if (o.isShowingHintText()) { h = t; t = ""; } x.text = t == null ? "" : t.toString(); x.hint = h == null ? "" : h.toString();
         if (id != null) { x.system = id.startsWith("android:"); x.id = id.substring(id.lastIndexOf('/') + 1); }
-        o.getBoundsInScreen(at); x.l = at.left; x.t = at.top; x.r = at.right; x.b = at.bottom; x.heading = o.isHeading() || "heading".equals(web(o)); x.tap = o.isClickable(); x.picked = o.isSelected(); x.box = o.isCheckable(); x.button = k.endsWith("Button"); x.web = k.endsWith("WebView");  x.from = o; return x;
+        o.getBoundsInScreen(at); x.l = at.left; x.t = at.top; x.r = at.right; x.b = at.bottom; x.heading = o.isHeading() || "heading".equals(web(o)); x.tap = o.isClickable(); x.picked = o.isSelected(); x.box = o.isCheckable(); x.button = k.endsWith("Button"); x.web = k.endsWith("WebView"); x.from = o; return x;
     }
     /** What a piece of a web page is, in the web's own words. */
     private static String web(AccessibilityNodeInfo o) { Bundle b = o.getExtras(); return b == null ? "" : b.getString("AccessibilityNodeInfo.chromeRole", ""); }
@@ -158,8 +168,12 @@ public class Grabber extends AccessibilityService {
     /** Android's own word for the arrow that leads back, in the phone's language. */
     private static final String UP = system("action_bar_up_description");
     private static String system(String name) { try { var r = android.content.res.Resources.getSystem(); return r.getString(r.getIdentifier(name, "string", "android")); } catch (RuntimeException e) { return ""; } }
-    private boolean browser(String app) { return !getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com/")).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(app), android.content.pm.PackageManager.MATCH_ALL).isEmpty(); }
-    private String label(String app) { try { return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(app, 0)).toString(); } catch (Exception e) { return ""; } }
+    private boolean browser(String app) { return !getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com/")).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(app), PackageManager.MATCH_ALL).isEmpty(); }
+    private String label(String app) {
+        PackageManager m = getPackageManager(); try { return m.getApplicationLabel(m.getApplicationInfo(app, 0)).toString(); } catch (Exception e) { /* maybe an app of the work profile */ }
+        try { LauncherApps l = getSystemService(LauncherApps.class); for (UserHandle u : l.getProfiles()) for (LauncherActivityInfo i : l.getActivityList(app, u)) return i.getLabel().toString(); } catch (RuntimeException e) { /* no name then */ } return "";
+    }
+    private boolean settings(String app) { var s = getPackageManager().resolveActivity(new Intent(android.provider.Settings.ACTION_SETTINGS), 0); return s == null ? app.equals("com.android.settings") : s.activityInfo.packageName.equals(app); }
 
     /** What is playing: title, channel and the moment. */
     private static void media(Context c, What w, String app) {

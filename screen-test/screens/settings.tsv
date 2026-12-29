@@ -1,0 +1,25 @@
+SCREEN	com.android.settings	Settings	Settings	0,0,1080,2340	2.625	false	false
+	settings_homepage_container		0,0,1080,2277	s-	0.0
+	search_action_bar		42,84,1038,273	ts-	0.0
+	main_content_scrollable_container		0,315,1080,2277	s-	0.0
+Search Settings	search_bar_title		189,143,578,214	-	0.0
+	homepage_container		0,315,1080,2277	s-	0.0
+	recycler_view		0,315,1080,2277	s-	0.0
+Google	title		210,357,377,428	a-	0.0
+Services & preferences	summary		210,428,589,479	a-	0.0
+Network & internet	title		210,605,646,676	a-	0.0
+Mobile, Wi‑Fi, hotspot	summary		210,676,561,727	a-	0.0
+Connected devices	title		210,811,657,882	a-	0.0
+Bluetooth, pairing	summary		210,882,497,933	a-	0.0
+Apps	title		210,1059,332,1130	a-	0.0
+Assistant, recent apps, default apps	summary		210,1130,795,1181	a-	0.0
+Notifications	title		210,1265,510,1336	a-	0.0
+Notification history, conversations	summary		210,1336,766,1387	a-	0.0
+Sound & vibration	title		210,1471,622,1542	a-	0.0
+Volume and haptics	summary		210,1542,535,1593	a-	0.0
+Modes	title		210,1677,371,1748	a-	0.0
+Do Not Disturb, Bedtime	summary		210,1748,603,1799	a-	0.0
+Display & touch	title		210,1883,574,1954	a-	0.0
+Dark theme, font size, touch	summary		210,1954,664,2005	a-	0.0
+Wallpaper & style	title		210,2089,616,2160	a-	0.0
+Colors, themed icons, app grid	summary		210,2160,706,2211	a-	0.0

@@ -1,0 +1,13 @@
+SCREEN	com.google.android.dialer	Phone	Phone	0,0,1080,2340	2.625	false	false
+	main_screen_coordinator_layout		0,63,1080,2061	s-	0.0
+Call your favorite contacts with just one tap	empty_content_view_message		216,1247,864,1375	-	47.0
+Add a favorite	empty_content_view_action		398,1375,683,1496	t-	37.0
+	speed_dial_recycler_view		0,231,1080,2061	s-	0.0
+key pad	dialpad_fab		870,1851,1017,1998	tsb-	0.0
+	open_search_bar	Search contacts	42,84,1038,210	tf-	0.0
+Favorites	tab_speed_dial		0,2066,270,2277	sp-	0.0
+Recents	tab_call_history		270,2066,540,2277	ts-	0.0
+Contacts	tab_contacts		540,2066,810,2277	ts-	0.0
+Voicemail	tab_voicemail		810,2066,1080,2277	ts-	0.0
+Start voice search	action_voice		785,84,912,210	tsb-	0.0
+More options			912,84,1038,210	ts-	0.0

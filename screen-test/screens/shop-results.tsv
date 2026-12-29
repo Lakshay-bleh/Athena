@@ -1,0 +1,15 @@
+SCREEN	com.flipkart.android	app	app	0,0,1080,2340	2.625	false	false
+Back			0,105,126,231	tsb-	0.0
+steel water bottle	search_edit_text	Search for products	126,105,808,223	tf-	0.0
+Steel bottle 500 ml	product_title		0,231,1080,318	-	42.0
+₹300			0,318,1080,397	-	0.0
+Steel bottle 750 ml	product_title		0,397,1080,484	-	42.0
+₹301			0,484,1080,563	-	0.0
+Steel bottle 1000 ml	product_title		0,563,1080,650	-	42.0
+₹302			0,650,1080,729	-	0.0
+Steel bottle 1250 ml	product_title		0,729,1080,816	-	42.0
+₹303			0,816,1080,895	-	0.0
+Steel bottle 1500 ml	product_title		0,895,1080,982	-	42.0
+₹304			0,982,1080,1061	-	0.0
+Steel bottle 1750 ml	product_title		0,1061,1080,1148	-	42.0
+₹305			0,1148,1080,1227	-	0.0

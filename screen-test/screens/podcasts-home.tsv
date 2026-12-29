@@ -1,0 +1,33 @@
+SCREEN	de.danoeh.antennapod	AntennaPod	AntennaPod	0,0,1080,2340	2.625	false	false
+	drawer_layout		0,0,1080,2109	s-	0.0
+	overview_coordinator_layout		0,0,1080,2109	s-	0.0
+Home	bottom_navigation_home		0,2109,216,2277	sp-	0.0
+Queue	bottom_navigation_queue		216,2109,432,2277	ts-	0.0
+Inbox	bottom_navigation_inbox		432,2109,648,2277	ts-	0.0
+Subscriptions	bottom_navigation_subscriptions		648,2109,864,2277	ts-	0.0
+More	bottom_navigation_more		864,2109,1080,2277	ts-	0.0
+Home			42,108,198,186	-	0.0
+Search	action_search		848,83,975,209	tsb-	0.0
+More options			975,83,1080,209	ts-	0.0
+	homeScrollView		0,231,1080,2109	s-	0.0
+Continue listening	titleLabel		42,280,389,337	h-	0.0
+Queue	moreButton		828,252,1059,365	tb-	0.0
+You can add episodes by downloading them or long-pressing them and selecting "Add to queue".	emptyLabel		0,365,1080,501	-	37.0
+See what's new	titleLabel		42,561,334,618	h-	42.0
+Inbox	moreButton		844,533,1059,646	tb-	0.0
+New episodes will show up here. You can then decide whether you are interested in them.	emptyLabel		0,646,1080,782	-	37.0
+Get surprised	titleLabel		42,842,302,899	h-	42.0
+Shuffle suggestions	shuffleButton		323,839,386,902	tsb-	0.0
+Episodes	moreButton		784,814,1059,927	tb-	0.0
+	recyclerView		0,927,1080,1465	s-	0.0
+Check your classics	titleLabel		42,1525,424,1582	h-	42.0
+Subscriptions	moreButton		706,1497,1059,1610	tb-	0.0
+	recyclerView		0,1610,1080,1884	s-	0.0
+Manage downloads	titleLabel		42,1944,417,2001	h-	42.0
+Downloads	moreButton		751,1916,1059,2029	tb-	0.0
+You can download any episode to listen to it offline.	emptyLabel		0,2029,1080,2109	-	0.0
+	card		42,938,380,1454	ts-	0.0
+Planet Money	discovery_cover		42,1621,294,1873	ts-	0.0
+Download	secondaryActionIcon		242,1138,368,1264	ts-	0.0
+The little pet fish that saved a town in the Amazon	titleLabel		42,1298,378,1392	-	37.0
+Mar 18	dateLabel		42,1392,380,1443	-	0.0

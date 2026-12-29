@@ -203,6 +203,43 @@ class T(unittest.TestCase):
         self.assertEqual(self.c.card.log, ["grab", "land"]); self.assertEqual(self.c.phone.said, ["grab", "drop", "landed", "bye"])
     def test_bring_and_put_back(self):
         self.assertEqual(self.go([("none", 0, "fist", .3, .5), ("fist", .3, "none", 0, 1), ("none", 0, "fist", .3, 1), ("none", 0, "open", .3, .4)], bring=True), "back"); self.assertEqual(self.c.phone.said, ["grab", "drop", "hold", "stay", "bye"])
+    def test_calls_stay_on_the_phone(self):
+        """A call of any app stays there, unless others can join it too. A screen without a call lands as always."""
+        def land(what, found):
+            c = carry.Bring(FakePhone(), carry.Judge("phone"), FakeCard()); c.ready.set(); c.what, c.found = what, found
+            with mock.patch.object(carry.time, "sleep", lambda s: None), mock.patch("bring.show", return_value=(True, False)), mock.patch("bring.ask_later"): how = c.land_laptop()
+            return how, "landed" in c.phone.said
+        for what, found in (({"app": "com.whatsapp", "call": True}, ("app", "x.desktop")), ({"app": "com.whatsapp", "call": True}, None), ({"app": "org.telegram.messenger", "call": True}, ("page", "https://web.telegram.org/")), ({"app": "us.zoom.videomeetings", "call": True, "meeting": "https://zoom.us/j/85212345678"}, None)):
+            how, landed = land(what, found); self.assertIn("A call can't move", how); self.assertFalse(landed)
+        self.assertIn("meeting's code", land({"app": carry.MEET[0], "call": True}, ("site", "https://meet.google.com/"))[0])
+        for what in ({"app": carry.MEET[0], "call": True, "meeting": "abc-defg-hij"}, {"app": "com.whatsapp"}): self.assertEqual(land(what, ("page", "https://meet.google.com/abc-defg-hij")), ("opened", True))
+    def test_private_app_with_nothing_here(self):
+        for found, opens in ((None, True), (("site", "https://example.com/"), False)):
+            c = carry.Bring(FakePhone(), carry.Judge("phone"), FakeCard()); c.ready.set(); c.what, c.found = {"app": "com.phonepe.app", "label": "PhonePe", "private": True}, found
+            with mock.patch.object(carry.time, "sleep", lambda s: None), mock.patch("bring.show", return_value=(opens, False)): self.assertIn("PhonePe keeps this screen private", c.land_laptop())
+    def test_apps_of_the_phone(self):
+        """The list is kept in one file only this user can read. Nonsense changes nothing."""
+        import json, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(carry, "PHONE_APPS", Path(d) / "a/phone-apps.json"):
+            carry.keep_apps([{"package": "com.a", "label": "A"}, {"package": "com.b"}]); f = carry.PHONE_APPS; good = [{"package": "com.a", "label": "A"}, {"package": "com.b", "label": ""}]
+            self.assertEqual((json.loads(f.read_text()), f.stat().st_mode & 0o777), (good, 0o600))
+            for bad in (None, 5, "x", [1], [{}], {"a": 1}): carry.keep_apps(bad)
+            self.assertEqual((json.loads(f.read_text()), [p.name for p in f.parent.iterdir()]), (good, [f.name]))
+    def test_screens(self):
+        """What the phone makes of 30 screens, real apps and stand-ins: the one thing that is open, what was searched for, or nothing when it can't be sure."""
+        import shutil, subprocess, tempfile
+        from pathlib import Path
+        if not shutil.which("javac"): self.skipTest("needs Java")
+        here = Path(__file__).parent; want = {"chat": ("Asha Example",), "maps-place": ("Gateway Of India Mumbai", "Gateway of India Mumbai"), "maps-search": (None, "pizza"), "news-article": ("Scientists map the deepest trench in the Indian Ocean in full detail for the first time",), "page-in-an-app": ("How tides work",),
+            "place": ("Cubbon Park",), "podcast": ("Planet Money",), "reader-article": ("2.26.0 released",), "shop-plain": ("Handmade Oak Desk Lamp",), "shop-product": ("Nike Revolution 7 Road Running Shoes", "running shoes"), "shop-results": (None, "steel water bottle"), "store-app": ("AntennaPod - Podcast Player",),
+            "unknown-browser": ("Example Domain", None, "https://example.com/", "https://example.com/"), "wikipedia-article": ("Banyan",), "wikipedia-search": (None, "neem"), "youtube-channel": ("Brenda Won",), "youtube-search": (None, "lofi beats")}
+        files = sorted((here / "screen-test/screens").glob("*.tsv")); self.assertEqual(len(files), 30)
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["javac", "-d", d, str(here / "phone-app/app/src/main/java/in/grabthrow/helper/Page.java"), str(here / "screen-test/Screens.java")], check=True)
+            out = subprocess.run(["java", "-Dstdout.encoding=UTF-8", "-cp", d, "in.grabthrow.helper.Screens", *map(str, files)], capture_output=True, text=True, check=True).stdout.splitlines()
+        self.assertEqual(len(out), 30)
+        for line in out: name, *said = line.split("\t"); name = name[:-4]; self.assertEqual(said, [str(v or "null") for v in (*want.get(name, ()), None, None, None, None)[:4]], name)
     def test_lost(self): self.assertEqual(self.go([("fist", .3, "fist", .1, 1), ("none", 0, "none", 0, 14)]), "back")
     def test_front_tab_is_real_window(self):
         item = pick.choices(CTX, [TAB], [])[0]; self.assertEqual((item["value"], carry.style(item, CTX)), (TAB["url"], "window"))

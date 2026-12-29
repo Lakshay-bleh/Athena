@@ -1,0 +1,26 @@
+SCREEN	org.wikipedia	Wikipedia	Wikipedia	0,0,1080,2340	2.625	false	false
+	search_container		0,63,1080,2277	ts-	0.0
+Navigate up			0,73,147,220	tsb-	0.0
+	search_cab_view		147,99,938,194	s-	0.0
+Wikipedia languages	search_lang_button		943,99,1069,194	ts-	0.0
+neem	search_src_text	Search Wikipedia	168,99,812,193	tf-	0.0
+Clear query	search_close_btn		812,99,917,191	ts-	0.0
+EN	langCodeText		978,120,1033,173	-	0.0
+Azadirachta indica			42,281,400,344	-	24.609375
+Redirected from Neem			84,349,472,412	-	24.609375
+Neem Karoli Baba			42,512,398,575	-	24.609375
+Hindu religious leader (c. 1900–1973)			42,580,695,643	-	24.609375
+Neemias Queta			42,743,347,806	-	24.609375
+Portuguese basketball player (born 1999)			42,811,755,874	-	24.609375
+Neemuch			42,974,231,1037	-	49.21875
+City in Madhya Pradesh, India			42,1042,552,1105	-	24.609375
+NEEMO			42,1197,193,1260	-	0.0
+NASA Extreme Environment Mission Operation project			42,1265,849,1391	-	49.21875
+Neema Parvini			42,1475,331,1538	-	0.0
+British academic			42,1543,333,1606	-	0.0
+Neem oil			42,1698,219,1761	-	0.0
+Vegetable oil from the Indian neem tree			42,1766,725,1829	-	0.0
+Neema Barnette			42,1921,364,1984	-	0.0
+American film and television director			42,1989,680,2052	-	0.0
+Neeme Järvi			42,2144,291,2207	-	0.0
+Estonian and American conductor (born 1937)			42,2212,839,2275	-	0.0

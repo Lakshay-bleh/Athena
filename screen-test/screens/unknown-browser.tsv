@@ -1,0 +1,13 @@
+SCREEN	de.baumann.browser	FOSS Browser	FOSS Browser	0,0,1080,2340	2.625	false	false
+	appBar		0,2067,1080,2277	ts-	0.0
+Example Domain			0,63,1082,2279	w-	0.0
+Example Domain	appBar_title		137,2128,778,2177	-	0.0
+https://example.com/	appbar_URL		137,2182,778,2220	-	0.0
+This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testin			84,658,1000,929	-	0.0
+هذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُرجى تجنب الاعتماد عليها لأغراض الاختبار والمراقبة			84,968,1000,1147	-	0.0
+该域名仅用于文档示例，无需获得许可。这并非一项服务，请勿将其用于测试和监控目的。			84,1181,1000,1302	-	0.0
+L’usage de ce domaine est réservé à des exemples de documentation, sans autorisation préalable. Il ne s’agit pas d’un service ; so			84,1336,1000,1575	-	0.0
+Данный домен предназначен для использования в примерах документации без необходимости получения предварительного разрешения. Это н			84,1606,1000,1905	-	0.0
+Este dominio está destinado al uso en ejemplos de documentación sin necesidad de permiso. Esto no es un servicio; evitar utilizarl			84,1937,1000,2176	-	0.0
+Learn more			433,2218,648,2270	ts-	0.0
+Learn more			433,2218,648,2270	-	0.0

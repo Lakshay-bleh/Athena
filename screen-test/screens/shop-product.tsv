@@ -1,0 +1,8 @@
+SCREEN	com.flipkart.android	Flipkart	Flipkart	0,0,1080,2340	2.625	false	false
+Back	back_button		0,105,126,231	tsb-	0.0
+running shoes	search_edit_text	Search for products	126,105,808,223	tf-	0.0
+Nike Revolution 7 Road Running Shoes	product_title		0,231,1080,324	-	47.25
+₹3,295	price		0,324,1080,439	-	0.0
+4.3 ★ (12,045 ratings)			0,439,1080,513	-	0.0
+Free delivery by Friday			0,513,1080,592	-	36.75
+Similar products			0,592,1080,693	-	0.0

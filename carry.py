@@ -381,15 +381,15 @@ class Bring(Held):
     def land_laptop(self):
         import bring
         self.ready.wait(3)
-        if not self.found and (self.what or {}).get("private"): return self.back(own.words(f"{self.what.get('label') or 'This app'} keeps this screen private, and there is nothing like it on the laptop. It stays on {{phone}}."))
-        w = self.what or {}
+        w = self.what or {}; hidden = own.words(f"{w.get('label') or 'This app'} keeps this screen private, and there is nothing like it on the laptop. It stays on {{phone}}.")
+        if not self.found and w.get("private"): return self.back(hidden)
         if w.get("call") and not (w.get("meeting") and self.found and self.found[0] in ("page", "address")):   # only a meeting that others can join too can go on here
             return self.back(own.words("Meet isn't showing the meeting's code, so the call stays on {phone}. Tap the meeting's name there, then grab again." if w.get("app") in MEET else "A call can't move to the laptop, so it stays on {phone}."))
         self.card.ask(do="land")
         good, picture = bring.show(self.found, self.what or {}, self.shot)
         self.item = {"kind": "from the phone" + (", picture" if picture else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
-        return "opened" if good else "The laptop could not open it."
+        return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
     def back(self, why=None):
         if self.at == "laptop" and self.made: self.card.ask(do="off", side=self.side); time.sleep(.15)
         self.phone.say(t="stay"); time.sleep(.05); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); return why or "back"

@@ -1,0 +1,96 @@
+SCREEN	org.wikipedia	Wikipedia	Page: Banyan	0,0,1080,2340	2.625	false	false
+	navigation_drawer		0,63,1080,2277	s-	0.0
+	container_with_nav_trigger		0,63,1080,2277	s-	0.0
+	page_contents_container		0,63,1080,2277	s-	0.0
+Navigate up			0,73,147,220	tsb-	0.0
+Search Wikipedia	page_toolbar_button_search		147,99,817,194	t-	0.0
+Show tabs	page_toolbar_button_tabs		828,63,954,231	ts-	0.0
+More options	page_toolbar_button_show_overflow_menu		954,84,1080,210	ts-	0.0
+	view_page_header_image		0,231,1080,999	ts-	0.0
+Save	page_save		0,2088,216,2277	t-	0.0
+Language	page_language		216,2088,432,2277	t-	0.0
+Find in article	page_find_in_article		432,2088,648,2277	t-	0.0
+Theme	page_theme		648,2088,864,2277	t-	0.0
+Contents	page_contents		864,2088,1080,2277	t-	0.0
+1	tabsCountText		863,120,918,173	-	0.0
+Banyan			0,63,1082,2279	w-	0.0
+	pcs		42,1039,1042,2279	s-	0.0
+Banyan			42,1039,916,1136	h-	75.78125
+Subgenus of fig trees	pcs-edit-section-title-description		42,1139,916,1189	-	39.0625
+	pcs-edit-section-divider		42,1218,202,1223	s-	0.0
+Edit section			913,1228,1042,1357	ts-	0.0
+This article is about the tree. For other uses, see 			42,1283,766,1328	-	17.578125
+Banyan (disambiguation)			42,1341,420,1386	ts-	0.0
+.			417,1341,430,1386	-	0.0
+"Banyan Tree" redirects here. For hotel brand, see 			42,1409,787,1454	-	0.0
+Banyan Group			784,1409,997,1454	ts-	0.0
+.			994,1409,1008,1454	-	0.0
+Not to be confused with 			42,1477,412,1522	-	0.0
+Bunyan (disambiguation)			409,1477,790,1522	ts-	0.0
+.			784,1477,798,1522	-	0.0
+A 			42,1569,78,1622	-	0.0
+banyan			76,1569,210,1622	-	41.40625
+, also spelled 			204,1569,448,1622	-	0.0
+banian			443,1569,569,1622	-	0.0
+ (			567,1569,593,1622	-	0.0
+/ˈbænjən/		Help:IPA/English	588,1569,761,1622	ts-	0.0
+ 			758,1569,771,1622	-	0.0
+BAN-yən		Help:Pronunciation respelling key	766,1569,910,1622	ts-	0.0
+),			908,1569,931,1622	-	0.0
+	cite_ref-1		929,1556,1013,1648	s-	0.0
+ is a 			42,1569,1010,1687	-	0.0
+fig		Ficus	70,1638,120,1687	ts-	0.0
+ tree that develops accessory trunks from 			115,1638,863,1687	-	0.0
+adjacent prop roots		Aerial root	42,1638,1015,1753	ts-	0.0
+, allowing it to spread outwards indefinitely.			223,1703,987,1753	-	0.0
+	cite_ref-armstrong_2-0		942,1687,1063,1779	s-	0.0
+ This distinguishes banyans from other trees with a 			42,1769,937,1819	-	0.0
+strangler		Strangler Fig	42,1834,199,1884	ts-	0.0
+ habit that begin life as an 			196,1834,666,1884	-	0.0
+epiphyte		Epiphyte	661,1834,816,1884	ts-	0.0
+,			813,1834,824,1884	-	0.0
+	cite_ref-3		821,1819,903,1911	s-	0.0
+ i.e. a plant that grows on another plant, when its 			42,1834,955,1950	-	45.3125
+seed		Seed	803,1900,892,1950	ts-	0.0
+ germinates in a crack or crevice of a host tree or edifice. Banyan often specifically denotes 			42,1966,1034,2081	-	29.947918
+Ficus benghalensis			645,2031,979,2081	ts-	0.0
+ (the "Indian banyan"), which is the 			42,2097,645,2147	-	0.0
+national tree		National tree	643,2097,866,2147	ts-	0.0
+ of India,			42,2097,913,2215	-	0.0
+	cite_ref-4		91,2149,212,2239	s-	0.0
+ though the name has also been generalized to denominate all figs that share a common life cycle and used 			42,2163,1008,2279	-	0.0
+Banyan (disambiguation)			42,1341,420,1386	-	17.578125
+Banyan Group			784,1409,997,1454	-	0.0
+Bunyan (disambiguation)			409,1477,790,1522	-	0.0
+/			588,1569,609,1622	-	0.0
+ˈ			606,1569,614,1622	-	0.0
+b			611,1569,635,1622	-	0.0
+æ			632,1569,669,1622	-	0.0
+n			666,1569,693,1622	-	0.0
+j			687,1569,700,1622	-	0.0
+ən			698,1569,745,1622	-	0.0
+/			740,1569,761,1622	-	0.0
+BAN-yən		English pronunciation respelling	766,1569,910,1622	-	0.0
+[1]			934,1567,971,1606	ts-	0.0
+fig			70,1638,120,1687	-	0.0
+adjacent prop roots			42,1638,1015,1753	-	89.84375
+[2]			984,1698,1021,1737	ts-	0.0
+strangler			42,1834,199,1884	-	0.0
+epiphyte			661,1834,816,1884	-	0.0
+[3]			826,1829,861,1869	ts-	0.0
+seed			803,1900,892,1950	-	0.0
+Ficus benghalensis			645,2031,979,2081	-	0.0
+national tree			643,2097,866,2147	-	0.0
+[4]			133,2157,170,2197	ts-	0.0
+[			934,1567,945,1606	-	0.0
+1			942,1567,963,1606	-	0.0
+]			958,1567,971,1606	-	0.0
+[			984,1698,994,1737	-	0.0
+2			992,1698,1013,1737	-	0.0
+]			1008,1698,1021,1737	-	0.0
+[			826,1829,837,1869	-	0.0
+3			834,1829,853,1869	-	0.0
+]			850,1829,861,1869	-	0.0
+[			133,2157,147,2197	-	0.0
+4			141,2157,162,2197	-	0.0
+]			160,2157,170,2197	-	0.0

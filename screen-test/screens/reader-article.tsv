@@ -1,0 +1,24 @@
+SCREEN	com.nononsenseapps.feeder	Feeder	Feeder	0,0,1080,2340	2.625	false	false
+🚀 Features			42,1305,1038,1378	-	57.03125
+•			42,1420,59,1483	-	0.0
+Added buttons for saving and marking as unread on reader screen (#1284) by @spacecowboy in #1284			80,1420,1038,1609	-	49.21875
+•			42,1651,59,1714	-	0.0
+Added seekable read-aloud playback and spoken-text following (#1283) by @JaredTweed in #1283			80,1651,1038,1840	-	49.21875
+•			42,1882,59,1945	-	0.0
+Added dedicated zoomable article image viewer (#1291) by @pengusto in #1291			80,1882,1038,2008	-	0.0
+•			42,2050,59,2113	-	0.0
+Widget respects read filter, added mark all as read button to widget (#1317) by @ashwebcode in #1317			80,2050,1038,2239	-	0.0
+•			42,2281,59,2340	-	0.0
+Made switches more expressive with check icon (#1320) by @spacecowboy in #1320			80,2281,1038,2340	-	0.0
+2.26.0 released			42,231,1038,336	-	82.03125
+Feeder News			42,357,1038,420	s-	0.0
+by Jonas, Monday, November 23, 2026 at 2:24 AM			42,441,1038,504	-	24.609375
+			42,525,366,651	tsx-	0.0
+1:42 minute			116,672,1038,735	-	49.21875
+Go back			43,116,106,179	s-	0.0
+Feeder News			148,110,477,184	-	28.90625
+Save article			131,562,324,615	-	20.703125
+Mark as unread			476,562,734,615	-	20.703125
+Fetch full article			723,116,786,179	s-	0.0
+Open in Web view			849,116,912,179	s-	0.0
+Open menu			975,116,1038,179	s-	0.0
