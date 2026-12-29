@@ -55,7 +55,8 @@ export class Card {
       if (line === null) { if (this._conn === conn) { this._conn = null; this.back(); } this._flying?.get(conn)?.leave(); this._flying?.delete(conn); return; }
       let ok = false, m = {};
       try { m = JSON.parse(line); } catch { /* answered with false */ }
-      if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
+      if (m.do === 'press') { ok = !!this.press && !Main.sessionMode.isLocked; if (ok) this.press(); }   // the phone's own shortcut
+      else if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
       else if (m.do?.startsWith('plane')) try { ok = this._planes(conn, m); } catch (e) { logError(e, 'athena plane'); }   // beside a throw, never instead of it
       else {
         if (!taken) { taken = true; this._conn?.close(null); this._conn = conn; }

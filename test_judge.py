@@ -646,7 +646,7 @@ class T(unittest.TestCase):
         """By key, without any connection: a message at once, and nothing is lifted."""
         import throw
         told = []; item = {"kind": "page", "send": "link", "value": "https://example.com/"}
-        with mock.patch.object(throw, "problem", lambda t: told.append(t) or t), mock.patch.object(throw.phone, "address", lambda: None), mock.patch.object(carry, "CARD_SOCK", __import__("pathlib").Path(__file__)):
+        with mock.patch.object(throw, "problem", lambda t, *_: told.append(t) or t), mock.patch.object(throw.phone, "address", lambda: None), mock.patch.object(carry, "CARD_SOCK", __import__("pathlib").Path(__file__)):
             with mock.patch.object(carry, "Phone", side_effect=OSError(101, "Network is unreachable")): throw.by_key("send", {}, lambda: [item], lambda *a, **k: None); self.assertIn("same Wi-Fi", told.pop())
             line = mock.Mock()
             with mock.patch.object(carry, "Phone", return_value=line), mock.patch.object(carry, "Carry", side_effect=OSError("no card")): throw.by_key("send", {}, lambda: [item], lambda *a, **k: None); self.assertIn("stays here", told.pop()); line.stop.assert_called_once()

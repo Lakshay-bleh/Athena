@@ -8,6 +8,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 - Capture a page: hold the app icon, or add the tile to the quick settings. The back camera takes a picture of a page on paper, the phone reads its printed text, and you throw it to the laptop like any other screen. Text arrives as a document in `Documents/Athena` with the page's drawings in their places; a drawing or a photo as a picture
 - "Send to laptop" next to "Again": a captured page goes to the laptop without the shortcut. The camera comes straight back for the next page.
+- Check & fix: after a throw that failed, Athena looks at the laptop, the camera and the phone by itself, repairs what it can and says only what needs you. Also among the laptop's apps, and as a button in the phone app from version 3.12.
+- A throw can start on the phone (version 3.12): press both volume buttons together, or "Throw" among the quick settings.
 - A camera phone that was left on as a webcam and has frozen is started afresh, so the shortcut no longer waits in silence.
 - Calls move too, with sound and picture: throw a WhatsApp, Telegram or Instagram call from the phone. The laptop finds the same person on the app's website, the phone hangs up and the laptop calls them back at once. Needs the small add-on in `call-addon`.
 - Works during calls and films: the laptop calls the phone directly instead of through a notification, and Athena no longer needs "appear on top" for that. A video call keeps its camera; the laptop's camera then does the watching alone.
