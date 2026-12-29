@@ -58,6 +58,7 @@ export class Card {
       if (m.do === 'press') { ok = !!this.press && !Main.sessionMode.isLocked; if (ok) this.press(); }   // the phone's own shortcut
       else if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
       else if (m.do === 'front') { const w = real(global.display.focus_window) ? global.display.focus_window : null; ok = !!w && !Main.sessionMode.isLocked; if (ok) m.is = {pid: w.get_pid(), title: w.get_title() ?? '', wm_class: w.get_wm_class() ?? '', id: w.get_stable_sequence()}; }
+      else if (m.do === 'awake') ok = !Main.sessionMode.isLocked;
       else if (m.do === 'paste') ok = this.paste(m);
       else if (m.do === 'copy') ok = !!this.copy && typeof m.text === 'string' && this.copy(m.text);
       else if (m.do?.startsWith('plane')) try { ok = this._planes(conn, m); } catch (e) { logError(e, 'athena plane'); }   // beside a throw, never instead of it

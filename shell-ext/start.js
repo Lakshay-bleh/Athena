@@ -23,6 +23,7 @@ export default class GrabThrow {
     this._card = new this._cards.Card(GLib.build_filenamev([GLib.get_user_runtime_dir(), 'grab-throw', 'card.sock']));
     this._card.press = () => this._press(null).catch((e) => logError(e, 'grab-throw'));
     this._card.copy = (text) => { St.Clipboard.get_default().set_text(CLIP, text); this._copiedAt = null; return true; };   // it came from the phone, so it is no copy of the laptop's to throw next
+    try { this._wait(); } catch (e) { logError(e, 'grab-throw'); }
     this._selection = global.display.get_selection();
     // Its own place in the queue for the processor, before background jobs. Only while a throw runs, and only where systemd is there.
     this._first = [];
@@ -42,6 +43,14 @@ export default class GrabThrow {
     this._keys = Object.entries({'grab-throw-start': null, 'grab-throw-send': 'send', 'grab-throw-fetch': 'fetch'}).filter(([k]) => this._settings.settings_schema.has_key(k));   // GNOME stops altogether on a key it doesn't know
     for (const [k, way] of this._keys) Main.wm.addKeybinding(k, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
       Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._press(way).catch((e) => logError(e, 'grab-throw')));
+  }
+
+  /** Throws that still wait for the phone go on waiting after a restart. */
+  _wait() {
+    if (!GLib.file_test(`${GLib.get_user_data_dir()}/athena/waiting.json`, GLib.FileTest.EXISTS)) return;
+    let home = `${GLib.get_home_dir()}/code/grab-throw`;
+    try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed before the folder was noted */ }
+    if (GLib.file_test(`${home}/later.py`, GLib.FileTest.EXISTS)) Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/later.py`], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
   }
 
   disable() {

@@ -294,7 +294,7 @@ def learn(side, judge):
 class Held:
     """A window in the hand, between the two screens. It is in one place only: the other screen shows it after it has left this one."""
     WAIT, WHOLE, GAP = {"laptop": 12, "phone": 90}, 200, .1   # seconds without any hand (time to walk to another room); at all; and to fly off one screen
-    opening = sends = False; goes = None
+    opening = sends = away = False; goes = None   # away: the phone was asleep or not there, so it can land later
     def begin(self, at, x, phone, judge):
         self.at, self.x, self.phone, self.judge, self.side, self.soon = at, x, phone, judge, "right", []; self.places = {"laptop": None, "phone": None}; self.raw = self.far = None
         try: self.where = float(SIDE.read_text())
@@ -319,10 +319,10 @@ class Held:
             t = e.get("t")
             if t == "see": self.judge.feed("phone", e["shape"], e["score"], now, e.get("x")); self.far = e.get("x")
             elif t == "ready": self.answered = True
-            elif t == "locked": return self.back(own.words("{phone} is locked. Unlock it, then grab again."))
+            elif t == "locked": self.away = True; return self.back(own.words("{phone} is locked. Unlock it, then grab again."))
             elif t == "nocamera": return self.back(own.words("Allow the camera in the Athena app on {phone}."))
             elif t == "covered" and not self.answered: return self.back(own.words("{phone} is showing something that lets nothing else in front. Go to its home screen, then grab again."))
-            elif t == "gone" and not self.answered: return self.back(own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))   # nothing will come any more
+            elif t == "gone" and not self.answered: self.away = True; return self.back(own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))   # nothing will come any more
             elif t in ("left", "gone") and self.answered: return self.back(own.words("{phone} let go of it, so it is back here."))
             elif (how := self.heard(e)): return how
         while self.soon and now >= self.soon[0][0]: self.soon.pop(0)[1]()
@@ -347,7 +347,7 @@ class Held:
             self.card.ask(do="off", side=self.side); self.soon = [(now + self.GAP, lambda: self.phone.say(t="hold", side=self.side))]
         if getattr(self.phone, "blind", False) and self.sends and self.answered: self.unseen(now)
         if self.goes and now >= self.goes: self.goes = None; return self.land_phone()
-        if now - self.since > self.WAIT[self.at]: return self.back(None if self.answered else own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))
+        if now - self.since > self.WAIT[self.at]: self.away = not self.answered; return self.back(None if self.answered else own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))
         return self.back() if now - self.start > self.WHOLE else None
     def unseen(self, now):
         """The phone's camera is busy, so only this one sees the hand. When it carries the window out of the picture, it goes to the phone and opens there."""
