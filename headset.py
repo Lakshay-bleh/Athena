@@ -82,8 +82,14 @@ def pactl(*a):
     try: return subprocess.run(["pactl", *a], capture_output=True, text=True, timeout=5).stdout
     except (OSError, subprocess.TimeoutExpired): return ""
 
+def placed(what, n, name):
+    """Whether this stream is at that sink or source."""
+    key = "sink" if what == "sink-inputs" else "source"
+    try: return next(s[key] for s in json.loads(pactl("-f", "json", "list", what)) if s["index"] == n) == next(p["index"] for p in json.loads(pactl("-f", "json", "list", key + "s")) if p["name"] == name)
+    except (ValueError, KeyError, StopIteration): return False
+
 class Sound:
-    def __init__(self, address): self.address, self.key, self.modules, self.at, self.mute, self.lead = address, address.replace(":", "_"), [], (None, None), False, threading.Lock()
+    def __init__(self, address): self.address, self.key, self.modules, self.at, self.mute, self.lead = address, address.replace(":", "_"), [], (None, None), False, threading.Lock(); self.tries = 0
     def streams(self):
         """The numbers of (the other person's voice, what the phone hears from here)."""
         def find(what):
@@ -96,12 +102,19 @@ class Sound:
         """Through this laptop's own echo canceller, so the other person doesn't hear themselves. Without it the streams go to the usual loudspeaker and microphone by themselves."""
         with self.lead:
             now = self.streams()
-            if None in now or now == self.at: return None not in now
+            if None in now: return False
+            if now != self.at: self.at, self.tries = now, 0; pactl("set-source-output-mute", str(now[1]), str(int(self.mute)))
+            elif self.tries >= 8 or self.led(now): return True   # after that someone wants it elsewhere
+            self.tries += 1
             if not self.modules:
                 m = pactl("load-module", "module-echo-cancel", "aec_method=webrtc", "source_name=athena_mic", "sink_name=athena_out", "source_properties=device.description=Athena", "sink_properties=device.description=Athena").strip()
                 if m.isdigit(): self.modules.append(m)
             if self.modules: pactl("move-sink-input", str(now[0]), "athena_out"); pactl("move-source-output", str(now[1]), "athena_mic")
-            self.at = now; pactl("set-source-output-mute", str(now[1]), str(int(self.mute))); return True
+            return True
+    def led(self, now):
+        """Whether both really go through it: right after it was made it may not take them yet."""
+        if not self.modules: return True
+        return placed("sink-inputs", now[0], "athena_out") and placed("source-outputs", now[1], "athena_mic")
     def silent(self, on):
         self.mute = on; n = self.streams()[1]
         if n is not None: pactl("set-source-output-mute", str(n), str(int(on)))
@@ -318,7 +331,9 @@ def test(wait=9):
             if time.time() > end: yield bad("Your phone didn't send its call sound to the laptop"); return
             time.sleep(.15)
         yield good("Call sound arrives on the laptop"); voice, ear = sound.streams(); box = pactl("load-module", "module-null-sink", "sink_name=athena_try", "sink_properties=device.description=Athena").strip()
-        pactl("move-source-output", str(ear), "athena_try.monitor")
+        for _ in range(15):   # what was just made may not take it yet
+            pactl("move-source-output", str(ear), "athena_try.monitor"); time.sleep(.1)
+            if placed("source-outputs", ear, "athena_try.monitor"): break
         play = subprocess.Popen(["pacat", "--playback", "--raw", "--format=s16le", f"--rate={RATE}", "--channels=1", "--device=athena_try"], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
         def sing():
             try: play.stdin.write(b"".join(struct.pack("<h", int(9000 * math.sin(2 * math.pi * LAPTOP_NOTE * i / RATE))) for i in range(RATE * 7))); play.stdin.close()
