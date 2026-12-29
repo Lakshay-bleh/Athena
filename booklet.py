@@ -1,11 +1,12 @@
 #!/usr/bin/python3
 """An open book on the screen for the pages of a booklet: a folder with 01.jpg, 02.jpg ... Pages lift, bend and turn over, by key, by wheel or by hand.
-booklet.py [folder] [page]. Without a folder it opens the newest booklet. New pages may arrive while it is open.
+booklet.py [folder] [page]. Without a folder it opens the shelf with all of them. New pages may arrive while it is open.
 Drawn with OpenGL on the ordinary graphics chip. Needs GTK 4.14; without it, book.py opens the PDF instead."""
 import bisect, ctypes, json, math, os, re, socket, subprocess, sys, threading, time
 from pathlib import Path
+import shelf
 
-HERE = Path(__file__).resolve().parent; ALL = Path.home() / "Pictures/Athena"; APP = "in.grabthrow.Book"
+HERE = Path(__file__).resolve().parent; APP = "in.grabthrow.Book"
 def sock(): return Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "grab-throw/book.sock"
 def say(wait=2, **m):
     """Tells the viewer that runs. None when there is none."""
@@ -15,7 +16,6 @@ def say(wait=2, **m):
 
 # ---- the book itself: which side shows what, and how a sheet bends. No window needed, so this part is tested by itself.
 
-def pictures(folder): return {int(f.stem): f for f in Path(folder).glob("*.jpg") if re.fullmatch(r"\d{2,3}", f.stem)}
 def leaves(n):
     """The sheets of a book with n pages, each as (front, back). Boards at both ends; page 1 lies on the right, as in every book."""
     pages = [("page", i) for i in range(1, n + 1)] + ([("blank", 0)] if n % 2 else [])
@@ -178,7 +178,12 @@ def app():
             self.hover, self.hovering, self.last, self.at, self.tick, self.heard = 0., None, None, (0, 0), 0, 0
             self.zoom, self.pan, self.was, self.rolled, self.rolled_at, self.used, self.frames, self.later = 1., [0., 0.], 1., 0., 0., False, [], 0
             self.title = Adw.WindowTitle(title=self.get_title()); bar = Adw.HeaderBar(title_widget=self.title)
-            for icon, tip, do in (("view-fullscreen-symbolic", "Full screen (F)", self.fullscreen), ("zoom-in-symbolic", "Larger (+)", lambda: self.closer(1.35)), ("zoom-out-symbolic", "Smaller (-)", lambda: self.closer(1 / 1.35))): b = Gtk.Button(icon_name=icon, tooltip_text=tip, focusable=False); b.connect("clicked", lambda _b, do=do: do()); bar.pack_end(b)
+            home = Gtk.Button(icon_name="go-home-symbolic", tooltip_text="All your notes", focusable=False); home.connect("clicked", lambda _: app.shelf()); bar.pack_start(home)
+            self.kind = shelf.kinds(folder)[-1]; self.picked, self.pick = False, {}; group = Gtk.Box(css_classes=["linked"])
+            for k, tip in zip(shelf.KINDS, ("The page as you photographed it", "Your own writing on fresh paper", "Written again in a round hand (V changes between them)")):
+                b = Gtk.ToggleButton(label=k, tooltip_text=tip, focusable=False, group=self.pick.get("Photo")); self.pick[k] = b; group.append(b); b.connect("toggled", lambda b, k=k: b.get_active() and self.as_(k))
+            self.pick[self.kind].set_active(True); bar.pack_start(group)
+            for icon, tip, do in (("document-print-symbolic", "Open as PDF, to print or send", self.paper), ("view-fullscreen-symbolic", "Full screen (F)", self.fullscreen), ("zoom-in-symbolic", "Larger (+)", lambda: self.closer(1.35)), ("zoom-out-symbolic", "Smaller (-)", lambda: self.closer(1 / 1.35))): b = Gtk.Button(icon_name=icon, tooltip_text=tip, focusable=False); b.connect("clicked", lambda _b, do=do: do()); bar.pack_end(b)
             self.area = Gtk.GLArea(hexpand=True, vexpand=True, focusable=True); self.area.set_allowed_apis(Gdk.GLAPI.GLES); self.area.set_required_version(3, 0)
             for s, f in (("render", self.render), ("realize", self.realized), ("unrealize", self.gone)): self.area.connect(s, f)
             view = Adw.ToolbarView(content=self.area); view.add_top_bar(bar); self.set_content(view); self.connect("notify::fullscreened", lambda *_: view.set_reveal_top_bars(not self.is_fullscreen())); Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self.area.queue_render())
@@ -197,6 +202,14 @@ def app():
             if self.turned == 0 and not self.hand: self.go_page(self.first, quiet=True)
             self.first = 1; return False
 
+        def as_(self, kind, by_hand=True):
+            """The same book as photos, clean or cute. It stays open at its page."""
+            if kind == self.kind: return
+            self.kind = kind; self.picked = self.picked or by_hand; self.look()
+        def paper(self):
+            f = self.folder / (f"{self.folder.name} ({self.kind.lower()}).pdf" if self.kind != "Photo" else f"{self.folder.name}.pdf")
+            subprocess.Popen(["xdg-open", str(f if f.exists() else next(iter(self.folder.glob("*.pdf")), self.folder))], start_new_session=True)
+
         # what is in the folder
         def changed(self, *_):
             if self.later: GLib.source_remove(self.later)
@@ -204,11 +217,14 @@ def app():
         def look(self, timer=False):
             """Reads the folder again. A page that was taken again is shown new; pages that came fade in."""
             if self.later and not timer: GLib.source_remove(self.later)
-            self.later = 0; new = pictures(self.folder); fresh = False
+            self.later = 0; have = shelf.kinds(self.folder); fresh = False
+            for k, b in self.pick.items(): b.set_sensitive(k in have)
+            if not self.picked and have[-1] != self.kind: self.kind = have[-1]; self.pick[self.kind].set_active(True)   # a better version has come
+            new = shelf.pages(self.folder, self.kind)
             for n, f in new.items():
                 try: st = f.stat()
                 except OSError: continue
-                mark = (st.st_mtime_ns, st.st_size)
+                mark = (str(f), st.st_mtime_ns, st.st_size)
                 if self.stamp.get(n) == mark: continue
                 info, w, h = GdkPixbuf.Pixbuf.get_file_info(str(f))
                 if not info or not w: continue
@@ -245,7 +261,7 @@ def app():
                         mark = self.stamp[k[0]]; w, h = self.sizes[k[0]]; s = min(1, (3000 if k[1] else 640) / max(w, h)); p = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(self.files[k[0]]), max(1, round(w * s)), max(1, round(h * s)), True)
                         if p.get_n_channels() != 3 or p.get_rowstride() != (p.get_width() * 3 + 3) // 4 * 4: raise ValueError("not an ordinary picture")
                         got = p.get_width(), p.get_height(), p.read_pixel_bytes().get_data() + b"\0" * 4
-                        if evened and np: row = p.get_rowstride(); a = np.frombuffer(got[2], np.uint8, row * got[1] if len(got[2]) >= row * got[1] else -1).reshape(got[1], row); b = even(a[:, :got[0] * 3].reshape(got[1], got[0], 3)); out = np.zeros((got[1], row), np.uint8); out[:, :got[0] * 3] = b.reshape(got[1], -1); got = got[0], got[1], out.tobytes()
+                        if evened and np and self.files[k[0]].parent == self.folder: row = p.get_rowstride(); a = np.frombuffer(got[2], np.uint8, row * got[1] if len(got[2]) >= row * got[1] else -1).reshape(got[1], row); b = even(a[:, :got[0] * 3].reshape(got[1], got[0], 3)); out = np.zeros((got[1], row), np.uint8); out[:, :got[0] * 3] = b.reshape(got[1], -1); got = got[0], got[1], out.tobytes()
                 except Exception as e: print("not shown", k, repr(e), flush=True)
                 GLib.idle_add(self.came, k, got, mark, evened); self.want = [x for x in self.want if x != k]
             self.busy = False; GLib.idle_add(self.again)
@@ -346,6 +362,7 @@ def app():
             elif n == "Escape" and self.is_fullscreen(): self.unfullscreen()
             elif n in ("plus", "equal", "Add"): self.closer(1.35, self.at)
             elif n in ("minus", "Subtract"): self.closer(1 / 1.35, self.at)
+            elif n in ("v", "V"): have = shelf.kinds(self.folder); self.pick[have[(have.index(self.kind) + 1) % len(have)]].set_active(True)
             elif n in ("o", "O"): self.evened = not self.evened; self.ready = []; [self.drop(k) for k in list(self.tex) if not isinstance(k, str)]; self.ask()   # the photo as it was taken
             elif n in ("w", "q") and mods & Gdk.ModifierType.CONTROL_MASK: self.close()
             else: return False
@@ -402,8 +419,11 @@ def app():
     class App(Adw.Application):
         def __init__(self): super().__init__(application_id=APP, flags=Gio.ApplicationFlags.NON_UNIQUE)
         def do_activate(self):
-            at = sock(); at.parent.mkdir(parents=True, exist_ok=True); at.unlink(missing_ok=True); self.srv = Gio.SocketService(); self.srv.add_address(Gio.UnixSocketAddress.new(str(at)), Gio.SocketType.STREAM, Gio.SocketProtocol.DEFAULT, None); self.srv.connect("incoming", self.asked); self.srv.start(); self.open_(*self.first)
+            at = sock(); at.parent.mkdir(parents=True, exist_ok=True); at.unlink(missing_ok=True); self.srv = Gio.SocketService(); self.srv.add_address(Gio.UnixSocketAddress.new(str(at)), Gio.SocketType.STREAM, Gio.SocketProtocol.DEFAULT, None); self.srv.connect("incoming", self.asked); self.srv.start(); self.open_(*self.first) if self.first else self.shelf()
         def open_(self, folder, page): w = Book(self, folder, page); w.set_visible(True); return w   # not present(): that only asks for attention when nobody clicked
+        def shelf(self):
+            w = next((w for w in self.get_windows() if not isinstance(w, Book)), None) or shelf.window(self, lambda f: self.do_({"do": "page", "folder": str(f), "page": 1, "front": True}))
+            w.present()
         def asked(self, _s, con, _o): i = Gio.DataInputStream.new(con.get_input_stream()); i.read_line_async(0, None, self.answer, con); return False
         def answer(self, i, res, con):
             try: a = self.do_(json.loads(i.read_line_finish_utf8(res)[0] or "{}"))
@@ -412,6 +432,8 @@ def app():
             except GLib.Error: pass
         def do_(self, m):
             f = Path(m["folder"]).resolve() if m.get("folder") else None; w = next((w for w in self.get_windows() if isinstance(w, Book) and f in (None, w.folder)), None)
+            if m.get("do") == "shelf": self.shelf(); return {"ok": True}
+            if m.get("do") == "look": w and w.look(); return {"ok": True}
             if m.get("do") == "page" and f:
                 if not f.is_dir(): return {"ok": False, "why": "no such folder"}
                 if not w: w = self.open_(f, int(m.get("page") or 1))
@@ -419,16 +441,15 @@ def app():
                 return {"ok": True, "window": w.get_title()}
             if m.get("do") != "where": return {"ok": False, "why": "unknown"}
             if not w: return {"ok": True, "open": False}
-            a = {"ok": True, "open": True, "window": w.get_title(), "folder": str(w.folder), "pages": w.n, "shown": shown(w.turned, w.n), "moving": bool(w.move or w.hand)}
+            a = {"ok": True, "open": True, "window": w.get_title(), "folder": str(w.folder), "pages": w.n, "kind": w.kind, "shown": shown(w.turned, w.n), "moving": bool(w.move or w.hand)}
             if m.get("more"): a.update(frames=[round((q - p) * 1000, 1) for p, q in zip(w.frames, w.frames[1:]) if p and q], chip=w.pen and w.pen.name, zoom=w.zoom, sharp=sorted(k[0] for k in w.tex if not isinstance(k, str) and k[1]), pictures=len(w.tex), full=w.is_fullscreen()); w.frames = []
             return a
     return App
 
-def newest(): return max((p for p in ALL.glob("*") if p.is_dir() and pictures(p)), key=lambda p: p.stat().st_mtime, default=None)
 def main(args):
-    folder = Path(args[0]).resolve() if args else newest(); page = int(args[1]) if len(args) > 1 else 1
-    if not folder or not folder.is_dir(): print("No booklet found."); return 1
-    if (a := say(do="page", folder=str(folder), page=page, front=True)) and a.get("ok"): return 0
+    folder = Path(args[0]).resolve() if args else None; page = int(args[1]) if len(args) > 1 else 1
+    if folder and not folder.is_dir(): print("No booklet found."); return 1
+    if (a := say(do="page", folder=str(folder), page=page, front=True) if folder else say(do="shelf")) and a.get("ok"): return 0
     if os.path.exists(m := "/usr/share/glvnd/egl_vendor.d/50_mesa.json"): os.environ.setdefault("__EGL_VENDOR_LIBRARY_FILENAMES", m)   # the chip that runs the desktop, never the second card
-    a = app()(); a.first = (folder, page); return a.run([])
+    a = app()(); a.first = folder and (folder, page); return a.run([])
 if __name__ == "__main__": sys.exit(main(sys.argv[1:]))
