@@ -1,7 +1,7 @@
 """Grab and throw to the S26. No window: a rising sound means the camera is on, a falling one means it is off. No video is saved."""
 import collections, fcntl, json, math, os, signal, subprocess, sys, threading, time
 from pathlib import Path
-import eyes, hand, phone, pick, redmi, own
+import eyes, hand, phone, pick, recent, redmi, own
 try: import carry
 except ImportError: carry = None   # then it throws the old way, without the floating window
 
@@ -118,6 +118,7 @@ def deliver(item):
 def remember(item, ctx):
     try: item["kind"].startswith("copied") and (pick.RUN / "thrown-copy").write_text(str(ctx.get("copy_id")))
     except OSError: pass
+    recent.sent(item, ctx)
 
 def tell(item, going):
     """What the person should know after a throw that worked."""
@@ -147,7 +148,8 @@ def by_key(way, ctx, items, note):
     try: going = carry.Carry(held, ctx, .5, .45, line, judge) if way == "send" else carry.Bring(line, judge)
     except OSError: line.stop(cancel=True); return problem("The window could not be lifted, so it stays here. Try again."), None
     how = going.by_itself(); note("by key", way=way, kind=going.item["kind"], look=going.look, end=how if how in ("back", "opened") else "problem")
-    if how == "opened" and way == "send": remember(held, ctx); tell(held, going)
+    if how in ("opened", "back") and way == "send": remember(held, ctx)
+    if how == "opened" and way == "send": tell(held, going)
     return (how if how in ("back", "opened") else problem(how)), held
 
 def clean(ctx, sent):
@@ -326,6 +328,7 @@ def main():
                     else: continue
                 note("carried", fault=getattr(going, "fault", None), both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], closing=getattr(going, "closing", None), look=going.look, cost=round(sight.cost * 1000), saw=both, speed={"laptop": {"looks": round((looks[0] - 1) / max(.1, looks[2] - looks[1])), "card": card}, "phone": getattr(line, "pace", None) or None}, front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks, chat=chat_facts(held.get("chat")), chrome=ctx.get("chrome"))
                 going_was, going = going, None
+                if how == "back": remember(held, ctx)   # put back: the window was meant, so the next throw takes that
                 if how == "opened":
                     sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx); tell(held, going_was)
                 print(marks, how, "%.2f" % (time.time() - T0), held["kind"]); return how if how in ("back", "opened") else problem(how)
@@ -379,6 +382,7 @@ def main():
                        "I saw your hand, but not open. Show an open palm first, then make a fist." if g.stage == "show" else "I saw your open hand, but no fist after it. Close your hand fully.", False)
     except Cancelled:
         if not beeped and gave_up(time.time() - T0): broken.append(1)
+        if held and going: remember(held, ctx)   # it was in the hand and not wanted
         beeped.clear(); sound("off"); note("cancelled", held=held and held["kind"], at=going.at if going else None)   # heard at once, before anything is put away
         return "cancelled"
     finally:

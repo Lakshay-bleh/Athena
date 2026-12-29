@@ -8,7 +8,7 @@ def of(w):
     """The chat from the phone's words, or None."""
     c = w.get("chat"); site = next((a["chat"] for a in pick.KNOWN if w.get("app") in a["android"] and a.get("chat")), None)
     if not site or not isinstance(c, dict) or not isinstance(c.get("name"), str) or not 0 < len(c["name"].strip()) <= 200: return None
-    return {"site": site, "app": str(w.get("label") or ""), "name": c["name"].strip(), "seen": marks(c.get("seen"))}
+    return {"site": site, "app": str(w.get("label") or ""), "name": c["name"].strip(), "seen": marks(c.get("seen")), **({"user": c["user"]} if re.fullmatch(r"[A-Za-z0-9._]{1,30}", str(c.get("user") or "")) else {})}
 
 def marks(l): return [m for m in l if isinstance(m, str) and re.fullmatch("[0-9a-f]{16}", m)][:14] if isinstance(l, list) else []
 
@@ -22,7 +22,7 @@ def step(order):
     return next((x for x in ("open", "many", "none") if x in said), "wait")
 
 def follow(c, most=40, pause=.35):
-    order, end = {"do": "chat", "site": c["site"], "name": c["name"], "seen": c["seen"]}, time.time() + most
+    order, end = {"do": "chat", "site": c["site"], "name": c["name"], "seen": c["seen"], **({"user": c["user"]} if c.get("user") else {})}, time.time() + most
     while time.time() < end:
         s = step(order)
         if s != "wait": return s

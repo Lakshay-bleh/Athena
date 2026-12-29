@@ -1,4 +1,5 @@
 """The running call goes on here: the same call, not a new one. Android itself can hand a call's sound to another device, whatever app it belongs to; the app doesn't notice and nobody has to answer again.
+First over Bluetooth, see headset.py, which needs nothing switched on. What is here is the other way, over Wireless debugging, taken only when that line is open already.
 The other person comes out of this laptop's loudspeaker, its microphone is what they hear, and the call's own screen moves into a window here. Closing that window gives the call back to the phone. See Bridge.java for the phone's side.
 call.py <line> <app> <name>: keeps one call here until it ends."""
 import json, os, re, subprocess, sys, threading, time
@@ -8,13 +9,18 @@ import direct, own
 
 RATE, PART = 48000, 960   # 10 ms of sound, 16 bit
 HERE = Path(__file__).resolve().parent
-NEW = "Calls need to be allowed once: a window with a picture code opens now. The call goes on at {phone}."
 
-def move(w, front=lambda: None):
-    """w: what the phone said. front(): the phone brings the call's screen back when it has shrunk. Returns (it is here, what to say)."""
-    if w.get("sim"): return False, own.words("Ordinary phone calls stay on {phone}; calls in apps can move.")
-    s = direct.serial(wake=True)
-    if not s: direct.begin(); return False, own.words(NEW)
+def move(w, front=lambda: None, early=None):
+    """w: what the phone said. front(): the phone brings the call's screen back when it has shrunk. early: its Bluetooth line, begun while the hand was on its way. Returns (it is here, what to say). Nothing is ever set up from here: a call must not be kept waiting."""
+    if w.get("sim"): early and early.cancel(); return False, own.words("Ordinary phone calls stay on {phone}; calls in apps can move.")
+    import headset
+    way = headset.move(w, early, front)
+    if way and way[0]: return way
+    s = direct.serial()   # only when Wireless debugging happens to be open
+    if s: return over_wifi(s, w, front)
+    return way or (False, own.words(headset.ONCE))
+
+def over_wifi(s, w, front):
     front()
     p = subprocess.Popen([sys.executable, str(HERE / "call.py"), s, w.get("app") or "", w.get("label") or "Call"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
     late = threading.Timer(20, p.terminate); late.start()

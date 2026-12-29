@@ -6,7 +6,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "grab-throw"
 MOST = 30  # files in one throw
-FRESH = 20  # seconds a copy counts as "just copied"
+FRESH, SETTLED = 20, 6  # seconds a copy counts as "just copied"; and in another window, after which you have moved on
 MEDIA = ("youtube.com", "youtu.be", "open.spotify.com", "soundcloud.com", "jiosaavn.com", "gaana.com", "music.apple.com",
          "music.amazon.in", "music.amazon.com", "netflix.com", "primevideo.com", "hotstar.com", "vimeo.com", "twitch.tv")
 
@@ -336,6 +336,7 @@ def from_app(ctx, players, cls, title, add):
         if safe.get("android"): add({"kind": "app", "send": "app", "value": " ".join(safe["android"]), "store": safe.get("store", True), "name": safe["name"], "label": safe["name"], "secret": True, "stay": True})
         else: add({"kind": "private window", "send": "none", "value": ["private"], "label": "", "why": "This app keeps your passwords, so it stays on the laptop."})
         return
+    add(attempt(call_in, ctx, safe))
     code = attempt(code_file, ctx); said = inside(ctx, "" if re.search(EDITORS, title) else "wake"); url, term = said.get("url") or "", said.get("terminal")   # a code editor would ask whether you use a screen reader
     entry = phone_app(cls); known = entry or {}
     if web(url) and real_site(url, entry) and lan(url): add(dict(link(lan(url), title), kind="page in app"))
@@ -368,6 +369,12 @@ def unasked(ctx):
 
 def picture_of(ctx): return {"kind": "screenshot", "send": "files", "value": [ctx["shot"]], "label": ""} if ctx.get("shot") and os.path.isfile(ctx["shot"]) else None
 
+def call_in(ctx, app, tab=None):
+    """The call that runs in the program in front. It goes to the phone as it is, see talk.py."""
+    import talk
+    if not app or not app.get("chat") or not talk.running(ctx.get("pid")): return None
+    return {"kind": "call", "tab": tab, "send": "link", "value": talk.door_for(app["name"]), "title": app["name"], "label": f"{app['name']} call", "stay": True}
+
 def choices(ctx, tabs, players, thrown_copy=None):
     """ctx: from the desktop add-on. tabs: active/audible Chrome tabs. players: Spotify and similar."""
     out, seen = [], set()
@@ -375,7 +382,8 @@ def choices(ctx, tabs, players, thrown_copy=None):
         key = i and json.dumps(i["value"])
         if i and key not in seen: seen.add(key); out.append(i)
     clip, picture = attempt(clip_item, ctx), picture_of(ctx)
-    fresh = clip and ctx.get("clip_age") is not None and ctx["clip_age"] <= FRESH and not (thrown_copy and ctx.get("copy_id") == thrown_copy)
+    age, there = ctx.get("clip_age"), ctx.get("front_age")   # there: how long the window in front has been in front. One opened by accident doesn't matter
+    fresh = clip and age is not None and age <= FRESH and not (there is not None and SETTLED <= there < age) and not (thrown_copy and ctx.get("copy_id") == thrown_copy)
     add(attempt(selected_item, ctx))  # files picked in the front window beat a copy
     if fresh: add(clip)
     if out: return out   # only the first one is thrown, and asking an app takes a moment
@@ -391,7 +399,7 @@ def choices(ctx, tabs, players, thrown_copy=None):
         if private(ctx, said): add({"kind": "private window", "send": "none", "value": ["private"], "label": "", "why": "This is a private window, so it stays on the laptop."}); return out
         ctx["chrome"] = {"tabs": len(tabs), "front": sum(bool(t.get("focused")) for t in tabs), "this": len(act), "title": any(shows(title, t) for t in act), "installed": any(installed(cls, t) for t in act)}   # for the diary
         hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if shows(title, t) or installed(cls, t)] or [t for t in [from_window(ctx, said) or attempt(from_history, title, cls=cls)] if t] or [t for t in act if t.get("focused")]
-        if hit: add(attempt(page, hit[0], players))
+        if hit: add(attempt(call_in, ctx, next((a for a in KNOWN if a.get("chat") and urlsplit(a["chat"]).netloc == urlsplit(hit[0].get("url") or "").netloc), None), hit[0])); add(attempt(page, hit[0], players))
         add(picture)   # what you see beats a song in some other tab
     elif cls or title: attempt(from_app, ctx, players, cls, title, add); add(picture)
     elif not (ctx.get("fresh") and ctx.get("windows") == []):   # the desktop could not say what is in front

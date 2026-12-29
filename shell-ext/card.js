@@ -16,6 +16,8 @@ const WIDTH = 0.30, GROW = 420, PULL = 55, GHOSTS = 3;   // share of the screen;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 const real = (w) => w && !w.minimized && !w.is_skip_taskbar() && [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG].includes(w.get_window_type());
+/** How much of the largest screen a window has: the desktop's own picture of a window is always as large as that screen. */
+const share = (w) => { const b = w.get_buffer_rect(), s = Array.from({length: global.display.get_n_monitors()}, (_, i) => global.display.get_monitor_geometry(i)).sort((x, y) => y.width * y.height - x.width * x.height)[0]; return [b.width / s.width, b.height / s.height]; };
 /** Windows that can be seen, the most recently used first. The desktop with its icons does not count. */
 export const visible = () => global.display.get_tab_list(Meta.TabList.NORMAL_ALL, global.workspace_manager.get_active_workspace()).filter(real);
 /** The window in front. Clicking the desktop, a panel or a notification leaves no focused window, but there is still one in front of you. */
@@ -56,7 +58,9 @@ export class Card {
       let ok = false, m = {};
       try { m = JSON.parse(line); } catch { /* answered with false */ }
       if (m.do === 'press') { ok = !!this.press && !Main.sessionMode.isLocked; if (ok) this.press(); }   // the phone's own shortcut
+      else if (m.do === 'raise') { const w = visible().find((x) => Number(x.get_id()) === m.num); ok = !!w && !Main.sessionMode.isLocked; if (ok && !m.look) { Main.overview.hide(); w.activate(global.get_current_time()); } if (ok) ok = share(w); }   // the phone taps in the window of its call
       else if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
+      else if (m.do === 'copy') ok = !!this.copy && typeof m.text === 'string' && this.copy(m.text);
       else if (m.do?.startsWith('plane')) try { ok = this._planes(conn, m); } catch (e) { logError(e, 'athena plane'); }   // beside a throw, never instead of it
       else {
         if (!taken) { taken = true; this._conn?.close(null); this._conn = conn; }

@@ -103,10 +103,13 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `page.py`, `book.py` | Straighten a page on paper, read handwriting, make documents and booklets |
 | `neat.py` | A page of notes, written again in a round hand |
 | `shelf.py` | All booklets on one shelf |
+| `recent.py` | The list of recent throws, kept only on this laptop, and its window |
 | `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |
 | `door.py` | Takes pages the phone sends without the shortcut |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
-| `call.py`, `direct.py` | Move a running call here over Wireless debugging, and close what was thrown on the phone |
+| `headset.py`, `callcard.py` | Move a running call here: the laptop is the phone's Bluetooth headset, paired once with “Calls on the laptop” in the app. The second is the call's window |
+| `call.py`, `direct.py` | The other way for a call, only while Wireless debugging is on, and closing what was thrown on the phone |
+| `talk.py` | The other way: a call that runs on the laptop goes on at the phone |
 | `heal.py` | Checks all devices after a fault, or when asked, and repairs them |
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
 | `phone-app/` | The Android app: camera, floating window, opening and grabbing |
