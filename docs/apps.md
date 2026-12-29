@@ -1,9 +1,10 @@
 # Adding an app
 
-Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../phone-app/app/src/main/assets/apps.json). The laptop and the phone both read it. An app that isn't in the list still works if it has the same name on both sides; the list makes links open in the right app.
+Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../phone-app/app/src/main/assets/apps.json). The laptop and the phone both read it. An app that isn't in the list still works if it has the same name on both sides; the list makes links open in the right app, and lets the laptop search the app's website for what you were looking at.
 
 ```json
 {"name": "Telegram", "android": ["org.telegram.messenger"], "sites": ["web.telegram.org"], "laptop": ["telegram"], "web": "https://web.telegram.org/", "open": "app"}
+{"name": "Flipkart", "android": ["com.flipkart.android"], "sites": ["flipkart.com"], "find": "https://www.flipkart.com/search?q=%s"}
 ```
 
 | Field | Meaning |
@@ -11,14 +12,53 @@ Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../
 | `name` | The app's name |
 | `android` | Its Android package names, best first. It is the `id=` in the app's Play Store address. |
 | `sites` | Its websites, without `https://`. A path is allowed: `docs.google.com/document` |
+| `find` | The website's own search address, with `%s` where the words go. It is how a product, post, article, place or song opens on the laptop. Leave it out for chat apps: they open the app. |
+| `route` | Like `find`, for the way to a place. Used while the phone is navigating. |
 | `laptop` | Part of its window class on Linux, in small letters |
 | `web` | Its website, when that is the same thing as the app. The laptop opens it if the app isn't installed there. Leave it out for apps like Instagram, where the front page is not what you were looking at: then the front page opens with the picture one click away. |
 | `open` | `"app"` if the app shows a blank or wrong page for its website's address, so the app itself opens instead |
-
 | `links` | Website addresses the phone app only understands in its own words, such as one chat: `[pattern, address for the app]`, with `$1` for the part in brackets |
 | `install` | Its official package for Linux: `{"snap": "...", "flatpak": "..."}`. The laptop offers it when the app is missing. Only packages from the app's own maker or the store's verified team. |
+| `private` | `true` for banks, payments, identity and passwords: only the app or its front page opens, and no picture is kept or offered. No `find`. |
 | `picture` | `true` when a picture of the screen says more than the website's front page, as with photos |
 | `store` | `false` when the app isn't in the Play Store |
 | `local` | `true` when the laptop's own app of this kind shows something else, like the camera |
 
-Every field except `name` and `android` can be left out. More specific sites go first. Check it with `python -m unittest test_judge`, and try a throw if you have the app.
+Every field except `name` and `android` can be left out. A site that is part of another entry's site goes before it (`studio.youtube.com` before `youtube.com`).
+
+## What the laptop opens
+
+The first of these it can do:
+
+1. The page's own address, from the browser or a link on the screen.
+2. The meeting with the same code.
+3. The exact thing in an app it knows well: YouTube, Spotify, a Gmail subject, a Google document's name.
+4. What is playing in that app, searched on the app's website.
+5. The title on the screen, searched with `find`.
+6. What you typed in the app's search box, searched with `find`.
+7. The app on the laptop, or the website that is the app.
+8. The website's front page, with the picture and a web search one click away.
+9. The picture.
+
+A private screen or a `private` app skips 1 to 6. For an app that isn't in the list, the front page opens only if the website itself names the package in `/.well-known/assetlinks.json`; no address is guessed.
+
+## Checking
+
+```sh
+python check_apps.py                  # the list, no network
+python check_apps.py online Flipkart  # also asks the search address and the Play Store
+python -m unittest test_judge
+python bring.py coverage              # what each app on your phone reaches
+```
+
+`coverage` reads `~/.cache/grab-throw/phone-apps.json` (`[{"package": "...", "label": "..."}]`), or the file you name. The levels are `exact`, `search`, `own app`, `front page` and `picture only`.
+
+## Checking a search address
+
+Open it with a harmless query and see that results for those words come back, not the front page. Where that can't be seen without signing in or because the site turns robots away, use an address the site itself documents (its search form or `opensearch.xml`), and say which in your change.
+
+These were not seen showing results when added (December 2026):
+
+- Behind a sign-in, which keeps the words: Gmail, Google Calendar, Keep, Photos, Docs, Sheets, Slides, Drive, Contacts, Instagram, Facebook, X, LinkedIn, Pinterest, Dropbox, Netflix, Kindle.
+- Taken from the site's search form or `opensearch.xml`: IMDb, Goodreads, Vimeo, IKEA, BigBasket, Tata CLiQ, Spotify.
+- The site turns robots away, and the address is the one in DuckDuckGo's public list of site searches: Reddit, Quora, eBay, Etsy, Udemy, TikTok, Tripadvisor, The New York Times, The Times of India, Letterboxd, Booking.com, Crunchyroll, AliExpress, Trello, Bluesky, Yahoo Mail.
