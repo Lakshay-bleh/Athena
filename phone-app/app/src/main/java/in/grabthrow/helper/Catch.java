@@ -86,7 +86,7 @@ public class Catch extends ComponentActivity {
                     case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; Door.learn(this, j, host); apps(); break;
                     case "grab": ui.post(this::lift); break;
                     case "stay": giving = false; pace(); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
-                    case "landed": pace(); done = true; ui.post(() -> { stopCamera(); if (home) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
+                    case "landed": pace(); done = true; ui.post(() -> { stopCamera(); Grabber.What it = Grabber.seen; if (it != null && it.copied > 0) Copied.went(it.copied); if (home || it != null && it.copied > 0) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
                     case "callscreen": Opener.front(Grabber.seen == null ? "" : Grabber.seen.said.optString("app"), this); break;
                     case "file": now = create(j.getString("name")); saved.add(now); out = getContentResolver().openOutputStream(now); break;
                     case "endfile": if (out != null) { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(now, v, null, null); } break;
@@ -179,7 +179,11 @@ public class Catch extends ComponentActivity {
     }
     /** The hand took this phone's own screen: its picture shrinks into the hand, and the laptop hears what it is. */
     private long asked; private volatile boolean pinch;
+    private long copy; private boolean asking, looked;
+    /** Android shows what was copied only to the app in front, which is this one now. */
+    @Override public void onWindowFocusChanged(boolean front) { super.onWindowFocusChanged(front); if (front && !looked) { looked = true; copy = Copied.fresh(this); } }
     private void lift() {
+        if (copy > 0) { if (!asking) { asking = true; int wide = Math.max(540, card.getWidth() / 2), tall = Math.max(960, card.getHeight() / 2); new Thread(() -> { Grabber.What c = Copied.take(this, copy, wide, tall); ui.post(() -> { if (done) return; copy = 0; if (c != null) Grabber.seen = c; lift(); }); }, "copied").start(); } return; }
         Grabber.What w = Grabber.seen;
         if (w != null && (w.shot == null && !w.secret || !w.read || !w.said.has("app")) && Grabber.on != null && SystemClock.uptimeMillis() - (asked == 0 ? asked = SystemClock.uptimeMillis() : asked) < 1500) { ui.postDelayed(this::lift, 40); return; }   // the hand was quicker than the picture
         if (w != null) Grabber.guard(this, w);
@@ -193,7 +197,7 @@ public class Catch extends ComponentActivity {
         } catch (Exception e) { Log.w(TAG, "what", e); } });
     }
     private void what(Grabber.What w) throws Exception {
-        if (w.search != null) w.search.join(4500);
+        if (w.search != null) w.search.join(w.copied > 0 ? 8000 : 4500);
         Shown got = w.secret ? null : w.file; java.io.File f = got == null ? null : got.file;
         if (f != null) w.said.put("file", f.getName()).put("size", f.length()).put("page", got.page);
         wire.send(w.said.put("t", "what").toString());

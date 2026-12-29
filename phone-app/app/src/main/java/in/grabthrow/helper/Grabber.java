@@ -16,7 +16,7 @@ import org.json.*;
 /** Knows what this phone is showing. It looks only when the laptop's shortcut was pressed; the picture stays in memory and is sent only if a hand grabs it. */
 public class Grabber extends AccessibilityService {
     static volatile Grabber on; static volatile What seen;
-    static final class What { Bitmap shot; int window = -1; boolean secret, read, mini, whole, paper; volatile boolean lifted; Rect at; volatile Shown file; volatile Thread search; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
+    static final class What { Bitmap shot; int window = -1; boolean secret, read, mini, whole, paper; long copied; volatile boolean lifted; Rect at; volatile Shown file; volatile Thread search; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
         /** Without a picture of the screen, the card shows only the app's icon. A private screen (a sign-in, a bank) sends nothing it says, just which app it is. */
         void plain(Context c, int wide, int tall) {
             String app = said.optString("app"), own = said.optString("label");

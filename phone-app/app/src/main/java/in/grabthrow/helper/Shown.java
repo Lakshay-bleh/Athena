@@ -43,6 +43,11 @@ final class Shown {
         this.page = page;
     }
 
+    /** A file that is known already. */
+    static Shown of(File f) {
+        return new Shown(f, 0);
+    }
+
     /** name: what the viewer calls it, if it says so. shot: the screen. Null when it isn't on this phone. */
     static Shown find(Context c, String name, Bitmap shot) {
         List<File> all = files(c);
