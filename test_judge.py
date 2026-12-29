@@ -11,6 +11,7 @@ class FakeCard:
     def move(self, x, y): pass
     def leave(self): pass
 class FakePhone:
+    parcel = mock.Mock(why="")
     def __init__(self, *a): self.said, self.queue, self.over, self.state = [], [], False, "ready"
     def give(self, item, picture): pass
     def say(self, **m): self.said.append(m["t"])
@@ -697,4 +698,54 @@ class Bring(unittest.TestCase):
         self.assertEqual(check_apps.check(pick.KNOWN), [])
         bad = check_apps.check([{"name": "A", "android": ["a b"], "sites": ["https://a.com"], "find": "http://a.com/%s%s", "private": True, "colour": "red"}])
         self.assertEqual(len(bad), 5, bad)
+
+class Fetching(unittest.TestCase):
+    """The file a viewer on the phone was only showing."""
+    def setUp(self):
+        import tempfile
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+
+    def parcel(self, *parts):
+        import parcel
+        p = parcel.Parcel(self.dir.name)
+        for part in parts: p.add(part)
+        return p
+
+    def test_it_arrives_whole(self):
+        p = self.parcel(b"%PDF", b"-1.7")
+        p.end()
+        self.assertTrue(p.wait(8))
+        first = p.keep("Unit 3.pdf")
+        self.assertEqual(open(first, "rb").read(), b"%PDF-1.7")
+        for data, name in ((b"%PDF-1.7", "Unit 3.pdf"), (b"another", "Unit 3 (2).pdf")):   # the same file again, then another one with that name
+            p = self.parcel(data)
+            self.assertEqual(os.path.basename(p.keep("Unit 3.pdf")), name)
+        self.assertEqual(sorted(os.listdir(self.dir.name)), ["Unit 3 (2).pdf", "Unit 3.pdf"])
+
+    def test_nothing_half_stays(self):
+        import parcel
+        p = self.parcel(b"half")
+        p.end()
+        self.assertFalse(p.wait(8))
+        with mock.patch.object(parcel, "STALLED", .1): self.assertFalse(self.parcel(b"half").wait(8))
+        self.assertEqual(os.listdir(self.dir.name), [])
+
+    def test_names_stay_in_their_folder(self):
+        import parcel
+        for bad in ("../../.bashrc", "/etc/passwd", ".hidden", "", "a\nb.pdf"):
+            name = parcel.safe(bad)
+            self.assertTrue(name and "/" not in name and "\n" not in name and not name.startswith("."), name)
+        self.assertLessEqual(len(parcel.safe("ü" * 300 + ".pdf").encode()), 200)
+        self.assertTrue(parcel.safe("ü" * 300 + ".pdf").endswith(".pdf"))
+
+    def test_only_documents_are_opened(self):
+        import parcel
+        self.assertEqual(parcel.order("/x/run.sh"), ["xdg-open", "/x"])
+        self.assertEqual(parcel.order("/x/a.PDF"), ["xdg-open", "/x/a.PDF"])
+
+    def test_two_drawings_side_by_side(self):
+        import page
+        self.assertEqual(page.gap(["a", (1, 2, 3, 4), "b"], 1), 1)
+
 if __name__ == "__main__": unittest.main()

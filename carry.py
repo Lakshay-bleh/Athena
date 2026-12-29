@@ -2,7 +2,7 @@
 import base64, errno, json, math, os, queue, secrets, socket, struct, subprocess, threading, time
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-import door, own, pick
+import door, own, parcel, pick
 
 SIDE = Path.home() / ".cache/grab-throw/s26-side"
 CARD_SOCK = pick.RUN / "card.sock"
@@ -55,6 +55,7 @@ class Phone(threading.Thread):
         super().__init__(daemon=True)
         self.state, self.events, self.key = "", queue.Queue(), secrets.token_bytes(32)
         self.uploaded = self.moved = None   # when the last of it was sent; when a part of a file was
+        self.parcel = parcel.Parcel()   # the file that is open there
         self.eyes = self.tells = False   # its camera sees now
         self.dark, self.pace = None, {}   # when it found the room dark; how quick it was in this throw
         self.box, self.sent, self.got, self.lock, self.conn, self.over = AESGCM(self.key), 0, 0, threading.Lock(), None, False
@@ -95,16 +96,22 @@ class Phone(threading.Thread):
                 if e.get("t") == "looking": self.eyes = time.time(); continue
                 if e.get("t") == "dark": self.dark = time.time(); continue
                 if e.get("t") == "pace": self.pace = {k: round(min(e[k], 99999)) for k in ("looks", "look", "card") if isinstance(e.get(k), (int, float)) and e[k] >= 0}; continue
+                if e.get("t") == "part": continue
+                if e.get("t") == "endfile": self.parcel.end(); continue
+                if e.get("t") == "nofile": self.parcel.lose(); continue
                 if e.get("t") == "apps": keep_apps(e.get("list")); continue
                 self.events.put(e)
         except Exception as e:
-            self.state = "gone"
+            self.state = "gone"; self.parcel.done.is_set() or self.parcel.lose()
             if not self.over: self.events.put({"t": "gone", "why": repr(e)})
         finally: self.srv.close()
     def _read(self):
         n, = struct.unpack(">I", self._exact(4))
         if not 17 <= n <= 1 << 23: raise OSError("bad size")
         p = self.box.decrypt(struct.pack(">IQ", 1, self.got), self._exact(n), None); self.got += 1
+        if p[0] == DATA:
+            self.parcel.add(p[1:])
+            return {"t": "part"}
         return json.loads(p[1:]) if p[0] == JSON else {"t": "picture", "data": p[1:]}
     def give(self, item, picture):
         self.item, self.picture = item, picture; threading.Thread(target=self._upload, daemon=True).start()
@@ -422,16 +429,23 @@ class Bring(Held):
     def land_phone(self): return self.back()
     def land_laptop(self):
         import bring
-        self.ready.wait(3)
+        self.ready.wait(6)   # longer only when the phone is still looking for the file
         w = self.what or {}; hidden = own.words(f"{w.get('label') or 'This app'} keeps this screen private, and there is nothing like it on the laptop. It stays on {{phone}}.")
         if not self.found and w.get("private"): return self.back(hidden)
         if w.get("call") and not (w.get("meeting") and self.found and self.found[0] in ("page", "address")):   # only a meeting that others can join too can go on here
             return self.back(own.words("Meet isn't showing the meeting's code, so the call stays on {phone}. Tap the meeting's name there, then grab again." if w.get("app") in MEET else "A call can't move to the laptop, so it stays on {phone}."))
+        if w.get("lost") == "ask" and not w.get("url"): return self.back(own.words("Athena may not look for files on {phone} yet. Open Athena there and tap “Find the PDF you're reading”, then throw it again."))
         self.card.ask(do="land")
+        if w.get("file"):
+            name = parcel.safe(w["file"])
+            if not self.phone.parcel.wait(int(w.get("size") or 0), lambda share: sign(f"{name[:40]}  {share:.0%}")):
+                return self.back(own.words(f"{self.phone.parcel.why or 'The file did not come through'}, so it is still on {{phone}}. Try again."))
+            self.found = "file", self.phone.parcel.keep(name)
         good, picture = bring.show(self.found, self.what or {}, self.shot)
         self.item = {"kind": "from the phone" + (", picture" if picture else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
         return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
     def back(self, why=None):
+        self.phone.parcel.lose()
         if self.at == "laptop" and self.made: self.card.ask(do="off", side=self.side); time.sleep(.15)
         self.phone.say(t="stay"); time.sleep(.05); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); return why or "back"

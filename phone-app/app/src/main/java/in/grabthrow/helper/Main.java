@@ -71,13 +71,14 @@ public class Main extends Activity {
         page.addView(more(), below(12));
     }
 
-    /** The four permissions, until they are all there. After that this card is never seen again. */
+    /** The permissions, until they are all there. After that this card is never seen again. */
     private void getReady() {
         boolean news = getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this, Opener.class));
         boolean top = Settings.canDrawOverlays(this);
         boolean camera = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         boolean screen = Grabber.on != null;
-        int left = (news ? 0 : 1) + (top ? 0 : 1) + (camera ? 0 : 1) + (screen ? 0 : 1);
+        boolean files = Shown.may() || Build.VERSION.SDK_INT < 30;
+        int left = (files ? 0 : 1) + (news ? 0 : 1) + (top ? 0 : 1) + (camera ? 0 : 1) + (screen ? 0 : 1);
         if (left == 0) return;
 
         LinearLayout card = card(R.color.card);
@@ -86,6 +87,7 @@ public class Main extends Activity {
         card.addView(step("Float on top", top, v -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
         card.addView(step("See your hand", camera, v -> requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA)));
         card.addView(step("Grab from this screen", screen, v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+        card.addView(step("Find the PDF you're reading", files, v -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())))));
         if (!screen) {
             TextView how = words("Installed apps › Athena › on.\nGreyed out? Hold Athena's icon › ⓘ › ⋮ › Allow restricted settings.", 15, R.color.soft);
             how.setPadding(dp(38), 0, 0, 0);
