@@ -239,8 +239,9 @@ public class Catch extends ComponentActivity {
     private void openNow() { card.progress(-1); card.open(() -> {
         String kind = item.optString("send"), why = null, how = "itself";
         try {
-            String[] gone = kind.equals("link") ? Links.missing(this, item.getString("url")) : null;
-            if (gone != null) { how = "missing"; ask(gone[0], gone[1], item.getString("url")); }
+            String[] gone = kind.equals("link") && !item.getString("url").startsWith("athena:") ? Links.missing(this, item.getString("url")) : null;
+            if (kind.equals("link") && item.getString("url").startsWith("athena:notes/")) { String[] at = item.getString("url").split("/"); startActivity(Notes.at(this, Uri.decode(at[1]), Integer.parseInt(at[2]), at[3].equals("Cute"))); }
+            else if (gone != null) { how = "missing"; ask(gone[0], gone[1], item.getString("url")); }
             else if (kind.equals("link")) Links.open(this, item.getString("url"), item.optString("title"));
             else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name")));
                 if (app != null) { startActivity(app); talk.execute(this::forget); } else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }

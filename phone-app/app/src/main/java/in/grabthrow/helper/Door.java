@@ -42,6 +42,35 @@ final class Door {
         if (!ask(c, "throw", 6_000, s -> said[0] = s) || said[0] == null) return "The laptop didn't answer. It must be on and on the same Wi-Fi.";
         return said[0].optBoolean("ok") ? null : said[0].optString("why", "The laptop couldn't begin.");
     }
+    /** Lets the laptop write a notebook again. Returns null when it began. */
+    static String cute(Context c, String book) throws RuntimeException {
+        JSONObject[] said = {null};
+        try { fetch(c, new JSONObject().put("t", "cute").put("book", book), (s, p) -> said[0] = s); } catch (JSONException e) { /* cannot be */ }
+        return said[0] == null ? "Your laptop didn't answer. It writes the cute notes." : said[0].optBoolean("ok") ? null : said[0].optString("why");
+    }
+    interface Got { void one(JSONObject said, byte[] picture) throws Exception; }
+    /** One question with many answers, some of them pictures. False when the laptop wasn't reached or went away. */
+    static boolean fetch(Context c, JSONObject question, Got got) {
+        SharedPreferences n = notes(c);
+        for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {
+            if (host.isEmpty()) continue;
+            boolean began = false;
+            try (Socket s = new Socket()) {
+                InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(15_000); s.setTcpNoDelay(true);
+                DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 1 << 16)); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
+                Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
+                s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); w.send(question.toString());
+                while (true) {
+                    byte[] r = w.read(); began = true;
+                    if (r[0] != Wire.JSON) { got.one(new JSONObject(), r); continue; }
+                    JSONObject j = new JSONObject(new String(r, 1, r.length - 1, "UTF-8")); String t = j.optString("t");
+                    if (!t.equals("done")) got.one(j, null);
+                    if (t.equals("done") || t.equals("begun")) { n.edit().putString("host", a.getHostAddress()).apply(); return true; }
+                }
+            } catch (Exception e) { android.util.Log.w(Catch.TAG, "fetch " + e.getClass().getSimpleName()); if (began) return false; }
+        }
+        return false;
+    }
     interface Heard { void step(JSONObject s); }
     /** Lets the laptop look at itself and all devices, and hears each thing as it is found. False when the laptop wasn't reached. */
     static boolean check(Context c, Heard heard) { return ask(c, "check", 100_000, heard); }   // a jammed camera takes its time

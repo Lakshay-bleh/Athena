@@ -72,6 +72,7 @@ public class Main extends Activity {
         getReady();
         page.addView(moves(), below(16));
         page.addView(snap(), below(26));
+        page.addView(notebooks(), below(18));
         page.addView(sending(), below(22));
         page.addView(care(), below(24));
         page.addView(more(), below(34));
@@ -223,6 +224,17 @@ public class Main extends Activity {
         row.addView(loose(R.drawable.letter, "What I copied", "Send what I copied", 120, 6, 5, v -> copied()), third());
         all.addView(row, new LinearLayout.LayoutParams(-1, -2));
         return all;
+    }
+
+    /** What you snapped, as notebooks to turn the pages of. */
+    private View notebooks() {
+        LinearLayout all = panel(Ink.Is.TICKET, R.color.lilac);
+        all.setPadding(dp(26), dp(14), dp(18), dp(16));
+        all.addView(words("My notebooks", 26, R.color.ink));
+        java.util.List<Shelf.Book> books = Shelf.books(this);
+        int n = books.size();
+        all.addView(words(n == 0 ? "Snap a page, and it lands here" : n + (n == 1 ? " notebook to flip through" : " notebooks to flip through"), 16, R.color.ink));
+        return button(all, "My notebooks", v -> startActivity(new Intent(this, Notes.class)));
     }
 
     private View loose(int picture, String name, String all, int tall, int down, float turn, View.OnClickListener go) {
