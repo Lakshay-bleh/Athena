@@ -1,8 +1,8 @@
 """Pages sent one after the other from the phone become one booklet: a folder with the pictures and a PDF to flip through.
 The text of its pages is read afterwards, one page at a time, into one document."""
-import fcntl, json, os, re, struct, subprocess, sys, time
+import fcntl, json, os, re, struct, subprocess, sys, threading, time
 from pathlib import Path
-import page
+import booklet, page
 
 BOOKS = Path.home() / ".cache/grab-throw/books"; QUIET = 60   # seconds without a new page: the booklet is finished for now
 def about(book): return BOOKS / book / "about.json"
@@ -40,23 +40,34 @@ def spread(f):
 
 def show(f): subprocess.Popen(["xdg-open", str(f)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
+def show_page(folder, n, wait=8):
+    """Opens the booklet at page n. If it is open already it turns there by itself. Returns the title of its window, or None when only the PDF could be opened."""
+    folder = Path(folder); a = booklet.say(do="page", folder=str(folder), page=n)
+    if not a:
+        run = subprocess.Popen(["/usr/bin/python3", booklet.__file__, str(folder), str(n)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); end = time.time() + wait
+        while time.time() < end and not (a := booklet.say(do="where", folder=str(folder))):
+            if run.poll(): break   # it can't run here
+            time.sleep(.1)
+    if a and a.get("ok"): return a.get("window")
+    for doc in folder.glob("*.pdf"): spread(doc); show(doc); break
+
 def later(book): subprocess.Popen(["systemd-run", "--user", "-q", "--collect", "--nice=10", sys.executable, os.path.abspath(__file__), "read", book], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-def add(book, n, w, jpeg):
-    """Page n of a booklet has arrived. The same number again replaces that page. Returns how many pages it has."""
+def add(book, n, w, jpeg, turn=True):
+    """Page n of a booklet has arrived. The same number again replaces that page. Returns how many pages it has. turn=False: the caller shows the page itself, with show_page."""
     if not re.fullmatch(r"[0-9a-f]{16}", str(book)) or not isinstance(n, int) or not 1 <= n <= 999: raise ValueError("not a page")
     size(jpeg); box = BOOKS / book; box.mkdir(parents=True, exist_ok=True, mode=0o700)
     with open(box / "lock", "w") as l:
-        fcntl.flock(l, fcntl.LOCK_EX); b = load(book); first = b is None
-        if first or not Path(b["folder"]).is_dir():
-            name = time.strftime("Notes %d %b %H.%M.%S"); folder = Path.home() / "Pictures/Athena" / name; folder.mkdir(parents=True, exist_ok=True); b = b or {"pages": {}}; b.update(folder=str(folder), name=name); first = True
+        fcntl.flock(l, fcntl.LOCK_EX); b = load(book)
+        if not b or not Path(b["folder"]).is_dir():
+            name = time.strftime("Notes %d %b %H.%M.%S"); folder = Path.home() / "Pictures/Athena" / name; folder.mkdir(parents=True, exist_ok=True); b = b or {"pages": {}}; b.update(folder=str(folder), name=name)
         f = Path(b["folder"]) / f"{n:02}.jpg"; raw = box / "photo.jpg"; raw.write_bytes(jpeg); way = page.save(raw, f); text = str(w.get("text") or "").strip(); (box / f"{n}.json").unlink(missing_ok=True); read = "no"
         if w.get("paper") == "text" and way is not None:
             read = "yes"
             if text and float(w.get("sure") or 1) >= page.SURE: store(box / f"{n}.json", page.printed(text, w.get("boxes") or [], w.get("texts") or [], f, raw, way)[0])
         raw.unlink(missing_ok=True); b["pages"][str(n)] = read; b["last"] = time.time(); store(about(book), b)
         pages = [p for k in sorted(b["pages"], key=int) if (p := Path(b["folder"]) / f"{int(k):02}.jpg").exists()]; doc = Path(b["folder"]) / (b["name"] + ".pdf"); pdf(pages, doc)
-    if first: spread(doc); show(doc)
+    if turn: threading.Thread(target=show_page, args=(b["folder"], n)).start()   # the phone doesn't wait for the window
     if read == "yes": later(book)
     return len(pages)
 
