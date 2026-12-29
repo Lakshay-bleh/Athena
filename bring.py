@@ -238,15 +238,15 @@ def wait_for_answer(o):
 def keep_picture(shot):
     box = Path.home() / "Pictures/Athena"; box.mkdir(parents=True, exist_ok=True); f = box / time.strftime("Phone %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); return str(f)
 
-SURE = .72   # how sure the phone must be of its reading on average; below this it is handwriting
+
 def keep_page(what, w, shot):
     """A page on paper, taken with the phone's camera. Returns what to open now: the page seen from above, or for print a document with its text and drawings. Handwriting is read afterwards, and its document opens by itself."""
     import page
     name = time.strftime("Page %d %b %H.%M.%S"); box = Path.home() / "Pictures/Athena"; box.mkdir(parents=True, exist_ok=True); f = box / (name + ".jpg"); way = page.save(shot, f)
     if what != "text" or way is None: return str(f)
     box = Path.home() / "Documents/Athena"; box.mkdir(parents=True, exist_ok=True); doc = box / (name + ".odt"); text = str(w.get("text") or "").strip()
-    if text and float(w.get("sure") or 1) >= SURE:
-        page.printed(text, w.get("boxes") or [], w.get("texts") or [], f, shot, way, doc); return str(doc)
+    if text and float(w.get("sure") or 1) >= page.SURE:
+        page.document([page.printed(text, w.get("boxes") or [], w.get("texts") or [], f, shot, way)], doc, page.PRINT); return str(doc)
     model = page.reader()
     if model: subprocess.Popen([sys.executable, page.__file__, str(f), str(doc), model], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     else: page.tell("This looks like handwriting, so you got the picture. The README says how this laptop can learn to read it.")

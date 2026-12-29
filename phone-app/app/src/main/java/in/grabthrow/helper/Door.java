@@ -1,0 +1,37 @@
+package in.grabthrow.helper;
+import android.content.*;
+import java.io.*;
+import java.net.*;
+import java.security.SecureRandom;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import org.json.*;
+
+/** The way to the laptop without its shortcut. The laptop tells the key and the port during a throw, over the private line. Every visit makes a new key out of it. */
+final class Door {
+    private static SharedPreferences notes(Context c) { return c.getSharedPreferences("door", Context.MODE_PRIVATE); }
+    static void learn(Context c, JSONObject hello, String host) {
+        JSONObject d = hello.optJSONObject("door"); if (d == null || !d.optString("key").matches("[0-9a-f]{64}") || d.optInt("port") < 1) return;
+        notes(c).edit().putString("key", d.optString("key")).putInt("port", d.optInt("port")).putString("name", d.optString("name")).putString("host", host).apply();
+    }
+    static boolean known(Context c) { return notes(c).contains("key"); }
+
+    /** Brings one page. Returns null when the laptop has it, else what went wrong, for a person. */
+    static String bring(Context c, JSONObject about, byte[] jpeg) {
+        SharedPreferences n = notes(c); Exception last = null;
+        for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {   // the address may have changed since the last throw, the name has not
+            if (host.isEmpty()) continue;
+            try (Socket s = new Socket()) {
+                InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(25_000); s.setTcpNoDelay(true);
+                DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream())); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
+                Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
+                s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); w.send(about.put("t", "sheet").toString()); w.send(Wire.CARD, jpeg);
+                byte[] r = w.read(); JSONObject j = new JSONObject(new String(r, 1, r.length - 1, "UTF-8"));
+                if (!j.optString("t").equals("kept")) return j.optString("why", "The laptop could not keep this page.");
+                n.edit().putString("host", a.getHostAddress()).apply(); return null;
+            } catch (Exception e) { last = e; android.util.Log.w(Catch.TAG, "door " + e.getClass().getSimpleName()); }
+        }
+        return last instanceof javax.crypto.AEADBadTagException || last instanceof EOFException ? "The laptop doesn't know this phone any more. Press Super+G there once, then send again." : "The laptop didn't answer. It must be on and on the same Wi-Fi.";
+    }
+    private static byte[] bytes(String hex) { byte[] b = new byte[hex.length() / 2]; for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16); return b; }
+}

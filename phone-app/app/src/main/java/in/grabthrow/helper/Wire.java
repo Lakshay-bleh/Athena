@@ -8,8 +8,10 @@ import javax.crypto.spec.*;
 /** The private line to the laptop. Every message is sealed with a key that is used for one throw only, and numbered. */
 final class Wire implements Closeable {
     static final int JSON = 0, CARD = 1, DATA = 2;
-    private final Socket s = new Socket(); private final SecretKeySpec key; private DataInputStream in; private DataOutputStream out; private long sent, got;
-    Wire(byte[] key) { this.key = new SecretKeySpec(key, "AES"); }
+    private final Socket s; private final SecretKeySpec key; private DataInputStream in; private DataOutputStream out; private long sent, got;
+    Wire(byte[] key) { this.key = new SecretKeySpec(key, "AES"); s = new Socket(); }
+    /** A line that is open already. */
+    Wire(byte[] key, Socket s, DataInputStream in) throws IOException { this.key = new SecretKeySpec(key, "AES"); this.s = s; this.in = in; out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream())); }
     /** Wi-Fi can drop for a moment just as the phone calls. The laptop waits, so it is called again for five seconds. */
     static Wire reach(byte[] key, String host, int port, java.util.function.BooleanSupplier over) throws IOException {
         for (long end = System.nanoTime() + 5_000_000_000L; ; ) {
