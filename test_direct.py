@@ -28,7 +28,7 @@ class Direct(unittest.TestCase):
     def test_pairing(self):
         """Only a phone that read this very picture is let in."""
         name, word, text = direct.code(); self.assertEqual(text, f"WIFI:T:ADB;S:{name};P:{word};;"); self.assertNotEqual(direct.code()[1], word)
-        seen = f"List of discovered mdns services\nathena-other\t_adb-tls-pairing._tcp\t10.0.0.9:4000\n"; self.assertIsNone(direct.waiting(name, seen)); self.assertEqual(direct.waiting(name, seen + f"{name}\t_adb-tls-pairing._tcp.\t10.0.0.7:4001\n"), "10.0.0.7:4001")
+        with mock.patch.object(direct, "adb", lambda *a, **k: (True, "x")): self.assertFalse(direct.finish("10.0.0.7:4001", word))
     def test_not_allowed_yet(self):
         """The first time the picture code opens and the call stays where it is."""
         with mock.patch.object(direct, "serial", lambda wake=False: None), mock.patch.object(direct, "begin") as begin: good, said = call.move({"app": "com.whatsapp"}); self.assertFalse(good); self.assertIn("picture code", said); begin.assert_called_once()

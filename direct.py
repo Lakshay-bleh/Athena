@@ -12,6 +12,24 @@ def adb(*a, t=5):
     try: r = subprocess.run(["adb", *a], capture_output=True, text=True, timeout=t); return r.returncode == 0, r.stdout + r.stderr
     except (OSError, subprocess.TimeoutExpired): return False, ""
 
+def seen(kind, wait=1.5):
+    """{name: address} of the phones that announce themselves: "connect" or "pairing". Asked from the system's own finder, because the adb of Debian and Ubuntu can't."""
+    try: out = subprocess.run(["/usr/bin/python3", str(HERE / "direct.py"), "seen", kind, str(wait)], capture_output=True, text=True, timeout=wait + 4).stdout; found = json.loads(out or "{}")
+    except (OSError, ValueError, subprocess.TimeoutExpired): found = {}
+    for n, a in re.findall(r"(\S+)\s+_adb-tls-" + kind + r"\._tcp\.?\s+(\S+:\d+)", adb("mdns", "services")[1]): found.setdefault(n, a)
+    return found
+
+def browse(kind, wait):
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM); found = {}; loop = GLib.MainLoop()
+    def ask(name, *a): return bus.call_sync("org.freedesktop.Avahi", "/", "org.freedesktop.Avahi.Server", name, GLib.Variant(*a), None, 0, 3000, None)
+    def one(_b, _who, _path, _i, _signal, v):
+        face, proto, name, kind_, domain, _f = v.unpack()
+        try: a = ask("ResolveService", "(iisssiu)", (face, proto, name, kind_, domain, 0, 0)).unpack(); found[name] = f"{a[7]}:{a[8]}"
+        except GLib.Error: pass   # it has just gone
+    bus.signal_subscribe("org.freedesktop.Avahi", "org.freedesktop.Avahi.ServiceBrowser", "ItemNew", None, None, 0, one)
+    ask("ServiceBrowserNew", "(iissu)", (-1, 0, f"_adb-tls-{kind}._tcp", "", 0)); GLib.timeout_add(int(wait * 1000), loop.quit); loop.run(); return found
+
 def here(ip):
     """The open line to this address, as adb calls it."""
     for l in adb("devices", "-l")[1].splitlines():
@@ -27,12 +45,11 @@ def serial(wake=False):
     if wake:
         import door
         door.health(ip)   # Care.java switches it on while it looks after itself
-    for n in range(4 if wake else 1):
-        for a in re.findall(r"_adb-tls-connect\._tcp\.?\s+(" + re.escape(ip) + r":\d+)", adb("mdns", "services")[1]):
-            adb("connect", a)
+    for n in range(2 if wake else 1):
+        for a in seen("connect").values():
+            if a.startswith(ip + ":"): adb("connect", a)
         s = here(ip)
         if s: return s
-        if wake: time.sleep(.5)
     if wake:   # some routers keep phones from announcing themselves
         for p in asyncio.run(redmi.open_ports(ip)):
             if p >= 30000: adb("connect", f"{ip}:{p}", t=3)
@@ -72,15 +89,13 @@ def code():
     """Android's own way: the phone reads the name and the password from the picture, then waits under that name."""
     name, word = "athena-" + secrets.token_hex(4), secrets.token_hex(6); return name, word, f"WIFI:T:ADB;S:{name};P:{word};;"
 
-def waiting(name, text):
-    m = re.search(re.escape(name) + r"\s+_adb-tls-pairing\._tcp\.?\s+(\S+:\d+)", text); return m and m[1]
-
 def finish(address, word):
     """The phone has read the picture. Returns True when the line is open."""
     if "Successfully paired" not in adb("pair", address, word, t=15)[1]: return False
     KNOWN.parent.mkdir(parents=True, exist_ok=True); KNOWN.touch(); ip = address.rsplit(":", 1)[0].strip("[]"); end = time.time() + 12
     while time.time() < end:
-        for a in re.findall(r"_adb-tls-connect\._tcp\.?\s+(" + re.escape(ip) + r":\d+)", adb("mdns", "services")[1]): adb("connect", a)
+        for a in seen("connect").values():
+            if a.startswith(ip + ":"): adb("connect", a)
         s = here(ip)
         if s: sh(s, f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS"); return True   # so that Athena can switch it back on after a restart
         time.sleep(.5)
@@ -109,12 +124,13 @@ def window():
         def tell(a, b, end): big.set_label(a); say.set_label(b); pic.set_visible(not end); end and GLib.timeout_add(3500, lambda: w.close()); return False
         def wait():
             while not stop[0]:
-                a = waiting(name, adb("mdns", "services")[1])
+                a = seen("pairing").get(name)
                 if a:
                     GLib.idle_add(tell, "Connecting…", "", False); good = finish(a, word)
                     GLib.idle_add(tell, *(("Ready!", "Throw a call and it goes on here.", True) if good else ("That didn't work", "Close this window and try once more.", False))); return
-                time.sleep(.7)
         w.connect("close-request", lambda *_: stop.__setitem__(0, True) or False); w.present(); threading.Thread(target=wait, daemon=True).start()
     app.connect("activate", show); app.run([])
 
-if __name__ == "__main__" and sys.argv[1:] == ["pair"]: window()
+if __name__ == "__main__":
+    if sys.argv[1:] == ["pair"]: window()
+    elif sys.argv[1:2] == ["seen"]: print(json.dumps(browse(sys.argv[2], float(sys.argv[3]))))
