@@ -760,7 +760,7 @@ class Fetching(unittest.TestCase):
         p.end()
         self.assertTrue(p.wait(8))
         first = p.keep("Unit 3.pdf")
-        self.assertEqual(open(first, "rb").read(), b"%PDF-1.7")
+        self.assertEqual(__import__("pathlib").Path(first).read_bytes(), b"%PDF-1.7")
         for data, name in ((b"%PDF-1.7", "Unit 3.pdf"), (b"another", "Unit 3 (2).pdf")):   # the same file again, then another one with that name
             p = self.parcel(data)
             self.assertEqual(os.path.basename(p.keep("Unit 3.pdf")), name)

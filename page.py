@@ -192,7 +192,9 @@ def printed(text, boxes, texts, f, shot, way):
 SURE = .72   # how sure the phone must be of its reading on average; below this it is handwriting
 PRINT, HAND = "Read by the phone. The photo of the page is at the end.", "Read from handwriting by this laptop. Check numbers and formulas against the photo at the end."
 TOOK = Path.home() / ".cache/grab-throw/reading"
-def tell(text, *more): subprocess.Popen(["notify-send", "-a", "Athena", *more, "Athena", text], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def tell(text, *more):
+    try: subprocess.Popen(["notify-send", "-a", "Athena", *more, "Athena", text], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError: print(text, flush=True)   # a desktop without notifications
 def took(seconds): TOOK.parent.mkdir(parents=True, exist_ok=True); TOOK.write_text(str(round(seconds)))
 def long():
     """How long a page will take, going by the last one. Without the graphics card, which another program may be using, it takes several times as long."""
