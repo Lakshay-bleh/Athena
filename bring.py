@@ -1,4 +1,5 @@
 """Finds on the laptop the very thing the S26 was showing, and opens it."""
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json, re, shutil, subprocess, sys, time, unicodedata, urllib.request
 from pathlib import Path
 from urllib.parse import quote, quote_plus, urlsplit
@@ -32,12 +33,19 @@ def seconds(clock):
 
 def youtube(title, who, at, site="www", long=0):
     """The exact video, at the same second. When none has this very title, the search results, never a wrong video."""
-    look = "https://www.youtube.com/results?search_query=" + quote_plus(f"{title} {who}".strip())
-    try: hits = [v for v in videos(ask(look)) if clean(v[1]) == clean(title)]
-    except (OSError, ValueError): hits = []
+    find = lambda words: "https://www.youtube.com/results?search_query=" + quote_plus(words.strip()); look = find(f"{title} {who}")
     maker = lambda n: clean(re.sub(r" - Topic$", "", n))   # others upload copies under the same title, some cut or with something else inside
-    fits = lambda v: (maker(v[2]) == maker(who), bool(long) and abs(v[3] - long) <= 1)
-    if who: hits = sorted((v for v in hits if any(fits(v))), key=lambda v: [not x for x in fits(v)])
+    same = lambda v: maker(v[2]) == maker(who); lasts = lambda v: bool(long) and abs(v[3] - long) <= 1
+    def ask_one(words):
+        try: hits = [v for v in videos(ask(find(words))) if clean(v[1]) == clean(title)]
+        except (OSError, ValueError): return []
+        if who: hits = [v for v in hits if same(v) or site == "music" and lasts(v)]   # YouTube names the channel itself; YouTube Music names the artist, whose channel may be called something else
+        return sorted(hits, key=lambda v: (not same(v), not lasts(v)))
+    hits = []; pool = ThreadPoolExecutor(3)   # one search in five leaves out the original, so it is asked in three ways at once
+    for one in as_completed([pool.submit(ask_one, q) for q in dict.fromkeys((f"{title} {who}", f"{who} {title}", title))]):
+        hits = one.result() if not hits or who and one.result() and not same(hits[0]) and same(one.result()[0]) else hits
+        if hits and (not who or same(hits[0])): break
+    pool.shutdown(wait=False, cancel_futures=True)
     if not hits: return look
     return f"https://{site}.youtube.com/watch?v={hits[0][0]}" + (f"&t={int(at)}s" if at > 5 and site == "www" else "")
 

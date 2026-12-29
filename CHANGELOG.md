@@ -34,7 +34,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - A call in any app stays on the phone and a message says so, unless the app shows a meeting that others can join, as in Meet, Zoom, Teams or Webex (Zoom, Teams and Webex not tried with the real apps yet).
 - With a question of the system or the share sheet on the screen, the app behind it is meant.
 - YouTube: a video grabbed while it was still starting opened only the front page. Now the phone waits a moment for the title.
-- YouTube: a copy of the same video from another channel could open. The channel or the length must match now; otherwise the search results open.
+- YouTube: a copy of the same video from another channel could open. The channel must match now; otherwise the search results open. YouTube is asked in three ways at once, because one search in five leaves the original out.
 - When the Wi-Fi drops just as a throw begins, the phone tries again for five seconds.
 - With two apps side by side, only the one you used last is grabbed, and only its part of the screen is in the picture. If that part is private, nothing of it is sent.
 - Private, incognito and guest windows stay on the laptop: no address and no picture leaves it, also when a normal window shows the same page.
