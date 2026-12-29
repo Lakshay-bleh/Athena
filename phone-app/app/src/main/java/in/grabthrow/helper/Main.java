@@ -27,125 +27,225 @@ public class Main extends Activity {
     private Typeface hand;
     private LinearLayout page;
     private TextView laptop;
+    private ImageView pc;
+    private LinearLayout cloth;
+    private int top;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         hand = getResources().getFont(R.font.patrick_hand);
 
         page = column();
+        page.setClipChildren(false);
         ScrollView all = new ScrollView(this);
         all.setBackgroundColor(getColor(R.color.paper));
         all.setClipToPadding(false);
         all.setVerticalScrollBarEnabled(false);
         all.addView(page);
         all.setOnApplyWindowInsetsListener((v, i) -> {
-            v.setPadding(dp(18) + i.getSystemWindowInsetLeft(), dp(10) + i.getSystemWindowInsetTop(), dp(18) + i.getSystemWindowInsetRight(), dp(24) + i.getSystemWindowInsetBottom());
+            top = i.getSystemWindowInsetTop();
+            if (cloth != null) cloth.setPadding(dp(10), top + dp(6), dp(16), dp(34));
+            v.setPadding(i.getSystemWindowInsetLeft(), 0, i.getSystemWindowInsetRight(), dp(26) + i.getSystemWindowInsetBottom());
             return i;
         });
-        setContentView(all);
+        FrameLayout whole = new FrameLayout(this);
+        View bar = new View(this);   // so that the clock stays readable over what scrolls below it
+        bar.setAlpha(0);
+        whole.addView(all);
+        whole.addView(bar, new FrameLayout.LayoutParams(-1, 0));
+        all.setOnScrollChangeListener((v, x, y, a, b2) -> {
+            if (bar.getLayoutParams().height != top) {
+                bar.getLayoutParams().height = top;
+                bar.requestLayout();
+            }
+            bar.setBackgroundColor(getColor(y > cloth.getHeight() - top - dp(16) ? R.color.paper : R.color.cloth));
+            bar.setAlpha(y > dp(6) ? .94f : 0);
+        });
+        setContentView(whole);
     }
 
     @Override protected void onResume() {
         super.onResume();
         page.removeAllViews();
-        page.addView(new Face(this), size(-1, 168));
-
-        TextView hello = words("Hi, I'm Athena!", 34, R.color.ink);
-        hello.setGravity(Gravity.CENTER);
-        page.addView(hello);
-
-        laptop = words("", 17, R.color.soft);
-        laptop.setGravity(Gravity.CENTER);
-        page.addView(laptop, below(2));
+        page.addView(hello());
         lookForLaptop();
-
         getReady();
-        page.addView(moves(), below(18));
+        page.addView(moves(), below(16));
+        page.addView(snap(), below(26));
+        page.addView(sending(), below(22));
+        page.addView(more(), below(34));
+    }
 
-        page.addView(pair(
-            tile("Snap a page", Buddy.Is.CAMERA, R.color.blush, v -> startActivity(new Intent(this, Capture.class))),
-            tile("Send a file", Buddy.Is.FILE, R.color.butter, v -> pick(false))), below(12));
-        page.addView(pair(
-            tile("Send photos", Buddy.Is.PHOTO, R.color.sky, v -> pick(true)),
-            tile("Send what I copied", Buddy.Is.LETTER, R.color.mint, v -> copied())), below(12));
-        page.addView(more(), below(12));
+    /** Athena on her tablecloth, telling how the laptop is. */
+    private View hello() {
+        boolean tight = tight();
+        cloth = tight ? column() : new LinearLayout(this);
+        cloth.setGravity(tight ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
+        cloth.setBackground(new Ink(this, Ink.Is.CLOTH, R.color.check));
+        cloth.setPadding(dp(10), top + dp(6), dp(16), dp(34));
+        cloth.addView(new Face(this), size(164, 172));
+
+        LinearLayout says = column();
+        says.setBackground(new Ink(this, tight ? Ink.Is.BUBBLE_UP : Ink.Is.BUBBLE, R.color.card));
+        says.setPadding(dp(tight ? 20 : 30), dp(tight ? 26 : 14), dp(18), dp(16));
+        says.addView(words("Hi, I'm Athena!", 25, R.color.ink));
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(LEFT);
+        pc = sticker(R.drawable.laptop, 0);
+        row.addView(pc, size(46, 46));
+        laptop = words("", 16, R.color.soft);
+        laptop.setPadding(dp(6), 0, 0, 0);
+        row.addView(laptop, new LinearLayout.LayoutParams(0, -2, 1));
+        says.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        cloth.addView(says, tight ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
+        return cloth;
+    }
+
+    /** Large letters or a narrow phone: things go below each other. */
+    private boolean tight() {
+        android.content.res.Configuration c = getResources().getConfiguration();
+        return c.screenWidthDp / c.fontScale < 345;
     }
 
     /** The permissions, until they are all there. After that this card is never seen again. */
     private void getReady() {
         boolean news = getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this, Opener.class));
-        boolean top = Settings.canDrawOverlays(this);
+        boolean over = Settings.canDrawOverlays(this);
         boolean camera = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         boolean screen = Grabber.on != null;
         boolean files = Shown.may() || Build.VERSION.SDK_INT < 30;
-        int left = (files ? 0 : 1) + (news ? 0 : 1) + (top ? 0 : 1) + (camera ? 0 : 1) + (screen ? 0 : 1);
+        int left = (files ? 0 : 1) + (news ? 0 : 1) + (over ? 0 : 1) + (camera ? 0 : 1) + (screen ? 0 : 1);
         if (left == 0) return;
 
-        LinearLayout card = card(R.color.card);
+        LinearLayout card = panel(Ink.Is.NOTE, R.color.card);
+        card.setPadding(dp(18), dp(28), dp(18), dp(18));
         card.addView(words(left == 1 ? "One last thing" : left + " little things first", 23, R.color.ink));
         card.addView(step("Hear the laptop calling", news, v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
-        card.addView(step("Float on top", top, v -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
+        card.addView(step("Float on top", over, v -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
         card.addView(step("See your hand", camera, v -> requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA)));
         card.addView(step("Grab from this screen", screen, v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        card.addView(step("Find the PDF you're reading", files, v -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())))));
         if (!screen) {
-            TextView how = words("Installed apps › Athena › on.\nGreyed out? Hold Athena's icon › ⓘ › ⋮ › Allow restricted settings.", 15, R.color.soft);
-            how.setPadding(dp(38), 0, 0, 0);
+            TextView how = words("Installed apps, Athena, on.\nGreyed out? Hold Athena's icon, tap App info, the three dots, then Allow restricted settings.", 15, R.color.soft);
+            how.setPadding(dp(40), 0, 0, 0);
             card.addView(how);
         }
-        page.addView(card, below(18));
+        card.addView(step("Find the PDF you're reading", files, v -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())))));
+        page.addView(card, below(14));
     }
 
     private View step(String name, boolean done, View.OnClickListener go) {
-        TextView t = words((done ? "♥  " : "♡  ") + name + (done ? "" : "  ›"), 19, done ? R.color.soft : R.color.rose);
-        t.setPadding(dp(4), dp(9), dp(4), dp(9));
+        TextView t = words(name, 19, done ? R.color.soft : R.color.ink);
+        t.setGravity(LEFT);
+        t.setMinHeight(dp(48));
+        t.setCompoundDrawablePadding(dp(12));
+        t.setCompoundDrawablesRelativeWithIntrinsicBounds(new Ink(this, done ? Ink.Is.TICKED : Ink.Is.BOX, R.color.card), null, done ? null : new Ink(this, Ink.Is.ARROW, R.color.tomato), null);
+        t.setContentDescription(name + (done ? ", done" : ""));
         if (!done) {
             t.setOnClickListener(go);
-            t.setBackground(ripple(new ColorDrawable(0), 14));
+            t.setBackground(ripple());
         }
         return t;
     }
 
+    /** The whole trick in three pictures. A tap plays it. */
     private View moves() {
-        LinearLayout card = card(R.color.card), row = new LinearLayout(this);
-        TextView t = words("Grab & throw", 23, R.color.ink);
-        card.addView(t);
-        String[][] all = {{"⌨️", "Super + G"}, {"✋", "Open hand"}, {"✊", "Grab"}, {"🖐️", "Let go"}};
-        for (String[] m : all) {
+        LinearLayout all = panel(Ink.Is.PANEL, R.color.butter), row = new LinearLayout(this);
+        all.addView(words("Grab & throw", 26, R.color.ink));
+        all.addView(words("Super + G on the laptop, then:", 16, R.color.ink));
+
+        int[] pictures = {R.drawable.hand_open, R.drawable.hand_grab, R.drawable.hand_let_go};
+        String[] names = {"Open", "Grab", "Let go"};
+        View[] hands = new View[3];
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < 3; i++) {
+            if (i > 0) {
+                ImageView a = new ImageView(this);
+                a.setImageDrawable(new Ink(this, Ink.Is.ARROW, R.color.tomato));
+                row.addView(a, size(20, 20));
+            }
             LinearLayout one = column();
-            TextView sign = words(m[0], 30, R.color.ink), name = words(m[1], 15, R.color.soft);
-            sign.setGravity(Gravity.CENTER);
+            hands[i] = sticker(pictures[i], 0);
+            one.addView(hands[i], size(-1, 112));
+            TextView name = words(names[i], 18, R.color.ink);
             name.setGravity(Gravity.CENTER);
-            one.addView(sign);
             one.addView(name);
             row.addView(one, new LinearLayout.LayoutParams(0, -2, 1));
         }
-        card.addView(row, below(8));
-        return card;
+        all.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        return button(all, "Grab and throw. Press Super and G on the laptop, open your hand, close it to grab, open it to let go.", v -> {
+            for (int i = 0; i < 3; i++) hop(hands[i], 420 * i);
+        });
     }
 
-    private View tile(String name, Buddy.Is who, int color, View.OnClickListener go) {
-        LinearLayout t = card(color);
-        ImageView i = new ImageView(this);
-        i.setImageDrawable(new Buddy(who));
-        t.addView(i, size(64, 64));
-        t.addView(words(name, 20, R.color.ink), below(10));
-        return button(t, color, name, go);
+    private void hop(View v, long after) {
+        v.animate().translationY(-dp(12)).rotation(-6).setStartDelay(after).setDuration(150).withEndAction(() ->
+            v.animate().translationY(0).rotation(0).setStartDelay(0).setDuration(320).setInterpolator(new android.view.animation.BounceInterpolator()));
+    }
+
+    private View snap() {
+        LinearLayout all = panel(Ink.Is.PANEL, R.color.blush), side = column();
+        all.setOrientation(LinearLayout.HORIZONTAL);
+        all.setGravity(LEFT);
+        all.setClipToPadding(false);
+        all.setClipChildren(false);
+        all.setPadding(dp(10), dp(6), dp(16), dp(8));
+        LinearLayout.LayoutParams big = size(148, 136);
+        big.topMargin = -dp(30);
+        big.bottomMargin = -dp(8);   // it sticks out of its box
+        all.addView(sticker(R.drawable.camera, -6), big);
+        side.setPadding(dp(8), 0, 0, 0);
+        side.addView(words("Snap a page", 27, R.color.ink));
+        ImageView under = new ImageView(this);
+        under.setImageDrawable(new Ink(this, Ink.Is.SQUIGGLE, R.color.tomato));
+        side.addView(under, size(112, 12));
+        side.addView(words("Your notes, flown to the laptop", 16, R.color.ink));
+        all.addView(side, new LinearLayout.LayoutParams(0, -2, 1));
+        return button(all, "Snap a page", v -> startActivity(new Intent(this, Capture.class)));
+    }
+
+    /** Three stickers lying on the page. */
+    private View sending() {
+        LinearLayout all = column(), row = new LinearLayout(this);
+        all.setClipChildren(false);
+        row.setClipChildren(false);
+        TextView title = words("Send to the laptop", 26, R.color.ink);
+        title.setPadding(dp(8), 0, 0, 0);
+        all.addView(title);
+        row.addView(loose(R.drawable.folder, "A file", "Send a file", 124, 2, -4, v -> pick(false)), third());
+        row.addView(loose(R.drawable.photo, "Photos", "Send photos", 126, 0, 3, v -> pick(true)), third());
+        row.addView(loose(R.drawable.letter, "What I copied", "Send what I copied", 120, 6, 5, v -> copied()), third());
+        all.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        return all;
+    }
+
+    private View loose(int picture, String name, String all, int tall, int down, float turn, View.OnClickListener go) {
+        LinearLayout l = column();
+        LinearLayout.LayoutParams p = size(-1, tall);
+        p.topMargin = dp(down);
+        l.addView(sticker(picture, turn), p);
+        TextView t = words(name, 18, R.color.ink);
+        t.setGravity(Gravity.CENTER);
+        l.addView(t);
+        return button(l, all, go);
     }
 
     private View more() {
-        String name = Kde.here(this) ? "Mouse, music & more" : "Get KDE Connect";
-        LinearLayout t = card(R.color.lilac), side = column();
-        t.setOrientation(LinearLayout.HORIZONTAL);
-        t.setGravity(LEFT);
-        ImageView i = new ImageView(this);
-        i.setImageDrawable(new Buddy(Buddy.Is.MOUSE));
-        t.addView(i, size(56, 56));
-        side.setPadding(dp(14), 0, 0, 0);
-        side.addView(words(name, 20, R.color.ink));
-        if (Kde.here(this)) side.addView(words("KDE Connect", 15, R.color.soft));
-        t.addView(side);
-        return button(t, R.color.lilac, name, v -> tryTo(() -> Kde.open(this)));
+        boolean here = Kde.here(this);
+        String name = here ? "Mouse, music & more" : "Get KDE Connect";
+        LinearLayout all = panel(Ink.Is.TICKET, R.color.lilac), side = column();
+        all.setOrientation(LinearLayout.HORIZONTAL);
+        all.setGravity(LEFT);
+        all.setClipToPadding(false);
+        all.setClipChildren(false);
+        all.setPadding(dp(26), dp(8), dp(18), dp(10));
+        side.addView(words(name, 21, R.color.ink));
+        side.addView(words(here ? "Opens KDE Connect" : "It carries your files", 16, R.color.ink));
+        all.addView(side, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams p = size(96, 104);
+        p.topMargin = -dp(22);
+        p.bottomMargin = -dp(6);
+        all.addView(sticker(R.drawable.mouse, 9), p);
+        return button(all, name, v -> tryTo(() -> Kde.open(this)));
     }
 
     private void pick(boolean photos) {
@@ -180,10 +280,11 @@ public class Main extends Activity {
     private void lookForLaptop() {
         SharedPreferences n = getSharedPreferences("door", MODE_PRIVATE);
         if (!n.contains("key")) {
-            laptop.setText("Press Super + G on your laptop to meet it");
+            laptop.setText("Press Super + G on your laptop");
             return;
         }
         TextView line = laptop;
+        ImageView picture = pc;
         line.setText("Looking for your laptop…");
         new Thread(() -> {
             boolean found = false;
@@ -196,8 +297,11 @@ public class Main extends Activity {
                     android.util.Log.i(Catch.TAG, "home: " + e.getClass().getSimpleName());
                 }
             }
-            String now = found ? "♥ Your laptop is here" : "Your laptop is away or asleep";
-            runOnUiThread(() -> line.setText(now));
+            boolean here = found;
+            runOnUiThread(() -> {
+                line.setText(here ? "Your laptop is here" : "Your laptop is away or asleep");
+                picture.setImageResource(here ? R.drawable.laptop : R.drawable.laptop_asleep);
+            });
         }).start();
     }
 
@@ -230,25 +334,28 @@ public class Main extends Activity {
         return l;
     }
 
-    private LinearLayout card(int color) {
+    private LinearLayout panel(Ink.Is is, int color) {
         LinearLayout l = column();
-        l.setBackground(round(color));
-        l.setPadding(dp(18), dp(16), dp(18), dp(16));
+        l.setBackground(new Ink(this, is, color));
+        l.setPadding(dp(18), dp(14), dp(18), dp(16));
         return l;
     }
 
-    private View pair(View a, View b) {
-        LinearLayout l = new LinearLayout(this);
-        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, -1, 1), right = new LinearLayout.LayoutParams(0, -1, 1);
-        right.leftMargin = dp(12);
-        l.addView(a, left);
-        l.addView(b, right);
-        return l;
+    private ImageView sticker(int picture, float turn) {
+        ImageView i = new ImageView(this);
+        i.setImageResource(picture);
+        i.setRotation(turn);
+        return i;
     }
 
-    private View button(LinearLayout l, int color, String name, View.OnClickListener go) {
-        l.setBackground(ripple(round(color), 26));
+    private View button(View l, String name, View.OnClickListener go) {
         l.setContentDescription(name);
+        l.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View v, android.view.accessibility.AccessibilityNodeInfo i) {
+                super.onInitializeAccessibilityNodeInfo(v, i);
+                i.setClassName(Button.class.getName());
+            }
+        });
         l.setOnClickListener(go);
         l.setOnTouchListener((v, e) -> {   // a soft squish under the finger
             int a = e.getActionMasked();
@@ -259,23 +366,21 @@ public class Main extends Activity {
         return l;
     }
 
-    private GradientDrawable round(int color) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(getColor(color));
-        g.setCornerRadius(dp(26));
-        return g;
-    }
-
-    private Drawable ripple(Drawable on, int corner) {
+    private Drawable ripple() {
         GradientDrawable edge = new GradientDrawable();
         edge.setColor(-1);
-        edge.setCornerRadius(dp(corner));
-        return new RippleDrawable(ColorStateList.valueOf(0x33F2578A), on, edge);
+        edge.setCornerRadius(dp(10));
+        return new RippleDrawable(ColorStateList.valueOf(0x33F0503C), null, edge);
+    }
+
+    private LinearLayout.LayoutParams third() {
+        return new LinearLayout.LayoutParams(0, -2, 1);
     }
 
     private LinearLayout.LayoutParams below(int gap) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = dp(gap);
+        p.leftMargin = p.rightMargin = dp(16);
         return p;
     }
 

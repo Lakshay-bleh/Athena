@@ -9,7 +9,7 @@ import android.view.View;
 
 /** Athena herself. She breathes, blinks, and likes being tapped. */
 final class Face extends View {
-    private static final int EYES = 0xFF1B1E3C, HEART = 0xFFF2578A;
+    private static final int LINE = 0xFF3B1F33, HEART = 0xFFF0503C;
     private static final long HAPPY = 1400;
 
     private final Drawable head;
@@ -35,14 +35,13 @@ final class Face extends View {
     @Override protected void onDraw(Canvas c) {
         long now = SystemClock.uptimeMillis();
         boolean moves = ValueAnimator.areAnimatorsEnabled();
-        float t = moves ? now / 1000f : 1, u = getHeight() / 580f, happy = (now - tapped) / (float) HAPPY;
+        float t = moves ? now / 1000f : 1, u = Math.min(getWidth(), getHeight()) / 600f, happy = (now - tapped) / (float) HAPPY;
 
         c.save();
-        c.translate(getWidth() / 2f, 60 * u + 5 * u * (float) Math.sin(t * 1.8f));
+        c.translate(getWidth() / 2f, getHeight() / 2f + 5 * u * (float) Math.sin(t * 1.8f));
         c.scale(u, u);
-        if (happy < 1) c.rotate(5 * (float) Math.sin(happy * 19) * (1 - happy), 0, 420);
-        c.translate(-256, 0);
-        head.setBounds(0, 0, 512, 512);
+        c.rotate(-3 + (happy < 1 ? 6 * (float) Math.sin(happy * 19) * (1 - happy) : 0), 0, 180);
+        head.setBounds(-300, -300, 300, 300);
         head.draw(c);
         eyes(c, happy < 1, t % 3.7f > 3.55f);
         c.restore();
@@ -52,17 +51,30 @@ final class Face extends View {
     }
 
     private void eyes(Canvas c, boolean happy, boolean blink) {
-        p.setColor(EYES);
-        for (float x : new float[]{208, 304}) {
-            if (happy) {
+        for (int side = -1; side <= 1; side += 2) {
+            c.save();
+            c.translate(side * 56, side < 0 ? 71 : 72);
+            p.setColor(LINE);
+            if (happy || blink) {
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(8);
-                arc.set(x - 14, 324, x + 14, 350);
-                c.drawArc(arc, 200, 140, false, p);
-                p.setStyle(Paint.Style.FILL);
+                if (happy) arc.set(-17, -10, 17, 22);
+                else arc.set(-16, -14, 16, 10);
+                c.drawArc(arc, happy ? 195 : 15, 150, false, p);
             } else {
-                c.drawOval(x - 11.5f, blink ? 332 : 319, x + 11.5f, blink ? 337 : 349, p);
+                c.drawOval(-14, -18.3f, 14, 18.3f, p);
+                p.setColor(Color.WHITE);
+                c.drawCircle(4.3f, -6.5f, 5.2f, p);
+                p.setColor(LINE);
             }
+            if (!happy) {   // two lashes
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(5);
+                c.drawLine(side * 16, -4, side * 32, -11, p);
+                c.drawLine(side * 15, 7, side * 31, 8, p);
+            }
+            p.setStyle(Paint.Style.FILL);
+            c.restore();
         }
     }
 
@@ -73,7 +85,7 @@ final class Face extends View {
         for (int i = 0; i < many; i++) {
             float late = Math.max(0, Math.min(1, at * 1.5f - i * .06f)), side = i % 2 == 0 ? 1 : -1;
             if (late <= 0 || late >= 1) continue;
-            float x = getWidth() / 2f + side * u * (190 + 26 * (i % 3) + 40 * late), y = u * (330 - 250 * late - 20 * (i % 4)), r = u * (20 + 5 * (i % 3)) * Math.min(1, late * 5);
+            float x = getWidth() / 2f + side * u * (170 + 26 * (i % 3) + 40 * late), y = getHeight() / 2f + u * (40 - 250 * late - 20 * (i % 4)), r = u * (20 + 5 * (i % 3)) * Math.min(1, late * 5);
             c.save();
             c.translate(x, y);
             c.rotate(side * 14);
