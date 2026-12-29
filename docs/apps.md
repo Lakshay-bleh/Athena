@@ -15,6 +15,7 @@ Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../
 | `find` | The website's own search address, with `%s` where the words go. It is how a product, post, article, place or song opens on the laptop. Leave it out for chat apps: they open the app. |
 | `route` | Like `find`, for the way to a place. Used while the phone is navigating. |
 | `laptop` | Part of its window class on Linux, in small letters |
+| `stays` | `true` when the phone's app of this kind shows something else, like a calculator or the settings. The laptop's window then stays open after a throw. |
 | `web` | Its website, when that is the same thing as the app. The laptop opens it if the app isn't installed there. Leave it out for apps like Instagram, where the front page is not what you were looking at: then the front page opens with the picture one click away. |
 | `open` | `"app"` if the app shows a blank or wrong page for its website's address, so the app itself opens instead |
 | `links` | Website addresses the phone app only understands in its own words, such as one chat: `[pattern, address for the app]`, with `$1` for the part in brackets |

@@ -191,7 +191,7 @@ public class Catch extends ComponentActivity {
             if (gone != null) { how = "missing"; ask(gone[0], gone[1], item.getString("url")); }
             else if (kind.equals("link")) Links.open(this, item.getString("url"), item.optString("title"));
             else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name")));
-                if (app != null) startActivity(app); else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }
+                if (app != null) { startActivity(app); talk.execute(this::forget); } else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }
             else if (kind.equals("text")) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Thrown", item.getString("text"))); Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show(); }
             else view();
         } catch (ActivityNotFoundException e) { why = kind.equals("files") ? "No app on this phone opens this. It is saved in Downloads." : "This phone doesn't have this app."; } catch (Exception e) { Log.e(TAG, "open", e); why = "This phone could not open it."; }

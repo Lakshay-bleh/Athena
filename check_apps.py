@@ -4,7 +4,7 @@ import json, re, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 LIST = Path(__file__).resolve().parent / "phone-app/app/src/main/assets/apps.json"
-TYPES = {"name": str, "android": list, "sites": list, "laptop": list, "web": str, "open": str, "links": list, "install": dict, "picture": bool, "store": bool, "local": bool, "find": str, "route": str, "private": bool}
+TYPES = {"name": str, "android": list, "sites": list, "laptop": list, "web": str, "open": str, "links": list, "install": dict, "picture": bool, "store": bool, "local": bool, "find": str, "route": str, "private": bool, "stays": bool}
 PACKAGE = r"[a-zA-Z]\w*(\.[a-zA-Z]\w*)+"
 SITE = r"([a-z0-9-]+\.)+[a-z]{2,}(/[\w.-]+)*"
 
