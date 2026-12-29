@@ -57,6 +57,8 @@ export class Card {
       try { m = JSON.parse(line); } catch { /* answered with false */ }
       if (m.do === 'press') { ok = !!this.press && !Main.sessionMode.isLocked; if (ok) this.press(); }   // the phone's own shortcut
       else if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
+      else if (m.do === 'front') { const w = real(global.display.focus_window) ? global.display.focus_window : null; ok = !!w && !Main.sessionMode.isLocked; if (ok) m.is = {pid: w.get_pid(), title: w.get_title() ?? '', wm_class: w.get_wm_class() ?? '', id: w.get_stable_sequence()}; }
+      else if (m.do === 'paste') ok = this.paste(m);
       else if (m.do === 'copy') ok = !!this.copy && typeof m.text === 'string' && this.copy(m.text);
       else if (m.do?.startsWith('plane')) try { ok = this._planes(conn, m); } catch (e) { logError(e, 'athena plane'); }   // beside a throw, never instead of it
       else {
@@ -64,7 +66,7 @@ export class Card {
         if (this._conn !== conn) return;
         try { ok = this._do(m); } catch (e) { logError(e, 'grab-throw card'); }
       }
-      if (ok !== undefined) try { conn.get_output_stream().write(`${JSON.stringify({ok, motion: this._motion()})}\n`, null); } catch { /* gone */ }
+      if (ok !== undefined) try { conn.get_output_stream().write(`${JSON.stringify({ok, motion: this._motion(), ...m.is})}\n`, null); } catch { /* gone */ }
       next();
     });
     next();
@@ -321,17 +323,28 @@ export class Card {
     return true;
   }
 
+  _press(...keys) {
+    this._keys ??= Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    const one = (k, on) => this._keys.notify_keyval(GLib.get_monotonic_time(), k, on ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
+    keys.forEach((k) => one(k, true)); keys.reverse().forEach((k) => one(k, false));
+  }
+
+  /** What was just copied goes into the box somebody is typing in. Only into the very window that was looked at, and not while a key is held down, or it would become another shortcut. */
+  paste(m) {
+    const w = global.display.focus_window, held = global.get_pointer()[2] & (Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.MOD4_MASK);
+    if (!w || w.get_stable_sequence() !== m.id || Main.sessionMode.isLocked || Main.overview.visible || Main.modalCount > 0 || held) return false;
+    this._press(Clutter.KEY_Control_L, Clutter.KEY_v); return true;
+  }
+
   // Chrome's add-on is silent, so the tab is closed the way a person would. Only if it still shows the very page that was thrown.
   _closeTab(win, title) {
     if (!win || !(win.get_title() ?? '').replace(/^\(\d+\+?\)\s*/, '').startsWith(title)) return;
     Main.activateWindow(win);   // leaves the overview too, or its search box would get the keys
-    this._keys ??= Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
     let tries = 0, ready = 0;
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
       ready = global.display.focus_window === win && !Main.overview.visible ? ready + 1 : 0;
       if (ready < 2) return ++tries < 50 ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE;
-      const press = (k, on) => this._keys.notify_keyval(GLib.get_monotonic_time(), k, on ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
-      press(Clutter.KEY_Control_L, true); press(Clutter.KEY_w, true); press(Clutter.KEY_w, false); press(Clutter.KEY_Control_L, false);
+      this._press(Clutter.KEY_Control_L, Clutter.KEY_w);
       return GLib.SOURCE_REMOVE;
     });
   }

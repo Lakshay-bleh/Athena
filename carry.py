@@ -455,7 +455,9 @@ class Bring(Held):
         elif e.get("t") == "blind": return self.back(own.words("Turn on step 4 in the Athena app on {phone}, so it can see its own screen."))
     def _find(self):
         import bring
-        try: self.found = bring.find(self.what)
+        try:
+            if self.what.get("copied") == "text" and not pick.web(self.what.get("text")): import box; self.typing = box.Typing(str(self.what.get("text") or ""))
+            self.found = bring.find(self.what)
         except Exception: self.found = None
         self.ready.set()
     def can_leave(self):
@@ -503,14 +505,15 @@ class Bring(Held):
         if not good: return self.back(own.words("The laptop could not take what you copied, so it is still on {phone}."))
         recent.received(w, self.found)
         self.item = {"kind": "from the phone, copy"}; self.phone.say(t="landed"); time.sleep(.45); self.phone.stop(); self.card.ask(do="gone"); self.card.leave()
-        if not page: bring.tell("Copied. It was very long, so only the first part came." if w.get("cut") else "Copied. Paste it anywhere.")
+        typed = not page and bool(self.typing) and self.typing.into(); diary.note("typed", typed=typed) if self.typing else None
+        if not page and not typed: bring.tell("Copied. It was very long, so only the first part came." if w.get("cut") else "Copied. Paste it anywhere.")
         return "opened"
     def close_there(self, app):
         """It is here now, so it doesn't stay open there. Only with the straight way into the phone; else it is just put away."""
         import direct
         try: self.closing = "closed" if direct.close(app) else "put away"
         except Exception as e: print("not closed", repr(e), flush=True)
-    early = None
+    early = typing = None
     def begin_call(self):
         """The hand is here with a call in it: its Bluetooth line starts now, so that it is there when the hand lets go."""
         w = self.what or {}
