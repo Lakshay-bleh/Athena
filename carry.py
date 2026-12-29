@@ -470,9 +470,10 @@ class Bring(Held):
         import bring
         self.ready.wait(9)   # longer only when the phone is still looking for the file
         w = self.what or {}; hidden = own.words(f"{w.get('label') or 'This app'} keeps this screen private, and there is nothing like it on the laptop. It stays on {{phone}}.")
+        if w.get("call") and not (w.get("meeting") and self.found and self.found[0] in ("page", "address")):   # a meeting that others can join too goes on here by its address
+            if w.get("app") in MEET: return self.back(own.words("Meet isn't showing the meeting's code, so the call stays on {phone}. Tap the meeting's name there, then grab again."))
+            return self.take_call()
         if not self.found and w.get("private"): return self.back(hidden)
-        if w.get("call") and not (w.get("meeting") and self.found and self.found[0] in ("page", "address")):   # only a meeting that others can join too can go on here
-            return self.back(own.words("Meet isn't showing the meeting's code, so the call stays on {phone}. Tap the meeting's name there, then grab again." if w.get("app") in MEET else "A call can't move to the laptop, so it stays on {phone}."))
         if w.get("lost") == "ask" and not w.get("url"): return self.back(own.words("Athena may not look for files on {phone} yet. Open Athena there and tap “Find the PDF you're reading”, then throw it again."))
         self.card.ask(do="land")
         if w.get("file"):
@@ -485,6 +486,12 @@ class Bring(Held):
         self.item = {"kind": "from the phone" + (", picture" if picture else ", file" if w.get("file") else ", file not found" if w.get("lost") else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
         return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
+    def take_call(self):
+        """Any other call: its sound and this microphone, over Bluetooth."""
+        import call
+        if not call.possible(): return self.back(own.words("A call needs Bluetooth to move, and this laptop has none on. It stays on {phone}."))
+        self.card.ask(do="land"); self.item = {"kind": "from the phone, call"}
+        self.phone.say(t="landed" if call.start() else "stay"); time.sleep(.45); self.phone.stop(); self.card.leave(); return "opened"
     def back(self, why=None):
         self.phone.parcel.lose()
         if self.at == "laptop" and self.made: self.card.ask(do="off", side=self.side); time.sleep(.15)
