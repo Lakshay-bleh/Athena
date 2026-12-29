@@ -59,6 +59,41 @@ def health(ip):
             return [(x["state"], str(x["text"])[:200]) for x in json.loads(box.decrypt(struct.pack(">IQ", 1, 0), exact(s, size), None)[1:])["steps"] if x.get("state") in ("ok", "fixed", "you", "tip")]
     except Exception as e: print("health", type(e).__name__, file=sys.stderr, flush=True)
 
+def notes(w):
+    """The notebooks for the phone, only what it doesn't have yet. w["have"]: {"notebook/kind/page": mark}. Each page comes right after its name. "cute" lets one be written again."""
+    import shelf
+    books = shelf.booklets()
+    if w.get("t") == "cute":
+        f = next((f for f in books if f.name == w.get("book")), None)
+        if f: subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "book.py"), "cute", str(f)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        yield {"t": "begun", "ok": bool(f), "why": "" if f else "This notebook is not on the laptop any more."}; return
+    have, send, said = w.get("have") if isinstance(w.get("have"), dict) else {}, [], []
+    for f in books:
+        title, when = shelf.name(f); one = {"id": f.name, "name": title, "when": when, "pages": {}}
+        for kind in ("Photo", "Cute"):
+            for n, p in sorted(shelf.pages(f).items()):
+                p = p if kind == "Photo" else f / kind / p.name
+                try: st = p.stat()
+                except OSError: continue
+                mark = f"{st.st_mtime_ns // 1000000}-{st.st_size}"; one["pages"].setdefault(kind, {})[str(n)] = mark
+                if have.get(f"{f.name}/{kind}/{n}") != mark: send.append((f.name, kind, n, mark, p))
+        said.append(one)
+    yield {"t": "books", "books": said, "coming": len(send)}
+    for book, kind, n, mark, p in send:
+        jpeg = leaf(p)
+        if jpeg: yield {"t": "leaf", "book": book, "kind": kind, "page": n, "mark": mark}; yield jpeg
+    yield {"t": "done", "whole": True}
+
+def leaf(p, most=1_900_000):
+    """One page, as sharp as a phone can show it."""
+    import cv2
+    im = cv2.imread(str(p))
+    if im is None: return None
+    k = 2200 / max(im.shape[:2]); im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im
+    for q in (88, 75, 55, 35):
+        b = cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, q])[1].tobytes()
+        if len(b) < most: return b
+
 def press():
     """The phone's own shortcut: the same as pressing the one here, so a second time cancels."""
     s, a = tell("card.sock", 3, do="press")
@@ -135,6 +170,10 @@ def visit(c, key, add, there=None):
             p = box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None); got += 1; c.settimeout(20)
             if p[0] == 0:
                 w = json.loads(p[1:])
+                if w.get("t") in ("notes", "cute"):
+                    for say in notes(w):
+                        a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode() if isinstance(say, dict) else b"\1" + say, None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
+                    return
                 if w.get("t") in ("check", "throw"):
                     for say in look() if w["t"] == "check" else [press()]: a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return
