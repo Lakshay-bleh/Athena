@@ -16,16 +16,18 @@ final class Door {
     }
     static boolean known(Context c) { return notes(c).contains("key"); }
 
-    /** Brings one page. Returns null when the laptop has it, else what went wrong, for a person. */
-    static String bring(Context c, JSONObject about, byte[] jpeg) {
-        SharedPreferences n = notes(c); Exception last = null;
+    interface Early { JSONObject say() throws Exception; } interface Picture { byte[] make() throws Exception; }
+    /** Brings one page. Returns null when the laptop has it, else what went wrong, for a person. plane: said first, so that the plane can come out on the laptop at the right moment; a laptop that doesn't know it skips it. */
+    static String bring(Context c, Early plane, JSONObject about, Picture picture) throws Exception {
+        SharedPreferences n = notes(c); Exception last = null; byte[] jpeg = null;
         for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {   // the address may have changed since the last throw, the name has not
             if (host.isEmpty()) continue;
             try (Socket s = new Socket()) {
                 InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(25_000); s.setTcpNoDelay(true);
                 DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream())); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
                 Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
-                s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); w.send(about.put("t", "sheet").toString()); w.send(Wire.CARD, jpeg);
+                s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); if (plane != null) w.send(plane.say().put("t", "plane").toString());
+                if (jpeg == null) jpeg = picture.make(); w.send(about.put("t", "sheet").toString()); w.send(Wire.CARD, jpeg);
                 byte[] r = w.read(); JSONObject j = new JSONObject(new String(r, 1, r.length - 1, "UTF-8"));
                 if (!j.optString("t").equals("kept")) return j.optString("why", "The laptop could not keep this page.");
                 n.edit().putString("host", a.getHostAddress()).apply(); return null;
