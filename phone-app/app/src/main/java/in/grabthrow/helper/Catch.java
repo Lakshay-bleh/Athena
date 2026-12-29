@@ -253,7 +253,10 @@ public class Catch extends ComponentActivity {
     /** The app is not on this phone. Nothing is installed by itself: this only leads to the store. */
     /** The app is open; now the chat in it. Goes on after this screen has gone. */
     private void chat(String app, JSONObject what) {
-        Context all = getApplicationContext(); String name = what.optString("name").trim();
+        Context all = getApplicationContext(); String name = what.optString("name").trim(), id = what.optString("id");
+        if (app.startsWith("com.whatsapp") && id.matches("\\d{5,20}(-\\d{5,20})?@(s\\.whatsapp\\.net|g\\.us)")) try {   // its own number for this chat, the same on both sides
+            startActivity(new Intent("com.whatsapp.Conversation").setPackage(app).putExtra("jid", id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)); return;
+        } catch (RuntimeException e) { Log.w(TAG, "no chat by number"); }
         Chat.find(all, app, what, s -> { if (s != Chat.Step.OPEN) new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(all, s == Chat.Step.MANY ? "There are several chats called " + name + ". Tap the right one." : "Couldn't find the chat with " + name + " here.", Toast.LENGTH_LONG).show()); });
     }
     private void ask(String name, String app, String page) {

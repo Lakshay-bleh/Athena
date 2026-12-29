@@ -45,12 +45,12 @@ final class Door {
     /** Lets the laptop write a notebook again. Returns null when it began. */
     static String cute(Context c, String book) throws RuntimeException {
         JSONObject[] said = {null};
-        try { fetch(c, new JSONObject().put("t", "cute").put("book", book), (s, p) -> said[0] = s); } catch (JSONException e) { /* cannot be */ }
+        try { fetch(c, new JSONObject().put("t", "cute").put("book", book), null, (s, p) -> said[0] = s); } catch (JSONException e) { /* cannot be */ }
         return said[0] == null ? "Your laptop didn't answer. It writes the cute notes." : said[0].optBoolean("ok") ? null : said[0].optString("why");
     }
     interface Got { void one(JSONObject said, byte[] picture) throws Exception; }
     /** One question with many answers, some of them pictures. False when the laptop wasn't reached or went away. */
-    static boolean fetch(Context c, JSONObject question, Got got) {
+    static boolean fetch(Context c, JSONObject question, byte[] picture, Got got) {
         SharedPreferences n = notes(c);
         for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {
             if (host.isEmpty()) continue;
@@ -59,7 +59,7 @@ final class Door {
                 InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(15_000); s.setTcpNoDelay(true);
                 DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 1 << 16)); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
                 Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
-                s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); w.send(question.toString());
+                s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); w.send(question.toString()); if (picture != null) w.send(Wire.CARD, picture);
                 while (true) {
                     byte[] r = w.read(); began = true;
                     if (r[0] != Wire.JSON) { got.one(new JSONObject(), r); continue; }
