@@ -56,7 +56,7 @@ def sound(name):
 
 def problem(text):
     sound("problem")
-    subprocess.run(["notify-send", "-a", "Grab and Throw", "Grab and Throw", text]); return text
+    subprocess.run(["notify-send", "-a", "Athena", "Athena", text]); return text
 
 def open_camera(cv2):
     """The webcam from config.json, or the camera phone's picture on /dev/video10."""
@@ -236,7 +236,7 @@ def main():
                 unstuck = True; stop(); redmi.unstick(); redmi.wake(); cam = start_camera()
             elif cam and (cam.poll() is not None or time.time() - began > 11):  # still nothing: the Redmi's camera itself is restarting
                 if not told:
-                    told = True; subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Grab and Throw", own.words("The camera of {camera} is restarting. Wait for the beep.")])
+                    told = True; subprocess.Popen(["notify-send", "-e", "-a", "Athena", "Athena", own.words("The camera of {camera} is restarting. Wait for the beep.")])
                 stop(); time.sleep(1.5); cam = start_camera(); began = time.time()
             cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
             if not ok: cap.release(); time.sleep(0.03)
@@ -289,7 +289,7 @@ def main():
                 going_was, going = going, None
                 if how == "opened":
                     sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx)
-                    if going_was.item["kind"] == "screenshot" and not getattr(going_was, "missing", False): subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Sent as a picture", own.words("{phone} has no app for this window.")])
+                    if going_was.item["kind"] == "screenshot" and not getattr(going_was, "missing", False): subprocess.Popen(["notify-send", "-e", "-a", "Athena", "Sent as a picture", own.words("{phone} has no app for this window.")])
                 print(marks, how, "%.2f" % (time.time() - T0), held["kind"]); return how if how in ("back", "opened") else problem(how)
             else:
                 now = g.feed(seen_now); t = time.time()

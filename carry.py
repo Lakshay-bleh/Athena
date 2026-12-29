@@ -256,7 +256,7 @@ class Held:
             if t == "see": self.judge.feed("phone", e["shape"], e["score"], now, e.get("x")); self.far = e.get("x")
             elif t == "ready": self.answered = True
             elif t == "locked": return self.back(own.words("{phone} is locked. Unlock it, then grab again."))
-            elif t == "nocamera": return self.back(own.words("Allow the camera in the Grab and Throw app on {phone}."))
+            elif t == "nocamera": return self.back(own.words("Allow the camera in the Athena app on {phone}."))
             elif t in ("left", "gone") and self.answered: return self.back(own.words("{phone} let go of it, so it is back here."))
             elif (how := self.heard(e)): return how
         while self.soon and now >= self.soon[0][0]: self.soon.pop(0)[1]()
@@ -364,7 +364,7 @@ class Bring(Held):
             self.shot = pick.RUN / "from-phone.jpg"; self.shot.touch(0o600); self.shot.write_bytes(e["data"]); self.card_pic = rounded(self.shot)
         elif e.get("t") == "asleep": return self.back(own.words("{phone} can't see its own screen. In the Athena app there, turn step 4 off and on."))
         elif e.get("t") == "failed": return self.back(own.words("{phone} couldn't see what is open there. Try again."))
-        elif e.get("t") == "blind": return self.back(own.words("Turn on step 4 in the Grab and Throw app on {phone}, so it can see its own screen."))
+        elif e.get("t") == "blind": return self.back(own.words("Turn on step 4 in the Athena app on {phone}, so it can see its own screen."))
     def _find(self):
         import bring
         try: self.found = bring.find(self.what)

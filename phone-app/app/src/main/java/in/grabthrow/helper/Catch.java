@@ -97,7 +97,7 @@ public class Catch extends ComponentActivity {
         String safe = name.replaceAll("[/\\\\\\p{Cntrl}]", "_"), ext = safe.contains(".") ? safe.substring(safe.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
         String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext); ContentValues v = new ContentValues();
         v.put(MediaStore.Downloads.DISPLAY_NAME, safe); v.put(MediaStore.Downloads.MIME_TYPE, type == null ? "application/octet-stream" : type);
-        v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Grab and Throw"); v.put(MediaStore.Downloads.IS_PENDING, 1);
+        v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Athena"); v.put(MediaStore.Downloads.IS_PENDING, 1);
         return getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
     }
     /** The window went back to the laptop, so nothing of it stays here. Only files made for this throw. */

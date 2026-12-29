@@ -21,7 +21,7 @@ public class Main extends Activity {
         l.addView(step("2. Appear on top", b, new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
         Button k = step("3. Camera, to see your hand", cam, null); k.setOnClickListener(v -> requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 1)); l.addView(k);
         l.addView(step("4. Read this screen, to throw to the laptop", own, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        if (!own) { TextView h = new TextView(this); h.setTextSize(15); h.setPadding(0, 30, 0, 0); h.setText("For step 4: Installed apps, Grab and Throw, turn on. If it is greyed out: hold the app icon, tap the i, the three dots at the top, Allow restricted settings."); l.addView(h); }
+        if (!own) { TextView h = new TextView(this); h.setTextSize(15); h.setPadding(0, 30, 0, 0); h.setText("For step 4: Installed apps, Athena, turn on. If it is greyed out: hold the app icon, tap the i, the three dots at the top, Allow restricted settings."); l.addView(h); }
         setContentView(l);
     }
     private Button step(String name, boolean on, Intent go) {

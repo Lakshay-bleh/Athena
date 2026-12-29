@@ -219,7 +219,7 @@ def ask_later(found, w, shot):
     subprocess.Popen([sys.executable, __file__, json.dumps({"text": o[0], "acts": o[1], "picture": keep})], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 def wait_for_answer(o):
-    cmd = ["notify-send", "-a", "Grab and Throw", "-t", "12000", *[f"--action={k}={v[0]}" for k, v in o["acts"].items()], "Grab and Throw", o["text"]]
+    cmd = ["notify-send", "-a", "Athena", "-t", "12000", *[f"--action={k}={v[0]}" for k, v in o["acts"].items()], "Athena", o["text"]]
     try: said = subprocess.run(cmd, capture_output=True, text=True, timeout=90).stdout.strip()
     except subprocess.TimeoutExpired: said = ""
     if said == "picture": subprocess.Popen(["xdg-open", keep_picture(o["picture"])], start_new_session=True)
@@ -227,7 +227,7 @@ def wait_for_answer(o):
     if o["picture"]: Path(o["picture"]).unlink(missing_ok=True)
 
 def keep_picture(shot):
-    box = Path.home() / "Pictures/Grab and Throw"; box.mkdir(parents=True, exist_ok=True); f = box / time.strftime("Phone %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); return str(f)
+    box = Path.home() / "Pictures/Athena"; box.mkdir(parents=True, exist_ok=True); f = box / time.strftime("Phone %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); return str(f)
 
 def window(url, app=False):
     """Always a new window, so nothing that is already open changes. app: without tabs and address bar."""
