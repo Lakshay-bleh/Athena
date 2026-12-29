@@ -33,3 +33,21 @@ class Direct(unittest.TestCase):
         """The first time the picture code opens and the call stays where it is."""
         with mock.patch.object(direct, "serial", lambda wake=False: None), mock.patch.object(direct, "begin") as begin: good, said = call.move({"app": "com.whatsapp"}); self.assertFalse(good); self.assertIn("picture code", said); begin.assert_called_once()
         with mock.patch.object(direct, "serial") as serial: self.assertFalse(call.move({"app": "dialer", "sim": True})[0]); serial.assert_not_called()
+
+class Notebooks(unittest.TestCase):
+    def test_open_notebook_is_thrown_as_one(self):
+        """The page that lies open and its cute side go along; the PDF does not."""
+        import booklet, pick
+        with mock.patch.object(booklet, "say", lambda *a, **k: {"ok": True, "open": True, "folder": "/x/Maths 7% #a", "shown": [0, 3], "kind": "Cute"}), mock.patch.object(pick, "from_app"):
+            i = pick.choices({"wm_class": "in.grabthrow.Book", "title": "Notes"}, [], [])[0]
+        self.assertEqual((i["send"], i["value"]), ("link", "athena:notes/Maths%207%25%20%23a/3/Cute"))
+    def test_only_new_pages_travel(self):
+        """The phone names what it has. A page that was written again comes once more."""
+        import cv2, door, numpy as np, os, shelf, tempfile
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(shelf, "HOME", Path(d)), mock.patch.object(shelf, "OLD", Path(d) / "none"):
+            for f in ("Maths/01.jpg", "Maths/02.jpg", "Maths/Cute/01.jpg"): p = Path(d) / f; p.parent.mkdir(parents=True, exist_ok=True); cv2.imwrite(str(p), np.full((40, 30, 3), 200, np.uint8))
+            got = list(door.notes({"t": "notes"})); have = {f"{x['book']}/{x['kind']}/{x['page']}": x["mark"] for x in got if isinstance(x, dict) and x["t"] == "leaf"}
+            self.assertEqual(sorted(have), ["Maths/Cute/1", "Maths/Photo/1", "Maths/Photo/2"]); self.assertEqual(got[-1]["t"], "done")
+            self.assertEqual([x["t"] for x in door.notes({"t": "notes", "have": have})], ["books", "done"])
+            os.utime(Path(d) / "Maths/02.jpg", (5, 5)); again = [x for x in door.notes({"t": "notes", "have": have}) if isinstance(x, dict) and x["t"] == "leaf"]; self.assertEqual([x["page"] for x in again], [2])
+            self.assertEqual(list(door.notes({"t": "cute", "book": "../../etc"}))[0]["ok"], False)

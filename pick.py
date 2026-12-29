@@ -2,7 +2,7 @@
 import json, os, re, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "grab-throw"
 MOST = 30  # files in one throw
@@ -380,6 +380,10 @@ def choices(ctx, tabs, players, thrown_copy=None):
     if fresh: add(clip)
     if out: return out   # only the first one is thrown, and asking an app takes a moment
     cls, title = (ctx.get("wm_class") or "").lower(), ctx.get("title") or ""
+    if cls == "in.grabthrow.book":
+        import booklet   # the open notebook goes over as a notebook, not as its PDF
+        at = booklet.say(do="where") or {}
+        if at.get("open") and at.get("folder"): name = os.path.basename(at["folder"]); add({"kind": "notebook", "send": "link", "value": f"athena:notes/{quote(name, safe='')}/{next((n for n in at.get('shown') or () if n), 1)}/{at.get('kind') or 'Photo'}", "title": "Notes", "label": "Notes"})
     if is_browser(cls):
         ok = lambda u: web(u) or (u or "").startswith("file://")
         act = [t for t in tabs if t.get("active") and ok(t.get("url")) and not is_fox(cls) and (not t.get("browser") or not ctx.get("pid") or ctx["pid"] in t["browser"])]   # another browser's tabs say nothing about this one
