@@ -2,7 +2,7 @@
 The text of its pages is read afterwards, one page at a time, into one document."""
 import collections, fcntl, json, os, re, struct, subprocess, sys, threading, time
 from pathlib import Path
-import booklet, page
+import booklet, page, shelf
 
 BOOKS = Path.home() / ".cache/grab-throw/books"
 QUIET = 60   # seconds without a new page: the booklet is finished for now
@@ -66,8 +66,8 @@ def add(book, n, w, jpeg, turn=True):
     with open(box / "lock", "w") as l:
         fcntl.flock(l, fcntl.LOCK_EX); b = load(book)
         if not b or not Path(b["folder"]).is_dir():
-            name = time.strftime("Notes %d %b %H.%M.%S"); folder = Path.home() / "Pictures/Athena" / name; folder.mkdir(parents=True, exist_ok=True); b = b or {"pages": {}}; b.update(folder=str(folder), name=name)
-        f = Path(b["folder"]) / f"{n:02}.jpg"; raw = box / "photo.jpg"; raw.write_bytes(jpeg); way = page.save(raw, f); text = str(w.get("text") or "").strip(); (box / f"{n}.json").unlink(missing_ok=True); read = "no"
+            name = time.strftime("Notes %d %b %H.%M.%S"); folder = shelf.HOME / name; folder.mkdir(parents=True, exist_ok=True); b = b or {"pages": {}}; b.update(folder=str(folder), name=name)
+        f = Path(b["folder"]) / f"{n:02}.jpg"; raw = box / "photo.jpg"; raw.write_bytes(jpeg); way = page.save(raw, f); text = str(w.get("text") or "").strip(); [(old).unlink(missing_ok=True) for old in (box / f"{n}.json", box / f"{n}.rows.json", *(Path(b["folder"]) / k / f.name for k in ("Clean", "Cute")))]; read = "no"
         if w.get("paper") == "text" and way is not None:
             read = "yes"
             if text and float(w.get("sure") or 1) >= page.SURE: store(box / f"{n}.json", page.printed(text, w.get("boxes") or [], w.get("texts") or [], f, raw, way)[0])
@@ -77,48 +77,79 @@ def add(book, n, w, jpeg, turn=True):
     if read == "yes": later(book)
     return len(pages)
 
-def read(book):
-    """Reads the pages that wait, until no more come. Then all the text goes into one document. Runs once for each booklet."""
+def put(folder, kind, n, picture):
+    """A neat version of page n, next to the photo. The open booklet shows it at once."""
     import cv2
-    with open(BOOKS / book / "reading", "w") as l:
+    to = Path(folder) / kind / f"{n:02}.jpg"; to.parent.mkdir(exist_ok=True)
+    new = to.with_name(f".{to.name}"); new.write_bytes(cv2.imencode(".jpg", picture, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()); new.replace(to)
+    booklet.say(1, do="look", folder=str(folder))
+
+def bind(b):
+    """The neat pages as PDFs of their own, to print or to send."""
+    for kind in ("Clean", "Cute"):
+        if any((Path(b["folder"]) / kind).glob("*.jpg")):
+            pages = shelf.pages(b["folder"], kind)
+            pdf([pages[n] for n in sorted(pages)], Path(b["folder"]) / f'{b["name"]} ({kind.lower()}).pdf')
+
+def read(book):
+    """Makes the neat versions: clean at once, cute when the handwriting has been read. All the text also goes into a document. Runs once for each booklet, until no more pages come."""
+    import cv2, neat
+    box = BOOKS / book
+    with open(box / "reading", "w") as l:
         try: fcntl.flock(l, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError: return   # the one that runs sees the new page too
-        model, told, byhand, failed = None, False, False, collections.Counter()
+        model, told, byhand, asked, failed = None, False, False, False, collections.Counter()
         while True:
-            b = load(book)
-            todo = [n for n in sorted(b["pages"], key=int) if not (BOOKS / book / f"{n}.json").exists() and failed[n, b["last"]] < TRIES]
-            byhand = byhand or any(b["pages"][n] == "yes" for n in todo)
-            if not byhand: todo = []   # else also those the phone took for a picture: a page between handwritten ones has notes on it
-            todo.sort(key=lambda n: failed[n, b["last"]])
+            b = load(book); folder = Path(b["folder"]); photo = lambda n: folder / f"{int(n):02}.jpg"
+            byhand = byhand or any(b["pages"][n] == "yes" for n in b["pages"])   # then also those the phone took for a picture: a page between written ones has notes on it
+            mine = [n for n in sorted(b["pages"], key=int) if byhand and photo(n).exists() and failed[n, b["last"]] < TRIES]
+            grey = [n for n in mine if not (folder / "Clean" / photo(n).name).exists()]
+            todo = [n for n in mine if not (box / f"{n}.json").exists()]
+            if grey:
+                n = grey[0]; was = photo(n).stat().st_mtime
+                try:
+                    neatly = neat.clean(cv2.imread(str(photo(n))))
+                    if photo(n).stat().st_mtime == was: put(folder, "Clean", int(n), neatly)
+                except Exception as e: print("page", n, "not cleaned", repr(e), flush=True); failed[n, b["last"]] = TRIES
+                if len(grey) == 1: bind(b)
+                continue
             if not todo:
                 if time.time() - b["last"] > QUIET: break
                 time.sleep(2); continue
-            model = model or page.reader()
-            if not model: page.tell("These pages look like handwriting. The README says how this laptop can learn to read it."); break
-            if not told: told = True; page.tell(f"Reading the handwriting on this laptop, {page.long()} a page. The text opens when it is done.", "-e")
-            n = todo[0]; f = Path(b["folder"]) / f"{int(n):02}.jpg"; was = f.stat().st_mtime if f.exists() else 0
-            t = time.time()
-            try: parts = page.read(cv2.imread(str(f)), model)
-            except Exception as e: print("page", n, "not read", repr(e), flush=True); failed[n, b["last"]] += 1; parts = None
-            else: page.took(time.time() - t)
-            if parts is not None and f.exists() and f.stat().st_mtime == was: store(BOOKS / book / f"{n}.json", parts)   # not when it was taken again meanwhile
-        b = load(book); pages, missing = [], []
-        for n in sorted(b["pages"], key=int):
-            f = Path(b["folder"]) / f"{int(n):02}.jpg"; im = cv2.imread(str(f)) if f.exists() else None
-            try: parts = [tuple(p) if isinstance(p, list) else p for p in json.loads((BOOKS / book / f"{n}.json").read_text())]
-            except (OSError, ValueError): parts = []
-            if im is None: continue
-            if not any(isinstance(p, str) and p.strip() for p in parts):
-                parts = [(0, 0, im.shape[1], im.shape[0])]   # the page itself, never an empty sheet
-                if byhand or b["pages"][n] == "yes": missing.append(n)
-            pages.append((parts, im))
-        if len(missing) == len(pages): return
-        doc = Path(b["folder"]) / (b["name"] + ".odt"); k = 2
-        while doc.exists() and doc.stat().st_mtime != b.get("wrote"): doc = Path(b["folder"]) / f'{b["name"]} ({k}).odt'; k += 1   # you may have worked in it
-        page.document(pages, doc, page.HAND if told else page.PRINT)
-        with open(BOOKS / book / "lock", "w") as k: fcntl.flock(k, fcntl.LOCK_EX); b = load(book); b["wrote"] = doc.stat().st_mtime; store(about(book), b)
-        if missing: page.tell(f"The text of {len(pages) - len(missing)} of {len(pages)} pages is ready, next to the booklet. The others are in it as pictures.")
-        else: show(doc)
+            if not asked: asked, model = True, page.reader()
+            if not model: page.tell("Your clean notes are ready. The README says how this laptop can learn to read handwriting, for the cute ones."); break
+            if not told: told = True; page.tell("Your clean notes are in the booklet. The cute ones follow, page by page.", "-e")
+            n = min(todo, key=lambda n: (failed[n, b["last"]], int(n))); im = cv2.imread(str(photo(n))); was = photo(n).stat().st_mtime; t = time.time()
+            try:
+                rows = neat.read(im, lambda picture, words: page.ask(model, picture, 1500, words, 900)); cute, much = neat.cute(im, rows)
+                if photo(n).stat().st_mtime != was: continue   # it was taken again meanwhile
+                if much > .2: put(folder, "Cute", int(n), cute)
+                store(box / f"{n}.rows.json", rows); store(box / f"{n}.json", [rows[k] for k in sorted(rows)])
+            except Exception as e: print("page", n, "not read", repr(e), flush=True); failed[n, b["last"]] += 1
+            else: page.took(time.time() - t); bind(b)
+        finish(book, told)
+
+def finish(book, told):
+    """The text of all pages in one ordinary document, and the name of the booklet."""
+    import cv2
+    b = load(book); pages, missing, first = [], 0, ""
+    for n in sorted(b["pages"], key=int):
+        f = Path(b["folder"]) / f"{int(n):02}.jpg"; im = cv2.imread(str(f)) if f.exists() else None
+        if im is None: continue
+        try: parts = [tuple(p) if isinstance(p, list) else p for p in json.loads((BOOKS / book / f"{n}.json").read_text())]
+        except (OSError, ValueError): parts = []
+        text = [p for p in parts if isinstance(p, str) and p.strip()]
+        first = first or next((t for t in (re.sub(r"^[^A-Za-z]+", "", t).strip(" :.,") for t in text[:3]) if 3 < len(t) < 45), "")
+        if not text: parts = [(0, 0, im.shape[1], im.shape[0])]; missing += 1   # the page itself, never an empty sheet
+        pages.append((parts, im))
+    if first: (Path(b["folder"]) / ".about").write_text(first)
+    if missing == len(pages): return
+    doc = Path(b["folder"]) / (b["name"] + ".odt"); k = 2
+    while doc.exists() and doc.stat().st_mtime != b.get("wrote"): doc = Path(b["folder"]) / f'{b["name"]} ({k}).odt'; k += 1   # you may have worked in it
+    page.document(pages, doc, page.HAND if told else page.PRINT)
+    with open(BOOKS / book / "lock", "w") as k: fcntl.flock(k, fcntl.LOCK_EX); b = load(book); b["wrote"] = doc.stat().st_mtime; store(about(book), b)
+    if told: page.tell("Your notes are ready: photo, clean and cute, all in the booklet.")
+    else: show(doc)
 
 def clean():
     """What was noted about booklets older than a week goes. The booklets themselves stay."""

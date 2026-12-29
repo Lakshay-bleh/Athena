@@ -110,24 +110,34 @@ def words(mask):
     """Each word as (x1, y1, x2, y2, number, height of its middle), the page with these numbers on it, and the lines drawn under words."""
     import cv2, numpy as np
     H, W = mask.shape
-    flat = cv2.morphologyEx(cv2.dilate(mask, np.ones((3, 1), np.uint8)), cv2.MORPH_OPEN, np.ones((1, W // 40), np.uint8))
-    n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.dilate(flat, np.ones((3, W // 90), np.uint8)), connectivity=8)
-    long = [i for i in range(1, n) if st[i][2] > W * .035 and st[i][3] < max(W * .012, .12 * st[i][2])]
-    line = np.isin(lab, long) & (flat > 0) & (mask > 0)
+    flat = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((1, W // 55), np.uint8))   # the bar of a t is shorter
+    n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.dilate(flat, np.ones((5, W // 55), np.uint8)), connectivity=8)
+    much = np.bincount(lab.ravel(), flat.ravel(), n)
+    long = [i for i in range(1, n) if st[i][2] > W * .055 and st[i][3] < W * .008 + .07 * st[i][2] and much[i] > 2.2 * st[i][2]]
+    def bare(i):   # under a line that was drawn below words is paper; through the middle of a word there is more ink
+        x, y, w, h = st[i][:4]
+        part = (lab[y:y + h, x:x + w] == i) & (flat[y:y + h, x:x + w] > 0)
+        cols = np.where(part.any(0))[0]
+        low = y + h - 1 - part[::-1, cols].argmax(0)
+        return np.mean([mask[b + 3:b + 3 + W // 170, x + c].any() for b, c in zip(low, cols)]) < .3
+    line = np.isin(lab, [i for i in long if bare(i)]) & (flat > 0)
     text = mask * ~line
 
     side = max(5, W // 95)
     apart, cuts = text.copy(), np.zeros((H, W), np.uint8)
     for turn in range(3):
         n, blob, st, _ = cv2.connectedComponentsWithStats(cv2.dilate(apart, np.ones((3, side), np.uint8)) & (1 - cuts), connectivity=4)
-        tall = float(np.median([s[3] for s in st[1:] if s[2] > W * .025] or [W / 45]))
-        high = [i for i in range(1, n) if st[i][3] > 1.5 * tall and st[i][2] > .5 * tall]
+        some = sorted((s[3], s[2]) for s in st[1:].tolist() if s[2] > W * .025 and s[3] < W / 15) or [(W // 45, 1)]
+        half = np.cumsum([w for _, w in some])
+        tall = float(some[int(np.searchsorted(half, half[-1] / 2))][0])   # long words have an f or a g in them, short ones often don't
+        high = [i for i in range(1, n) if st[i][3] > 1.45 * tall and st[i][2] > .5 * tall]
         if not high or turn == 2: break
         for i in high:   # words of two lines that touch
             x, y, w, h, _ = st[i]
             here = (blob[y:y + h, x:x + w] == i) & (apart[y:y + h, x:x + w] > 0)
-            count = max(2, round(h / (1.05 * tall)))
+            count = max(2, round(h / (1.3 * tall)))
             cut = seam(here.astype(float), h / count if count > 2 else h / 2)
+            if here[cut, np.arange(w)].mean() > (.13 if h < 2.4 * tall else .2): continue   # through a word, not between two lines
             for k in (-1, 0, 1, 2): cuts[np.clip(y + cut + k, 0, H - 1), np.arange(x, x + w)] = 1
         apart &= 1 - cuts
 
@@ -156,6 +166,13 @@ def rows(found, W):
             if -tall < w[0] - r[-1][2] < W * .06 and off < min(far, .62): best, far = r, off
         if best is None: out.append([w])
         else: best.append(w)
+    out.sort(key=lambda r: r[0][0])
+    k = 0
+    while k < len(out):   # pieces of one row
+        r = out[k]
+        n = next((q for q in out[k + 1:] if -.3 * tall < q[0][0] - r[-1][2] < W * .06 and abs(q[0][5] - r[-1][5]) < .5 * tall and max(q[0][2] - q[0][0], r[-1][2] - r[-1][0]) > .5 * tall), None)
+        if n: r += n; out.remove(n)
+        else: k += 1
     return sorted(out, key=lambda r: (np.median([w[5] for w in r]), r[0][0])), tall
 
 
@@ -183,45 +200,60 @@ def alike(text, row, wide):
     return best[n, m] / (sum(said) * size), size
 
 
-def pairs(lines, found, wide):
-    """{line: row}: both go down the page, so they are matched in order. A line without a good row stays without one."""
-    import numpy as np
-    n, m = len(lines), len(found)
-    fit = [[alike(l, r, wide) for r in found] for l in lines]
-    good = [f[j][1] for l, f in zip(lines, fit) for j in [min(range(m), key=lambda j: f[j][0])] if len(l.split()) > 3 and f[j][0] < .3]
-    size = float(np.median(good)) if good else .5
-    worth = np.zeros((n + 1, m + 1))
-    way = {}
-    for i in range(1, n + 1):
-        for j in range(1, m + 1):
-            off, scale = fit[i - 1][j - 1]
-            bad = off + .8 * abs(math.log(max(.05, scale / size)))
-            use = worth[i - 1][j - 1] + (.55 - bad) * min(4, len(lines[i - 1].split()))
-            worth[i][j], way[i, j] = max((worth[i - 1][j], 0), (worth[i][j - 1], 1), (use if bad < .55 else -1, 2))
-    out, i, j = {}, n, m
-    while i and j:
-        if way[i, j] == 2: out[i - 1] = j - 1; i -= 1; j -= 1
-        elif way[i, j] == 1: j -= 1
-        else: i -= 1
-    return out, fit, size
+LINES = """Each row of this picture is one line of handwritten notes, with its number in red in front of it.
+Copy every row exactly, as `number: text`. Copy short forms and signs such as w/, b/w, +ve, -ve, i.e., &, ∴, → and every digit. Never fix or explain anything.
+Write `number: ?` for a row that is a drawing, a formula or not readable.
+Output only these rows."""
 
 
-def certain(lines, found, wide, tall, inside):
-    """Only the pairs to rely on. A long line proves itself by its words. A short one could stand in many places:
-    it counts when the certain lines above and below leave just as many rows as there are lines. inside: rows in a drawing."""
-    tied, fit, size = pairs(lines, found, wide)
-    close = lambda i, j, off: fit[i][j][0] < off and .72 < fit[i][j][1] / size < 1.38
-    out = {i: j for i, j in tied.items() if len(lines[i].split()) > 4 and len(lines[i]) > 20 and close(i, j, .25)}
-    real = [j for j, r in enumerate(found) if j not in inside and sum(w[2] - w[0] for w in r) > 1.3 * tall]
-    ends = [(-1, -1), *sorted(out.items()), (len(lines), len(found))]
-    for (i1, j1), (i2, j2) in zip(ends, ends[1:]):
-        some, there = list(range(i1 + 1, i2)), [j for j in real if j1 < j < j2]
-        if len(some) == len(there): out.update({i: j for i, j in zip(some, there) if close(i, j, .42)})
-        else:
-            for i in some:   # else only one that fits just one row
-                fits = [j for j in there if close(i, j, .3)]
-                if len(fits) == 1 and tied.get(i) == fits[0] and len(lines[i]) > 9: out[i] = fits[0]
-    return out, size
+def strips(much, blob, lined, tall, side=1500, most=14):
+    """The rows cut out, one below the other with their numbers, on as many sheets as it takes. The reader can't mix them up this way."""
+    import cv2, numpy as np
+    k, high = min(1., (side - 110) / max(r[-1][2] - r[0][0] + 20 for r in lined)), int(3 * tall)
+    sheets = []
+    for first in range(0, len(lined), most):
+        some = lined[first:first + most]
+        sheet = np.full((int(high * k) * len(some) + 20, side, 3), 255, np.uint8)
+        for n, r in enumerate(some):
+            x1, x2 = max(0, r[0][0] - 10), min(much.shape[1], max(w[2] for w in r) + 10)
+            strip = np.zeros((high, x2 - x1), np.float32)
+            for w in r:   # each word on the same height, also when the line climbed
+                a, b = w[1], w[3] + 1
+                to = int(high / 2 + a - w[5])
+                lo, hi = max(0, -to), min(b - a, high - to)
+                if hi <= lo: continue
+                piece = much[a + lo:a + hi, w[0]:w[2] + 1] * (blob[a + lo:a + hi, w[0]:w[2] + 1] == w[4])
+                strip[to + lo:to + hi, w[0] - x1:w[2] + 1 - x1] = np.maximum(strip[to + lo:to + hi, w[0] - x1:w[2] + 1 - x1], piece)
+            small = cv2.resize(strip, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+            y = 10 + n * int(high * k)
+            part = sheet[y:y + small.shape[0], 100:100 + small.shape[1]]
+            part[:] = (255 - (255 - np.array(INK)) * np.clip(small[:part.shape[0], :part.shape[1], None] * 1.2, 0, 1)).astype(np.uint8)
+            cv2.putText(sheet, str(first + n + 1), (6, y + int(high * k * .58)), cv2.FONT_HERSHEY_SIMPLEX, 1.1, (0, 0, 220), 3, cv2.LINE_AA)
+        sheets.append(sheet)
+    return sheets
+
+
+def layout(im):
+    """Where the words are on a page: what write_again needs."""
+    mask, much = pen(im)
+    found, blob, under, line = words(mask)
+    lined, tall = rows(found, im.shape[1])
+    def text(r):   # rows of words, neither dots nor the large pieces of a drawing
+        wide = [w for w in r if w[2] - w[0] > .6 * tall]
+        return sum(w[2] - w[0] for w in r if w[3] - w[1] > .4 * tall) > 1.6 * tall and sum(w[3] - w[1] > 2.1 * tall for w in wide) <= len(wide) / 4 and max(w[3] - w[1] for w in r) < 3 * tall
+    return {"much": much, "found": found, "blob": blob, "under": under, "line": line, "rows": [r for r in lined if text(r)], "tall": tall}
+
+
+def read(im, ask):
+    """{number of the row: its text}. ask(picture, words) is the reader on this laptop."""
+    a = layout(im)
+    if not a["rows"]: return {}
+    out = {}
+    for sheet in strips(a["much"], a["blob"], a["rows"], a["tall"]):
+        for l in ask(sheet, LINES).splitlines():
+            m = re.match(r"\s*(\d+)\s*[:.)]\s*(.*\S)", l)
+            if m and 0 < int(m[1]) <= len(a["rows"]) and m[2] != "?": out.setdefault(int(m[1]) - 1, m[2].strip("`"))
+    return out
 
 
 def plain(line):
@@ -231,22 +263,19 @@ def plain(line):
     return re.search(r"[A-Za-z]{3}", line) and letters > .6 * len(line.replace(" ", "")) and odd <= len(line) / 40
 
 
-def cute(im, parts):
+def cute(im, read):
     """The page with its read lines in a round hand. Returns (picture, how much of the text could be written again)."""
     import cv2, numpy as np
     from PIL import Image, ImageDraw, ImageFont
     H, W = im.shape[:2]
-    mask, much = pen(im)
-    boxes = [p for p in parts if not isinstance(p, str)]
-    found, blob, under, line = words(mask)
-    lines = [re.sub(r"\s+", " ", p).strip() for p in parts if isinstance(p, str) and p.strip() and "DRAWING" not in p]
-    lined, tall = rows(found, W)
+    a = layout(im)
+    much, found, blob, under, line, lined, tall = (a[k] for k in ("much", "found", "blob", "under", "line", "rows", "tall"))
     hand = ImageFont.truetype(str(FONT), 100)
-    middle = lambda r: ((r[0][0] + r[-1][2]) / 2, float(np.median([w[5] for w in r])))
-    inside = {j for j, r in enumerate(lined) for x, y in [middle(r)] if any(b[0] < x < b[2] and b[1] < y < b[3] for b in boxes)}
-    size, tied = 1, {}
-    if lines and lined: tied, size = certain(lines, lined, hand.getlength, tall, inside)
-    sure = {i: j for i, j in tied.items() if plain(lines[i])}
+    fit = {j: alike(t, lined[j], hand.getlength) for j, t in read.items() if j < len(lined)}
+    good = [scale for j, (off, scale) in fit.items() if off < .3 and len(read[j].split()) > 3]
+    size = float(np.median(good)) if good else .75
+    sure = {j: j for j, (off, scale) in fit.items() if off < .42 and .66 < scale / size < 1.5 and plain(read[j])}
+    lines = read
 
     gone = np.zeros(int(blob.max()) + 1, bool)
     write, heads, rest = [], [], [w for w in found if w[3] - w[1] < .62 * tall or w[2] - w[0] < .5 * tall]
