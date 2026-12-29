@@ -41,7 +41,7 @@ def usual(folder):
 
 def booklets():
     """All of them, the newest first."""
-    found = [f for home in (HOME, OLD) if home.is_dir() for f in home.iterdir() if f.is_dir() and pages(f)]
+    found = [f for home in (HOME, OLD) if home.is_dir() for f in home.iterdir() if f.is_dir() and not f.is_symlink() and pages(f)]
     return sorted(found, key=lambda f: max(p.stat().st_mtime for p in pages(f).values()), reverse=True)
 
 
