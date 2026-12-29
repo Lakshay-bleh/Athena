@@ -49,6 +49,14 @@ class Recent(unittest.TestCase):
         self.f.parent.mkdir(parents=True); self.f.write_text("{oops"); recent.sent(PAGE, {}); self.assertEqual(len(self.items()), 1)
         with mock.patch.object(recent, "FILE", Path("/proc/no/recent.json")): recent.sent(PAGE, {})
         self.assertEqual(recent.leaving({}, {}), "no")
+    def test_only_what_arrived(self):
+        """A throw that came to the laptop is in the list; one that went back is not."""
+        import carry
+        from test_judge import FakeCard, FakePhone
+        for good in (False, True):
+            c = carry.Bring(FakePhone(), carry.Judge("phone"), FakeCard()); c.ready.set(); c.what, c.found = {"app": "org.example.reader", "label": "Reader", "title": "Bees"}, ("page", "https://example.org/bees")
+            with mock.patch.object(carry.time, "sleep", lambda s: None), mock.patch("bring.show", return_value=(good, False)), mock.patch("bring.ask_later"), mock.patch.object(carry.Bring, "close_there"): c.land_laptop()
+            self.assertEqual([(i["way"], i["title"], i["open"]) for i in self.items()], [("received", "Bees", "https://example.org/bees")] if good else [])
     def test_opening_again(self):
         self.assertEqual(recent.order({"kind": "link", "open": "https://example.org/a"}), ["xdg-open", "https://example.org/a"])
         self.assertIsNone(recent.order({"kind": "file", "open": "/gone.pdf"})); self.assertIsNone(recent.order({"kind": "text", "open": ""})); self.assertIsNone(recent.order({"kind": "link", "open": "javascript:1"}))
