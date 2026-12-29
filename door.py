@@ -175,6 +175,7 @@ def arrive(plane, w, show=None, load=None):
 
 def visit(c, key, add, there=None):
     """One visitor: a new key for this visit, then pages. Somebody without the key fails at the first message and hears nothing."""
+    import asone
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     with c:
         c.settimeout(6); mine = secrets.token_bytes(16); c.sendall(mine); box = AESGCM(hmac.new(key, b"athena door" + mine + exact(c, 16), hashlib.sha256).digest()); got = sent = 0; w = plane = None
@@ -183,6 +184,7 @@ def visit(c, key, add, there=None):
             n, = struct.unpack(">I", exact(c, 4))
             if not 17 <= n <= (1 << 23 if got else 1 << 20): raise OSError("bad size")
             p = box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None); got += 1; c.settimeout(20)
+            if got == 1 and c.family != socket.AF_UNIX: asone.here(c.getpeername()[0].removeprefix("::ffff:"))
             if p[0] == 0:
                 w = json.loads(p[1:])
                 if w.get("t") == "edit" and w.get("picture"): continue   # the page comes next
@@ -195,6 +197,8 @@ def visit(c, key, add, there=None):
                 if w.get("t") in ("check", "throw"):
                     for say in look() if w["t"] == "check" else [press()]: a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return
+                if w.get("t") in asone.DOES:
+                    a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(asone.visit(w)).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a); return
                 if w.get("t") == "plane": plane = plane or Plane(w)   # said before the page, which takes longer
                 continue
             if w and w.get("t") == "edit":
