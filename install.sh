@@ -23,6 +23,17 @@ for b in google-chrome chromium BraveSoftware/Brave-Browser microsoft-edge vival
 J
 done
 
+apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; mkdir -p "$apps"
+cat > "$apps/in.grabthrow.Book.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena booklets
+Comment=Turn the pages of your newest booklet
+Exec=/usr/bin/python3 "$here/booklet.py"
+Icon=$here/docs/booklet.svg
+Categories=Office;Viewer;
+J
+
 conf="$settings/config.json"
 if [ ! -e "$conf" ]; then
   mkdir -p "$(dirname "$conf")"
