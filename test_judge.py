@@ -469,6 +469,28 @@ class T(unittest.TestCase):
             self.assertEqual(land(what, found), ("opened", True, True, False)); self.assertEqual(land(what, found, False), ("it stays", False, True, False))
         self.assertIn("meeting's code", land({"app": carry.MEET[0], "call": True}, ("site", "https://meet.google.com/"))[0])
         for what in ({"app": carry.MEET[0], "call": True, "meeting": "abc-defg-hij"}, {"app": "com.whatsapp"}): self.assertEqual(land(what, ("page", "https://meet.google.com/abc-defg-hij")), ("opened", True, False, True))
+    def test_the_copy_or_the_window(self):
+        """Just copied: the copy. Another window opened by accident: still the copy. Stayed there, put it back, or thrown already: the window."""
+        import pick
+        def first(age, there=None, thrown=None):
+            got = pick.choices({"wm_class": "x", "title": "Notes", "clip_text": "milk", "clip_age": age, "copy_id": "7", "front_age": there}, [], [], thrown); return bool(got) and got[0]["kind"] == "copied text"
+        self.assertTrue(first(3, 60)); self.assertTrue(first(12, 2)); self.assertTrue(first(3)); self.assertTrue(first(18, 40))
+        self.assertFalse(first(18, 9)); self.assertFalse(first(21, 60)); self.assertFalse(first(3, 60, "7"))
+    def test_copied_on_the_phone(self):
+        """Copied text lands on the clipboard, a link opens too, a file opens, and the app it was copied in stays where it is."""
+        import bring
+        def land(what, shows=True, takes=True, file=None):
+            card = FakeCard(); asked = []; card.ask = lambda **m: (asked.append(m), takes or m["do"] != "copy")[1]
+            c = carry.Bring(FakePhone(), carry.Judge("phone"), card); c.what = dict(what, app="in.grabthrow.helper", label="Copy"); c.found = bring.find(c.what); c.ready.set()
+            c.phone.parcel = mock.Mock(why="", **{"wait.return_value": True, "keep.return_value": file})
+            with mock.patch.object(carry.time, "sleep", lambda s: None), mock.patch("bring.show", return_value=(shows, False)) as show, mock.patch("bring.ask_later"), mock.patch("bring.tell") as tell, mock.patch.object(c, "close_there") as close:
+                how = c.land_laptop()
+            self.assertFalse(close.called); return how, [m["text"] for m in asked if m["do"] == "copy"], show.call_args and show.call_args[0][0], "landed" in c.phone.said, tell.called
+        self.assertEqual(land({"copied": "text", "text": "milk, eggs"}), ("opened", ["milk, eggs"], None, True, True))
+        self.assertEqual(land({"copied": "text", "text": " https://example.com/a "}), ("opened", [" https://example.com/a "], ("page", "https://example.com/a"), True, False))
+        self.assertEqual(land({"copied": "file", "file": "cat.png", "size": 9}, file="/x/cat.png"), ("opened", [], ("file", "/x/cat.png"), True, False))
+        self.assertTrue(land({"copied": "file", "file": "cat.png", "size": 9, "more": 2}, file="/x/cat.png")[4])   # the others are not lost without a word
+        for bad in (land({"copied": "text", "text": "milk"}, takes=False), land({"copied": "file"})): self.assertNotEqual(bad[0], "opened"); self.assertFalse(bad[3])
     def test_private_app_with_nothing_here(self):
         for found, opens in ((None, True), (("site", "https://example.com/"), False)):
             c = carry.Bring(FakePhone(), carry.Judge("phone"), FakeCard()); c.ready.set(); c.what, c.found = {"app": "com.phonepe.app", "label": "PhonePe", "private": True}, found

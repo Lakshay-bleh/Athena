@@ -110,12 +110,12 @@ def health():
     if ip: yield from door.health(ip) or [(TIP, own.words("Athena on {phone} didn't answer. Open it there once"))]
 
 def calls():
-    """The straight way into the phone, once you have allowed it."""
-    import direct
-    if not direct.KNOWN.exists(): return TIP, "Open “Connect phone” on the laptop once, so that calls can move there"
-    if direct.serial(): return OK, "Calls can move to the laptop"
-    if direct.serial(wake=True): return FIXED, "Calls can move to the laptop again"
-    return TIP, own.words("Calls can't move now: switch on Wireless debugging on {phone}")
+    """Only looks; nothing is connected for it."""
+    import headset
+    s = headset.state()
+    if s == "ready": return OK, "Calls can move to the laptop"
+    if s == "no radio": return TIP, "This laptop has no Bluetooth, which calls need to move here"
+    return TIP, own.words("Tap “Calls on the laptop” in Athena on {phone} once, so that calls can move here" if s == "once" else "Calls need setting up once more: tap “Calls on the laptop” in Athena on {phone}")
 
 DEVICES = (("laptop", (stuck, windows, services, sound, chrome)), ("camera", (camera,)), ("phone", (link, health, calls)))
 

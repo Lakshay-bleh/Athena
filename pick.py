@@ -6,7 +6,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "grab-throw"
 MOST = 30  # files in one throw
-FRESH = 20  # seconds a copy counts as "just copied"
+FRESH, SETTLED = 20, 6  # seconds a copy counts as "just copied"; and in another window, after which you have moved on
 MEDIA = ("youtube.com", "youtu.be", "open.spotify.com", "soundcloud.com", "jiosaavn.com", "gaana.com", "music.apple.com",
          "music.amazon.in", "music.amazon.com", "netflix.com", "primevideo.com", "hotstar.com", "vimeo.com", "twitch.tv")
 
@@ -375,7 +375,8 @@ def choices(ctx, tabs, players, thrown_copy=None):
         key = i and json.dumps(i["value"])
         if i and key not in seen: seen.add(key); out.append(i)
     clip, picture = attempt(clip_item, ctx), picture_of(ctx)
-    fresh = clip and ctx.get("clip_age") is not None and ctx["clip_age"] <= FRESH and not (thrown_copy and ctx.get("copy_id") == thrown_copy)
+    age, there = ctx.get("clip_age"), ctx.get("front_age")   # there: how long the window in front has been in front. One opened by accident doesn't matter
+    fresh = clip and age is not None and age <= FRESH and not (there is not None and SETTLED <= there < age) and not (thrown_copy and ctx.get("copy_id") == thrown_copy)
     add(attempt(selected_item, ctx))  # files picked in the front window beat a copy
     if fresh: add(clip)
     if out: return out   # only the first one is thrown, and asking an app takes a moment
