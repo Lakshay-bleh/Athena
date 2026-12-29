@@ -4,14 +4,25 @@
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
+  <!-- Calls on the laptop: it is paired as a hands-free headset. The microphone is only used when you try that out. -->
+  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+  <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+  <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
+  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
   <!-- Only the laptop can grant this, and only after you allowed it in. It is used for one switch: Wireless debugging. -->
   <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions"/>
   <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+  <!-- Some makers stop an app that saves battery like all others. Setup asks for this only there. -->
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
   <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
-  <queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="content" android:mimeType="application/pdf"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent></queries>
+  <queries><package android:name="com.miui.securitycenter"/><package android:name="com.vivo.permissionmanager"/><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="content" android:mimeType="application/pdf"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent></queries>
   <application android:label="Athena" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.DayNight">
     <activity android:name=".Main" android:exported="true" android:theme="@style/Home"><intent-filter>
       <action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/></activity>
+    <activity android:name=".Setup" android:exported="false" android:label="Get Athena ready" android:theme="@style/Home"/>
     <activity android:name=".Capture" android:exported="true" android:label="Capture a page" android:theme="@android:style/Theme.Material.NoActionBar" android:launchMode="singleTask" android:taskAffinity="in.grabthrow.capture" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"/>
     <service android:name=".Start" android:exported="true" android:label="Throw" android:icon="@drawable/throwing" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
     <service android:name=".Tile" android:exported="true" android:label="Capture a page" android:icon="@drawable/page" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
@@ -22,6 +33,9 @@
     <activity android:name=".Catch" android:exported="false" android:theme="@style/Clear" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity="" android:screenOrientation="locked"/>
     <activity android:name=".Pairing" android:exported="false" android:label="Pair a phone" android:theme="@style/Home" android:screenOrientation="locked"/>
     <activity android:name=".Notes" android:exported="false" android:label="Athena notes" android:theme="@style/Home"/>
+    <activity android:name=".Throws" android:exported="false" android:label="Recent throws" android:theme="@style/Home"/>
+    <!-- Only for a PDF you share yourself, and only from the folder it is made in. -->
+    <provider android:name="androidx.core.content.FileProvider" android:authorities="in.grabthrow.helper.share" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share"/></provider>
     <activity android:name=".Pages" android:exported="false" android:label="Athena reader" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:configChanges="uiMode"/>
     <activity android:name=".Film" android:exported="false" android:label="Athena player" android:theme="@android:style/Theme.Material.NoActionBar" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"/>
     <service android:name=".Grabber" android:exported="true" android:label="Athena" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

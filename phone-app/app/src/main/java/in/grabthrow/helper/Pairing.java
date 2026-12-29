@@ -208,8 +208,10 @@ public class Pairing extends ComponentActivity {
         new Thread(() -> {
             for (String host : i.hosts) try (Wire w = Friends.dial(i.secret, host, i.port, 1500)) {
                 w.send(new JSONObject().put("pair", mine.id).put("name", mine.name).put("line", mine.port).toString());
-                if (!w.hear().optString("t").equals("paired")) continue;
-                keep(i.id, i.name, host, i.port, i.lasting(mine.id));
+                JSONObject said = w.hear();
+                if (!said.optString("t").equals("paired")) continue;
+                if (said.has("door")) laptop(said, i.name, host);   // a computer shows the same kind of code
+                else keep(i.id, i.name, host, i.port, i.lasting(mine.id));
                 return;
             } catch (Exception e) {
                 Log.i(Catch.TAG, "pair " + e.getClass().getSimpleName());
@@ -233,6 +235,11 @@ public class Pairing extends ComponentActivity {
         keep(id, Invite.name(asks.optString("name")), host, port, key);
     }
 
+    private void laptop(JSONObject said, String name, String host) {
+        Door.learn(getApplicationContext(), said, host);
+        ready(name);
+    }
+
     private void keep(String id, String name, String host, int port, byte[] key) {
         Friends.One f = new Friends.One();
         f.id = id;
@@ -241,6 +248,10 @@ public class Pairing extends ComponentActivity {
         f.port = port;
         f.key = Friends.hex(key);
         Friends.keep(getApplicationContext(), f);
+        ready(name);
+    }
+
+    private void ready(String name) {
         done = true;
         if (BuildConfig.DEBUG) Log.d("GrabPair", "paired with " + name);
         Near.show(getApplicationContext());

@@ -40,6 +40,7 @@ public class Grabber extends AccessibilityService {
     @Override public boolean onUnbind(Intent i) { Ring.stop(); on = null; Line.stop(); return super.onUnbind(i); }
     @Override public void onDestroy() { Ring.stop(); on = null; Line.stop(); super.onDestroy(); }
     /** Only the name of the last app that came to the front. With a question of the system over it, Android no longer tells what is behind. */
+    static volatile long pressed;   // when this throw was asked for, by the clock on the wall
     static volatile long since;   // when the app in front came there, by the clock on the wall
     private volatile String last, shown;   // who was heard from last, and whose window came up last: a home screen still stirs behind an app that hides itself
     /** The home screen is never private, so if it seems to be, an app that hides itself is in front. Its name, or nothing when that isn't known: better no name than a wrong one. */
@@ -54,7 +55,7 @@ public class Grabber extends AccessibilityService {
 
     /** Looks before our own screen covers anything, then goes on. Never waits longer than half a second. */
     static void look(Context c, Runnable then) {
-        What w = seen = new What(); Handler ui = new Handler(Looper.getMainLooper()); boolean[] went = {false};
+        pressed = System.currentTimeMillis(); What w = seen = new What(); Handler ui = new Handler(Looper.getMainLooper()); boolean[] went = {false};
         Runnable once = () -> { if (!went[0]) { went[0] = true; then.run(); } };
         if (Capture.gives(w)) { once.run(); return; }   // a page on paper
         Grabber g = on; if (g == null) { media(c, w, ""); once.run(); return; }
@@ -110,6 +111,7 @@ public class Grabber extends AccessibilityService {
     }
     /** The phone sometimes refuses the picture when it is busy, and allows only three a second, so it asks again. What covers the screen meanwhile is see-through. */
     private void shoot(What w, Runnable once, int turn) {
+        if (Build.VERSION.SDK_INT < 30) { once.run(); return; }   // Android 10 gives no picture, so the card shows the app's icon
         Handler ui = new Handler(Looper.getMainLooper()); Runnable again = () -> { once.run(); if (turn < 5) ui.postDelayed(() -> { if (seen == w && w.shot == null && on == this) shoot(w, once, turn + 1); }, 350); };
         boolean alone = turn % 2 == 1 && Build.VERSION.SDK_INT >= 34 && w.window >= 0; TakeScreenshotCallback got = new TakeScreenshotCallback() {
             @Override public void onSuccess(ScreenshotResult r) { try (var b = r.getHardwareBuffer()) { if (turn == 0 && w.mini) return; w.shot = Bitmap.wrapHardwareBuffer(b, r.getColorSpace()); w.whole = !alone; cut(w); if (w.secret) { once.run(); return; } } catch (Exception e) { Log.w(Catch.TAG, "shot", e); } if (w.shot != null && black(w.shot)) { w.shot = null; w.secret = true; once.run(); if (!alone && Build.VERSION.SDK_INT >= 34) ui.postDelayed(() -> { if (seen == w && !w.lifted && w.window >= 0) shoot(w, () -> {}, 5); }, 400); return; }   // black is also how some apps start, so its own window is looked at once more

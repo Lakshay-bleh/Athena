@@ -31,7 +31,9 @@ final class Copied {
             PersistableBundle more = d.getExtras();
             if (more != null && more.getBoolean("android.content.extra.IS_SENSITIVE")) return 0;   // a password stays here
             long at = d.getTimestamp();
-            return meant(at, System.currentTimeMillis(), Grabber.since, gone) ? at : 0;
+            if (BuildConfig.DEBUG) Log.i(Catch.TAG, "copy: made " + (Grabber.pressed - at) + " ms before, app here for " + (Grabber.pressed - Grabber.since) + " ms, used " + (at == gone));
+            long asked = Grabber.pressed > 0 ? Grabber.pressed : System.currentTimeMillis();   // this screen can take seconds to come up on a slow phone, and they don't count
+            return meant(at, asked, Grabber.since, gone) ? at : 0;
         } catch (RuntimeException e) {
             return 0;
         }

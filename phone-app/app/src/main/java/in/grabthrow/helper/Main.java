@@ -2,7 +2,6 @@ package in.grabthrow.helper;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.NotificationManager;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -21,7 +20,7 @@ import java.util.ArrayList;
 
 /** Home. Everything Athena can do, one tap away, and whatever is still missing before she can. */
 public class Main extends Activity {
-    private static final int CAMERA = 1, FILES = 2;
+    private static final int FILES = 2, CALLS = 3;
     private static final int LEFT = Gravity.START | Gravity.CENTER_VERTICAL;
 
     private Typeface hand;
@@ -62,7 +61,10 @@ public class Main extends Activity {
             bar.setAlpha(y > dp(6) ? .94f : 0);
         });
         setContentView(whole);
+        if (b == null) Setup.first(this);
     }
+
+    @Override protected void onPause() { super.onPause(); Headset.watch(null); }
 
     @Override protected void onResume() {
         super.onResume();
@@ -75,7 +77,9 @@ public class Main extends Activity {
         if (Door.known(this)) page.addView(new Side(this), below(20));
         page.addView(snap(), below(26));
         page.addView(notebooks(), below(18));
+        page.addView(recent(), below(12));
         page.addView(sending(), below(22));
+        page.addView(calls(), below(22));
         page.addView(care(), below(24));
         page.addView(more(), below(34));
     }
@@ -111,30 +115,10 @@ public class Main extends Activity {
         return c.screenWidthDp / c.fontScale < 345;
     }
 
-    /** The permissions, until they are all there. After that this card is never seen again. */
+    /** What this phone still needs, until it is all there. After that this card is never seen again. */
     private void getReady() {
-        boolean news = getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this, Opener.class));
-        boolean over = Settings.canDrawOverlays(this);
-        boolean camera = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
-        boolean screen = Grabber.on != null;
-        boolean files = Shown.may() || Build.VERSION.SDK_INT < 30;
-        int left = (files ? 0 : 1) + (news ? 0 : 1) + (over ? 0 : 1) + (camera ? 0 : 1) + (screen ? 0 : 1);
-        if (left == 0) return;
-
-        LinearLayout card = panel(Ink.Is.NOTE, R.color.card);
-        card.setPadding(dp(18), dp(28), dp(18), dp(18));
-        card.addView(words(left == 1 ? "One last thing" : left + " little things first", 23, R.color.ink));
-        card.addView(step("Hear the laptop calling", news, v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
-        card.addView(step("Float on top", over, v -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
-        card.addView(step("See your hand", camera, v -> requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA)));
-        card.addView(step("Grab from this screen", screen, v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        if (!screen) {
-            TextView how = words("Installed apps, Athena, on.\nGreyed out? Hold Athena's icon, tap App info, the three dots, then Allow restricted settings.", 15, R.color.soft);
-            how.setPadding(dp(40), 0, 0, 0);
-            card.addView(how);
-        }
-        card.addView(step("Find the PDF you're reading", files, v -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())))));
-        page.addView(card, below(14));
+        View card = Setup.card(this);
+        if (card != null) page.addView(card, below(14));
     }
 
     private TextView step(String name, boolean done, View.OnClickListener go) {
@@ -279,6 +263,25 @@ public class Main extends Activity {
         return button(all, "My notebooks", v -> startActivity(new Intent(this, Notes.class)));
     }
 
+    /** The way to the list of throws, no more than one line. */
+    private View recent() {
+        LinearLayout all = panel(Ink.Is.PANEL, R.color.card);
+        all.setOrientation(LinearLayout.HORIZONTAL);
+        all.setGravity(LEFT);
+        all.setPadding(dp(20), dp(12), dp(20), dp(14));
+        all.addView(words("Recent throws", 22, R.color.ink), new LinearLayout.LayoutParams(0, -2, 1));
+        long last = Recent.last(this);
+        if (last > 0) {
+            TextView when = words(android.text.format.DateUtils.isToday(last) ? android.text.format.DateFormat.getTimeFormat(this).format(last) : android.text.format.DateUtils.formatDateTime(this, last, android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_ABBREV_MONTH), 16, R.color.soft);
+            when.setPadding(0, 0, dp(12), 0);
+            all.addView(when);
+        }
+        ImageView go = new ImageView(this);
+        go.setImageDrawable(new Ink(this, Ink.Is.ARROW, R.color.tomato));
+        all.addView(go, size(22, 22));
+        return button(all, "Recent throws", v -> startActivity(new Intent(this, Throws.class)));
+    }
+
     private View loose(int picture, String name, String all, int tall, int down, float turn, View.OnClickListener go) {
         LinearLayout l = column();
         LinearLayout.LayoutParams p = size(-1, tall);
@@ -289,6 +292,40 @@ public class Main extends Activity {
         l.addView(t);
         return button(l, all, go);
     }
+
+    /** Once, and calls move for ever. Later the same button tries the whole way without a call. */
+    private View calls() {
+        LinearLayout all = panel(Ink.Is.NOTE, R.color.butter), found = column();
+        all.setPadding(dp(18), dp(26), dp(18), dp(16));
+        TextView says = words("", 17, R.color.ink);
+        all.addView(words("Calls on the laptop", 26, R.color.ink));
+        all.addView(says);
+        all.addView(found);
+        Runnable draw = () -> {
+            boolean trouble = false;
+            found.removeAllViews();
+            synchronized (Headset.steps) {
+                for (org.json.JSONObject s : Headset.steps) {
+                    trouble |= s.optString("state").equals("you");
+                    found.addView(result(s.optString("state"), s.optString("text")), new LinearLayout.LayoutParams(-1, -2));
+                }
+                says.setText(Headset.busy != null ? Headset.busy : trouble ? "One thing needs you:" : !Headset.steps.isEmpty() ? "Works! Just throw a call." : Headset.ready(this) ? "Ready. Tap to try it without a call." : "Pair once, then just throw a call.");
+            }
+        };
+        Headset.watch(draw);
+        draw.run();
+        return button(all, "Calls on the laptop. Pairs once, then tries it.", v -> startCalls(true));
+    }
+    private void startCalls(boolean ask) {
+        java.util.List<String> want = new ArrayList<>();
+        if (!Headset.may(this)) want.add(Manifest.permission.BLUETOOTH_CONNECT);
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) want.add(Manifest.permission.RECORD_AUDIO);
+        if (ask && !want.isEmpty()) { requestPermissions(want.toArray(new String[0]), CALLS); return; }
+        if (!Headset.may(this)) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); return; }   // refused before, so Android asks no more
+        if (!Headset.lit(this)) { startActivityForResult(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE), CALLS); return; }
+        Headset.begin(getApplicationContext());
+    }
+    @Override public void onRequestPermissionsResult(int which, String[] names, int[] said) { super.onRequestPermissionsResult(which, names, said); if (which == CALLS) startCalls(false); }
 
     private boolean checking;
 
@@ -374,6 +411,7 @@ public class Main extends Activity {
     }
 
     @Override protected void onActivityResult(int what, int result, Intent got) {
+        if (what == CALLS && result == RESULT_OK) Headset.begin(getApplicationContext());
         if (what != FILES || result != RESULT_OK || got == null) return;
         ArrayList<Uri> files = new ArrayList<>();
         ClipData many = got.getClipData();
