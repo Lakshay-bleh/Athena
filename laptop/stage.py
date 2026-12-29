@@ -183,7 +183,7 @@ def put_up():
     front.inside = lambda ctx, how="": {"url": "https://example.com/a-page", "name": ctx.get("title")} if ctx.get("wm_class") == BROWSER else {}
     front.selected = lambda ctx: None
     front.command_line = lambda pid: []
-    front.recent = lambda names: []
+    front.recent = lambda *names: []
     front.players = lambda: []
     front.quiet = lambda: None
     return win
