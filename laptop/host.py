@@ -6,7 +6,7 @@ import struct
 import sys
 import time
 
-from windows import local
+from laptop import local
 
 WAIT = 2.5
 
@@ -62,12 +62,5 @@ def main(inp, out, run):
 
 
 def pipes():
-    """A program without a black window still has the two pipes the browser gave it."""
-    import ctypes
-    import msvcrt
-    get = ctypes.windll.kernel32.GetStdHandle
-    get.restype = ctypes.c_void_p
-    for f in (sys.stdin, sys.stdout):
-        if f: msvcrt.setmode(f.fileno(), os.O_BINARY)
-    return (os.fdopen(sys.stdin.fileno() if sys.stdin else msvcrt.open_osfhandle(get(-10), os.O_RDONLY | os.O_BINARY), "rb", closefd=False),
-            os.fdopen(sys.stdout.fileno() if sys.stdout else msvcrt.open_osfhandle(get(-11), os.O_BINARY), "wb", closefd=False))
+    from laptop import names
+    return names.pipes()

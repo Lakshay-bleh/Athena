@@ -4,12 +4,19 @@ import _thread
 import json
 import os
 import queue
+import signal
 import sys
 import threading
 import time
 
-from windows import fit
-from windows import desk, local, win
+from laptop import fit
+from laptop import local, win
+
+
+def stop():
+    """throw.py hears it as its signal, whatever it is waiting for. On Windows there is only the one of Ctrl+C."""
+    if hasattr(os, "killpg") and callable(signal.getsignal(signal.SIGUSR1)): os.kill(os.getpid(), signal.SIGUSR1)
+    else: _thread.interrupt_main()
 
 
 class Told:
@@ -33,7 +40,7 @@ def main():
             if "begin" in m:
                 way.extend(m["begin"])
                 begin.set()
-            elif m.get("cancel"): _thread.interrupt_main()   # throw.py hears it as its signal
+            elif m.get("cancel"): stop()
             elif m.get("over"): told.parts.put(None)
             else: told.parts.put(l)
         put_back()   # the program beside the clock is gone, and it held the window

@@ -1,34 +1,13 @@
 """What the desktop does when a part of Athena asks for it: say something, play a sound, open a page, a file or an app."""
-import json
 import os
 import re
 import shutil
 import socket
+import subprocess
 import winreg
 from pathlib import Path
 
-import pick
-from windows import local
-
-
-def ask(wait=3, **m):
-    """Asks the part of Athena that is always there, beside the clock. {} when it isn't."""
-    try:
-        with local.Socket(local.LOCAL) as s:
-            s.settimeout(wait)
-            s.connect(str(pick.RUN / "card.sock"))
-            s.sendall((json.dumps(m) + "\n").encode())
-            return json.loads(s.makefile("r", encoding="utf-8").readline() or "{}")
-    except (OSError, ValueError): return {}
-
-
-def notify(*words): return ask(do="notify", title=words[0] if len(words) > 1 else "Athena", text=words[-1]).get("ok")
-
-
-def play(path): return ask(do="play", path=str(path)).get("ok")
-
-
-def web(url): return re.match(r"https?://", url or "")
+from laptop.talk import ask, match, notify, play, web   # noqa: the same everywhere
 
 
 def open(what):
@@ -101,19 +80,8 @@ def apps():
 
 
 def app(name, known=None):
-    """The app with this name here, for something that was thrown from the phone. The same rules as bring.laptop_app."""
-    import bring
-    known = known or {}
-    want = bring.clean(known.get("name") or name)
-    marks = [k for k in known.get("laptop", ()) if len(k) > 3 and ("web" not in known or want and (want in bring.clean(k) or bring.clean(k) in want))]
-    if not want or known.get("local") or want in bring.NOT_HERE and not marks: return None
-    second = None
-    for n, how in apps().items():
-        if not re.search(r"\.lnk$|!|\\|^[\w.-]+$", how) or web(how): continue   # a link to a website in the Start menu is no app
-        c = bring.clean(n)
-        if c == want: return how
-        if c.startswith(want + " ") and len(want) > 3 and not re.search(r"\b(uninstall|help|readme|manual|setup)\b", c) or any(c == bring.clean(m) for m in marks): second = second or how
-    return second
+    """The app with this name here, for something that was thrown from the phone."""
+    return match({n: how for n, how in apps().items() if re.search(r"\.lnk$|!|\\|^[\w.-]+$", how) and not web(how)}, name, known)   # a link to a website in the Start menu is no app
 
 
 def downloads():
@@ -127,3 +95,8 @@ def downloads():
 def network():
     """This computer's own name, as the phone can find it."""
     return socket.gethostname().split(".")[0]
+
+
+def extensions():
+    browser = standard()
+    if browser: subprocess.Popen([browser, "edge://extensions" if "msedge" in browser else "chrome://extensions"])

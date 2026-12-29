@@ -1,7 +1,6 @@
-"""What Windows puts in the place of what. Import this before any other part of Athena; the shared files then run as they are."""
+"""What is put in the place of what, because this is no Linux. Import this before any other part of Athena; the shared files then run as they are.
+What only Windows or only the Mac needs is in their fix.py."""
 import os
-import re
-import signal
 import sys
 import types
 from pathlib import Path
@@ -19,19 +18,17 @@ RUN = Path(os.environ["XDG_RUNTIME_DIR"]) / "grab-throw"
 RUN.mkdir(parents=True, exist_ok=True)
 (Path.home() / ".cache/grab-throw").mkdir(parents=True, exist_ok=True)
 
-from windows import local, lock
-local.put_in()
-sys.modules.setdefault("fcntl", lock)
-if not hasattr(signal, "SIGUSR1"): signal.SIGUSR1, signal.SIGKILL = signal.SIGINT, signal.SIGTERM
+from laptop import fix
+fix.first()
 
 import own
-from windows import commands, desk, front, win
+from laptop import commands, desk, front, names, win
 
 own.CAMERA = str(own._all.get("camera", "") or "0")   # a number, or a film for the tests
 own.NAMES["camera"] = own._all.get("camera_name") or "the webcam"
 
 import bring, chat, door, page, parcel, phone, pick
-from windows import phones
+from laptop import phones
 
 for part in (bring, chat, door, page, parcel, phone, pick): part.subprocess = commands
 own.NAMES["phone"] = own._all.get("phone_name") or phones.load().get("name") or "your phone"
@@ -40,30 +37,19 @@ door.ring, door.health = phones.ring, phones.health
 phone.address, phone.send = phones.address, lambda *a, **k: False
 
 # What is in front
-linux_files, linux_document = pick.file_item, pick.open_document
-pick.file_item = lambda kind, files: linux_files(kind, [front.real(f) for f in files])
-pick.open_document = lambda ctx, sure=False: front.document(ctx, sure, linux_document)
 pick.inside, pick.selected_item, pick.players, pick.pause_music, pick.parents = front.inside, front.selected, front.players, front.quiet, win.parents
-pick.SYSTEM = tuple(os.environ[k] + "\\" for k in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)") if os.environ.get(k))
+linux_document = pick.open_document
+pick.open_document = lambda ctx, sure=False: front.document(ctx, sure, linux_document)
 
 # What comes in
 bring.laptop_app, bring.window = desk.app, desk.window
 bring.ask_later = lambda found, w, shot: (o := bring.offer(found, w, shot)) and desk.notify(o[0])
 parcel.BOX = desk.downloads() / "Athena"
-linux_safe = parcel.safe
-
-
-def safe(name):
-    """Names that Windows can't have: "a:b", "con.txt", "end."."""
-    name = re.sub(r'[<>:"|?*]', "_", linux_safe(name)).rstrip(". ") or "From the phone"
-    return "_" + name if re.match(r"(con|prn|aux|nul|com\d|lpt\d)(\.|$)", name, re.I) else name
-
-
-parcel.safe = safe
 page.tell = lambda text, *more: desk.notify(text)
+fix.last()
 
-# Calls need a cable to the phone that Windows doesn't have; closing the app there needs it too.
-sys.modules["call"] = types.SimpleNamespace(move=lambda w, front: (False, own.words("Calls can't move to a Windows laptop yet, so it stays on {phone}.")))
+# Calls need a cable to the phone that only the Linux version has; closing the app there needs it too.
+sys.modules["call"] = types.SimpleNamespace(move=lambda w, front: (False, own.words("Calls can't move to " + names.THIS + " yet, so it stays on {phone}.")))
 sys.modules["direct"] = types.SimpleNamespace(close=lambda app: None)
 
 import carry
@@ -73,7 +59,7 @@ carry.subprocess = commands
 def throwing():
     """The gesture part. Only the program that throws needs it, because it is large."""
     import throw
-    from windows import camera
+    from laptop import camera
     throw.subprocess, throw.open_camera, throw.camera_there, throw.heal = commands, camera.open, camera.there, lambda: None
     return throw
 

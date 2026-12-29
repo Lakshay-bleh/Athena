@@ -1,13 +1,15 @@
-"""The Linux parts of Athena ask small programs of the desktop: notify-send, pw-play, xdg-open. Here the same words do it the way of Windows.
+"""The Linux parts of Athena ask small programs of the desktop: notify-send, pw-play, xdg-open. Here the same words do it the way of this system.
 Everything else goes on to the real subprocess."""
 import os
 import subprocess
 import sys
 from pathlib import Path
 
+import laptop
+
 HERE = Path(__file__).resolve().parent.parent
 OWN = ("book.py", "bring.py", "chat.py", "page.py", "throw.py")   # what may be started by itself
-NO_WINDOW = 0x08000000
+NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 FROZEN = getattr(sys, "frozen", False)
 
 
@@ -16,7 +18,7 @@ def __getattr__(name): return getattr(subprocess, name)
 
 def athena(*args):
     """This very program again, for another task."""
-    return [sys.executable, *args] if FROZEN else [sys.executable, "-X", "utf8", str(HERE / "windows"), *args]
+    return [sys.executable, *args] if FROZEN else [sys.executable, "-X", "utf8", str(HERE / laptop.SYSTEM), *args]
 
 
 class Done:
@@ -42,7 +44,7 @@ def said(args):
 
 
 def plan(args):
-    """What a command means here: (what, with what). "run" is a program of its own, "" is something that Windows does by itself."""
+    """What a command means here: (what, with what). "run" is a program of its own, "" is something that the system does by itself."""
     first, rest = os.path.basename(str(args[0])).lower(), [str(a) for a in args[1:]]
     if first == "notify-send": return "notify", said(rest)
     if first == "pw-play": return "play", rest[:1]
@@ -65,13 +67,13 @@ def do(args):
     what, more = plan(args)
     if what in ("run", "self"): return None
     if what in ("", "no"): return Done(what == "no")
-    from windows import desk
+    from laptop import desk
     return Done(0 if getattr(desk, what)(*more) else 1)
 
 
 def ready(args, more):
     what, own = plan(args)
-    more = {**more, "creationflags": more.get("creationflags", 0) | NO_WINDOW}
+    if NO_WINDOW: more = {**more, "creationflags": more.get("creationflags", 0) | NO_WINDOW}
     if what == "self": args = athena(*own)
     return args, more
 

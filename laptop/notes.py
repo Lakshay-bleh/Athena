@@ -4,9 +4,9 @@ import threading
 import tkinter as tk
 from pathlib import Path
 
-from windows import fit
+from laptop import fit
 import booklet, shelf
-from windows import commands, desk, local, win
+from laptop import desk, local, names, win
 
 PAPER, INK, SOFT, HOT = "#FFF6F1", "#3B1F33", "#8A6F7F", "#FF8FB3"
 NAMES = {"Photo": "Photo", "Clean": "Clean", "Cute": "Cute notes"}
@@ -17,11 +17,10 @@ class Notes(tk.Tk):
         win.sharp()
         super().__init__(className="Athena")
         self.title("Athena Notes")
-        k = self.winfo_fpixels("1i") / 96
+        k = max(1, self.winfo_fpixels("1i") / 96)
         self.geometry(f"{round(900 * k)}x{round(820 * k)}")
         self.configure(bg=PAPER)
-        try: self.iconbitmap(str(fit.HERE / "windows/athena.ico"))
-        except tk.TclError: pass
+        names.icon(self, fit.HERE)
         self.k, self.folder, self.n, self.kind, self.kept = k, None, 1, "Photo", []
         self.bar = tk.Frame(self, bg=PAPER)
         self.bar.pack(fill="x", padx=14, pady=10)
@@ -30,7 +29,7 @@ class Notes(tk.Tk):
         self.space.bind("<Configure>", lambda _: self.draw())
         for keys, step in ((("<Left>", "<Up>", "<Prior>"), -1), (("<Right>", "<Down>", "<Next>", "<space>"), 1)):
             for key in keys: self.bind(key, lambda _, s=step: self.turn(s))
-        self.bind("<MouseWheel>", lambda e: self.turn(-1 if e.delta > 0 else 1) if self.folder else self.space.yview_scroll(-e.delta // 120, "units"))
+        self.bind("<MouseWheel>", lambda e: self.turn(-1 if e.delta > 0 else 1) if self.folder else self.space.yview_scroll(-e.delta // names.WHEEL, "units"))
         self.bind("<Escape>", lambda _: self.shelf())
         threading.Thread(target=self.listen, daemon=True).start()
         self.open(folder, n) if folder else self.shelf()
@@ -40,7 +39,7 @@ class Notes(tk.Tk):
     def buttons(self, *all):
         for c in self.bar.winfo_children(): c.destroy()
         for text, do, on in all:
-            tk.Button(self.bar, text=text, command=do, bg=HOT if on else "white", fg=INK, relief="flat", padx=14, pady=5, font=("Segoe UI", 11)).pack(side="left", padx=4)
+            tk.Button(self.bar, text=text, command=do, bg=HOT if on else "white", fg=INK, relief="flat", padx=14, pady=5, font=(names.FONT, 11)).pack(side="left", padx=4)
 
     def shelf(self):
         self.folder = None
@@ -97,11 +96,11 @@ class Notes(tk.Tk):
             im, (w, h) = picture(have[n], wide - 60, high - 60)
             c.create_rectangle(wide / 2 - w / 2 + 5, 10 + 6, wide / 2 + w / 2 + 5, 10 + h + 6, fill="#E9D9D3", width=0)
             c.create_image(wide / 2, 10, image=im, anchor="n")
-            c.create_text(wide / 2, high - 18, text=f"{sorted(have).index(n) + 1} / {len(have)}", fill=SOFT, font=("Segoe UI", 11))
+            c.create_text(wide / 2, high - 18, text=f"{sorted(have).index(n) + 1} / {len(have)}", fill=SOFT, font=(names.FONT, 11))
             c.configure(scrollregion=(0, 0, wide, high))
             return
         k, books = self.k, shelf.booklets()
-        if not books: c.create_text(wide / 2, high / 2, text="No notebooks yet", fill=SOFT, font=("Segoe UI", 16)); return
+        if not books: c.create_text(wide / 2, high / 2, text="No notebooks yet", fill=SOFT, font=(names.FONT, 16)); return
         cell, tall = 210 * k, 290 * k
         many = max(1, int(wide // cell))
         for i, f in enumerate(books):
@@ -112,8 +111,8 @@ class Notes(tk.Tk):
             c.create_rectangle(x - w / 2 + 3, y + 4, x + w / 2 + 3, y + h + 4, fill="#E9D9D3", width=0, tags=tag)
             c.create_image(x, y, image=im, anchor="n", tags=tag)
             name, when = shelf.name(f)
-            c.create_text(x, y + 222 * k, text=name[:26], fill=INK, font=("Segoe UI Semibold", 12), anchor="n", tags=tag)
-            c.create_text(x, y + 246 * k, text=when, fill=SOFT, font=("Segoe UI", 10), anchor="n", tags=tag)
+            c.create_text(x, y + 222 * k, text=name[:26], fill=INK, font=(names.BOLD, 12), anchor="n", tags=tag)
+            c.create_text(x, y + 246 * k, text=when, fill=SOFT, font=(names.FONT, 10), anchor="n", tags=tag)
             c.tag_bind(tag, "<Button-1>", lambda _, f=f: self.open(f, min(shelf.pages(f), default=1)))
         c.configure(scrollregion=(0, 0, wide, 14 + (len(books) + many - 1) // many * tall))
 

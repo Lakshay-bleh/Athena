@@ -108,7 +108,7 @@ class Phone(threading.Thread):
                     c.close(); self.conn = None; self.got = 0
                     if time.time() > end: raise OSError("nobody came")
             self.srv.close(); self.conn.settimeout(None); self.conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            for o, v in ((socket.TCP_KEEPIDLE, 3), (socket.TCP_KEEPINTVL, 2), (socket.TCP_KEEPCNT, 4), *([(socket.TCP_USER_TIMEOUT, 11000)] if hasattr(socket, "TCP_USER_TIMEOUT") else [])): self.conn.setsockopt(socket.IPPROTO_TCP, o, v)   # Wi-Fi that went away is noticed in 11 seconds
+            for o, v in ((getattr(socket, "TCP_KEEPIDLE", None) or socket.TCP_KEEPALIVE, 3), (socket.TCP_KEEPINTVL, 2), (socket.TCP_KEEPCNT, 4), *([(socket.TCP_USER_TIMEOUT, 11000)] if hasattr(socket, "TCP_USER_TIMEOUT") else [])): self.conn.setsockopt(socket.IPPROTO_TCP, o, v)   # Wi-Fi that went away is noticed in 11 seconds
             self.conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
             self.say(t="hello", grab="pinch" if own.PINCH else "fist", light=own.LIGHT, **door.known()); self.tells = bool(first.get("tells")); self.state = first.get("t", ""); self.events.put(first)
             if isinstance(first.get("line"), int) and first["line"] > 1023: door.LINE.write_text(str(first["line"]))

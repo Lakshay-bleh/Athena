@@ -18,10 +18,11 @@ PHOTOS, SHOTS = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 SHOTS.mkdir(parents=True, exist_ok=True)
 os.environ.update(ATHENA_LOG=str(SHOTS), PYTHONUTF8="1")
 
-from windows import film, fit
+from laptop import film, fit
 import cv2, numpy as np
 from PIL import ImageGrab
-from windows import commands, desk, pretend, setup, win
+from laptop import commands, pretend
+from windows import desk, setup, win
 
 EXE = [str(Path(sys.argv[3]).resolve())] if len(sys.argv) > 3 else commands.athena()
 win.sharp()
@@ -103,7 +104,7 @@ def pairs():
     need(phone.scan(text), "the phone wasn't heard")
     time.sleep(1.5)
     shot("2-paired")
-    from windows import phones
+    from laptop import phones
     need(phones.load().get("name") == "Test phone", "not written down")
     win.close(find("Athena"))
     return text.split()[0]

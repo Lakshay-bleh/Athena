@@ -4,9 +4,9 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
-from windows import fit
+from laptop import fit
 import own
-from windows import commands, desk, phones, setup, shortcut, win
+from laptop import commands, desk, names, phones, setup, shortcut, win
 
 PAPER, INK, SOFT, HOT, CARD = "#FFF6F1", "#1A1614", "#7A6A63", "#F4401F", "#FFFFFF"
 STATES = {"ok": ("✓", "#1E8E5A"), "fixed": ("✓", "#1E8E5A"), "you": ("!", HOT), "tip": ("·", SOFT)}
@@ -30,23 +30,22 @@ class Panel(tk.Tk):
         win.sharp()
         super().__init__(className="Athena")
         self.title("Athena")
-        self.k = k = self.winfo_fpixels("1i") / 96
+        self.k = k = max(1, self.winfo_fpixels("1i") / 96)
         self.geometry(f"{round(460 * k)}x{round(620 * k)}")
         self.configure(bg=PAPER)
-        try: self.iconbitmap(str(fit.HERE / "windows/athena.ico"))
-        except tk.TclError: pass
+        names.icon(self, fit.HERE)
         s = ttk.Style(self)
         s.theme_use("clam")
-        s.configure(".", background=PAPER, foreground=INK, font=("Segoe UI", 11))
-        s.configure("Hot.TButton", background=HOT, foreground="white", borderwidth=0, padding=(18, 9), font=("Segoe UI Semibold", 11))
+        s.configure(".", background=PAPER, foreground=INK, font=(names.FONT, 11))
+        s.configure("Hot.TButton", background=HOT, foreground="white", borderwidth=0, padding=(18, 9), font=(names.BOLD, 11))
         s.map("Hot.TButton", background=[("active", "#D93414")])
         s.configure("TButton", background=CARD, borderwidth=1, padding=(14, 7))
         s.configure("Tab.TButton", background=PAPER, borderwidth=0, padding=(10, 8), foreground=SOFT)
-        s.configure("On.Tab.TButton", foreground=HOT, font=("Segoe UI Semibold", 11))
+        s.configure("On.Tab.TButton", foreground=HOT, font=(names.BOLD, 11))
         top = ttk.Frame(self)
         top.pack(fill="x", padx=18, pady=(14, 0))
         self.tabs = {}
-        for name, text in (("pair", "Phone"), ("settings", "Settings"), ("check", "Check")):
+        for name, text in (("pair", "Phone"), ("settings", "Settings"), ("check", "Check"), *([("allow", "Permissions")] if page == "allow" else [])):
             self.tabs[name] = b = ttk.Button(top, text=text, style="Tab.TButton", command=lambda n=name: self.go(n))
             b.pack(side="left")
         self.body, self.pairing = None, None
@@ -61,7 +60,7 @@ class Panel(tk.Tk):
         getattr(self, page)()
 
     def words(self, text, size=11, color=INK, bold=False, **pack):
-        l = tk.Label(self.body, text=text, bg=PAPER, fg=color, font=("Segoe UI Semibold" if bold else "Segoe UI", size), wraplength=round(400 * self.k), justify="left")
+        l = tk.Label(self.body, text=text, bg=PAPER, fg=color, font=(names.BOLD if bold else names.FONT, size), wraplength=round(400 * self.k), justify="left")
         l.pack(**{"anchor": "w", "pady": 4, **pack})
         return l
 
@@ -83,7 +82,7 @@ class Panel(tk.Tk):
         self.pairing.start()
         self.code = photo(codes(self.pairing.text(), round(330 * self.k)))
         tk.Label(self.body, image=self.code, bg="white", bd=0, padx=12, pady=12).pack(pady=12)
-        self.words("If Windows asks, allow Athena on private networks.", 10, SOFT)
+        self.words(names.PAIR_HELP, 10, SOFT)
 
     def again(self, again=False): self.go("pair") if not again else (self.body.destroy(), self.fresh(), self.pair(True))
     def fresh(self): self.body = ttk.Frame(self); self.body.pack(fill="both", expand=True, padx=28, pady=14)
@@ -106,7 +105,7 @@ class Panel(tk.Tk):
         self.row = 0
 
         def row(name, widget):
-            tk.Label(rows, text=name, bg=PAPER, fg=INK, font=("Segoe UI", 11)).grid(row=self.row, column=0, sticky="w", pady=9, padx=(0, 18))
+            tk.Label(rows, text=name, bg=PAPER, fg=INK, font=(names.FONT, 11)).grid(row=self.row, column=0, sticky="w", pady=9, padx=(0, 18))
             widget.grid(row=self.row, column=1, sticky="ew", pady=9)
             self.row += 1
             return widget
@@ -123,15 +122,15 @@ class Panel(tk.Tk):
         eyes.current(0)
 
         def cameras():
-            from windows import camera
-            all = camera.names()
+            from laptop import eyes as looks
+            all = looks.names()
             if all: self.after(0, lambda: (eyes.configure(values=all), eyes.current(min(int(s.get("camera") or 0), len(all) - 1))))
         if str(s.get("camera") or "0").isdigit(): threading.Thread(target=cameras, daemon=True).start()
         eyes.bind("<<ComboboxSelected>>", lambda _: save(camera=str(eyes.current())))
         grab = row("Grab", ttk.Combobox(rows, state="readonly", values=("Fist", "Pinch")))
         grab.current(s.get("grab") == "pinch")
         grab.bind("<<ComboboxSelected>>", lambda _: save(grab="pinch" if grab.current() else None))
-        for name, on, do in (("Sounds", s.get("sounds", True), lambda v: save(sounds=None if v else False)), ("Start with Windows", setup.starts(), setup.start)):
+        for name, on, do in (("Sounds", s.get("sounds", True), lambda v: save(sounds=None if v else False)), (f"Start with {names.SYSTEM}", setup.starts(), setup.start)):
             v = tk.BooleanVar(value=bool(on))
             box = tk.Checkbutton(rows, variable=v, bg=PAPER, activebackground=PAPER, anchor="w", command=lambda v=v, do=do: do(v.get()))
             box.v = v
@@ -141,8 +140,8 @@ class Panel(tk.Tk):
     def press(self, ev, e, key, save):
         if ev.keysym in ("Escape", "BackSpace", "Delete") and key != "shortcut": text = "None"
         else:
-            held = [n for n, codes in (("Win", (0x5B, 0x5C)), ("Ctrl", (0x11,)), ("Alt", (0x12,)), ("Shift", (0x10,))) if win.held(*codes)]
-            name = chr(ev.keycode) if 0x30 <= ev.keycode <= 0x5A else ev.keysym.capitalize()
+            held = shortcut.held(ev)
+            name = shortcut.name(ev)
             text = "+".join([*held, name])
             if not shortcut.read(text): return "break"
         e.configure(state="normal")
@@ -154,15 +153,37 @@ class Panel(tk.Tk):
 
     def addon(self):
         """Browsers let you load it from its folder, so both are shown side by side."""
-        subprocess.Popen(["explorer", str(fit.HERE / "chrome-addon")])
-        browser = desk.standard()
-        if browser: subprocess.Popen([browser, "edge://extensions" if "msedge" in browser else "chrome://extensions"])
+        subprocess.Popen([names.FOLDERS, str(fit.HERE / "chrome-addon")])
+        desk.extensions()
+
+    # ---- what the system still keeps from Athena
+
+    def allow(self):
+        """Only what is missing. It is looked at again while the page is open, so a line goes away once it is allowed."""
+        self.words("Permissions", 22, bold=True)
+        self.open_rows, body = {}, self.body
+
+        def look():
+            left = setup.missing()
+            self.after(0, lambda: body is self.body and body.winfo_exists() and show(left))
+
+        def show(left):
+            for key in [k for k in self.open_rows if k not in {k for k, _ in left}]: self.open_rows.pop(key).destroy()
+            for key, name in left:
+                if key in self.open_rows: continue
+                self.open_rows[key] = r = tk.Frame(body, bg=PAPER)
+                r.pack(fill="x", pady=7)
+                tk.Label(r, text=name, bg=PAPER, fg=INK, font=(names.FONT, 12), anchor="w").pack(side="left")
+                ttk.Button(r, text="Allow", style="Hot.TButton", command=lambda k=key: threading.Thread(target=setup.ask_for, args=(k,), daemon=True).start()).pack(side="right")
+            if left: self.after(1500, lambda: threading.Thread(target=look, daemon=True).start())
+            else: desk.ask(do="again"); self.after(1500, lambda: body is self.body and self.go("pair"))
+        threading.Thread(target=look, daemon=True).start()
 
     # ---- the check
 
     def check(self):
         self.words("Check", 22, bold=True)
-        p = subprocess.Popen(commands.athena("check", "--lines"), stdout=subprocess.PIPE, creationflags=commands.NO_WINDOW, encoding="utf-8")
+        p = subprocess.Popen(commands.athena("check", "--lines"), stdout=subprocess.PIPE, encoding="utf-8", **({"creationflags": commands.NO_WINDOW} if commands.NO_WINDOW else {}))
         body = self.body
 
         def read():
@@ -178,8 +199,8 @@ class Panel(tk.Tk):
         mark, color = STATES.get(m["state"], STATES["tip"])
         r = tk.Frame(self.body, bg=PAPER)
         r.pack(fill="x", pady=5)
-        tk.Label(r, text=mark, bg=PAPER, fg=color, font=("Segoe UI Semibold", 14), width=2).pack(side="left", anchor="n")
-        tk.Label(r, text=m["text"], bg=PAPER, fg=INK, font=("Segoe UI", 11), wraplength=round(340 * self.k), justify="left").pack(side="left", anchor="w")
+        tk.Label(r, text=mark, bg=PAPER, fg=color, font=(names.BOLD, 14), width=2).pack(side="left", anchor="n")
+        tk.Label(r, text=m["text"], bg=PAPER, fg=INK, font=(names.FONT, 11), wraplength=round(340 * self.k), justify="left").pack(side="left", anchor="w")
 
 
 def main(page="", *_):

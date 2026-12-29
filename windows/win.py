@@ -311,7 +311,15 @@ def first(process):
     kernel.SetPriorityClass(w.HANDLE(int(process._handle)), 0x8000)
 
 
+def start(args):
+    """The program that will throw next. Until then it goes behind the others."""
+    import subprocess
+    return subprocess.Popen(args, creationflags=0x08000000 | 0x4000, stdin=subprocess.DEVNULL)
+
+
 # ---- the clipboard, read only when the shortcut is pressed
+
+OURS, CHEAP_TO_READ = "TkTopLevel", True   # the kind of our own notebook window; Windows asks nobody when the clipboard is read
 
 clip_open = ask(user, "OpenClipboard", w.BOOL, w.HWND)
 clip_has = ask(user, "IsClipboardFormatAvailable", w.BOOL, w.UINT)
@@ -368,3 +376,25 @@ def bitmap(dib, to):
     try: Image.open(io.BytesIO(b"BM" + struct.pack("<IHHI", 14 + len(dib), 0, 0, start) + dib)).convert("RGB").save(to)
     except (OSError, ValueError): return False
     return True
+
+
+def copies(): return user.GetClipboardSequenceNumber()
+
+
+def copy(text):
+    """Puts text on the clipboard."""
+    take, put = ask(kernel, "GlobalAlloc", w.HGLOBAL, w.UINT, ctypes.c_size_t), ask(user, "SetClipboardData", w.HANDLE, w.UINT, w.HANDLE)
+    b = text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-16-le") + b"\0\0"
+    h = take(2, len(b))
+    at = h and lock_memory(h)
+    if not at: return False
+    ctypes.memmove(at, b, len(b))
+    free_memory(h)
+    for _ in range(10):
+        if clip_open(None): break
+        time.sleep(.02)
+    else: return False
+    try:
+        user.EmptyClipboard()
+        return bool(put(13, h))   # it belongs to Windows now
+    finally: user.CloseClipboard()

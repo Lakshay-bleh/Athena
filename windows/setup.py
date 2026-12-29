@@ -4,7 +4,8 @@ import os
 import sys
 import winreg
 
-from windows import commands, fit
+from laptop import commands, fit
+from laptop.keep import change, settings   # noqa: the same everywhere
 
 HOST = "in.grabthrow.host"
 ADDON = "gijkipkbeieijmnijkgiompmekbjgidg"
@@ -49,19 +50,40 @@ def start(on):
             except FileNotFoundError: pass
 
 
-def settings(): return json.loads(fit.Path(os.environ["ATHENA_CONFIG"]).read_text()) if os.path.exists(os.environ["ATHENA_CONFIG"]) else {}
-
-
-def change(**new):
-    s = {**settings(), **new}
-    f = fit.Path(os.environ["ATHENA_CONFIG"])
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({k: v for k, v in s.items() if v is not None}, indent=1))
-
-
 def remove():
     """Takes back everything above. The zip has no uninstaller, so the tray does it."""
     start(False) if not from_store() else None
     for b in BROWSERS:
         try: winreg.DeleteKey(winreg.HKEY_CURRENT_USER, rf"{b}\NativeMessagingHosts\{HOST}")
         except OSError: pass
+
+
+# ---- a look at the firewall, for check.py
+
+def rules():
+    """What Windows' firewall holds for this very program: (allowed, blocked). It is only read here."""
+    import comtypes
+    import comtypes.client
+    comtypes.CoInitialize()
+    f = comtypes.client.CreateObject("HNetCfg.FwPolicy2", dynamic=True)
+    now, good, bad = f.CurrentProfileTypes, 0, 0
+    for r in f.Rules:
+        if r.Enabled and r.Direction == 1 and (r.ApplicationName or "").lower() == sys.executable.lower() and r.Profiles & now:
+            good, bad = good + (r.Action == 1), bad + (r.Action == 0)
+    return good, bad, bool(now & 4)
+
+
+def firewall():
+    try: good, bad, public = rules()
+    except Exception as e: print("firewall", repr(e), file=sys.stderr); return None
+    if good and not bad: return "ok", "Windows lets your phone reach Athena"
+    where = " This Wi-Fi counts as public; if it is yours, make it private under Settings > Network" if public else ""
+    if bad: return "you", "Windows Firewall keeps your phone out. Allow Athena under Windows Security > Firewall > Allow an app" + ("." + where if where else "")
+    return "tip", "When Windows asks, allow Athena on your private network." + where
+
+
+CHECKS = (firewall,)
+
+
+def missing(): return []   # Windows asks by itself, when it is time
+def ask_for(what): pass

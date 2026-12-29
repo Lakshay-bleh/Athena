@@ -5,7 +5,8 @@ from pathlib import Path
 HOME = tempfile.mkdtemp()
 os.environ.update(ATHENA_DOOR=HOME + "/door.json")
 import door
-from windows import commands, local, motion, phones, pretend, shortcut
+from laptop import commands, motion, phones, pretend
+from windows import local, shortcut
 
 class Local(unittest.TestCase):
     def test_only_with_the_password(self):

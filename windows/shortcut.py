@@ -14,6 +14,16 @@ def read(text):
     return sum(MODS[h] for h in held), code
 
 
+def held(event=None):
+    from windows import win
+    return [n for n, codes in (("Win", (0x5B, 0x5C)), ("Ctrl", (0x11,)), ("Alt", (0x12,)), ("Shift", (0x10,))) if win.held(*codes)]
+
+
+def name(event):
+    """The key of a key press in a window."""
+    return chr(event.keycode) if 0x30 <= event.keycode <= 0x5A else event.keysym.capitalize()
+
+
 def word(text):
     """The same shortcut, always written the same way."""
     *held, key = [p.strip() for p in text.split("+")]
