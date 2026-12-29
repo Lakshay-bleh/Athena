@@ -31,6 +31,8 @@ What lands is the real thing: the same web page, the same second of the video, t
 
 ## Set it up
 
+New here? The [step-by-step tutorial](https://athena-by-hand.vercel.app/docs/tutorial) shows what you should see after every step.
+
 You need:
 
 - Ubuntu 24.04 with GNOME 46 on Wayland, Python 3.12 and Chrome
