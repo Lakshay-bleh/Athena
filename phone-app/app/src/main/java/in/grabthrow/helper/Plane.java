@@ -26,7 +26,7 @@ final class Plane extends View implements Choreographer.FrameCallback {
         double[] cut = {0, keel, R, Q - keel, Q, Q + keel, 3 * R, 2 * Q - keel, 2 * Q}; int[] layer = {0, 0, 1, 1, 2, 2, 3, 3}; boolean[] wing = {false, true, true, false, false, true, true, false};
         for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 8; i++) { Piece p = new Piece(); p.side = s; p.layer = layer[i]; p.wing = wing[i]; p.cut = i; for (int e = 0; e < 2; e++) { double g = cut[i + e], far = Math.min(W / 2 / Math.max(1e-9, Math.sin(g)), H / Math.max(1e-9, Math.cos(g))); p.crease[2 * e] = (float) (s * far * Math.sin(g)); p.crease[2 * e + 1] = (float) (far * Math.cos(g)); }
             if (wedge(p.edge, cut[i], cut[i + 1], s)) pieces.add(p); }
-        for (Paint p : new Paint[]{front, back}) { p.setStyle(Paint.Style.FILL_AND_STROKE); p.setStrokeWidth(1.4f); p.setStrokeJoin(Paint.Join.BEVEL); }   // the pieces overlap by a hair, so no gap shows between them
+        for (Paint p : new Paint[]{front, back}) { p.setStyle(Paint.Style.FILL_AND_STROKE); p.setStrokeWidth(2.2f); p.setStrokeJoin(Paint.Join.BEVEL); }   // the pieces overlap by a hair, so no gap shows between them
         shadow = soft(); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
     /** The photo it lies on, and where its four corners are on the screen: it comes loose from there. */
