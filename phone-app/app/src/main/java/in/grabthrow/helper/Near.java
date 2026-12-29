@@ -13,7 +13,7 @@ final class Near {
     private static NsdManager nsd;
 
     static synchronized void show(Context c) {
-        if (shown != null || Line.port() == 0 || Friends.all(c).isEmpty()) return;
+        if (shown != null || Line.port() == 0 || Friends.all(c).isEmpty() && !Door.known(c)) return;
         NsdServiceInfo i = new NsdServiceInfo();
         i.setServiceName(Friends.me(c));
         i.setServiceType(TYPE);
