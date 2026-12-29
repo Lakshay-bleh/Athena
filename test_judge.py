@@ -239,7 +239,7 @@ class T(unittest.TestCase):
                 x = AESGCM(hmac.new(key, b"athena door" + door.exact(c, 16) + b"p" * 16, hashlib.sha256).digest()); c.sendall(b"p" * 16)
                 for i, m in enumerate((b"\0" + json.dumps({"t": "sheet", "book": B, **w}).encode(), b"\1" + j)): m = x.encrypt(struct.pack(">IQ", 1, i), m, None); c.sendall(struct.pack(">I", len(m)) + m)
                 n, = struct.unpack(">I", door.exact(c, 4)); return json.loads(x.decrypt(struct.pack(">IQ", 0, 0), door.exact(c, n), None)[1:])
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(pathlib.Path, "home", lambda: pathlib.Path(d)), mock.patch.object(book, "BOOKS", pathlib.Path(d) / "books"), mock.patch.object(book, "show", shown.append), mock.patch.object(book, "show_page", lambda f, n: turned.append(n)), mock.patch.object(book, "later", started.append), mock.patch.object(book, "QUIET", 0):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pathlib.Path, "home", lambda: pathlib.Path(d)), mock.patch.object(book, "BOOKS", pathlib.Path(d) / "books"), mock.patch.object(book, "show", shown.append), mock.patch.object(book, "show_page", lambda f, n: turned.append(n)), mock.patch.object(book, "later", started.append), mock.patch.object(book, "QUIET", 0), mock.patch.object(book.shelf, "HOME", pathlib.Path(d) / "Athena/Notes"), mock.patch.object(book.page, "reader", lambda: None), mock.patch.object(book.page, "tell", lambda *a: None):
             srv = socket.create_server(("127.0.0.1", 0)); at = srv.getsockname();
             with mock.patch.object(door, "print", lambda *a, **k: None, create=True):
                 t = threading.Thread(target=door.serve, args=(srv, key, book.add, 3)); t.start()
@@ -247,8 +247,25 @@ class T(unittest.TestCase):
                 self.assertEqual(go(key, {"page": 4, "paper": "text", "text": "Hello there", "sure": .95, "boxes": [[.1, .1, .9, .3]], "texts": [[.1, .1, .9, .3]]})["pages"], 4); self.assertEqual(started, [B])
                 for bad in ({"book": "../../x", "page": 1}, {"page": 0}, {"page": "1"}): self.assertEqual(go(key, bad)["t"], "failed")
                 self.assertEqual(go(key, {"page": 5}, b"no picture")["t"], "failed"); self.assertRaises((OSError, ValueError), go, b"x" * 32, {"page": 9}); t.join()
-            srv.close(); self.assertEqual(sorted(turned), [1, 2, 3, 3, 4]); folder, = (pathlib.Path(d) / "Pictures/Athena").iterdir(); shown.append(next(folder.glob("*.pdf"))); self.assertEqual(sorted(p.name for p in folder.glob("*.jpg")), ["01.jpg", "02.jpg", "03.jpg", "04.jpg"]); self.assertEqual(shown[0].read_bytes().count(b"/Type/Page/"), 4)
+            srv.close(); self.assertEqual(sorted(turned), [1, 2, 3, 3, 4]); folder, = (pathlib.Path(d) / "Athena/Notes").iterdir(); shown.append(next(folder.glob("*.pdf"))); self.assertEqual(sorted(p.name for p in folder.glob("*.jpg")), ["01.jpg", "02.jpg", "03.jpg", "04.jpg"]); self.assertEqual(shown[0].read_bytes().count(b"/Type/Page/"), 4)
             book.read(B); self.assertEqual(shown[1].suffix, ".odt"); shown[1].write_bytes(b"my own words"); os.utime(shown[1], (1, 1)); book.read(B); self.assertNotEqual(shown[1], shown[2]); self.assertEqual(shown[1].read_bytes(), b"my own words")   # what you wrote into it stays
+    def test_neat_notes(self):
+        """The pen comes out of a photo without squares, shadow and rings. A read line replaces its own ink, everything else stays."""
+        import cv2, neat, numpy as np
+        im = np.full((1500, 1100, 3), (190, 200, 205), np.uint8); im = (im * np.linspace(1, .6, 1100)[None, :, None]).astype(np.uint8)
+        for k in range(0, 1500, 50): cv2.line(im, (0, k), (1100, k), (150, 158, 162), 1)
+        for y in range(100, 1500, 120): cv2.circle(im, (1080, y), 16, (20, 20, 20), -1)
+        pen = (120, 30, 40); lines = ["the first line of my notes", "another line follows here", "and one more to be sure"]
+        for i, l in enumerate(lines): cv2.putText(im, l, (90, 300 + 120 * i), cv2.FONT_HERSHEY_SIMPLEX, 1.5, pen, 4, cv2.LINE_AA)
+        cv2.circle(im, (500, 1000), 150, pen, 4, cv2.LINE_AA)
+        mask, _ = neat.pen(im); self.assertGreater(mask[250:570, 80:900].sum(), 5000); self.assertGreater(mask[840:1160, 340:660].sum(), 2000)
+        self.assertLess(mask[:, 1050:].sum(), 60); self.assertLess(mask[600:800].sum(), 60)
+        seen = []
+        def ask(picture, words): seen.append(picture); return "1: " + lines[0] + "\n2: " + lines[1] + "\n3: something else altogether that is far too long for it"
+        rows = neat.read(im, ask); self.assertEqual((len(seen), rows[0], rows[1]), (1, lines[0], lines[1]))
+        cute, much = neat.cute(im, rows); self.assertAlmostEqual(much, 2 / 3, places=2)
+        clean = neat.clean(im); same = lambda a, b: np.abs(cute[a:b].astype(int) - clean[a:b]).max(2).__gt__(90).mean()
+        self.assertGreater(same(250, 460), .02); self.assertLess(same(490, 560), .001); self.assertLess(same(840, 1160), .001)   # the third line and the circle are as they were
     def test_an_open_book(self):
         """Page 1 lies on the right. Every page is shown once, and the way to it ends where it shows."""
         import booklet

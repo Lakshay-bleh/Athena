@@ -5,6 +5,7 @@ from pathlib import Path
 HOME = Path.home() / "Athena/Notes"
 OLD = Path.home() / "Pictures/Athena"   # where booklets were kept before
 KINDS = ("Photo", "Clean", "Cute")
+WIDE, TALL = 176, 226
 SPINES = ("#F0503C", "#3558E6", "#F6B73C", "#FF7FA0", "#4FA97A")
 
 STYLE = """
@@ -31,6 +32,11 @@ def pages(folder, kind="Photo"):
 
 def kinds(folder):
     return [k for k in KINDS if k == "Photo" or any((Path(folder) / k).glob("*.jpg"))]
+
+
+def usual(folder):
+    """How a booklet opens: clean, in your own words. The cute one may have a word read wrong, so that is a click away."""
+    return "Clean" if "Clean" in kinds(folder) else "Photo"
 
 
 def booklets():
@@ -66,7 +72,7 @@ def window(app, open_):
             files.connect("clicked", lambda _: subprocess.Popen(["xdg-open", str(HOME)], start_new_session=True))
             bar.pack_end(files)
             self.box = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=26, row_spacing=26, min_children_per_line=1, max_children_per_line=6,
-                                   halign=Gtk.Align.START, valign=Gtk.Align.START, activate_on_single_click=True)
+                                   halign=Gtk.Align.FILL, valign=Gtk.Align.START, homogeneous=True)
             self.hello = Gtk.Label(xalign=0, wrap=True, css_classes=["hello"])
             inside = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22, margin_top=26, margin_bottom=40, margin_start=40, margin_end=40)
             inside.append(self.hello); inside.append(self.box)
@@ -87,20 +93,20 @@ def window(app, open_):
 
         def fill(self):
             self.wait = 0
-            now = [(f, name(f), len(pages(f)), kinds(f)[-1]) for f in booklets()]
+            now = [(f, name(f), len(pages(f)), usual(f)) for f in booklets()]
             if now == self.seen: return False
             self.seen = now
             self.box.remove_all()
             self.hello.set_text("Your notes" if now else "No notes yet. On the phone, open Athena and tap Snap a page.")
             jobs = []
             for i, (folder, (title, when), count, kind) in enumerate(now):
-                picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, width_request=176, height_request=236, can_shrink=True)
+                picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, width_request=WIDE, height_request=TALL, can_shrink=True)
                 book = Gtk.Box(css_classes=["book"], overflow=Gtk.Overflow.HIDDEN)
                 book.append(Gtk.Box(css_classes=[f"spine{sum(map(ord, folder.name)) % len(SPINES)}"])); book.append(picture)
                 button = Gtk.Button(child=book, css_classes=["flat"], tooltip_text=f"Open {title}")
                 button.update_property([Gtk.AccessibleProperty.LABEL], [f"{title}, {when}, {count} pages"])
                 button.connect("clicked", lambda _, f=folder: open_(f))
-                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, width_request=205)
+                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, halign=Gtk.Align.START)
                 card.append(button)
                 card.append(Gtk.Label(label=title, xalign=0, margin_start=10, ellipsize=3, max_width_chars=20, css_classes=["name"]))
                 card.append(Gtk.Label(label=f"{when}{' · ' if when else ''}{count} page{'s' * (count != 1)}", xalign=0, margin_start=10, css_classes=["when"]))
@@ -112,8 +118,9 @@ def window(app, open_):
 
         def load(self, jobs):
             for f, picture in jobs:
-                try: p = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(f), 380, -1, True)
+                try: p = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(f), WIDE, -1, True)
                 except GLib.Error: continue
+                p = p.new_subpixbuf(0, 0, p.get_width(), min(p.get_height(), TALL))
                 GLib.idle_add(lambda p=p, w=picture: w.set_paintable(Gdk.Texture.new_for_pixbuf(p)) and False)
 
     return Shelf()

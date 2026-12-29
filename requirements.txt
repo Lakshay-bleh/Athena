@@ -2,3 +2,4 @@ mediapipe
 opencv-contrib-python
 cryptography
 numpy
+pillow

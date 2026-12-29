@@ -24,11 +24,12 @@ J
 done
 
 apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; mkdir -p "$apps"
+fonts="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"; mkdir -p "$fonts" && cp phone-app/app/src/main/res/font/patrick_hand.ttf "$fonts/PatrickHand.ttf"
 cat > "$apps/in.grabthrow.Book.desktop" <<J
 [Desktop Entry]
 Type=Application
-Name=Athena booklets
-Comment=Turn the pages of your newest booklet
+Name=Athena Notes
+Comment=All pages you captured: as photo, clean or cute
 Exec=/usr/bin/python3 "$here/booklet.py"
 Icon=$here/docs/booklet.svg
 Categories=Office;Viewer;
