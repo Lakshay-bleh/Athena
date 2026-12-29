@@ -112,7 +112,8 @@ public class Capture extends ComponentActivity {
         if (!Door.known(this)) { hint.setText("Press Super+G on the laptop once, so that the two know each other. Then send again."); return; }
         booklet(); if (book.isEmpty()) { book = String.format("%016x", new java.security.SecureRandom().nextLong()); last = System.currentTimeMillis(); }
         JSONObject w; try { w = about(page).put("book", book).put("page", next); } catch (JSONException e) { hint.setText("This page could not be sent. Try again."); return; }
-        Sent it = new Sent(page, parts, asText, sure, next); long t0 = sent = SystemClock.uptimeMillis(); sending = true; Door.Early early = null;
+        Sent it = new Sent(page, parts, asText, sure, next); next++; last = System.currentTimeMillis(); keep();   // the number is taken now: a second page, even from a screen opened anew, never replaces this one
+        long t0 = sent = SystemClock.uptimeMillis(); sending = true; Door.Early early = null;
         if (android.animation.ValueAnimator.areAnimatorsEnabled() && sheet.at.width() > 1) {
             RectF at = new RectF(sheet.at); at.offset(0, sheet.up); Plane p = plane = Plane.of(this, page, at, vx, vy); it.flat = p.whole; all.addView(p, new FrameLayout.LayoutParams(-1, -1)); sheet.animate().cancel();
             p.fly(() -> { sheet.setAlpha(0); sheet.up = 0; live(); if (sending) hint.setText("Sending page " + it.n); }, () -> { Log.i(Catch.TAG, "plane: " + p.frames + " pictures, slowest " + p.slowest + " ms"); if (isFinishing()) return; buzz(); sheet.animate().alpha(1).setDuration(160); away = true; if (it.bad != null) comesBack(it); else if (!sending) land(); });
@@ -122,13 +123,13 @@ public class Capture extends ComponentActivity {
         away = false; if (plane == null) { live(); sheet.setAlpha(1); } else buttons(); hint.setText("Sending page " + it.n); Door.Early e = early;
         new Thread(() -> { String why; try { why = Door.bring(this, e, w, () -> { var out = new java.io.ByteArrayOutputStream(); it.page.compress(Bitmap.CompressFormat.JPEG, 90, out); return out.toByteArray(); }); }
             catch (Exception | OutOfMemoryError x) { Log.w(Catch.TAG, "page", x); why = "This page could not be sent. Try again."; }
-            String bad = why; ui.post(() -> { Log.i(Catch.TAG, "page " + it.n + (bad == null ? " arrived after " : " not sent after ") + (SystemClock.uptimeMillis() - t0) + " ms"); if (bad == null) arrived(it); else { it.bad = bad; if (away || plane == null) comesBack(it); } });
+            String bad = why; ui.post(() -> { Log.i(Catch.TAG, "page " + it.n + (bad == null ? " arrived after " : " not sent after ") + (SystemClock.uptimeMillis() - t0) + " ms"); if (bad == null) arrived(it); else { it.bad = bad; if (next == it.n + 1 && getPreferences(MODE_PRIVATE).getInt("next", 0) == next && book.equals(getPreferences(MODE_PRIVATE).getString("book", ""))) { next = it.n; keep(); } if (away || plane == null) comesBack(it); } });
         }, "send").start();
     }
     /** A page on its way. It stays here until the laptop has it. */
     private static final class Sent { final Bitmap page; final List<Paper.Part> parts; final boolean asText; final float sure; final int n; String bad; Bitmap flat; Sent(Bitmap p, List<Paper.Part> l, boolean t, float s, int n) { page = p; parts = l; asText = t; sure = s; this.n = n; } }
     private Plane plane; private boolean away;
-    private void arrived(Sent it) { sending = false; next = it.n + 1; last = System.currentTimeMillis(); keep(); if (isFinishing()) return; Toast.makeText(this, "Page " + it.n + " is on the laptop", Toast.LENGTH_SHORT).show(); hold(); buttons(); if (away) land(); }
+    private void arrived(Sent it) { sending = false; if (isFinishing()) return; Toast.makeText(this, "Page " + it.n + " is on the laptop", Toast.LENGTH_SHORT).show(); hold(); buttons(); if (away) land(); }
     private void land() { if (plane != null) { plane.stop(); plane = null; } }
     private void comesBack(Sent it) {
         if (isFinishing()) return; turn++; if (camera != null) camera.unbindAll(); now = null; page = it.page; parts = it.parts; asText = it.asText; sure = it.sure; reading = false;
@@ -168,6 +169,7 @@ public class Capture extends ComponentActivity {
             if (e.getAction() == MotionEvent.ACTION_MOVE) { if (can && dy < -10 * d) { up = dy * .75f; invalidate(); } return true; }
             if (e.getAction() == MotionEvent.ACTION_CANCEL) { rest(); return true; } if (e.getAction() != MotionEvent.ACTION_UP) return true;
             speed.computeCurrentVelocity(1000); float vx = speed.getXVelocity() / getHeight(), vy = speed.getYVelocity() / getHeight(); speed.recycle(); speed = null;
+            float took = Math.max(1, e.getEventTime() - e.getDownTime()) / 1000f; if (took < .3f && vy > dy / took / getHeight()) { vx = (e.getX() - x0) / took / getHeight(); vy = dy / took / getHeight(); }   // a flick so short that Android has too few points for its speed
             if (can && dy < -44 * d && vy < -.55f && Math.abs(vx) < -vy * 1.3f) { send(vx, vy); if (plane == null) up = 0; return true; } if (Math.hypot(e.getX() - x0, dy) > 12 * d) { rest(); return true; }
             if (page == null || !asText || !print() || at.width() < 1) return true; float x = (e.getX() - at.left) * page.getWidth() / at.width(), y = (e.getY() - at.top) * page.getHeight() / at.height(); Paper.Part hit = null;
             for (Paper.Part p : parts) if (x >= p.l - 20 && x <= p.r + 20 && y >= p.t - 20 && y <= p.b + 20 && (hit == null || (p.r - p.l) * (p.b - p.t) < (hit.r - hit.l) * (hit.b - hit.t))) hit = p;
