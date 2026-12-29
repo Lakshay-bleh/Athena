@@ -74,10 +74,12 @@ def read(book):
                 time.sleep(2); continue
             model = model or page.reader()
             if not model: page.tell("These pages look like handwriting. The README says how this laptop can learn to read it."); break
-            if not told: told = True; page.tell("Reading the handwriting on this laptop, about two minutes a page. The text opens when it is done.", "-e")
+            if not told: told = True; page.tell(f"Reading the handwriting on this laptop, {page.long()} a page. The text opens when it is done.", "-e")
             n = todo[0]; f = Path(b["folder"]) / f"{int(n):02}.jpg"; was = f.stat().st_mtime if f.exists() else 0
+            t = time.time()
             try: parts = page.read(cv2.imread(str(f)), model)
             except Exception as e: print("page", n, "not read", repr(e), flush=True); failed.add((n, b["last"])); parts = None
+            else: page.took(time.time() - t)
             if parts is not None and f.exists() and f.stat().st_mtime == was: store(BOOKS / book / f"{n}.json", parts)   # not when it was taken again meanwhile
         b = load(book); pages = []
         for n in sorted(b["pages"], key=int):
