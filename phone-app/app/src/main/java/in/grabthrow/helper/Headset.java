@@ -67,10 +67,13 @@ final class Headset {
         synchronized (steps) { steps.clear(); }
         tell();
         new Thread(() -> {
-            try { if (ready(c) || pair(c)) { busy = "Trying it…"; tell(); test(c); } }
+            try { if (!ready(c) && !pair(c)) return;
+                busy = "Trying it…"; tell();
+                if (test(c)) return;   // else the laptop knows nothing of this phone any more
+                busy = "Finding your laptop…"; tell();
+                if (pair(c)) { busy = "Trying it…"; tell(); test(c); } }
             catch (Exception e) { Log.w(Catch.TAG, "headset", e); step("you", "That didn't work. Tap once more"); }
-            busy = null;
-            tell();
+            finally { busy = null; tell(); }
         }, "headset").start();
     }
 
@@ -79,11 +82,12 @@ final class Headset {
         if (!Door.known(c)) { step("you", "Press Super + G on your laptop once, so that it knows this phone"); return false; }
         String[] at = {address(c)};
         String[] why = {null};
-        boolean[] good = {false};
+        boolean[] good = {false}, stuck = {false};
         boolean here = Door.fetch(c, ask("pair").put("bonded", bonded(c, at[0])), null, (s, p) -> {
             switch (s.optString("t")) {
                 case "headset":
                     at[0] = s.optString("address");
+                    if (!s.optBoolean("paired") && !forget(c, at[0])) { stuck[0] = true; throw new java.io.IOException("still paired here"); }
                     if (!bonded(c, at[0])) { busy = "Tap Pair when your phone asks"; tell(); radio(c).getRemoteDevice(at[0]).createBond(); }
                     break;
                 case "begun":
@@ -91,6 +95,7 @@ final class Headset {
                     why[0] = s.optString("why");
             }
         });
+        if (stuck[0]) { step("you", "In your phone's Bluetooth settings, remove the laptop. Then tap once more"); return false; }
         if (!here) { step("you", SILENT); return false; }
         if (!good[0]) { step("you", why[0]); return false; }
         for (int n = 0; n < 50 && !bonded(c, at[0]); n++) SystemClock.sleep(100);
@@ -103,28 +108,41 @@ final class Headset {
         step("ok", "Paired. It stays that way");
         return true;
     }
+    /** The laptop has lost its half of the pairing, so this half is worth nothing. Android may refuse; then it takes a hand. */
+    private static boolean forget(Context c, String address) {
+        if (!bonded(c, address)) return true;
+        try { BluetoothDevice d = radio(c).getRemoteDevice(address); BluetoothDevice.class.getMethod("removeBond").invoke(d); }
+        catch (ReflectiveOperationException | RuntimeException e) { Log.w(Catch.TAG, "forget", e); }
+        for (int n = 0; n < 30 && bonded(c, address); n++) SystemClock.sleep(100);
+        return !bonded(c, address);
+    }
     private static JSONObject ask(String what) throws JSONException { return new JSONObject().put("t", "headset").put("do", what); }
 
     // ---- The try-out: a note goes to the laptop as a call's sound would, and one comes back
-    private static void test(Context c) throws Exception {
+    /** False when it has to be paired once more first. */
+    private static boolean test(Context c) throws Exception {
         AudioManager m = c.getSystemService(AudioManager.class);
-        if (m.getMode() != AudioManager.MODE_NORMAL) { step("you", "A call is on. Try this after it"); return; }
-        boolean[] trouble = {false}, over = {false}, heard = {false};
+        if (m.getMode() != AudioManager.MODE_NORMAL) { step("you", "A call is on. Try this after it"); return true; }
+        boolean[] trouble = {false}, again = {false}, over = {false}, heard = {false};
         CountDownLatch end = new CountDownLatch(1);
         Thread[] sound = {null};
         try {
             boolean here = Door.fetch(c, ask("test"), null, (s, p) -> {
                 String t = s.optString("t");
-                if (t.equals("step")) { trouble[0] |= !s.optString("state").equals("ok"); step(s.optString("state"), s.optString("text")); }
+                if (t.equals("again")) again[0] = true;
+                else if (again[0]) return;
+                else if (t.equals("step")) { trouble[0] |= !s.optString("state").equals("ok"); step(s.optString("state"), s.optString("text")); }
                 else if (t.equals("tone")) { sound[0] = new Thread(() -> play(c, m, s.optInt("note"), over), "note"); sound[0].start(); }
                 else if (t.equals("sing")) { over[0] = true; new Thread(() -> { heard[0] = listen(c, 1250); end.countDown(); }, "ear").start(); }
             });
-            if (!here) { step("you", SILENT); return; }
-            if (trouble[0]) return;
+            if (!here) { step("you", SILENT); return true; }
+            if (again[0]) return false;
+            if (trouble[0]) return true;
             end.await(4, TimeUnit.SECONDS);
             if (heard[0]) step("ok", "The laptop's microphone line works");
             else if (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) step("tip", "The way back wasn't tried: Athena may not use the microphone");
             else step("you", "Your phone didn't hear the laptop. Tap once more");
+            return true;
         } finally {
             over[0] = true;
             if (sound[0] != null) sound[0].join(2000);
