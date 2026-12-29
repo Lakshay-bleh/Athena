@@ -112,7 +112,7 @@ class Screen:
         self.shut()
     def end(self):
         """The call is over, so its app closes too."""
-        if self.task: direct.sh(self.s, f"am stack remove {self.task}")
+        if self.task: direct.end(self.s, self.task)   # closed for good before its display goes, or Android saves it onto the phone
         self.shut()
     def shut(self):
         if self.p.poll() is None: self.p.terminate()
