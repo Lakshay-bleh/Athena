@@ -6,7 +6,7 @@ import json, sys, threading, time
 CSS = """window.call { background: #FFF8EF; color: #3A2430; }
 .call .name { font-family: "Patrick Hand", "Noto Sans"; font-size: 34px; }
 .call .clock { font-size: 17px; opacity: .75; font-feature-settings: "tnum"; }
-.call .letter { background: #FFD3E1; color: #8A2F55; font-family: "Patrick Hand", "Noto Sans"; font-size: 64px; border-radius: 99px; }
+.call avatar { background: #FFD3E1; color: #8A2F55; font-family: "Patrick Hand", "Noto Sans"; }
 .call button.round { min-width: 64px; min-height: 64px; border-radius: 99px; padding: 0; background: #F1E4D6; color: #3A2430; }
 .call button.round:checked { background: #3A2430; color: #FFF8EF; }
 .call button.end { background: #D9304F; color: white; }"""
@@ -32,9 +32,9 @@ def main(start):
         video = bool(start.get("video")); w = Adw.ApplicationWindow(application=app, title=name_of({}, start), default_width=380 if video else 340, default_height=760 if video else 430, css_classes=["call"])
         face = Adw.Avatar(size=132, text=name_of({}, start), show_initials=True, halign=Gtk.Align.CENTER); name = Gtk.Label(label=name_of({}, start), css_classes=["name"], wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=16, lines=2, ellipsize=3); time_ = Gtk.Label(label="0:00", css_classes=["clock"])
         picture = Gtk.Picture(vexpand=True, can_shrink=True, content_fit=Gtk.ContentFit.CONTAIN, visible=False); picture.update_property([Gtk.AccessibleProperty.LABEL], ["The call's picture"])
-        mute = Gtk.ToggleButton(icon_name="microphone-sensitivity-muted-symbolic", css_classes=["round"], tooltip_text="Mute"); end = Gtk.Button(icon_name="call-stop-symbolic", css_classes=["round", "end"], tooltip_text="Hang up")
+        mute = Gtk.ToggleButton(icon_name="audio-input-microphone-symbolic", css_classes=["round"], tooltip_text="Mute"); end = Gtk.Button(icon_name="call-stop-symbolic", css_classes=["round", "end"], tooltip_text="Hang up")
         for b, t in ((mute, "Mute"), (end, "Hang up")): b.update_property([Gtk.AccessibleProperty.LABEL], [t])
-        mute.connect("toggled", lambda b: say(do="mute", on=b.get_active()))
+        mute.connect("toggled", lambda b: (b.set_icon_name("microphone-sensitivity-muted-symbolic" if b.get_active() else "audio-input-microphone-symbolic"), say(do="mute", on=b.get_active())))
         def hang(_):
             state["ending"] = True; time_.set_label("Hanging up…"); end.set_sensitive(False); say(do="hangup"); GLib.timeout_add(4000, lambda: (end.set_sensitive(True), state.__setitem__("ending", False)) and False)
         end.connect("clicked", hang); click = Gtk.GestureClick()
@@ -60,6 +60,7 @@ def main(start):
             state["lost"] = m["t"] == "lost"
             if m["t"] == "call":
                 n = name_of(m, start); name.set_label(n); face.set_text(n); w.set_title(n)
+                if m.get("video") and not state.get("video"): state["video"] = True; w.set_default_size(380, 760); say(do="watch", on=True)
                 if m.get("for") is not None: state["since"] = time.time() - m["for"] / 1000
             tick(); return False
         def read():
@@ -69,7 +70,7 @@ def main(start):
                 except ValueError: continue
                 GLib.idle_add(heard, m, f.read(m["size"]) if "size" in m else None)
             GLib.idle_add(app.quit)
-        GLib.timeout_add(500, tick); w.present(); threading.Thread(target=read, daemon=True).start(); video and say(do="watch", on=True)
+        GLib.timeout_add(500, tick); w.present(); threading.Thread(target=read, daemon=True).start()
     app.connect("activate", show); app.run([])
 
 if __name__ == "__main__": main(json.loads(sys.argv[1]))

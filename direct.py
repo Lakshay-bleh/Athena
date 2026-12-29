@@ -142,7 +142,7 @@ def window():
                 a = seen("pairing").get(name)
                 if a:
                     GLib.idle_add(tell, "Connecting…", "", False); good = finish(a, word)
-                    GLib.idle_add(tell, *(("Connected!", "It stays that way. Calls can move here, and thrown apps close on the phone.", True) if good else ("That didn't work", "Close this window and try once more.", False))); return
+                    GLib.idle_add(tell, *(("Connected!", "It stays that way. Thrown apps close on the phone.", True) if good else ("That didn't work", "Close this window and try once more.", False))); return
         w.connect("close-request", lambda *_: stop.__setitem__(0, True) or False); w.present(); threading.Thread(target=wait, daemon=True).start()
     app.connect("activate", show); app.run([])
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 NOTE = Path(os.environ.get("ATHENA_HEADSET") or Path.home() / ".config/grab-throw/headset.json")
-GATE, UNIT = "0000111f-0000-1000-8000-00805f9b34fb", "0000111e-0000-1000-8000-00805f9b34fb"   # the phone's side of hands-free, and ours
+GATE = "0000111f-0000-1000-8000-00805f9b34fb"   # the phone's side of hands-free
 ONCE = "Set calls up once: in Athena on {phone}, tap “Calls on the laptop”. This call goes on at {phone}."
 AGAIN = "{phone} has forgotten this laptop. In Athena there, tap “Calls on the laptop” once more. The call goes on at {phone}."
 
@@ -321,10 +321,10 @@ def test(wait=9):
         pactl("move-source-output", str(ear), "athena_try.monitor")
         play = subprocess.Popen(["pacat", "--playback", "--raw", "--format=s16le", f"--rate={RATE}", "--channels=1", "--device=athena_try"], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
         def sing():
-            try: play.stdin.write(b"".join(struct.pack("<h", int(9000 * math.sin(2 * math.pi * LAPTOP_NOTE * i / RATE))) for i in range(RATE * 4))); play.stdin.close()
+            try: play.stdin.write(b"".join(struct.pack("<h", int(9000 * math.sin(2 * math.pi * LAPTOP_NOTE * i / RATE))) for i in range(RATE * 7))); play.stdin.close()
             except OSError: pass
         threading.Thread(target=sing, daemon=True).start(); heard = max(share(listen(voice), PHONE_NOTE) for _ in range(2))
-        yield good("The other person can be heard here") if heard > .4 else bad("The line is open, but no sound came through it"); yield {"t": "sing"}; time.sleep(1.8); play.terminate()
+        yield good("The other person can be heard here") if heard > .4 else bad("The line is open, but no sound came through it"); yield {"t": "sing"}; time.sleep(3); play.terminate()
         if heard > .4: keep_note(tried=time.strftime("%d %b"))
     finally:
         if box and box.isdigit(): pactl("unload-module", box)
