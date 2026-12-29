@@ -99,7 +99,7 @@ public class Catch extends ComponentActivity {
                     case "now": ui.post(() -> buzz(40)); break;   // both phones see: show your hand
                     case "grab": if (peer && SystemClock.uptimeMillis() - closedAt > 2500) { wire.send("{\"t\":\"failed\",\"why\":\"No hand was there.\"}"); break; } ui.post(this::lift); break;   // no other phone gets a look at this screen unless a fist is closed in front of it
                     case "stay": giving = false; pace(); why(j); if (!j.optBoolean("fault") && j.optString("why").isEmpty()) declined(); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
-                    case "landed": pace(); done = true; ui.post(() -> { stopCamera(); Grabber.What held = Grabber.seen; boolean copy = held != null && held.copied > 0; if (copy) Copied.went(held.copied); if (home || copy) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
+                    case "landed": pace(); done = true; Recent.sent(this, Grabber.seen, peer); ui.post(() -> { stopCamera(); Grabber.What held = Grabber.seen; boolean copy = held != null && held.copied > 0; if (copy) Copied.went(held.copied); if (home || copy) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
                     case "callscreen": if (!peer) Opener.front(Grabber.seen == null ? "" : Grabber.seen.said.optString("app"), this); break;
                     case "file": now = create(peer ? Thing.name(j.getString("name")) : j.getString("name")); saved.add(now); out = getContentResolver().openOutputStream(now); break;
                     case "endfile": if (out != null) { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(now, v, null, null); } break;
@@ -286,7 +286,7 @@ public class Catch extends ComponentActivity {
             else if (kind.equals("text")) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Thrown", item.getString("text"))); Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show(); }
             else view();
         } catch (ActivityNotFoundException e) { why = kind.equals("files") ? "No app on this phone opens this. It is saved in Downloads." : "This phone doesn't have this app."; } catch (Exception e) { Log.e(TAG, "open", e); why = "This phone could not open it."; }
-        tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); done = true; if (!how.equals("missing")) ui.postDelayed(this::end, 350);
+        tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); if (why == null && how.equals("itself")) Recent.received(this, item, saved, peer); done = true; if (!how.equals("missing")) ui.postDelayed(this::end, 350);
     }); }
     /** The app is not on this phone. Nothing is installed by itself: this only leads to the store. */
     /** The app is open; now the chat in it. Goes on after this screen has gone. */

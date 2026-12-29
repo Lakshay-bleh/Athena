@@ -225,16 +225,51 @@ public class Notes extends Activity {
 
     private void menu(View at, Shelf.Book b, boolean inside) {
         PopupMenu m = new PopupMenu(this, at);
-        for (String s : inside ? new String[]{"Rename", "Add an empty page", "Delete notebook"} : new String[]{"Rename", "Delete notebook"}) m.getMenu().add(s);
+        for (String s : inside ? new String[]{"Rename", "Add an empty page", "Share as PDF", "Delete notebook"} : new String[]{"Rename", "Share as PDF", "Delete notebook"}) m.getMenu().add(s);
         m.setOnMenuItemClickListener(i -> {
             switch (i.getTitle().toString()) {
                 case "Rename" -> rename(b.id(), b.name());
+                case "Share as PDF" -> share(b, inside && cute);
                 case "Delete notebook" -> delete(b);
                 default -> kept(Shelf.save(this, b.id(), "Photo", 1, Sketch.blank(), true));
             }
             return true;
         });
         m.show();
+    }
+
+    private boolean making;
+
+    /** The side you are looking at, made here out of this phone's own copies. */
+    private void share(Shelf.Book b, boolean rewritten) {
+        if (making) return;
+        making = true;
+        List<java.io.File> of = new java.util.ArrayList<>(b.shown(rewritten).values());
+        String name = b.name().replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").replaceAll("\\s+", " ").replaceAll("^[. ]+|[. ]+$", "");
+        new Thread(() -> {
+            java.io.File home = new java.io.File(getCacheDir(), "share"), f = new java.io.File(home, (name.isEmpty() ? "Notes" : name) + ".pdf");
+            boolean made = false;
+            try {
+                home.mkdirs();
+                java.io.File[] old = home.listFiles();
+                if (old != null) for (java.io.File o : old) if (System.currentTimeMillis() - o.lastModified() > 3_600_000) o.delete();   // whoever got it has read it by now
+                Pdf.write(of, f);
+                made = true;
+            } catch (Exception | OutOfMemoryError e) {
+                android.util.Log.w(Catch.TAG, "pdf", e);
+                f.delete();
+            }
+            boolean good = made;
+            runOnUiThread(() -> {
+                making = false;
+                if (isDestroyed()) return;
+                if (!good) { Toast.makeText(this, "The PDF could not be made. Is the phone full?", Toast.LENGTH_LONG).show(); return; }
+                android.net.Uri u = androidx.core.content.FileProvider.getUriForFile(this, "in.grabthrow.helper.share", f);
+                Intent i = new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                i.setClipData(android.content.ClipData.newRawUri(null, u));
+                startActivity(Intent.createChooser(i, null));
+            });
+        }).start();
     }
 
     private void rename(String book, String name) {

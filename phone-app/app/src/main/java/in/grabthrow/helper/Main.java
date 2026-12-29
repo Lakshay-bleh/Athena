@@ -74,6 +74,7 @@ public class Main extends Activity {
         page.addView(phones(), below(20));
         page.addView(snap(), below(26));
         page.addView(notebooks(), below(18));
+        page.addView(recent(), below(12));
         page.addView(sending(), below(22));
         page.addView(care(), below(24));
         page.addView(more(), below(34));
@@ -276,6 +277,25 @@ public class Main extends Activity {
         int n = books.size();
         all.addView(words(n == 0 ? "Snap a page, and it lands here" : n + (n == 1 ? " notebook to flip through" : " notebooks to flip through"), 16, R.color.ink));
         return button(all, "My notebooks", v -> startActivity(new Intent(this, Notes.class)));
+    }
+
+    /** The way to the list of throws, no more than one line. */
+    private View recent() {
+        LinearLayout all = panel(Ink.Is.PANEL, R.color.card);
+        all.setOrientation(LinearLayout.HORIZONTAL);
+        all.setGravity(LEFT);
+        all.setPadding(dp(20), dp(12), dp(20), dp(14));
+        all.addView(words("Recent throws", 22, R.color.ink), new LinearLayout.LayoutParams(0, -2, 1));
+        long last = Recent.last(this);
+        if (last > 0) {
+            TextView when = words(android.text.format.DateUtils.isToday(last) ? android.text.format.DateFormat.getTimeFormat(this).format(last) : android.text.format.DateUtils.formatDateTime(this, last, android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_ABBREV_MONTH), 16, R.color.soft);
+            when.setPadding(0, 0, dp(12), 0);
+            all.addView(when);
+        }
+        ImageView go = new ImageView(this);
+        go.setImageDrawable(new Ink(this, Ink.Is.ARROW, R.color.tomato));
+        all.addView(go, size(22, 22));
+        return button(all, "Recent throws", v -> startActivity(new Intent(this, Throws.class)));
     }
 
     private View loose(int picture, String name, String all, int tall, int down, float turn, View.OnClickListener go) {
