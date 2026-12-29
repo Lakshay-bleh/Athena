@@ -192,6 +192,13 @@ def visit(c, key, add, there=None):
                     for say in notes(w):
                         a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode() if isinstance(say, dict) else b"\1" + say, None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return
+                if w.get("t") == "headset":   # calls on the laptop: set up, tried, or undone
+                    import headset
+                    steps = headset.pair(bool(w.get("bonded"))) if w.get("do") == "pair" else headset.test() if w.get("do") == "test" else []
+                    if w.get("do") == "undo": headset.undo()
+                    c.settimeout(20)
+                    for say in steps: a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
+                    a = box.encrypt(struct.pack(">IQ", 0, sent), b'\0{"t": "done"}', None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a); return
                 if w.get("t") in ("check", "throw"):
                     for say in look() if w["t"] == "check" else [press()]: a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return

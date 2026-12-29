@@ -74,10 +74,12 @@ class Direct(unittest.TestCase):
         def adb(*a, **k): did.append(a); return True, "List of devices attached\n10.0.0.7:40001\toffline\n10.0.0.7:40002\tdevice\n10.0.0.70:40003\toffline\n"
         with mock.patch.object(direct, "adb", adb): direct.sweep("10.0.0.7")
         self.assertEqual(did[1:], [("disconnect", "10.0.0.7:40001")])
-    def test_not_allowed_yet(self):
-        """The first time the picture code opens and the call stays where it is."""
-        with mock.patch.object(direct, "serial", lambda wake=False: None), mock.patch.object(direct, "begin") as begin: good, said = call.move({"app": "com.whatsapp"}); self.assertFalse(good); self.assertIn("picture code", said); begin.assert_called_once()
-        with mock.patch.object(direct, "serial") as serial: self.assertFalse(call.move({"app": "dialer", "sim": True})[0]); serial.assert_not_called()
+    def test_not_set_up_yet(self):
+        """Nothing opens in the middle of a call. One sentence says what to do once, and the call stays where it is."""
+        import headset
+        with mock.patch.object(direct, "serial", lambda wake=False: None if not wake else self.fail("waited for Wireless debugging")), mock.patch.object(headset, "noted", lambda: None), mock.patch.object(call.subprocess, "Popen", side_effect=AssertionError("something opened")):
+            good, said = call.move({"app": "com.whatsapp"}); self.assertFalse(good); self.assertIn("Calls on the laptop", said); self.assertNotIn("code", said)
+        with mock.patch.object(headset, "move") as move: self.assertFalse(call.move({"app": "dialer", "sim": True})[0]); move.assert_not_called()
 
 class Notebooks(unittest.TestCase):
     def test_open_notebook_is_thrown_as_one(self):

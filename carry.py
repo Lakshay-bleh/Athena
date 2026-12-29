@@ -463,7 +463,7 @@ class Bring(Held):
         return self.card_pic is not None
     def arrive(self):
         if self.made: return super().arrive()
-        self.made = self.card.ask(do="grab", picture=str(self.card_pic), side="left" if self.side == "left" else "right", x=self.x, y=self.y)
+        self.begin_call(); self.made = self.card.ask(do="grab", picture=str(self.card_pic), side="left" if self.side == "left" else "right", x=self.x, y=self.y)
         if not self.made: self.card.ask(do="back")
     def land_phone(self): return self.back()
     def land_laptop(self):
@@ -510,13 +510,20 @@ class Bring(Held):
         import direct
         try: self.closing = "closed" if direct.close(app) else "put away"
         except Exception as e: print("not closed", repr(e), flush=True)
+    early = None
+    def begin_call(self):
+        """The hand is here with a call in it: its Bluetooth line starts now, so that it is there when the hand lets go."""
+        w = self.what or {}
+        if self.early or not w.get("call") or w.get("sim") or w.get("meeting") or w.get("app") in MEET: return
+        import headset
+        if headset.noted(): self.early = headset.Early(w)
     def take_call(self):
         """Any other call: the very same call goes on here, see call.py."""
         import call
-        self.card.ask(do="land"); good, said = call.move(self.what, lambda: self.phone.say(t="callscreen")); diary.note("call", app=self.what.get("app"), sim=bool(self.what.get("sim")), moved=good, why=said)
+        self.card.ask(do="land"); good, said = call.move(self.what, lambda: self.phone.say(t="callscreen"), self.early); diary.note("call", app=self.what.get("app"), sim=bool(self.what.get("sim")), moved=good, why=said)
         if not good: return self.back(said)
         self.item = {"kind": "from the phone, call"}; self.phone.say(t="landed"); time.sleep(.45); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); recent.received(self.what, self.found); return "opened"
     def back(self, why=None):
-        self.phone.parcel.lose()
+        self.phone.parcel.lose(); self.early and self.early.cancel()
         if self.at == "laptop" and self.made: self.card.ask(do="off", side=self.side); time.sleep(.15)
         self.phone.say(t="stay", fault=bool(why)); time.sleep(.05); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); return why or "back"
