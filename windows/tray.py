@@ -45,7 +45,7 @@ class Throw:
 
 class Tray:
     def __init__(self):
-        self.next = self.now = self.child = None
+        self.next = self.now = self.child = self.big = None
         self.came = threading.Condition()
         self.copied_at, self.taken, self.last, self.going = None, False, "", True
         self.settings = setup.settings()
@@ -129,7 +129,7 @@ class Tray:
             if not self.came.wait_for(lambda: self.next, 25): self.now = None; self.notify({"text": "Athena could not start the throw. Try again."}); return
             self.now, self.next = self.next, None
         now = self.now
-        if self.child: win.kernel.SetPriorityClass(w.HANDLE(int(self.child._handle)), 0x8000)   # what is in the hand goes before background jobs
+        if self.child: win.first(self.child)   # what is in the hand goes before background jobs
         now.say(begin=way)
         now.say(**first)
         shot = [{}]

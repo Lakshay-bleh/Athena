@@ -103,6 +103,7 @@ class Phone:
         plan = self.plan
         try:
             with socket.create_connection((ip, port), 5) as s:
+                s.settimeout(None)
                 w = Wire(s, base64.urlsafe_b64decode(key), 1)
                 self.wires.append(w)
                 w.send({"t": plan.get("first", "ready"), "tells": 1, "line": self.port})
@@ -117,7 +118,7 @@ class Phone:
                     t["said"].append(what)
                     t[what] = m
                     if what == "file": name = m["name"]; t["files"][name] = b""
-                    if what == "hold" and not more: threading.Thread(target=self._hand, args=(w, plan), daemon=True).start()
+                    if what == "item" and "hand" in plan: threading.Thread(target=self._hand, args=(w, plan), daemon=True).start()
                     if what == "all": t["all"] = True
                     if (what in ("open", "all")) and "open" in t and "all" in t: time.sleep(plan.get("slow", 0)); w.send({"t": "opened", "how": plan.get("how", "opened")})
                     if what == "grab": self._give(w, plan)
@@ -126,7 +127,8 @@ class Phone:
         t["over"] = True
 
     def _hand(self, w, plan):
-        """The hand has come over to the phone: a fist, then open."""
+        """The hand comes over to the phone, so many seconds after the grab: a fist, then open."""
+        time.sleep(plan["hand"])
         try:
             for i in range(60):
                 w.send({"t": "see", "shape": "fist" if i < 22 else "open", "score": .9, "x": .5})

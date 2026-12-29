@@ -63,6 +63,6 @@ def names():
             one, n = POINTER(Moniker)(), c_ulong()
             all.Next(1, byref(one), byref(n))
             if not n.value: break
-            out.append(one.BindToStorage(None, None, byref(IPropertyBag._iid_)).Read("FriendlyName", None))
+            out.append(one.BindToStorage(None, None, byref(IPropertyBag._iid_)).Read("FriendlyName", pErrorLog=None))
     except Exception as e: print("no list of cameras", repr(e), flush=True)
     return [str(n) for n in out]

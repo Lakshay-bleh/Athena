@@ -30,7 +30,7 @@ def main():
     def hear():
         for l in line.makefile("r", encoding="utf-8"):
             m = json.loads(l)
-            if m.get("begin"):
+            if "begin" in m:
                 way.extend(m["begin"])
                 begin.set()
             elif m.get("cancel"): _thread.interrupt_main()   # throw.py hears it as its signal

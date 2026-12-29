@@ -306,6 +306,11 @@ def parents(pid, most=4):
     return out
 
 
+def first(process):
+    """Goes before other programs from now on."""
+    kernel.SetPriorityClass(w.HANDLE(int(process._handle)), 0x8000)
+
+
 # ---- the clipboard, read only when the shortcut is pressed
 
 clip_open = ask(user, "OpenClipboard", w.BOOL, w.HWND)

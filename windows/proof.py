@@ -140,7 +140,7 @@ def by_hand():
     """A film of a hand: open, fist, carried out of the picture. Then the phone sees it and it opens there."""
     camera("go.avi"); f, h = notepad("Carried by a hand")
     ready(); n = len(phone.throws); win.activate(h); time.sleep(.3)
-    phone.plan = {"slow": .3}
+    phone.plan = {"slow": .3, "hand": 2.4}
     whole = shot("5-before"); win.keys(0x11, 0x12, 0x47)
     t = need(throws(n), "the phone was not called")
     need(until(lambda: not seen(h), 15), f"nothing was lifted; {desk.ask(do='state').get('said')}")
@@ -179,7 +179,7 @@ def cancels():
 def page():
     """A real page in a real Edge: its address goes over, and its tab closes."""
     camera("go.avi"); url, h = edge("page?x=1")
-    ready(); n = len(phone.throws); win.activate(h); time.sleep(.3); phone.plan = {}
+    ready(); n = len(phone.throws); win.activate(h); time.sleep(.3); phone.plan = {"hand": 2.4}
     win.keys(0x11, 0x12, 0x47)
     t = need(throws(n), "the phone was not called")
     need(until(lambda: not seen(h), 15), f"nothing was lifted; {desk.ask(do='state').get('said')}"); time.sleep(.5); shot("7-page")
