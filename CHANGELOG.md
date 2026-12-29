@@ -21,6 +21,10 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- A video or a call on the phone no longer shrinks into a mini window when you grab it. If it is already in one, that is what you grab, not the home screen behind it.
+- A Google Meet call opens the same meeting on the laptop, when Meet shows its code. Otherwise the call stays on the phone and a message says so.
+- An empty home screen is not sent as a picture any more.
+- Wi-Fi that drops in the middle of a throw is noticed after 11 seconds.
 - Browser tabs reach the phone again. Since the change that opens PDFs at the same page, only a blank card arrived and nothing opened.
 - When something can't be sent, or the phone doesn't answer for 8 seconds, the window comes back and says so.
 - Firefox: one tab goes to the phone as its page, and only that tab closes. It used to go as a picture, or Chrome's page could go in its place. Firefox tells its page when the desktop's accessibility setting is on; otherwise Athena looks in the history.

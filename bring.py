@@ -56,6 +56,7 @@ def find(w):
     if u:
         u = u if re.match(r"https?://", u) else "https://" + u
         if pick.web(u): return "page", u
+    if re.fullmatch(r"[a-z]{3}-[a-z]{4}-[a-z]{3}", w.get("meeting") or ""): return "page", "https://meet.google.com/" + w["meeting"]
     ours, own = title and m.get("app") == app, laptop_app(w.get("label"), KNOWN.get(app))
     if app == "com.google.android.youtube" and ours: return "page", youtube(title, who, at)
     if app == "com.google.android.apps.youtube.music" and ours: return "page", youtube(title, who, 0, "music")

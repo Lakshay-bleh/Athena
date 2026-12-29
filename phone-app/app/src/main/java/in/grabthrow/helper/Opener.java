@@ -1,5 +1,6 @@
 package in.grabthrow.helper;
 import android.app.Notification;
+import android.os.Bundle;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -10,6 +11,16 @@ public class Opener extends NotificationListenerService {
         if (!"org.kde.kdeconnect_tp".equals(pkg) || title == null) return null;
         String t = title.toString().trim();
         return t.length() < 1000 && t.matches("(?i)https?://\\S+") ? t : null;
+    }
+    private static volatile Opener on;
+    @Override public void onListenerConnected() { on = this; }
+    @Override public void onListenerDisconnected() { on = null; }
+    interface Words { void hear(CharSequence t) throws org.json.JSONException; }
+    /** What this app's own notification says while a call is on: whether there is one, and maybe its code. */
+    static void call(String app, org.json.JSONObject said, Words w) {
+        try { if (on != null) for (StatusBarNotification n : on.getActiveNotifications()) if (app.equals(n.getPackageName()) && n.isOngoing()) {
+            said.put("call", true); Bundle x = n.getNotification().extras; for (String k : new String[]{Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT, Notification.EXTRA_BIG_TEXT}) w.hear(x.getCharSequence(k)); }
+        } catch (Exception e) { android.util.Log.w(Catch.TAG, "call", e); }
     }
     @Override public void onNotificationPosted(StatusBarNotification n) {
         if (!"org.kde.kdeconnect_tp".equals(n.getPackageName())) return;

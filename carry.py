@@ -66,6 +66,8 @@ class Phone(threading.Thread):
                     c.close(); self.conn = None; self.got = 0
                     if time.time() > end: raise OSError("nobody came")
             self.srv.close(); self.conn.settimeout(None); self.conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            for o, v in ((socket.TCP_KEEPIDLE, 3), (socket.TCP_KEEPINTVL, 2), (socket.TCP_KEEPCNT, 4), (socket.TCP_USER_TIMEOUT, 11000)): self.conn.setsockopt(socket.IPPROTO_TCP, o, v)   # Wi-Fi that went away is noticed in 11 seconds
+            self.conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
             self.say(t="hello", grab="pinch" if own.PINCH else "fist"); self.tells = bool(first.get("tells")); self.state = first.get("t", ""); self.events.put(first)
             while True:
                 e = self._read()
@@ -345,6 +347,7 @@ class Bring(Held):
         self.begin("phone", .5, phone, judge); self.asked = phone.state == "ready"; self.asked and phone.say(t="grab")
     def heard(self, e):
         if e.get("t") == "what":
+            if e.get("home"): return self.back(own.words("Only the home screen is open on {phone}. Open what you want to bring, then grab it."))
             self.what = e; threading.Thread(target=self._find, daemon=True).start()
         elif e.get("t") == "picture":
             self.shot = pick.RUN / "from-phone.jpg"; self.shot.touch(0o600); self.shot.write_bytes(e["data"]); self.card_pic = rounded(self.shot)
@@ -368,6 +371,7 @@ class Bring(Held):
         import bring
         self.ready.wait(3)
         if not self.found and (self.what or {}).get("private"): return self.back(own.words(f"{self.what.get('label') or 'This app'} keeps this screen private, and there is nothing like it on the laptop. It stays on {{phone}}."))
+        if (self.what or {}).get("call") and self.found and self.found[0] == "site": return self.back(own.words("Meet isn't showing the meeting's code, so the call stays on {phone}. Tap the meeting's name there, then grab again."))
         self.card.ask(do="land")
         good, picture = bring.show(self.found, self.what or {}, self.shot)
         self.item = {"kind": "from the phone" + (", picture" if picture else "")}
