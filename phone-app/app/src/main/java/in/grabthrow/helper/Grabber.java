@@ -31,6 +31,11 @@ public class Grabber extends AccessibilityService {
         void play() { try { if (paused) media.getTransportControls().play(); paused = false; } catch (RuntimeException e) { /* it ended */ } }
     }
     @Override protected void onServiceConnected() { on = this; Line.start(this); new Thread(() -> Links.apps(this), "list").start(); }   // read once now, so no throw waits for it
+    /** Whether this app is only a small window over the others now. */
+    boolean small(String app) {
+        try { for (var w : getWindows()) if (w.isInPictureInPictureMode()) { var r = w.getRoot(); if (r != null && app.contentEquals(r.getPackageName())) return true; } } catch (RuntimeException e) { Log.w(Catch.TAG, "small", e); }
+        return false;
+    }
     @Override protected boolean onKeyEvent(android.view.KeyEvent e) { Start.key(this, e); return false; }   // every key goes on to where it was meant
     @Override public boolean onUnbind(Intent i) { on = null; Line.stop(); return super.onUnbind(i); }
     @Override public void onDestroy() { on = null; Line.stop(); super.onDestroy(); }

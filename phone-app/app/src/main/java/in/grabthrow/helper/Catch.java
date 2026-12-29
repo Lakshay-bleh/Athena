@@ -87,7 +87,7 @@ public class Catch extends ComponentActivity {
                     case "grab": ui.post(this::lift); break;
                     case "stay": giving = false; pace(); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
                     case "landed": pace(); done = true; ui.post(() -> { stopCamera(); if (home) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
-                    case "hangup": { String app = Grabber.seen == null ? "" : Grabber.seen.said.optString("app"); boolean ended = Opener.hangUp(app); for (int n = 0; ended && n < 40 && Opener.calling(this, app); n++) Thread.sleep(100); ended &= !Opener.calling(this, app); w.send("{\"t\":\"hungup\",\"ok\":" + ended + "}"); break; }
+                    case "callscreen": Opener.front(Grabber.seen == null ? "" : Grabber.seen.said.optString("app"), this); break;
                     case "file": now = create(j.getString("name")); saved.add(now); out = getContentResolver().openOutputStream(now); break;
                     case "endfile": if (out != null) { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(now, v, null, null); } break;
                     case "all": ready = true; if (opening) ui.post(this::openNow); break;

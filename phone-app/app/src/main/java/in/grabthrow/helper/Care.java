@@ -41,6 +41,11 @@ final class Care {
         if (!Settings.canDrawOverlays(c)) add(all, "you", "In Athena on your phone, switch on \"Float on top\"");
         if (Build.VERSION.SDK_INT >= 30 && !Shown.may()) add(all, "you", "In Athena on your phone, switch on \"Find the PDF you're reading\"");
         if (!Kde.here(c)) add(all, "you", "Install KDE Connect on your phone");
+        if (c.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED && Settings.Global.getInt(c.getContentResolver(), "adb_wifi_enabled", 0) == 0) {
+            Settings.Global.putInt(c.getContentResolver(), "adb_wifi_enabled", 1);   // you allowed the laptop in; Android switches it off after every restart
+            SystemClock.sleep(600);
+            if (Settings.Global.getInt(c.getContentResolver(), "adb_wifi_enabled", 0) == 1) add(all, "fixed", "Calls can move to the laptop again");
+        }
         if (all.length() == 0) add(all, "ok", "Your phone is ready");
         return all;
     }
