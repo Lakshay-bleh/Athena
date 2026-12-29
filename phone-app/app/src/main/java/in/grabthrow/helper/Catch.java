@@ -52,6 +52,15 @@ public class Catch extends ComponentActivity {
         else if (demo != null) pretend(demo);
         else if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) look();
     }
+    /** Once a day the laptop hears which apps this phone has, so it knows what it can be asked for. Only over this encrypted line, and in the background, so no throw waits for it. */
+    private void apps() {
+        SharedPreferences p = getSharedPreferences("apps", 0); long day = System.currentTimeMillis() / 86_400_000; if (p.getLong("day", 0) == day || getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
+        Thread t = new Thread(() -> { try {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); Thread.sleep(700); JSONArray l = new JSONArray(); Set<String> seen = new HashSet<>(); var m = getPackageManager();
+            for (var a : m.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) { if (done) return; if (seen.add(a.activityInfo.packageName) && !a.activityInfo.packageName.equals(getPackageName())) l.put(new JSONObject().put("package", a.activityInfo.packageName).put("label", a.activityInfo.applicationInfo.loadLabel(m).toString())); }
+            if (done || wire == null) return; wire.send(new JSONObject().put("t", "apps").put("list", l).toString()); p.edit().putLong("day", day).apply();
+        } catch (Exception e) { Log.w(TAG, "apps", e); } }, "apps"); t.setDaemon(true); t.start();
+    }
     private void tell(String json) { talk.execute(() -> { try { if (wire != null) wire.send(json); } catch (Exception e) { Log.w(TAG, "send", e); } }); }
 
     private void listen(String host, int port, String key) {
@@ -70,7 +79,7 @@ public class Catch extends ComponentActivity {
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": ui.post(this::openHand); break;
-                    case "hello": pinch = "pinch".equals(j.optString("grab")); judged = true; break;
+                    case "hello": pinch = "pinch".equals(j.optString("grab")); judged = true; apps(); break;
                     case "grab": ui.post(this::lift); break;
                     case "stay": ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
                     case "landed": done = true; ui.post(() -> { stopCamera(); if (home) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
@@ -138,7 +147,7 @@ public class Catch extends ComponentActivity {
         if (w != null && (w.shot == null && !w.secret || !w.read) && Grabber.on != null && SystemClock.uptimeMillis() - (asked == 0 ? asked = SystemClock.uptimeMillis() : asked) < 1500) { ui.postDelayed(this::lift, 40); return; }   // the hand was quicker than the picture
         if (w != null && w.shot == null && Grabber.on != null && w.said.has("app")) { var m = card.getWidth() > 0 ? new android.util.Size(card.getWidth(), card.getHeight()) : new android.util.Size(1080, 2340); w.plain(this, m.getWidth() / 2, m.getHeight() / 2); }
         if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : Grabber.asleep() ? "asleep" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
-        have = true; buzz(18); card.lift(w.shot, () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))); card.hold(hx, hy);
+        w.lifted = have = true; buzz(18); card.lift(w.shot, () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))); card.hold(hx, hy);
         talk.execute(() -> { try {
             if (wire == null) return; wire.send(w.said.put("t", "what").toString());
             var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); float k = Math.min(1, 1080f / soft.getWidth());

@@ -24,6 +24,7 @@ What lands is the real thing: the same web page, the same second of the video, t
 - The cameras run only after the shortcut, and stop when the throw ends.
 - Hands are found on your own devices. No camera picture is saved or sent.
 - The laptop and the phone talk directly over your Wi-Fi, encrypted with a new key for each throw. There is no server and no account.
+- The phone reads its screen only after the shortcut, and sends the name of what is open, never passwords or what you type in forms. Once a day it also tells your laptop which apps it has; the list stays in one file on the laptop.
 
 ## Set it up
 
