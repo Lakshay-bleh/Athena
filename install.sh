@@ -52,6 +52,16 @@ Icon=$here/docs/athena.svg
 Categories=Utility;
 J
 
+cat > "$apps/in.grabthrow.Pair.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: Connect phone
+Comment=Once, so that calls can move to the laptop and thrown apps close on the phone
+Exec=/usr/bin/python3 "$here/direct.py" pair
+Icon=$here/docs/athena.svg
+Categories=Utility;
+J
+
 conf="$settings/config.json"
 if [ ! -e "$conf" ]; then
   mkdir -p "$(dirname "$conf")"

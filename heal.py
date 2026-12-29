@@ -112,7 +112,7 @@ def health():
 def calls():
     """The straight way into the phone, once you have allowed it."""
     import direct
-    if not direct.KNOWN.exists(): return TIP, "Throw a call once to let calls move to the laptop"
+    if not direct.KNOWN.exists(): return TIP, "Open “Connect phone” on the laptop once, so that calls can move there"
     if direct.serial(): return OK, "Calls can move to the laptop"
     if direct.serial(wake=True): return FIXED, "Calls can move to the laptop again"
     return TIP, own.words("Calls can't move now: switch on Wireless debugging on {phone}")

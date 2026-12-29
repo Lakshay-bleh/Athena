@@ -97,7 +97,9 @@ def finish(address, word):
         for a in seen("connect").values():
             if a.startswith(ip + ":"): adb("connect", a)
         s = here(ip)
-        if s: sh(s, f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS"); return True   # so that Athena can switch it back on after a restart
+        if s:
+            sh(s, f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")   # so that Athena can switch it back on after a restart
+            sh(s, "settings put global adb_allowed_connection_time 0"); return True   # else Android forgets this laptop after a week without it; "Forget" in Wireless debugging still ends it
         time.sleep(.5)
     return False
 
@@ -114,9 +116,9 @@ def window():
         if app.get_active_window(): app.get_active_window().present(); return
         css = Gtk.CssProvider(); css.load_from_data('window.pair { background: #FFE6EE; color: #8A2F55; } .pair .big { font-family: "Patrick Hand", "Noto Sans"; font-size: 32px; } .pair .say { font-size: 16px; } .pair picture { background: white; border-radius: 18px; padding: 14px; }', -1)
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
-        w = Adw.ApplicationWindow(application=app, title="Calls on the laptop", default_width=460, default_height=600, css_classes=["pair"])
+        w = Adw.ApplicationWindow(application=app, title="Connect the phone", default_width=460, default_height=600, css_classes=["pair"])
         f = tempfile.NamedTemporaryFile(suffix=".png"); q = cv2.copyMakeBorder(cv2.QRCodeEncoder.create().encode(text), 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=255); cv2.imwrite(f.name, cv2.resize(q, None, fx=9, fy=9, interpolation=cv2.INTER_NEAREST))
-        big, say = Gtk.Label(label="Let calls move here", css_classes=["big"]), Gtk.Label(label=own.words("On {phone}: Settings, Developer options, Wireless debugging, then “Pair device with QR code”. Hold it in front of this:"), css_classes=["say"], wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=42)
+        big, say = Gtk.Label(label="Connect your phone", css_classes=["big"]), Gtk.Label(label=own.words("On {phone}: Settings, Developer options, Wireless debugging, then “Pair device with QR code”. Once is enough; it stays until you remove this laptop there."), css_classes=["say"], wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=42)
         pic = Gtk.Picture.new_for_filename(f.name); pic.set_size_request(290, 290); pic.set_halign(Gtk.Align.CENTER); f.close()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, valign=Gtk.Align.CENTER, vexpand=True, margin_start=26, margin_end=26, margin_bottom=26)
         for part in (big, say, pic): box.append(part)
@@ -127,7 +129,7 @@ def window():
                 a = seen("pairing").get(name)
                 if a:
                     GLib.idle_add(tell, "Connecting…", "", False); good = finish(a, word)
-                    GLib.idle_add(tell, *(("Ready!", "Throw a call and it goes on here.", True) if good else ("That didn't work", "Close this window and try once more.", False))); return
+                    GLib.idle_add(tell, *(("Connected!", "It stays that way. Calls can move here, and thrown apps close on the phone.", True) if good else ("That didn't work", "Close this window and try once more.", False))); return
         w.connect("close-request", lambda *_: stop.__setitem__(0, True) or False); w.present(); threading.Thread(target=wait, daemon=True).start()
     app.connect("activate", show); app.run([])
 

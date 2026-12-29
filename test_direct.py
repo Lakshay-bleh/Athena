@@ -29,6 +29,13 @@ class Direct(unittest.TestCase):
         """Only a phone that read this very picture is let in."""
         name, word, text = direct.code(); self.assertEqual(text, f"WIFI:T:ADB;S:{name};P:{word};;"); self.assertNotEqual(direct.code()[1], word)
         with mock.patch.object(direct, "adb", lambda *a, **k: (True, "x")): self.assertFalse(direct.finish("10.0.0.7:4001", word))
+    def test_pairing_lasts(self):
+        """After a restart the app may switch it on again, and a week without the laptop doesn't end it."""
+        import tempfile
+        did = []
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(direct, "KNOWN", Path(d) / "direct"), mock.patch.object(direct, "adb", lambda *a, **k: (True, "Successfully paired to x")), mock.patch.object(direct, "seen", lambda k: {}), mock.patch.object(direct, "here", lambda ip: "s"), mock.patch.object(direct, "sh", lambda s, c, **k: did.append(c) or ""):
+            self.assertTrue(direct.finish("10.0.0.7:4001", "word")); self.assertTrue(direct.KNOWN.exists())
+        self.assertTrue(any("WRITE_SECURE_SETTINGS" in c for c in did)); self.assertIn("settings put global adb_allowed_connection_time 0", did)
     def test_not_allowed_yet(self):
         """The first time the picture code opens and the call stays where it is."""
         with mock.patch.object(direct, "serial", lambda wake=False: None), mock.patch.object(direct, "begin") as begin: good, said = call.move({"app": "com.whatsapp"}); self.assertFalse(good); self.assertIn("picture code", said); begin.assert_called_once()
