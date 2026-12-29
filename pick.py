@@ -36,11 +36,18 @@ def shows(title, tab):
     a, b = bare(title), bare(tab.get("title")); return bool(b) and (a.startswith(b) or page_name(title).endswith(" - " + tab["title"]) or a.endswith(" - " + b))
 
 def page_name(title):
-    """The page title inside a Chrome window title."""
-    return bare(re.sub(r" [-\u2013\u2014] (Google Chrome|Chromium)( [-\u2013\u2014] .*)?$", "", title or ""))
+    """The page title inside a browser's window title."""
+    return bare(re.sub(r" [-\u2013\u2014] (Google Chrome|Chromium|Mozilla Firefox|Brave|Vivaldi|Opera|Microsoft\u200b? Edge)( [-\u2013\u2014] .*)?$", "", title or ""))
 
 BROWSERS = ("chrome", "chromium", "crx_", "firefox", "brave", "edge", "vivaldi", "opera")
 def is_browser(cls): return any(b in cls for b in BROWSERS)
+
+def from_firefox(ctx):
+    """Firefox has no add-on of ours, but it says its own address. A private window is left alone."""
+    title = ctx.get("title") or ""
+    if "Private Browsing" in title: return None
+    url = inside(ctx).get("url") or ""
+    return {"url": url, "title": page_name(title), "active": True, "focused": True} if page_name(title) and (web(url) or url.startswith("file://")) else None
 
 def from_history(title, home=Path.home()):
     """The address of the page in front when the add-on is silent: the newest visit with exactly this title. Read on this laptop only.
@@ -199,8 +206,9 @@ def choices(ctx, tabs, players, thrown_copy=None):
     cls, title = (ctx.get("wm_class") or "").lower(), ctx.get("title") or ""
     if is_browser(cls):
         ok = lambda u: web(u) or (u or "").startswith("file://")
-        act = [t for t in tabs if t.get("active") and ok(t.get("url"))]
-        hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if shows(title, t)] or [t for t in [from_history(title)] if t] or [t for t in act if t.get("focused")]
+        fox = "firefox" in cls   # the tabs are Chrome's, so they say nothing about Firefox
+        act = [] if fox else [t for t in tabs if t.get("active") and ok(t.get("url"))]
+        hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if shows(title, t)] or [t for t in [fox and from_firefox(ctx) or from_history(title)] if t] or [t for t in act if t.get("focused")]
         if hit: add(page(hit[0], players))
     elif cls:
         said = inside(ctx); url = said.get("url") or ""

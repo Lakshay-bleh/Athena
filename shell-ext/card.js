@@ -297,11 +297,11 @@ export class Card {
   // Chrome's add-on is silent, so the tab is closed the way a person would. Only if it still shows the very page that was thrown.
   _closeTab(win, title) {
     if (!win || !(win.get_title() ?? '').replace(/^\(\d+\+?\)\s*/, '').startsWith(title)) return;
-    win.activate(global.get_current_time());
+    Main.activateWindow(win);   // leaves the overview too, or its search box would get the keys
     this._keys ??= Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
     let tries = 0, ready = 0;
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
-      ready = global.display.focus_window === win ? ready + 1 : 0;
+      ready = global.display.focus_window === win && !Main.overview.visible ? ready + 1 : 0;
       if (ready < 2) return ++tries < 12 ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE;
       const press = (k, on) => this._keys.notify_keyval(GLib.get_monotonic_time(), k, on ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
       press(Clutter.KEY_Control_L, true); press(Clutter.KEY_w, true); press(Clutter.KEY_w, false); press(Clutter.KEY_Control_L, false);
