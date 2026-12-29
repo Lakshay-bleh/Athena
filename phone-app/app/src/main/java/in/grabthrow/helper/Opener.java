@@ -47,7 +47,7 @@ public class Opener extends NotificationListenerService {
         synchronized (Opener.class) { if (call.equals(heard)) return; heard = call; }
         android.content.Context a = Grabber.on != null ? Grabber.on : c; if (Grabber.on == null && !Settings.canDrawOverlays(c)) return;
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
-            if (!call.endsWith(" K")) { Warm.up(a); androidx.camera.lifecycle.ProcessCameraProvider.getInstance(a); }   // both take a moment, so they start before anything else
+            if (!call.endsWith(" K") && !call.endsWith(" Q")) { Warm.up(a); androidx.camera.lifecycle.ProcessCameraProvider.getInstance(a); }   // both take a moment, so they start before anything else
             Runnable go = () -> { try { Catch.start(a, call); } catch (RuntimeException e) { android.util.Log.e(Catch.TAG, "start", e); } };
             Grabber.look(a, go); new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { if (!Catch.up(call)) go.run(); }, 1300);
         });

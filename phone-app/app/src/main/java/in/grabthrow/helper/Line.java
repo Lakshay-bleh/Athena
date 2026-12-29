@@ -33,21 +33,30 @@ final class Line {
         DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream())); in.readFully(theirs);
         for (int i = 0; i < keys.size(); i++) keys.set(i, Invite.mac(keys.get(i), "athena line", mine, theirs));
         Wire w = Wire.first(keys, s, in, 1); JSONObject asks = w.hear(); String say = asks.optString("call");
-        if (w.which < phones) { phone(c, friends.get(w.which), w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return false; }
+        if (w.which < phones) return phone(c, friends.get(w.which), w, asks, Friends.seen(s.getInetAddress().getHostAddress()));
         if (w.which != laptop) { p.met(w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return false; }
         if (asks.optString("ask").equals("health")) { w.send(new JSONObject().put("t", "health").put("steps", Care.look(c)).toString()); return false; }
         if (asks.optString("ask").equals("call")) { s.setSoTimeout(0); new Thread(() -> Headset.serve(c, w, asks.optString("app")), "call").start(); return true; }
         if (Opener.is(say)) ring(c, w, say);
         return false;
     }
-    /** A paired phone calls. It is met where it really called from, whatever it says, and its throw is marked with a P: what comes over it is looked through first. */
-    private static void phone(Context c, Friends.One f, Wire w, JSONObject asks, String host) throws Exception {
+    /** A paired phone calls. It is met where it really called from, whatever it says, and its throw is marked with a P: what comes over it is looked through first.
+     * Who isn't let in always is asked about, and until then nothing starts here: no camera, no file. True when the line stays open for that. */
+    private static boolean phone(Context c, Friends.One f, Wire w, JSONObject asks, String host) throws Exception {
         int port = asks.optInt("port"); String key = asks.optString("key");
         Friends.met(c, f, host, asks.optInt("line"));
-        if (!Invite.port(port) || !key.matches("[\\w=-]{43,44}")) return;
-        if (Between.leads(c, f)) { w.send("{\"t\":\"mine\"}"); return; }
-        if (Catch.busy() || Between.on != null) { w.send("{\"t\":\"busy\"}"); return; }
-        ring(c, w, "GT1 " + host + " " + port + " " + key + " P");
+        if (!Invite.port(port) || !key.matches("[\\w=-]{43,44}")) return false;
+        boolean give = asks.optString("call").equals("give");
+        if (!give && Between.leads(c, f)) { w.send("{\"t\":\"mine\"}"); return false; }
+        if (Catch.busy() || Between.on != null) { w.send("{\"t\":\"busy\"}"); return false; }
+        String say = "GT1 " + host + " " + port + " " + key + (give ? " Q" : " P");   // Q: it comes without a hand
+        if (f.free) { ring(c, w, say); return false; }
+        Thread t = new Thread(() -> { try (w) {
+            Let.Said said = Let.in(c, f, give ? Thing.brief(asks.optString("what"), 60) : "", () -> w.send("{\"t\":\"asks\"}"));
+            if (said == Let.Said.ONCE || said == Let.Said.ALWAYS) { SystemClock.sleep(150); if (Catch.busy() || Between.on != null) w.send("{\"t\":\"busy\"}"); else ring(c, w, say); }   // the question is gone before the screen is looked at
+            else w.send("{\"t\":\"" + Let.word(said) + "\"}");
+        } catch (Exception e) { android.util.Log.i(Catch.TAG, "let " + e.getClass().getSimpleName()); } }, "let"); t.setDaemon(true); t.start();
+        return true;
     }
     private static void ring(Context c, Wire w, String say) throws Exception {
         w.send("{\"t\":\"heard\"}"); Opener.answer(c, say);

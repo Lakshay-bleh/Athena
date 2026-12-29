@@ -4,32 +4,63 @@ import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Asks which device to throw with. It lies over the app in front without stopping it, and is gone before the screen is looked at. */
 final class Choose {
     private static LinearLayout sheet;
 
     static void show(Grabber g, List<Friends.One> phones) {
-        if (sheet != null) {   // the shortcut a second time
-            hide(g);
-            return;
+        Map<String, Runnable> rows = new LinkedHashMap<>();
+        if (Door.known(g)) rows.put("The laptop", () -> Start.laptop(g.getApplicationContext()));
+        for (Friends.One f : phones) rows.put(rows.containsKey(f.name) ? f.name + " " + f.id.substring(0, 4) : f.name, () -> Between.start(g, f));
+        if (phones.size() > 1) rows.put("Several phones", () -> several(g, phones, new ArrayList<>()));
+        ask(g, "Throw with", rows, null, 15);
+    }
+
+    /** Ticks them one after the other. The first is the one the hand carries it to. */
+    static void several(Grabber g, List<Friends.One> phones, List<Friends.One> picked) {
+        Map<String, Runnable> rows = new LinkedHashMap<>();
+        for (Friends.One f : phones) {
+            String name = rows.containsKey(f.name) || rows.containsKey("✓ " + f.name) ? f.name + " " + f.id.substring(0, 4) : f.name;
+            rows.put(picked.contains(f) ? "✓ " + name : name, () -> {
+                if (!picked.remove(f) && picked.size() <= Send.MOST) picked.add(f);
+                several(g, phones, picked);
+            });
+        }
+        if (picked.size() > 1) rows.put("Throw, first to " + picked.get(0).name, () -> Between.start(g, picked.get(0), picked.subList(1, picked.size())));
+        ask(g, "Throw with", rows, null, 20);
+    }
+
+    /** One question with its answers. none: nobody answered. False when there is a question already. */
+    static boolean ask(Grabber g, String title, Map<String, Runnable> rows, Runnable none, int seconds) {
+        if (sheet != null) {
+            if (none == null) hide(g);   // the shortcut a second time
+            return false;
         }
         float d = g.getResources().getDisplayMetrics().density;
         LinearLayout l = sheet = new LinearLayout(g);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding((int) (22 * d), (int) (18 * d), (int) (22 * d), (int) (22 * d));
         l.setBackground(new Ink(g, Ink.Is.PANEL, R.color.butter));
-        l.addView(words(g, "Throw with", 26));
-        if (Door.known(g)) row(g, "The laptop", () -> Start.laptop(g.getApplicationContext()));
-        for (Friends.One f : phones) row(g, f.name, () -> Between.start(g, f));
-        l.setOnTouchListener((v, e) -> {
+        TextView head = words(g, title, 26);
+        head.setMaxLines(2);
+        head.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        l.addView(head);
+        l.setTag(title);
+        long since = SystemClock.uptimeMillis();
+        rows.forEach((name, go) -> row(g, name, () -> SystemClock.uptimeMillis() - since > (none == null ? 0 : 600), go));   // a tap that was meant for the app below is no answer
+        if (none == null) l.setOnTouchListener((v, e) -> {
             if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) hide(g);
             return false;
         });
@@ -38,16 +69,24 @@ final class Choose {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.BOTTOM;
         p.y = (int) (40 * d);
-        p.setTitle("Throw with");
+        p.setTitle(title);
         try {
             g.getSystemService(WindowManager.class).addView(l, p);
         } catch (RuntimeException e) {
             sheet = null;
-            return;
+            return false;
         }
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            if (sheet == l) hide(g);
-        }, 15_000);
+            if (sheet != l) return;
+            hide(g);
+            if (none != null) none.run();
+        }, seconds * 1000L);
+        return true;
+    }
+
+    /** The question isn't needed any more. */
+    static void gone(Grabber g, String title) {
+        if (sheet != null && title.equals(sheet.getTag())) hide(g);
     }
 
     private static TextView words(Grabber g, String s, int size) {
@@ -59,13 +98,14 @@ final class Choose {
         return t;
     }
 
-    private static void row(Grabber g, String name, Runnable go) {
+    private static void row(Grabber g, String name, java.util.function.BooleanSupplier may, Runnable go) {
         float d = g.getResources().getDisplayMetrics().density;
         TextView t = words(g, name, 21);
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setMinHeight((int) (54 * d));
         t.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, new Ink(g, Ink.Is.ARROW, R.color.tomato), null);
         t.setOnClickListener((View v) -> {
+            if (!may.getAsBoolean()) return;
             hide(g);
             new Handler(Looper.getMainLooper()).postDelayed(go, 120);
         });
