@@ -57,7 +57,15 @@ def close(app):
     if not s: return False
     mine = [t for t in tasks(s) if t[2] == app and t[3] == 0][:1]
     if not mine or mine[0][0] != mine[0][1]: return False
-    sh(s, f"am stack remove {mine[0][0]}"); return not any(t[0] == mine[0][0] for t in tasks(s))
+    return end(s, mine[0][0])
+
+def end(s, task):
+    """Android takes a moment, and at times a second asking."""
+    for _ in range(10):
+        sh(s, f"am stack remove {task}")
+        if not any(t[0] == task for t in tasks(s)): return True
+        time.sleep(.2)
+    return False
 
 # Allowing it once
 def code():
