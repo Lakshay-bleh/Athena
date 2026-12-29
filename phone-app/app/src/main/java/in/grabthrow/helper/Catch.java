@@ -241,7 +241,7 @@ public class Catch extends ComponentActivity {
         try {
             String[] gone = kind.equals("link") && !item.getString("url").startsWith("athena:") ? Links.missing(this, item.getString("url")) : null;
             if (kind.equals("link") && item.getString("url").startsWith("athena:notes/")) { String[] at = item.getString("url").split("/"); startActivity(Notes.at(this, Uri.decode(at[1]), Integer.parseInt(at[2]), at[3].equals("Cute"))); }
-            else if (kind.equals("link") && item.getString("url").startsWith("athena:call")) startActivity(new Intent(this, Talk.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            else if (kind.equals("link") && item.getString("url").startsWith("athena:call")) startActivity(new Intent(this, Talk.class).setData(Uri.parse(item.getString("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             else if (gone != null) { how = "missing"; ask(gone[0], gone[1], item.getString("url")); }
             else if (kind.equals("link")) { String to = item.has("chat") ? Links.chat(this, item.getString("url")) : null, at = to != null && Chat.exact(to, item.getJSONObject("chat").optString("id")) != null ? "" : Links.open(this, item.getString("url"), item.optString("title")); if (to != null && !"same place".equals(at)) chat(to, item.getJSONObject("chat")); }
             else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name")));
