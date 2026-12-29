@@ -17,6 +17,23 @@ final class Links {
     /** Apps for money, identity and passwords: marked private in apps.json. Nothing on their screen ever leaves the phone. */
     private static final java.util.Set<String> closed = new java.util.HashSet<>();
     static synchronized boolean closed(Context c, CharSequence app) { apps(c); return app != null && closed.contains(app.toString()); }
+    /** Where an installed web page begins: the address stands in the app itself, put there by the browser that made it or by the maker who wrapped a website as an app. Null for every other app. */
+    static String site(Context c, String app) {
+        try {
+            var m = c.getPackageManager(); int all = android.content.pm.PackageManager.GET_META_DATA; var b = m.getApplicationInfo(app, all).metaData; String u = b == null ? null : b.getString("org.chromium.webapk.shell_apk.startUrl");
+            if (u == null) { Intent i = m.getLaunchIntentForPackage(app); b = i == null ? null : m.getActivityInfo(i.getComponent(), all).metaData; u = b == null ? null : b.getString("android.support.customtabs.trusted.DEFAULT_URL"); }
+            return u != null && u.startsWith("https://") ? u : null;
+        } catch (Exception e) { return null; }
+    }
+    /** An installed web page is drawn by the browser, so the browser seems to be in front. Its window can carry the page's name; only when exactly one installed web page is called that, it is the one. */
+    static String page(Context c, String name) {
+        if (name == null || name.isEmpty()) return null; var m = c.getPackageManager(); String found = null;
+        for (var a : m.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+            if (!name.contentEquals(a.loadLabel(m)) || closed(c, a.activityInfo.packageName)) continue; String u = site(c, a.activityInfo.packageName);
+            if (u != null) { if (found != null && !found.equals(u)) return null; found = u; }
+        }
+        return found;
+    }
     static synchronized java.util.List<String[]> apps(Context c) {
         if (known != null) return known;
         java.util.List<String[]> l = new java.util.ArrayList<>();

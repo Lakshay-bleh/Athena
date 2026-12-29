@@ -1,6 +1,6 @@
 """Finds on the laptop the very thing the S26 was showing, and opens it."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import json, re, shutil, subprocess, sys, time, unicodedata, urllib.request
+import json, re, shutil, subprocess, sys, time, unicodedata, urllib.error, urllib.request
 from pathlib import Path
 from urllib.parse import quote, quote_plus, urlsplit
 import pick
@@ -110,20 +110,50 @@ def private(w):
     return bool(w.get("private") or KNOWN.get(w.get("app") or "", {}).get("private"))
 
 SHARED = {"google", "samsung", "sec", "android", "example", "github", "gitlab"}   # the name after com. is not the maker's own website
+TOPS = ("com", "in", "org", "net", "io", "app", "co", "ai", "me", "tv", "dev", "club", "xyz")
 def own_site(app, fetch=True):
-    """The website of an app that isn't in the list, only when the site itself names this package (the file Android checks app links with). No guessing."""
+    """The website of an app that isn't in the list, only when the site itself names this package (the file Android checks app links with). No guessing.
+    Only the domain the package is named after is asked: under another ending, anybody could put up a file that names it."""
     p = app.split(".")
-    if len(p) < 2 or p[0] not in ("com", "in", "org", "net", "io", "app", "co", "ai", "me") or p[1] in SHARED or not re.fullmatch(r"[\w.]+", app): return None
+    if len(p) < 2 or p[0] not in TOPS or p[1] in SHARED or not re.fullmatch(r"[\w.]+", app): return None
     f = ASKED.with_name("sites.json")
     try: seen = json.loads(f.read_text())
     except (OSError, ValueError): seen = {}
-    if app in seen or not fetch: return seen.get(app)
+    if not isinstance(seen, dict): seen = {}
+    was = seen.get(app)   # an address, or the time the site last said no
+    if isinstance(was, str): return was
+    if not fetch or isinstance(was, (int, float)) and time.time() - was < 30 * 86400: return None
     domain = f"{p[1]}.{p[0]}".replace("_", "-")
-    try: said = json.loads(ask(f"https://{domain}/.well-known/assetlinks.json", 1.5))
-    except (OSError, ValueError): return None
-    if not isinstance(said, list) or not any(isinstance(x, dict) and isinstance(x.get("target"), dict) and x["target"].get("package_name") == app for x in said): return None
-    seen[app] = f"https://{domain}/"; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(seen))
-    return seen[app]
+    def names(host):
+        """True, False, or None when nothing could be learned."""
+        try: said = json.loads(ask(f"https://{host}/.well-known/assetlinks.json", 1.5))
+        except urllib.error.HTTPError as e: return False if e.code in (404, 410) else None
+        except ValueError: return False
+        except OSError: return None
+        return isinstance(said, list) and any(isinstance(x, dict) and isinstance(x.get("target"), dict) and x["target"].get("package_name") == app for x in said)
+    hosts = (domain, "www." + domain)
+    with ThreadPoolExecutor(2) as pool: got = list(pool.map(names, hosts))
+    site = next((f"https://{h}/" for h, yes in zip(hosts, got) if yes), None)
+    if site or None not in got: seen[app] = site or int(time.time()); f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(seen))
+    return site
+
+def start(w):
+    """Where an installed web page begins, as the phone read it from the app itself."""
+    u = w.get("site"); return u if isinstance(u, str) and pick.web(u) and u.startswith("https://") and "." in (urlsplit(u).hostname or "") else None
+
+CLOSE = re.compile(r"bank|pay|wallet|upi|loan|credit|invest|stock|trad(e|ing)|crypto|insur|authent|passw|vault|vpn|dating|date|couple|love|match|gay|lesbian|adult|sex|porn|18|period|pregnan|fertil|health|medic|doctor|clinic|pharma|therap|mental|hair|sober|quit|pray|church|bible|quran|relig|secure|hidden|private", re.I)
+def sites(path=None):
+    """Asks once for every app on the phone that isn't in the list, so a throw needn't. Each site gets the same plain request for its own public file and no word about other apps.
+    Whoever runs the network still sees which sites were looked up, all in one go, so this runs only when you ask for it, and never for an app that sounds personal."""
+    apps = phone_apps(path)
+    if apps is None: return 1
+    n = 0
+    for a in apps:
+        app, label = a["package"], a.get("label") or ""
+        if app in KNOWN or level(app, label, site=a.get("site")) != "picture only" or CLOSE.search(app + " " + label): continue
+        site = own_site(app)
+        if site: n += 1; print(f"{label[:32]:32} {site}", flush=True)
+    print(f"{n} more apps open their website."); return 0
 
 def find(w):
     """w: what the S26's app says it shows. Returns (kind, what): page, site (a whole app that is a website), front (only a website's front page), app or address of the laptop's own app. None: only a picture."""
@@ -134,6 +164,7 @@ def find(w):
         if got: return got
     if own: return "app", own
     if app in SITES: return "site", SITES[app]
+    if start(w) and not private(w): return "site", start(w)
     if app in FRONT: return "front", FRONT[app]
     site = not known and not private(w) and own_site(app)
     if site: return "front", site
@@ -174,25 +205,31 @@ def looked_up(w, app, m, known, own):
     return "page", fill(known["find"], q)
 
 EXACT = {"com.google.android.youtube", "com.google.android.apps.youtube.music", "com.spotify.music", "com.google.android.gm", "com.google.android.apps.tachyon", "com.google.android.apps.meetings",
-         "com.android.chrome", "com.sec.android.app.sbrowser", "org.mozilla.firefox", "com.microsoft.emmx", "com.brave.browser", "com.opera.browser"}   # these say the address, the song or the meeting
-LEVELS = ("exact", "search", "own app", "front page", "picture only")
-def level(app, label="", here=True):
+         "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary", "com.sec.android.app.sbrowser", "com.sec.android.app.sbrowser.beta", "org.mozilla.firefox", "org.mozilla.firefox_beta", "org.mozilla.fenix",
+         "com.microsoft.emmx", "com.brave.browser", "com.opera.browser", "com.vivaldi.browser", "com.duckduckgo.mobile.android"}   # these say the address, the song or the meeting
+LEVELS = ("exact", "search", "own app", "front page", "picture only", "stays on the phone")
+def level(app, label="", here=True, site=None):
     """How close a throw from this app can get, at best. here=False: as on a laptop without any app. Nothing is asked from the network."""
     known = KNOWN.get(app, {}); own = here and laptop_app(label, KNOWN.get(app))
     if not known.get("private"):
         if app in EXACT or app.startswith("com.google.android.apps.docs"): return "exact"
         if known.get("find"): return "search"
-    if own or app in SITES: return "own app"
+    if own or app in SITES or start({"site": site}) and not known.get("private"): return "own app"
     if app in FRONT or not known and own_site(app, False): return "front page"
-    return "picture only"
+    return "stays on the phone" if known.get("private") else "picture only"   # of a private app no picture is ever sent
+
+def phone_apps(path=None):
+    path = Path(path or Path.home() / ".cache/grab-throw/phone-apps.json")
+    try: return [a for a in json.loads(path.read_text()) if a.get("package")]
+    except (OSError, ValueError, AttributeError, TypeError): print(f"No list of the phone's apps at {path}"); return None
 
 def coverage(path=None):
     """What each app on the phone reaches, from the list of them the laptop keeps."""
-    path = Path(path or Path.home() / ".cache/grab-throw/phone-apps.json")
-    try: apps = json.loads(path.read_text())
-    except (OSError, ValueError): print(f"No list of the phone's apps at {path}"); return 1
-    rows = sorted((LEVELS.index(level(a["package"], a.get("label") or "")), (a.get("label") or a["package"]).lower(), a.get("label") or "", a["package"]) for a in apps if a.get("package"))
-    for n, _, label, app in rows: print(f"{LEVELS[n]:13} {label[:32]:32} {app}")
+    apps = phone_apps(path)
+    if apps is None: return 1
+    if not pick.MINE.exists(): print(f"No apps of your own at {pick.MINE}")
+    rows = sorted((LEVELS.index(level(a["package"], a.get("label") or "", site=a.get("site"))), (a.get("label") or a["package"]).lower(), a.get("label") or "", a["package"]) for a in apps)
+    for n, _, label, app in rows: print(f"{LEVELS[n]:18} {label[:32]:32} {app}")
     print(", ".join(f"{name}: {sum(r[0] == n for r in rows)}" for n, name in enumerate(LEVELS)), f"(of {len(rows)})")
     return 0
 
@@ -276,4 +313,5 @@ def show(found, w, shot):
 
 if __name__ == "__main__":
     if sys.argv[1] == "coverage": sys.exit(coverage(*sys.argv[2:3]))
+    if sys.argv[1] == "sites": sys.exit(sites(*sys.argv[2:3]))
     wait_for_answer(json.loads(sys.argv[1]))

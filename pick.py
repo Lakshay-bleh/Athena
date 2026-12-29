@@ -1,5 +1,5 @@
 """Decides what to throw. Best guess first; pressing the shortcut again moves to the next one."""
-import json, os, re, shutil, socket, sqlite3, subprocess, tempfile, threading, time
+import json, os, re, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -82,7 +82,27 @@ def page(tab, players=()):
     return url and dict(link(at_moment(url, tab.get("title") or "", players), tab.get("title"), tab=tab), title=bare(tab.get("title")), address=tab["url"])
 
 # One list for the laptop and the phone, in the phone app's folder: docs/apps.md says how to add one.
-KNOWN = json.loads((Path(__file__).resolve().parent / "phone-app/app/src/main/assets/apps.json").read_text())
+PUBLIC = json.loads((Path(__file__).resolve().parent / "phone-app/app/src/main/assets/apps.json").read_text())
+MINE = Path(os.environ.get("ATHENA_APPS") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "grab-throw/apps.json")
+
+def merged(public, f):
+    """The public list with your own apps over it. An entry for an app that is there already changes only the fields it names. What can't be used is left out, and a line says so."""
+    try: mine = json.loads(f.read_text())
+    except FileNotFoundError: return public
+    except (OSError, ValueError) as e: print(f"Your own apps are left out, {f} can't be read: {e}", file=sys.stderr); return public
+    import check_apps
+    if not isinstance(mine, list): print(f"Your own apps are left out, {f} is not a list", file=sys.stderr); return public
+    out, new = list(public), []
+    for a in mine:
+        try: bad = check_apps.check([a])
+        except Exception as e: bad = [repr(e)]   # whatever a hand-written file holds, the throw goes on
+        if bad: print(f"One of your own apps is left out: {'; '.join(bad)}", file=sys.stderr); continue
+        i = next((i for i, b in enumerate(out) if set(a["android"]) & set(b["android"])), None)
+        if i is None: new.append(a); continue
+        b = out[i]; out[i] = {**b, **a, **{k: list(dict.fromkeys(a.get(k, []) + b.get(k, []))) for k in ("android", "sites", "laptop") if k in a or k in b}}
+        if b.get("private"): out[i]["private"] = True   # a bank stays a bank
+    return new + out
+KNOWN = merged(PUBLIC, MINE)
 
 def inside(ctx, how=""):
     """What the app in front says it shows, whatever app it is. how: see front.py."""

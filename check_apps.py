@@ -1,6 +1,6 @@
 """Checks the app list, so a change can't break it. python check_apps.py          (no network)
 python check_apps.py online [name ...]   also asks each search address and each Play Store page; read the lines, sites block robots."""
-import json, re, sys, time, urllib.error, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 LIST = Path(__file__).resolve().parent / "phone-app/app/src/main/assets/apps.json"
@@ -60,7 +60,7 @@ def main(argv):
     apps = json.loads(LIST.read_text()); bad = check(apps)
     for line in bad: print(line)
     if bad: return 1
-    import bring
+    os.environ["ATHENA_APPS"] = "/nonexistent"; import bring   # only the public list is counted
     got = [bring.level(a["android"][0], a["name"], here=False) for a in apps]
     print(f"{len(apps)} apps, all well. On a laptop without any app: " + ", ".join(f"{k}: {got.count(k)}" for k in bring.LEVELS))
     if argv[:1] == ["online"]: online(apps, set(argv[1:]))
