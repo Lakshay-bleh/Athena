@@ -48,6 +48,9 @@ class Recent(unittest.TestCase):
     def test_a_copy_from_the_phone(self):
         recent.received({"copied": "text", "text": "milk and eggs"}, ("copied", None)); recent.received({"copied": "text", "text": "Xk29-pq7"}, ("copied", None))
         self.assertEqual([i["title"] for i in self.items()], ["Copied text"]); self.assertNotIn("milk", self.f.read_text())
+    def test_a_call_leaves_no_address(self):
+        recent.sent({"kind": "call", "send": "link", "value": "athena:call/WhatsApp/10.0.0.2/4000/one-time-key", "title": "WhatsApp", "label": "WhatsApp call"}, {})
+        i, = self.items(); self.assertEqual((i["kind"], i["title"], i["open"]), ("call", "WhatsApp call", "")); self.assertNotIn("one-time-key", self.f.read_text())
     def test_a_broken_list_stops_nothing(self):
         self.f.parent.mkdir(parents=True); self.f.write_text("{oops"); recent.sent(PAGE, {}); self.assertEqual(len(self.items()), 1)
         with mock.patch.object(recent, "FILE", Path("/proc/no/recent.json")): recent.sent(PAGE, {})

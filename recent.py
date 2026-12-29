@@ -98,6 +98,7 @@ def chat_name(c): return str(c.get("name") or "")[:80] if isinstance(c, dict) el
 
 @safely
 def sent(item, ctx):
+    if item["kind"] == "call": return add(one("sent", "call", item.get("label") or "Call"))   # its address holds the key of that one call
     how = leaving(item, ctx); kind, send, v = item["kind"], item["send"], item["value"]
     if how == "no": return
     if how == "app":
