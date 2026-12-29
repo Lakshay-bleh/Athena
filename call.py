@@ -54,13 +54,17 @@ class Sound:
         except OSError: pass
         parts, more = deque(maxlen=20), threading.Condition()   # at most a fifth of a second waits here
         def read():
-            rest = b""
+            rest, least, looks = b"", 99, 0
             try:
                 while True:
                     p = a.read(PART)
                     if not p: break
                     rest += p; n = len(rest) // 2 * 2
-                    with more: parts.append(rest[:n]); more.notify()
+                    with more:
+                        parts.append(rest[:n]); more.notify(); least, looks = min(least, len(parts)), looks + 1
+                        if looks == 30:   # what never got shorter for a third of a second only makes everything late, as after a hiccup of the Wi-Fi
+                            for _ in range(min(4, least - 1)): parts.popleft()
+                            least, looks = 99, 0
                     rest = rest[n:]
             except (OSError, ValueError): pass
             self.over.set()

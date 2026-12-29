@@ -12,6 +12,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - A throw can start on the phone (version 3.12): press both volume buttons together, or "Throw" among the quick settings.
 - A camera phone that was left on as a webcam and has frozen is started afresh, so the shortcut no longer waits in silence.
 - Chats also go along from WhatsApp installed as an app of its own, whose window has another name than its page.
+- The sound of a moved call catches up after a hiccup of the Wi-Fi, instead of staying late. Needs the phone app 3.18.
 - Calls can move from Samsung phones. Needs the phone app 3.17.
 - The diary says whether a chat or a call went along, and why not; never which one.
 - WhatsApp chats open by their own number on both sides, never by a search. Chats with the same name are told apart by their messages.

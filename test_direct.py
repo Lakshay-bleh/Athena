@@ -1,4 +1,4 @@
-import json, time, unittest
+import json, os, threading, time, unittest
 from pathlib import Path
 from unittest import mock
 import call, direct
@@ -48,6 +48,26 @@ class Direct(unittest.TestCase):
         self.assertNotIn("chat", thrown(app, focused=False))          # another window of Chrome
         self.assertNotIn("chat", thrown(app, app=False))              # an ordinary window
         self.assertNotIn("chat", thrown("google-chrome"))             # its title has to match
+    def test_sound_catches_up(self):
+        """After a hiccup the call is soon as fresh as before it."""
+        import call, struct
+        sound = call.Sound.__new__(call.Sound); sound.over = threading.Event()
+        (r, w), (r2, w2) = os.pipe(), os.pipe(); out, ages = os.fdopen(r2, "rb", 0), []
+        sound._pass(os.fdopen(r, "rb", 0), os.fdopen(w2, "wb", 0))
+        def speaker():
+            begun = time.time()
+            for n in range(250):
+                p = b""
+                while len(p) < call.PART:
+                    q = out.read(call.PART - len(p))
+                    if not q: return
+                    p += q
+                ages.append(time.time() - struct.unpack("<d", p[:8])[0]); time.sleep(max(0, .01 - (time.time() - begun) % .01))
+        t = threading.Thread(target=speaker, daemon=True); t.start(); begun, held = time.time(), []
+        for n in range(250):
+            time.sleep(max(0, begun + n * .01 - time.time())); held.append(struct.pack("<d", time.time()) * (call.PART // 8))
+            if not 30 < n < 60: [os.write(w, p) for p in held]; held = []
+        os.close(w); t.join(2); self.assertLess(sorted(ages[-30:])[15], .12)
     def test_dead_lines_are_cleared(self):
         """Only those of this phone, and never one that works."""
         did = []
