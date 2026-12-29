@@ -72,6 +72,7 @@ def problem(text, check=True):
     sound("problem")
     subprocess.run(["notify-send", "-a", "Athena", "Athena", text]); return text
 
+def camera_there(): return os.path.exists(own.CAMERA or "/dev/video10")
 def open_camera(cv2):
     """The webcam from config.json, or the camera phone's picture on /dev/video10."""
     if not own.CAMERA: return cv2.VideoCapture(10, cv2.CAP_V4L2)
@@ -236,7 +237,7 @@ def main():
         def items(): heard.wait(1.6); used = pick.RUN / "thrown-copy"; return pick.choices(ctx, pick.chrome_tabs(), pick.players(), used.read_text() if used.exists() else None)
         way = next((a for a in sys.argv[1:] if a in ("send", "fetch")), None)
         if way: first_in_line(True); how, sent = by_key(way, ctx, items, note); return how
-        if not os.path.exists(own.CAMERA or "/dev/video10"): return problem(f"There is no camera at {own.CAMERA}. Check \"camera\" in the settings file." if own.CAMERA else "Webcam driver is not loaded")
+        if not camera_there(): return problem(f"There is no camera at {own.CAMERA}. Check \"camera\" in the settings file." if own.CAMERA else "Webcam driver is not loaded")
         if not webcam_on and not own.CAMERA: cam = start_camera()   # first, so it wakes while everything else loads
         first_in_line(True); link = {}; sound("wait")
         if not own.CAMERA: threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True).start()
