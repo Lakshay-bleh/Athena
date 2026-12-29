@@ -125,6 +125,15 @@ class T(unittest.TestCase):
         try:
             for app, kind in (("com.whatsapp", "site"), ("com.instagram.android", "front"), ("com.google.android.keep", "site"), ("com.google.android.calendar", "site"), ("com.google.android.apps.photos", None), ("some.bank.app", None)): self.assertEqual((bring.find({"app": app, "label": "x"}) or [None])[0], kind, app)
         finally: bring.laptop_app = keep
+    def test_never_a_wrong_video(self):
+        """Copies of a film share its title. The channel must match, or the length to the second; else the search results open."""
+        import bring
+        row = lambda i, who, long: (i, "A Film", who, long); go = lambda rows, who="Maker", long=635: self.look(bring, rows, who, long)
+        self.assertIn("v=good", go([row("copy", "Other", 316), row("good", "Maker", 635)])); self.assertIn("v=same", go([row("cut", "Other", 316), row("same", "Label", 634)]))
+        self.assertIn("results?", go([row("copy", "Other", 316)])); self.assertIn("v=b", go([row("a", "Maker", 100), row("b", "Maker - Topic", 635)])); self.assertIn("results?", go([row("copy", "Other", 316)], long=0))
+        self.assertEqual([bring.seconds(t) for t in ("10:35", "1:02:03", None, "LIVE")], [635, 3723, 0, 0])
+    def look(self, bring, rows, who, long):
+        with mock.patch.object(bring, "ask", lambda *a: ""), mock.patch.object(bring, "videos", lambda p: rows): return bring.youtube("A Film", who, 0, long=long)
     def test_a_meeting(self):
         """The same meeting opens, not only Meet. Without a code the call stays on the phone."""
         import bring

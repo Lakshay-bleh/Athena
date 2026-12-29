@@ -150,7 +150,7 @@ public class Catch extends ComponentActivity {
         if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : Grabber.asleep() ? "asleep" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
         w.lifted = have = true; buzz(18); card.lift(w.shot, () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))); card.hold(hx, hy);
         talk.execute(() -> { try {
-            if (wire == null) return; wire.send(w.said.put("t", "what").toString());
+            if (wire == null) return; Grabber.again(this, w); wire.send(w.said.put("t", "what").toString());
             var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); float k = Math.min(1, 1080f / soft.getWidth());
             (k < 1 ? Bitmap.createScaledBitmap(soft, 1080, Math.round(soft.getHeight() * k), true) : soft).compress(Bitmap.CompressFormat.JPEG, 88, out); wire.send(Wire.CARD, out.toByteArray());
         } catch (Exception e) { Log.w(TAG, "what", e); } });

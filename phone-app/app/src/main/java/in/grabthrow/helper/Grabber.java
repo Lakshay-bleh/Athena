@@ -186,8 +186,14 @@ public class Grabber extends AccessibilityService {
             MediaMetadata d = best.getMetadata(); PlaybackState s = best.getPlaybackState(); JSONObject j = new JSONObject().put("app", best.getPackageName());
             put(j, "title", d, MediaMetadata.METADATA_KEY_TITLE); put(j, "artist", d, MediaMetadata.METADATA_KEY_ARTIST); put(j, "id", d, MediaMetadata.METADATA_KEY_MEDIA_ID); put(j, "uri", d, MediaMetadata.METADATA_KEY_MEDIA_URI);
             if (s != null) j.put("at", s.getPosition() + (s.getState() == PlaybackState.STATE_PLAYING ? (long) ((SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed()) : 0));
+            if (d.getLong(MediaMetadata.METADATA_KEY_DURATION) > 0) j.put("long", d.getLong(MediaMetadata.METADATA_KEY_DURATION));
             w.said.put("media", j); w.media = best;
         } catch (Exception e) { Log.w(Catch.TAG, "media", e); }
+    }
+    /** The hand comes seconds after the shortcut: what plays now, and a title that was not there yet. Waits a moment only for a player that has no title. */
+    static void again(Context c, What w) {
+        String app = w.said.optString("app"); if (w.said.optBoolean("private") || w.media == null || !w.own()) return;
+        for (int i = 0; i < 12; i++) { media(c, w, app); var m = w.said.optJSONObject("media"); if (m != null && !m.optString("title").isEmpty()) return; SystemClock.sleep(100); }
     }
     private static void put(JSONObject j, String k, MediaMetadata d, String key) throws JSONException { CharSequence v = d.getText(key); if (v != null) j.put(k, v.toString()); }
 

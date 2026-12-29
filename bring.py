@@ -14,24 +14,30 @@ def ask(url, wait=4):
     with urllib.request.urlopen(q, timeout=wait) as r: return r.read(4_000_000).decode("utf-8", "ignore")
 
 def videos(page):
-    """(id, title, channel) of every video in a YouTube results page, best first."""
+    """(id, title, channel, seconds) of every video in a YouTube results page, best first."""
     m = re.search(r"var ytInitialData = (\{.*?\});</script>", page, re.S); out = []
     def walk(o):
         if isinstance(o, dict):
             v = o.get("videoRenderer")
-            if v and v.get("videoId"): out.append((v["videoId"], "".join(x.get("text", "") for x in v.get("title", {}).get("runs", [])), "".join(x.get("text", "") for x in v.get("ownerText", {}).get("runs", []))))
+            if v and v.get("videoId"): out.append((v["videoId"], "".join(x.get("text", "") for x in v.get("title", {}).get("runs", [])), "".join(x.get("text", "") for x in v.get("ownerText", {}).get("runs", [])), seconds(v.get("lengthText", {}).get("simpleText"))))
             for x in o.values(): walk(x)
         elif isinstance(o, list):
             for x in o: walk(x)
     if m: walk(json.loads(m[1]))
     return out
 
-def youtube(title, who, at, site="www"):
+def seconds(clock):
+    """10:35 or 1:02:03 as seconds."""
+    return sum(int(n) * 60 ** i for i, n in enumerate(reversed(clock.split(":")))) if re.fullmatch(r"\d+(:\d\d)*", clock or "") else 0
+
+def youtube(title, who, at, site="www", long=0):
     """The exact video, at the same second. When none has this very title, the search results, never a wrong video."""
     look = "https://www.youtube.com/results?search_query=" + quote_plus(f"{title} {who}".strip())
     try: hits = [v for v in videos(ask(look)) if clean(v[1]) == clean(title)]
     except (OSError, ValueError): hits = []
-    hits.sort(key=lambda v: clean(v[2]) != clean(re.sub(r" - Topic$", "", who)))
+    maker = lambda n: clean(re.sub(r" - Topic$", "", n))   # others upload copies under the same title, some cut or with something else inside
+    fits = lambda v: (maker(v[2]) == maker(who), bool(long) and abs(v[3] - long) <= 1)
+    if who: hits = sorted((v for v in hits if any(fits(v))), key=lambda v: [not x for x in fits(v)])
     if not hits: return look
     return f"https://{site}.youtube.com/watch?v={hits[0][0]}" + (f"&t={int(at)}s" if at > 5 and site == "www" else "")
 
@@ -125,7 +131,7 @@ def find(w):
 
 def exact(w, app, m, known, own):
     """The very thing: its address, the meeting, or an app that is known well."""
-    title, who, at = m.get("title") or "", m.get("artist") or "", (m.get("at") or 0) / 1000; ours = title and m.get("app") == app
+    title, who, at, long = m.get("title") or "", m.get("artist") or "", (m.get("at") or 0) / 1000, (m.get("long") or 0) / 1000; ours = title and m.get("app") == app
     u = address(w)
     if u: return "page", u
     if re.fullmatch(r"[a-z]{3}-[a-z]{4}-[a-z]{3}", w.get("meeting") or ""): return "page", "https://meet.google.com/" + w["meeting"]
@@ -134,8 +140,8 @@ def exact(w, app, m, known, own):
     if ours:
         for u in (m.get("uri"), m.get("id")):
             if isinstance(u, str) and on_site(u, known): return "page", u
-    if app == "com.google.android.youtube" and ours: return "page", youtube(title, who, at)
-    if app == "com.google.android.apps.youtube.music" and ours: return "page", youtube(title, who, 0, "music")
+    if app == "com.google.android.youtube" and ours: return "page", youtube(title, who, at, long=long)
+    if app == "com.google.android.apps.youtube.music" and ours: return "page", youtube(title, who, 0, "music", long)
     if app == "com.spotify.music" and ours:
         t = re.search(r"spotify:(track|episode):(\w+)", (m.get("id") or "") + " " + (m.get("uri") or ""))
         if own: return "address", f"spotify:{t[1]}:{t[2]}" if t else "spotify:search:" + quote(f"{title} {who}".strip())
