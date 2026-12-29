@@ -34,6 +34,15 @@ public class PhonesTest {
         }
     }
 
+    @Test public void whatWasCopied() throws Exception {
+        assertEquals("milk, eggs", item(said("copied", "text", "text", "milk, eggs")).getString("text"));
+        assertEquals("https://example.com/a", item(said("copied", "text", "text", " https://example.com/a ")).getString("url"));
+        JSONObject cat = item(said("copied", "file", "file", "cat.png").put("size", 9));
+        assertEquals("files", cat.getString("send"));
+        assertEquals("cat.png", cat.getString("name"));
+        assertNotNull(stays(said("copied", "file")));
+    }
+
     // the hand
 
     /** Plays seconds of what both phones see, and says who has the hand at the end. */

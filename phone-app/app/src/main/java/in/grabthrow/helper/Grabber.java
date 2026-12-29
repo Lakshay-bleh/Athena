@@ -16,7 +16,7 @@ import org.json.*;
 /** Knows what this phone is showing. It looks only when the laptop's shortcut was pressed; the picture stays in memory and is sent only if a hand grabs it. */
 public class Grabber extends AccessibilityService {
     static volatile Grabber on; static volatile What seen;
-    static final class What { Bitmap shot; int window = -1; boolean secret, read, mini, whole, paper; volatile boolean lifted; Rect at; volatile Shown file; volatile Thread search; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
+    static final class What { Bitmap shot; int window = -1; boolean secret, read, mini, whole, paper; long copied; volatile boolean lifted; Rect at; volatile Shown file; volatile Thread search; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
         /** Without a picture of the screen, the card shows only the app's icon. A private screen (a sign-in, a bank) sends nothing it says, just which app it is. */
         void plain(Context c, int wide, int tall) {
             String app = said.optString("app"), own = said.optString("label");
@@ -40,12 +40,13 @@ public class Grabber extends AccessibilityService {
     @Override public boolean onUnbind(Intent i) { on = null; Line.stop(); return super.onUnbind(i); }
     @Override public void onDestroy() { on = null; Line.stop(); super.onDestroy(); }
     /** Only the name of the last app that came to the front. With a question of the system over it, Android no longer tells what is behind. */
+    static volatile long since;   // when the app in front came there, by the clock on the wall
     private volatile String last, shown;   // who was heard from last, and whose window came up last: a home screen still stirs behind an app that hides itself
     /** The home screen is never private, so if it seems to be, an app that hides itself is in front. Its name, or nothing when that isn't known: better no name than a wrong one. */
     static String[] hidden(String app) { Grabber g = on; if (g == null || !g.home(app)) return null; String s = g.shown; return s == null || g.home(s) ? new String[]{"", ""} : new String[]{s, g.label(s)}; }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         CharSequence p = e.getPackageName(); if (p == null || over(p) || getPackageName().contentEquals(p)) return;
-        String keys = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD); if (keys == null || !keys.startsWith(p + "/")) last = p.toString(); else return; if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) shown = last;
+        String keys = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD); if (keys == null || !keys.startsWith(p + "/")) last = p.toString(); else return; if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { if (!last.equals(shown)) since = System.currentTimeMillis(); shown = last; }
         What w = seen; if (w == null || !w.read || w.lifted || w.said.has("app") || home(last)) return;   // it was still starting when the screen was read, so nothing was known
         try { w.said.put("app", last).put("label", label(last)); w.shot = null; shoot(w, () -> {}, 0); } catch (JSONException x) { /* cannot be */ }
     }

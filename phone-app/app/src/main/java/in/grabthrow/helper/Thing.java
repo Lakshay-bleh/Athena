@@ -29,6 +29,7 @@ final class Thing {
         String app = what.optString("app"), label = what.optString("label");
         if (what.optBoolean("home")) throw new Stays("Only the home screen is open on {from}. Open something first.");
         JSONObject item = new JSONObject().put("t", "item").put("label", label);
+        if (what.has("copied")) return copied(what, item);
         if (what.has("paper")) return page(what, item);
         if (app.isEmpty()) throw new Stays("{from} couldn't tell which app is open. Try again.");
 
@@ -55,6 +56,15 @@ final class Thing {
             case "text": return item.put("send", "text").put("text", what.optString("text"));
             default: return item.put("send", "files").put("name", "Page.jpg").put("shot", true);
         }
+    }
+
+    /** What was just copied: a link opens there, words are ready to paste, a file opens. */
+    private static JSONObject copied(JSONObject what, JSONObject item) throws Stays, JSONException {
+        String text = what.optString("text");
+        if (web(text.trim())) return link(item, text.trim(), "");
+        if (!text.isEmpty()) return item.put("send", "text").put("text", text);
+        if (!what.has("file")) throw new Stays("What you copied on {from} did not come through. Try again.");
+        return item.put("send", "files").put("name", name(what.getString("file"))).put("size", what.optLong("size"));
     }
 
     private static JSONObject link(JSONObject item, String url, String title) throws JSONException {

@@ -92,19 +92,19 @@ public class Catch extends ComponentActivity {
                 JSONObject j = new JSONObject(new String(m, 1, m.length - 1, "UTF-8"));
                 switch (j.getString("t")) {
                     case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
-                    case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
+                    case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": if (peer && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
                     case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; if (!peer) { Door.learn(this, j, host); apps(); } break;
                     case "now": ui.post(() -> buzz(40)); break;   // both phones see: show your hand
                     case "grab": if (peer && SystemClock.uptimeMillis() - closedAt > 2500) { wire.send("{\"t\":\"failed\",\"why\":\"No hand was there.\"}"); break; } ui.post(this::lift); break;   // no other phone gets a look at this screen unless a fist is closed in front of it
-                    case "stay": giving = false; pace(); why(j); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
-                    case "landed": pace(); done = true; ui.post(() -> { stopCamera(); if (home) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
+                    case "stay": giving = false; pace(); why(j); if (!j.optBoolean("fault") && j.optString("why").isEmpty()) declined(); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
+                    case "landed": pace(); done = true; ui.post(() -> { stopCamera(); Grabber.What held = Grabber.seen; boolean copy = held != null && held.copied > 0; if (copy) Copied.went(held.copied); if (home || copy) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
                     case "callscreen": if (!peer) Opener.front(Grabber.seen == null ? "" : Grabber.seen.said.optString("app"), this); break;
                     case "file": now = create(peer ? Thing.name(j.getString("name")) : j.getString("name")); saved.add(now); out = getContentResolver().openOutputStream(now); break;
                     case "endfile": if (out != null) { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(now, v, null, null); } break;
                     case "all": ready = true; if (opening) ui.post(this::openNow); break;
-                    case "cancel": giving = false; why(j); forget(); ui.post(this::end); return;
+                    case "cancel": giving = false; why(j); declined(); forget(); ui.post(this::end); return;
                 }
             }
         } catch (Exception e) { if (!done) { Log.w(TAG, "line closed", e); if (!ready || peer && !opening) forget(); ui.post(() -> { if (peer && home) putBack(); ui.postDelayed(this::end, peer && home ? 450 : 0); }); } }
@@ -195,7 +195,27 @@ public class Catch extends ComponentActivity {
     }
     /** The hand took this phone's own screen: its picture shrinks into the hand, and the laptop hears what it is. */
     private long asked; private volatile boolean pinch;
+    private long copy; private boolean asking, looked;
+    /** Android shows what was copied only to the app in front, which is this one now. */
+    @Override public void onWindowFocusChanged(boolean front) { super.onWindowFocusChanged(front); if (front && !looked) { looked = true; copy = Copied.fresh(this); if (copy > 0) choice(); } }
+    private android.view.View choice;
+    /** Says before the grab that the copy goes, and lets you take the app instead. */
+    private void choice() {
+        float d = getResources().getDisplayMetrics().density;
+        var row = new android.widget.LinearLayout(this); row.setGravity(android.view.Gravity.CENTER_VERTICAL); row.setPadding((int) (20 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d)); row.setElevation(10 * d);
+        var back = new android.graphics.drawable.GradientDrawable(); back.setColor(0xFFF7F5F0); back.setCornerRadius(30 * d); row.setBackground(back);
+        var t = new android.widget.TextView(this); t.setText(Copied.kind(this)); t.setTextSize(16); t.setTextColor(0xFF23211D); t.setPadding(0, 0, (int) (16 * d), 0); row.addView(t);
+        var b = new android.widget.TextView(this); b.setText("App instead"); b.setTextSize(16); b.setTextColor(0xFFFFFFFF); b.setGravity(android.view.Gravity.CENTER); b.setMinHeight((int) (48 * d)); b.setPadding((int) (20 * d), 0, (int) (20 * d), 0); b.setClickable(true); b.setFocusable(true);
+        var blue = new android.graphics.drawable.GradientDrawable(); blue.setColor(0xFF2546E8); blue.setCornerRadius(24 * d); b.setBackground(blue); row.addView(b);
+        b.setOnClickListener(v -> { if (asking) return; Copied.went(copy); copy = 0; unchoice(); });
+        var at = new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL); at.bottomMargin = (int) (72 * d); addContentView(choice = row, at);
+    }
+    private void unchoice() { if (choice != null) { choice.setVisibility(android.view.View.GONE); choice = null; } }
+    /** The hand let go of the copy at the phone, so it wasn't what was meant. */
+    private void declined() { Grabber.What w = Grabber.seen; if (w != null && w.copied > 0) Copied.went(w.copied); }
     private void lift() {
+        unchoice();
+        if (copy > 0) { if (!asking) { asking = true; int wide = Math.max(540, card.getWidth() / 2), tall = Math.max(960, card.getHeight() / 2); new Thread(() -> { Grabber.What c = Copied.take(this, copy, wide, tall); ui.post(() -> { if (done) return; copy = 0; if (c != null) Grabber.seen = c; lift(); }); }, "copied").start(); } return; }
         Grabber.What w = Grabber.seen;
         if (w != null && (w.shot == null && !w.secret || !w.read || !w.said.has("app")) && Grabber.on != null && SystemClock.uptimeMillis() - (asked == 0 ? asked = SystemClock.uptimeMillis() : asked) < 1500) { ui.postDelayed(this::lift, 40); return; }   // the hand was quicker than the picture
         if (w != null) Grabber.guard(this, w);
@@ -209,7 +229,7 @@ public class Catch extends ComponentActivity {
         } catch (Exception e) { Log.w(TAG, "what", e); } });
     }
     private void what(Grabber.What w) throws Exception {
-        if (w.search != null) { w.search.join(peer ? 9000 : 4500); if (peer && w.search.isAlive()) w.said.put("lost", "slow"); }   // without this, only the app would open there
+        if (w.search != null) { w.search.join(peer ? 9000 : w.copied > 0 ? 8000 : 4500); if (peer && w.search.isAlive()) w.said.put("lost", "slow"); }   // without this, only the app would open there
         Shown got = w.secret ? null : w.file; java.io.File f = got == null ? null : got.file;
         if (f != null) w.said.put("file", f.getName()).put("size", f.length()).put("page", got.page);
         wire.send(w.said.put("t", "what").toString());
