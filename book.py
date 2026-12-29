@@ -83,9 +83,12 @@ def read(book):
     with open(BOOKS / book / "reading", "w") as l:
         try: fcntl.flock(l, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError: return   # the one that runs sees the new page too
-        model, told, failed = None, False, collections.Counter()
+        model, told, byhand, failed = None, False, False, collections.Counter()
         while True:
-            b = load(book); todo = [n for n in sorted(b["pages"], key=int) if not (BOOKS / book / f"{n}.json").exists() and failed[n, b["last"]] < TRIES]   # also those the phone took for a picture: a page between pages of notes has notes on it
+            b = load(book)
+            todo = [n for n in sorted(b["pages"], key=int) if not (BOOKS / book / f"{n}.json").exists() and failed[n, b["last"]] < TRIES]
+            byhand = byhand or any(b["pages"][n] == "yes" for n in todo)
+            if not byhand: todo = []   # else also those the phone took for a picture: a page between handwritten ones has notes on it
             todo.sort(key=lambda n: failed[n, b["last"]])
             if not todo:
                 if time.time() - b["last"] > QUIET: break
@@ -105,7 +108,9 @@ def read(book):
             try: parts = [tuple(p) if isinstance(p, list) else p for p in json.loads((BOOKS / book / f"{n}.json").read_text())]
             except (OSError, ValueError): parts = []
             if im is None: continue
-            if not any(isinstance(p, str) and p.strip() for p in parts): parts = [(0, 0, im.shape[1], im.shape[0])]; missing.append(n)   # the page itself, never an empty sheet
+            if not any(isinstance(p, str) and p.strip() for p in parts):
+                parts = [(0, 0, im.shape[1], im.shape[0])]   # the page itself, never an empty sheet
+                if byhand or b["pages"][n] == "yes": missing.append(n)
             pages.append((parts, im))
         if len(missing) == len(pages): return
         doc = Path(b["folder"]) / (b["name"] + ".odt"); k = 2
