@@ -22,9 +22,9 @@ def unstick():
     """Closes Xiaomi's own Camera app, which can leave the camera open but without a picture."""
     adb("-s", REDMI, "shell", "am force-stop com.android.camera")
 
-async def open_ports(host=IP):
+async def open_ports(host=None):
     """Wireless debugging picks a random port; look for it on the Redmi itself when discovery finds nothing."""
-    gate, hits = asyncio.Semaphore(700), []
+    host = host or IP; gate, hits = asyncio.Semaphore(700), []
     async def one(p):
         async with gate:
             try: _, w = await asyncio.wait_for(asyncio.open_connection(host, p), .5); hits.append(p); w.close()

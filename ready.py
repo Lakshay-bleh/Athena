@@ -17,6 +17,8 @@ def home(): return bool(own.HOME) and own.HOME in run("ip", "-4", "-o", "addr", 
 def pings(ip): return run("ping", "-c2", "-i0.3", "-W1", ip).returncode == 0
 def busy(): return run("pgrep", "-f", f"{re.escape(str(HERE))}/throw.py|video-source=camera").returncode == 0
 
+def busy_now(): return run("pgrep", "-f", f"{re.escape(str(HERE))}/(throw|heal).py").returncode == 0
+
 def find_redmi():
     """The Redmi's address can change after a long break; look for its Wi-Fi number and remember where it is."""
     if pings(redmi.IP): return True
@@ -24,7 +26,7 @@ def find_redmi():
     m = re.search(rf"({re.escape(own.HOME)}\d+) .*lladdr {re.escape(redmi.MAC)}", run("ip", "neigh").stdout)
     if m and m[1] != redmi.IP:
         redmi.SEEN.parent.mkdir(mode=0o700, parents=True, exist_ok=True); redmi.SEEN.write_text(m[1])
-        print("Redmi moved to", m[1], flush=True); os.execv(sys.executable, [sys.executable, *sys.argv])
+        redmi.IP, redmi.REDMI = m[1], f"{m[1]}:5555"; print("Redmi moved to", m[1], flush=True)
     return bool(m)
 
 def redmi_ok(): return redmi.adb("-s", redmi.REDMI, "shell", "true", t=4)[0]
@@ -66,7 +68,7 @@ def camera_ok():
         try: p.wait(4)
         except subprocess.TimeoutExpired: p.kill()
         if ok: return True
-        time.sleep(12)
+        redmi.unstick(); time.sleep(12)
     return False
 
 def main():
@@ -85,6 +87,9 @@ def main():
                 told = True
                 no = [n for n, ok in ((own.NAMES["camera"], r), ("the camera", cam or not r), (own.NAMES["phone"], s)) if not ok]
                 say(f"Not connected yet: {', '.join(no)}. I'll keep trying." if no else own.words("{camera} and {phone} are ready."))
+        if told and not busy_now():
+            import heal
+            for w in heal.quick(): print(w, flush=True); heal.note(w + ".")
         wait = EVERY if told and not bad["r"] and not bad["s"] else 5 if not told else 60
         for _ in range(wait):
             time.sleep(1)
