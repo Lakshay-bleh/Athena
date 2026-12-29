@@ -192,17 +192,21 @@ SURE = .72   # how sure the phone must be of its reading on average; below this 
 PRINT, HAND = "Read by the phone. The photo of the page is at the end.", "Read from handwriting by this laptop. Check numbers and formulas against the photo at the end."
 TOOK = Path.home() / ".cache/grab-throw/reading"
 def tell(text, *more): subprocess.Popen(["notify-send", "-a", "Athena", *more, "Athena", text], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def took(seconds): TOOK.parent.mkdir(parents=True, exist_ok=True); TOOK.write_text(str(round(seconds)))
+def long():
+    """How long a page will take, going by the last one. Without the graphics card, which another program may be using, it takes several times as long."""
+    try: n = max(1, round(float(TOOK.read_text()) / 60))
+    except (OSError, ValueError): return "a few minutes"
+    return f"about {n} minute{'s' * (n > 1)}"
 def handwriting(photo, to, model):
     """Runs by itself after the throw. The picture is already open; the document opens when it is ready."""
     import cv2
-    try: about = max(1, round(float(TOOK.read_text()) / 60))
-    except (OSError, ValueError): about = 2
-    tell(f"Reading the handwriting on this laptop. The document opens in about {about} minute{'s' * (about > 1)}.", "-e"); t = time.time()
+    tell(f"Reading the handwriting on this laptop. The document opens in {long()}.", "-e"); t = time.time()
     try:
         im = cv2.imread(str(photo)); parts = read(im, model)
         if not any(isinstance(p, str) and p for p in parts): return tell("No text could be read on this page. The picture is in Pictures/Athena.")
         document([(parts, im)], to, HAND)
     except Exception as e: print("not read", repr(e), flush=True); return tell("The handwriting could not be read. The picture is in Pictures/Athena.")
-    TOOK.parent.mkdir(parents=True, exist_ok=True); TOOK.write_text(str(round(time.time() - t))); subprocess.Popen(["xdg-open", str(to)], start_new_session=True)
+    took(time.time() - t); subprocess.Popen(["xdg-open", str(to)], start_new_session=True)
 
 if __name__ == "__main__": handwriting(*sys.argv[1:4])
