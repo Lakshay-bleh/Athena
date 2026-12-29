@@ -55,7 +55,7 @@ export class Card {
       if (line === null) { if (this._conn === conn) { this._conn = null; this.back(); } this._flying?.get(conn)?.leave(); this._flying?.delete(conn); return; }
       let ok = false, m = {};
       try { m = JSON.parse(line); } catch { /* answered with false */ }
-      if (m.do === 'sign') ok = this.sign(m.text);
+      if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
       else if (m.do?.startsWith('plane')) try { ok = this._planes(conn, m); } catch (e) { logError(e, 'athena plane'); }   // beside a throw, never instead of it
       else {
         if (!taken) { taken = true; this._conn?.close(null); this._conn = conn; }
@@ -93,9 +93,16 @@ export class Card {
     return false;
   }
 
+  /** A file is on its way, in either direction: how much of it has arrived, from 0 to 1. null: it is over. */
+  parcel(share) {
+    if (typeof share !== 'number') { this._parcel?.leave(); this._parcel = null; return true; }
+    if (Main.sessionMode.isLocked) return false;
+    this._parcel ??= new Parcel(() => { this._parcel = null; }); this._parcel.done = clamp(share, 0, 1); return true;
+  }
+
   /** With the sounds off, this shows that the camera is on. No text takes it away; so does the end of the throw, see start.js. */
   sign(text) {
-    if (!text) { this._sign?.destroy(); this._sign = null; return true; }
+    if (!text) { this._sign?.destroy(); this._sign = null; this.parcel(null); return true; }
     if (!this._sign) {
       this._sign = new St.BoxLayout({style: 'background-color: rgba(28,26,23,.92); border-radius: 20px; padding: 9px 18px; spacing: 10px;'});
       this._sign.add_child(new St.Widget({style: 'background-color: #ff5a4d; border-radius: 5px; width: 10px; height: 10px;', y_align: Clutter.ActorAlign.CENTER}));
@@ -472,5 +479,73 @@ class Plane {
       const m = [u, w, o].map((v, i) => { const deep = (i === 2 ? 1 : 0) - v[2] * far * q.size; return [v[0] * q.size + q.x * deep, v[1] * q.size + q.y * deep, deep]; }), e = [0, 1, 2].map((i) => m[0][i] * p.x + m[1][i] * p.y + m[2][i]);
       const g = new Graphene.Matrix(); g.init_from_float([m[0][0], m[0][1], 0, m[0][2], m[1][0], m[1][1], 0, m[1][2], 0, 0, 1, 0, e[0], e[1], 0, e[2]]); p.actor.set_transform(g);
     }
+  }
+}
+
+const colour = (cr, hex, a = 1) => cr.setSourceRGBA(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255, a);
+
+/** The small pink window that keeps you company while a file is on its way: the same one as on the phone, see Parcel.java. */
+class Parcel {
+  constructor(over) {
+    this.done = 0; this._shown = 0; this._since = GLib.get_monotonic_time(); this._over = over; this._heard = this._since;
+    const m = Main.layoutManager.primaryMonitor, u = this._u = clamp(m.height / 1080, 0.8, 2.5) * 1.25;
+    this._moves = St.Settings.get().enable_animations;
+    this._box = new St.DrawingArea({width: Math.round(290 * u), height: Math.round(200 * u), opacity: 0, accessible_name: 'A file is on its way'});
+    this._box.set_pivot_point(0.5, 0.5); this._box.set_position(Math.round(m.x + (m.width - 290 * u) / 2), Math.round(m.y + m.height * 0.62 - 100 * u));
+    this._box.connect('repaint', () => { const cr = this._box.get_context(); try { this._draw(cr); } finally { cr.$dispose(); } });
+    Main.layoutManager.addTopChrome(this._box, {affectsInputRegion: false, trackFullscreen: false});
+    if (this._moves) { this._box.set_scale(0.8, 0.8); this._box.ease({scale_x: 1, scale_y: 1, delay: 200, duration: 380, mode: Clutter.AnimationMode.EASE_OUT_BACK}); }
+    this._box.ease({opacity: 255, delay: 200, duration: 180});   // most files are there sooner, and a flash of pink would only be noise
+    this._tick = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+      const now = GLib.get_monotonic_time(); if (this.done !== this._last) { this._last = this.done; this._heard = now; }
+      if (now - this._heard > 70e6) { this._tick = 0; this.leave(); this._over(); return GLib.SOURCE_REMOVE; }   // the program that sent it is gone
+      this._shown += (this.done - this._shown) * 0.14; this._box.queue_repaint(); return GLib.SOURCE_CONTINUE;
+    });
+  }
+
+  leave() {
+    if (this._tick) GLib.source_remove(this._tick); this._tick = 0;
+    const box = this._box; if (!box) return; this._box = null; box.remove_all_transitions();
+    box.ease({opacity: 0, duration: 160, onStopped: () => box.destroy()});
+  }
+
+  _draw(cr) {
+    const t = this._moves ? (GLib.get_monotonic_time() - this._since) / 1e6 : 0;
+    cr.scale(this._u, this._u); cr.translate(145, 95);
+    const round = (x, y, w, h, r) => { cr.newSubPath(); cr.arc(x + w - r, y + r, r, -Math.PI / 2, 0); cr.arc(x + w - r, y + h - r, r, 0, Math.PI / 2); cr.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI); cr.arc(x + r, y + r, r, Math.PI, 1.5 * Math.PI); cr.closePath(); };
+    const oval = (x, y, rx, ry) => { cr.save(); cr.translate(x, y); cr.scale(rx, ry); cr.newSubPath(); cr.arc(0, 0, 1, 0, TAU); cr.restore(); };
+    for (let i = 9; i > 0; i--) { colour(cr, 'C2185B', 0.012); round(-118 - i, -72 - i + 5, 236 + 2 * i, 144 + 2 * i, 26 + i); cr.fill(); }
+    colour(cr, 'FFE6EE'); round(-118, -72, 236, 144, 26); cr.fill();
+    colour(cr, 'FFFFFF'); cr.setLineWidth(2.5); round(-114, -68, 228, 136, 23); cr.stroke();
+
+    [[-84, -40, 5], [-62, -8, 3.5], [80, -44, 4], [60, -14, 5.5], [92, -2, 3]].forEach(([x, y, size], i) => {
+      const glow = 0.35 + 0.65 * Math.sin(t * 2.1 + i * 1.7) ** 2, r = size * (0.7 + 0.5 * glow);
+      cr.moveTo(x, y - r); for (const [a, b] of [[r, 0], [0, r], [-r, 0], [0, -r]]) cr.curveTo(x, y, x, y, x + a, y + b);
+      colour(cr, i % 2 ? 'FFFFFF' : 'FF8FB3', glow); cr.fill();
+    });
+
+    const hop = Math.abs(Math.sin(t * 3.4)), squash = 1 - 0.07 * (1 - hop) * (t > 0 ? 1 : 0);
+    colour(cr, 'B0305F', 0.15); oval(0, 7.5, 24 - 7 * hop, 2.5); cr.fill();
+    cr.save(); cr.translate(0, 7 - 9 * hop); cr.rotate(3 * Math.PI / 180 * Math.sin(t * 3.4)); cr.scale(2 - squash, squash);
+    colour(cr, 'FF8FB3'); round(-25, -40, 50, 40, 9); cr.fill();
+    colour(cr, 'FFA9C4'); round(-28, -45, 56, 13, 6); cr.fill();
+    colour(cr, 'FFF8FA'); cr.rectangle(-3.5, -45, 7, 13); cr.fill();
+    for (const s of [-1, 1]) { cr.moveTo(0, -45); cr.curveTo(s * 6, -62, s * 24, -60, s * 19, -49); cr.curveTo(s * 16, -43, s * 7, -43, 0, -45); cr.fill(); }
+    colour(cr, 'F2578A'); oval(0, -46, 4.2, 4.2); cr.fill();
+    const blink = t % 2.8 > 2.65;
+    for (const s of [-1, 1]) { colour(cr, '8A2F55'); oval(s * 9.5, -17.8, 2.6, blink ? 0.6 : 3.2); cr.fill(); colour(cr, 'F2578A', 0.4); oval(s * 16.2, -11.8, 3.8, 2.2); cr.fill(); }
+    colour(cr, '8A2F55'); cr.setLineWidth(2); cr.setLineCap(Cairo.LineCap.ROUND); cr.arc(0, -13.2, 4.2, 0.45, Math.PI - 0.45); cr.stroke(); cr.restore();
+
+    const end = -92 + 184 * Math.max(0.02, this._shown);
+    colour(cr, 'FFFFFF'); round(-99, 20, 198, 14, 7); cr.fill();
+    const g = new Cairo.LinearGradient(-92, 0, 92, 0); g.addColorStopRGBA(0, 1, 0.70, 0.80, 1); g.addColorStopRGBA(1, 0.95, 0.34, 0.54, 1);
+    cr.setSource(g); round(-97, 22, Math.max(10, end + 97 + 5), 10, 5); cr.fill();
+    const beat = 1 + 0.1 * Math.sin(t * 7); cr.save(); cr.translate(end, 27); cr.scale(beat, beat);
+    for (const [r, c] of [[13.5, 'FFFFFF'], [10.5, 'F2578A']]) { cr.moveTo(0, r * 0.95); cr.curveTo(-r * 1.65, -r * 0.1, -r * 0.85, -r * 1.25, 0, -r * 0.42); cr.curveTo(r * 0.85, -r * 1.25, r * 1.65, -r * 0.1, 0, r * 0.95); colour(cr, c); cr.fill(); }
+    cr.restore();
+
+    const words = this.done <= 0 ? 'Packing it up…' : this.done < 0.9 ? `On its way… ${Math.round(this._shown * 100)}%` : 'Almost there!';
+    cr.selectFontFace('Patrick Hand', Cairo.FontSlant.NORMAL, Cairo.FontWeight.NORMAL); cr.setFontSize(17); colour(cr, '8A2F55');
+    const w = cr.textExtents(words).width; cr.moveTo(-w / 2, 57); cr.showText(words);
   }
 }

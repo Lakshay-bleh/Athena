@@ -29,7 +29,7 @@ cat > "$apps/in.grabthrow.Book.desktop" <<J
 [Desktop Entry]
 Type=Application
 Name=Athena Notes
-Comment=All pages you captured: as photo, clean or cute
+Comment=All pages you captured: your own and written again
 Exec=/usr/bin/python3 "$here/booklet.py"
 Icon=$here/docs/booklet.svg
 Categories=Office;Viewer;

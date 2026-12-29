@@ -179,10 +179,8 @@ def app():
             self.zoom, self.pan, self.was, self.rolled, self.rolled_at, self.used, self.frames, self.later = 1., [0., 0.], 1., 0., 0., False, [], 0
             self.title = Adw.WindowTitle(title=self.get_title()); bar = Adw.HeaderBar(title_widget=self.title)
             home = Gtk.Button(icon_name="go-home-symbolic", tooltip_text="All your notes", focusable=False); home.connect("clicked", lambda _: app.shelf()); bar.pack_start(home)
-            self.kind = shelf.usual(folder); self.picked, self.pick = False, {}; group = Gtk.Box(css_classes=["linked"])
-            for k, tip in zip(shelf.KINDS, ("The page as you photographed it", "Your own writing on fresh paper", "Written again in a round hand (V changes between them)")):
-                b = Gtk.ToggleButton(label=k, tooltip_text=tip, focusable=False, group=self.pick.get("Photo")); self.pick[k] = b; group.append(b); b.connect("toggled", lambda b, k=k: b.get_active() and self.as_(k))
-            self.pick[self.kind].set_active(True); bar.pack_start(group)
+            self.kind, self.note = "Photo", ""; self.cute = Gtk.ToggleButton(label="Cute notes", tooltip_text="Your notes written again in a round hand. Click again for your own page (C)", focusable=False, css_classes=["cute"])
+            self.cute.connect("toggled", lambda b: self.as_("Cute" if b.get_active() else "Photo")); bar.pack_start(self.cute)
             for icon, tip, do in (("document-print-symbolic", "Open as PDF, to print or send", self.paper), ("view-fullscreen-symbolic", "Full screen (F)", self.fullscreen), ("zoom-in-symbolic", "Larger (+)", lambda: self.closer(1.35)), ("zoom-out-symbolic", "Smaller (-)", lambda: self.closer(1 / 1.35))): b = Gtk.Button(icon_name=icon, tooltip_text=tip, focusable=False); b.connect("clicked", lambda _b, do=do: do()); bar.pack_end(b)
             self.area = Gtk.GLArea(hexpand=True, vexpand=True, focusable=True); self.area.set_allowed_apis(Gdk.GLAPI.GLES); self.area.set_required_version(3, 0)
             for s, f in (("render", self.render), ("realize", self.realized), ("unrealize", self.gone)): self.area.connect(s, f)
@@ -202,10 +200,15 @@ def app():
             if self.turned == 0 and not self.hand: self.go_page(self.first, quiet=True)
             self.first = 1; return False
 
-        def as_(self, kind, by_hand=True):
-            """The same book as photos, clean or cute. It stays open at its page."""
-            if kind == self.kind: return
-            self.kind = kind; self.picked = self.picked or by_hand; self.look()
+        def as_(self, kind):
+            """The same book, written again or as it was photographed. It stays open at its page. Pages that were never written again are, now."""
+            self.kind, self.note = kind, ""; self.cute.set_label("My own page" if kind == "Cute" else "Cute notes"); self.look()
+            if kind == "Cute" and self.waiting(): self.write()
+        def waiting(self): return sum(not (self.folder / "Cute" / f"{n:02}.jpg").exists() for n in self.files)
+        def write(self):
+            own_ = HERE / ".venv/bin/python"
+            try: subprocess.Popen([str(own_ if own_.exists() else sys.executable), str(HERE / "book.py"), "cute", str(self.folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            except OSError: self.note = "It could not be started"; self.tell()
         def paper(self):
             f = self.folder / (f"{self.folder.name} ({self.kind.lower()}).pdf" if self.kind != "Photo" else f"{self.folder.name}.pdf")
             subprocess.Popen(["xdg-open", str(f if f.exists() else next(iter(self.folder.glob("*.pdf")), self.folder))], start_new_session=True)
@@ -217,9 +220,7 @@ def app():
         def look(self, timer=False):
             """Reads the folder again. A page that was taken again is shown new; pages that came fade in."""
             if self.later and not timer: GLib.source_remove(self.later)
-            self.later = 0; have = shelf.kinds(self.folder); fresh = False
-            for k, b in self.pick.items(): b.set_sensitive(k in have)
-            if not self.picked and shelf.usual(self.folder) != self.kind: self.kind = shelf.usual(self.folder); self.pick[self.kind].set_active(True)   # a better version has come
+            self.later = 0; fresh = False
             new = shelf.pages(self.folder, self.kind)
             for n, f in new.items():
                 try: st = f.stat()
@@ -237,7 +238,10 @@ def app():
                 if self.hand and self.hand[0] >= L: self.hand = None
                 self.ask()
             self.tell(); self.area.queue_render(); return False
-        def tell(self): l, r = shown(self.turned, self.n); self.title.set_subtitle((f"Pages {l} and {r}" if l and r else f"Page {l or r}") + f" of {self.n}" if l or r else f"{self.n} page{'s' * (self.n != 1)}")
+        def tell(self):
+            l, r = shown(self.turned, self.n); left = self.waiting() if self.kind == "Cute" else 0
+            if left: self.title.set_subtitle(self.note or f"Writing your notes again: {self.n - left} of {self.n} pages done"); return
+            self.title.set_subtitle((f"Pages {l} and {r}" if l and r else f"Page {l or r}") + f" of {self.n}" if l or r else f"{self.n} page{'s' * (self.n != 1)}")
 
         # pictures: a small one of many pages quickly, the full one of those that are open. Read in the background, one at a time.
         def drop(self, k):
@@ -362,7 +366,7 @@ def app():
             elif n == "Escape" and self.is_fullscreen(): self.unfullscreen()
             elif n in ("plus", "equal", "Add"): self.closer(1.35, self.at)
             elif n in ("minus", "Subtract"): self.closer(1 / 1.35, self.at)
-            elif n in ("v", "V"): have = shelf.kinds(self.folder); self.pick[have[(have.index(self.kind) + 1) % len(have)]].set_active(True)
+            elif n in ("c", "C") and not mods & Gdk.ModifierType.CONTROL_MASK: self.cute.set_active(not self.cute.get_active())
             elif n in ("o", "O"): self.evened = not self.evened; self.ready = []; [self.drop(k) for k in list(self.tex) if not isinstance(k, str)]; self.ask()   # the photo as it was taken
             elif n in ("w", "q") and mods & Gdk.ModifierType.CONTROL_MASK: self.close()
             else: return False
@@ -419,7 +423,7 @@ def app():
     class App(Adw.Application):
         def __init__(self): super().__init__(application_id=APP, flags=Gio.ApplicationFlags.NON_UNIQUE)
         def do_activate(self):
-            at = sock(); at.parent.mkdir(parents=True, exist_ok=True); at.unlink(missing_ok=True); self.srv = Gio.SocketService(); self.srv.add_address(Gio.UnixSocketAddress.new(str(at)), Gio.SocketType.STREAM, Gio.SocketProtocol.DEFAULT, None); self.srv.connect("incoming", self.asked); self.srv.start(); self.open_(*self.first) if self.first else self.shelf()
+            shelf.dress(); at = sock(); at.parent.mkdir(parents=True, exist_ok=True); at.unlink(missing_ok=True); self.srv = Gio.SocketService(); self.srv.add_address(Gio.UnixSocketAddress.new(str(at)), Gio.SocketType.STREAM, Gio.SocketProtocol.DEFAULT, None); self.srv.connect("incoming", self.asked); self.srv.start(); self.open_(*self.first) if self.first else self.shelf()
         def open_(self, folder, page): w = Book(self, folder, page); w.set_visible(True); return w   # not present(): that only asks for attention when nobody clicked
         def shelf(self):
             w = next((w for w in self.get_windows() if not isinstance(w, Book)), None) or shelf.window(self, lambda f: self.do_({"do": "page", "folder": str(f), "page": 1, "front": True}))
@@ -433,7 +437,9 @@ def app():
         def do_(self, m):
             f = Path(m["folder"]).resolve() if m.get("folder") else None; w = next((w for w in self.get_windows() if isinstance(w, Book) and f in (None, w.folder)), None)
             if m.get("do") == "shelf": self.shelf(); return {"ok": True}
-            if m.get("do") == "look": w and w.look(); return {"ok": True}
+            if m.get("do") == "look":
+                if w: w.note = str(m.get("note") or w.note); w.look()
+                return {"ok": True}
             if m.get("do") == "page" and f:
                 if not f.is_dir(): return {"ok": False, "why": "no such folder"}
                 if not w: w = self.open_(f, int(m.get("page") or 1))

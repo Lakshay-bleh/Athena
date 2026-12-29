@@ -263,6 +263,7 @@ class T(unittest.TestCase):
         seen = []
         def ask(picture, words): seen.append(picture); return "1: " + lines[0] + "\n2: " + lines[1] + "\n3: something else altogether that is far too long for it"
         rows = neat.read(im, ask); self.assertEqual((len(seen), rows[0], rows[1]), (1, lines[0], lines[1]))
+        with mock.patch.object(neat, "known", lambda: {"model", "weights"}): self.assertTrue(neat.sound("model weights")); self.assertFalse(neat.sound("madbugs"))
         cute, much = neat.cute(im, rows); self.assertAlmostEqual(much, 2 / 3, places=2)
         clean = neat.clean(im); same = lambda a, b: np.abs(cute[a:b].astype(int) - clean[a:b]).max(2).__gt__(90).mean()
         self.assertGreater(same(250, 460), .02); self.assertLess(same(490, 560), .001); self.assertLess(same(840, 1160), .001)   # the third line and the circle are as they were
