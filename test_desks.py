@@ -86,4 +86,12 @@ told.clear(); carry(); c.do(me, {"do": "gone"}); assert told == [(7, True), (7, 
 """, str(HERE)], capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
 
+
+class Heal(unittest.TestCase):
+    def test_starts_the_helper_again_outside_gnome(self):
+        import heal
+        with mock.patch.dict(os.environ, XDG_CURRENT_DESKTOP="XFCE"), mock.patch.object(heal, "alive", side_effect=[False, True]), mock.patch.object(heal.subprocess, "Popen") as start:
+            self.assertEqual(heal.windows()[0], heal.FIXED)
+        self.assertTrue(Path(start.call_args.args[0][1]).is_dir())
+
 if __name__ == "__main__": unittest.main()

@@ -36,7 +36,7 @@ def stuck():
 def other():
     """Desktops other than GNOME have a program of ours instead of an add-on, see desks."""
     if alive(RUN / "card.sock"): return OK, "Windows can be grabbed"
-    subprocess.Popen(["/usr/bin/python3", str(HERE / "desks")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); end = time.time() + 5
+    subprocess.Popen(["/usr/bin/python3", str(Path(__file__).resolve().parent / "desks")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); end = time.time() + 5
     while time.time() < end:
         if alive(RUN / "card.sock"): return FIXED, "Started the window helper again"
         time.sleep(.3)

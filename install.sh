@@ -100,7 +100,7 @@ if [ ! -e "$conf" ]; then
 J
   chmod 600 "$conf"
 fi
-.venv/bin/python door.py setup || echo "The button \"Send to laptop\" on the phone will not work: it needs systemd."   # throwing works without it
+.venv/bin/python door.py setup 2>/dev/null || echo "The button \"Send to laptop\" on the phone will not work: it needs systemd."   # throwing works without it
 
 if [ "$desk" = gnome ]; then
   echo "Done. Log out and in once, then run: gnome-extensions enable grab-throw@local"
