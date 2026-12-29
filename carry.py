@@ -379,6 +379,8 @@ class Bring(Held):
         self.begin("phone", .5, phone, judge); self.asked = phone.state == "ready"; self.asked and phone.say(t="grab")
     def heard(self, e):
         if e.get("t") == "what":
+            if e.get("paper") == "none": return self.back(own.words("Take the picture of the page on {phone} first, then throw it."))
+            if e.get("paper") == "reading": return self.back(own.words("{phone} is still reading the page. Throw it again in a moment."))
             if e.get("home"): return self.back(own.words("Only the home screen is open on {phone}. Open what you want to bring, then grab it."))
             self.what = e; threading.Thread(target=self._find, daemon=True).start()
         elif e.get("t") == "picture":

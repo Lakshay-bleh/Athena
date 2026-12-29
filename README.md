@@ -22,7 +22,8 @@ What lands is the real thing: the same web page, the same second of the video, t
 ## Private by design
 
 - The cameras run only after the shortcut, and stop when the throw ends.
-- Hands are found on your own devices. No camera picture is saved or sent.
+- Hands are found on your own devices. No picture of you or your hand is saved or sent.
+- "Capture a page" is the one exception, and only when you open it: you take a picture of a page, the phone reads it by itself, and only what you throw goes to your laptop, over the same encrypted line.
 - The laptop and the phone talk directly over your Wi-Fi, encrypted with a new key for each throw. There is no server and no account.
 - To open the same thing, the laptop may look it up: a video's title on YouTube, or the website of an app that isn't in our list. Everything else is asked only when the page opens in your browser.
 - Banks, payments, sign-in codes and passwords: only the app's name is used, never its screen.

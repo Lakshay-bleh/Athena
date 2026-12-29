@@ -16,7 +16,7 @@ import org.json.*;
 /** Knows what this phone is showing. It looks only when the laptop's shortcut was pressed; the picture stays in memory and is sent only if a hand grabs it. */
 public class Grabber extends AccessibilityService {
     static volatile Grabber on; static volatile What seen;
-    static final class What { Bitmap shot; int window = -1; boolean secret, read, mini, whole; volatile boolean lifted; Rect at; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
+    static final class What { Bitmap shot; int window = -1; boolean secret, read, mini, whole, paper; volatile boolean lifted; Rect at; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
         /** Without a picture of the screen, the card shows only the app's icon. A private screen (a sign-in, a bank) sends nothing it says, just which app it is. */
         void plain(Context c, int wide, int tall) {
             String app = said.optString("app"), own = said.optString("label");
@@ -46,6 +46,7 @@ public class Grabber extends AccessibilityService {
     static void look(Context c, Runnable then) {
         What w = seen = new What(); Handler ui = new Handler(Looper.getMainLooper()); boolean[] went = {false};
         Runnable once = () -> { if (!went[0]) { went[0] = true; then.run(); } };
+        if (Capture.gives(w)) { once.run(); return; }   // a page on paper
         Grabber g = on; if (g == null) { media(c, w, ""); once.run(); return; }
         boolean[] pic = {Build.VERSION.SDK_INT < 30}; Runnable both = () -> { if (w.read && pic[0]) once.run(); }; ui.postDelayed(once, 500);
         ui.postDelayed(() -> { pic[0] = true; both.run(); }, 60);   // the picture of the screen is asked for first; what starts next is see-through and still empty
@@ -59,7 +60,7 @@ public class Grabber extends AccessibilityService {
     }
     /** The last look before anything is sent: a private app never leaves more than its name and icon, also when it was too slow to be read. */
     static void guard(Context c, What w) {
-        Grabber g = on; if (!w.read && g != null && g.last != null) try { if (!w.said.has("app")) w.said.put("app", g.last).put("label", g.label(g.last)); } catch (JSONException e) { /* cannot be */ }
+        if (w.paper) return; Grabber g = on; if (!w.read && g != null && g.last != null) try { if (!w.said.has("app")) w.said.put("app", g.last).put("label", g.label(g.last)); } catch (JSONException e) { /* cannot be */ }
         if (Links.closed(c, w.said.optString("app"))) w.secret = true; if (w.secret) w.shot = null;
     }
     /** Android can lose its line to this service, for example in the middle of an update. Then not a single window is known. */

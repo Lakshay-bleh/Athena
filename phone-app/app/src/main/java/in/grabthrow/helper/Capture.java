@@ -1,0 +1,127 @@
+package in.grabthrow.helper;
+import android.content.Intent;
+import android.graphics.*;
+import android.os.*;
+import android.util.Log;
+import android.view.*;
+import android.widget.*;
+import androidx.activity.ComponentActivity;
+import androidx.camera.core.*;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.*;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
+
+/** Takes a picture of a page on paper and reads its printed text, here on the phone. The page is then thrown like any other screen: shortcut, fist, open hand. The camera runs only until the picture is taken. */
+public class Capture extends ComponentActivity {
+    private static volatile Capture on;
+    private final Handler ui = new Handler(Looper.getMainLooper()); private final ExecutorService work = Executors.newSingleThreadExecutor();
+    private ProcessCameraProvider camera; private ImageCapture shutter; private androidx.camera.core.Camera now; private TextRecognizer reader; private boolean back = true, lamp, asText = true, reading;
+    private Bitmap page; private List<Paper.Part> parts = new ArrayList<>(); private Sheet sheet; private TextView hint; private LinearLayout bar; private float d; private int turn;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b); d = getResources().getDisplayMetrics().density; getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        FrameLayout all = new FrameLayout(this); all.setBackgroundColor(0xFF23211D); sheet = new Sheet(); all.addView(sheet, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout low = new LinearLayout(this); low.setOrientation(LinearLayout.VERTICAL); low.setGravity(Gravity.CENTER_HORIZONTAL); hint = new TextView(this); hint.setTextColor(Color.WHITE); hint.setTextSize(16); hint.setGravity(Gravity.CENTER); hint.setPadding((int) (28 * d), 0, (int) (28 * d), (int) (14 * d)); low.addView(hint);
+        bar = new LinearLayout(this); bar.setGravity(Gravity.CENTER); low.addView(bar); all.addView(low, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        all.setOnApplyWindowInsetsListener((v, i) -> { low.setPadding(0, 0, 0, i.getSystemWindowInsetBottom() + (int) (18 * d)); sheet.top = i.getSystemWindowInsetTop() + 8 * d; low.post(() -> { sheet.low = low.getHeight() + 14 * d; sheet.invalidate(); }); return i; });
+        low.addOnLayoutChangeListener((v, l, t, r, x, a, e, f, g) -> { sheet.low = v.getHeight() + 14 * d; sheet.invalidate(); });
+        setContentView(all); reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        String file = BuildConfig.DEBUG ? getIntent().getStringExtra("file") : null;
+        if (file != null) { Bitmap p = BitmapFactory.decodeFile(file); if (p != null) took(p); return; }
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) live(); else requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 1);
+    }
+    @Override public void onRequestPermissionsResult(int n, String[] p, int[] got) { super.onRequestPermissionsResult(n, p, got); if (got.length > 0 && got[0] == 0) live(); else { hint.setText("Athena needs the camera to see the page."); buttons(); } }
+    @Override protected void onResume() { super.onResume(); on = this; if (page == null && !reading && shutter != null && camera != null && !camera.isBound(shutter)) live(); }   // a throw took the camera for the hand
+    @Override protected void onStop() { super.onStop(); if (on == this) on = null; }
+    @Override protected void onDestroy() { super.onDestroy(); if (on == this) on = null; if (camera != null) camera.unbindAll(); ui.removeCallbacksAndMessages(null); work.execute(() -> { reader.close(); }); work.shutdown(); }
+
+    /** The camera sees the page. */
+    private void live() {
+        page = null; parts = new ArrayList<>(); asText = true; reading = false; turn++; hint.setText("Hold the phone over the page"); buttons(); sheet.invalidate(); int mine = turn;
+        var ask = ProcessCameraProvider.getInstance(this);
+        ask.addListener(() -> { try {
+            if (isFinishing() || mine != turn) return; camera = ask.get(); camera.unbindAll();
+            CameraSelector side = back ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA; if (!camera.hasCamera(side)) { back = !back; side = back ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA; }
+            shutter = new ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build();
+            ImageAnalysis eye = new ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setResolutionSelector(new androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setResolutionStrategy(new androidx.camera.core.resolutionselector.ResolutionStrategy(new android.util.Size(1280, 960), androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()).build();
+            eye.setAnalyzer(work, i -> { try (i) { Bitmap p = upright(i); ui.post(() -> { if (mine == turn && page == null) { sheet.pic = p; sheet.invalidate(); } }); } });
+            now = camera.bindToLifecycle(this, side, shutter, eye); if (lamp && now.getCameraInfo().hasFlashUnit()) now.getCameraControl().enableTorch(true); buttons();
+        } catch (Exception e) { Log.w(Catch.TAG, "camera", e); hint.setText("The camera didn't start. Close other camera apps and try again."); } }, getMainExecutor());
+    }
+    private static Bitmap upright(ImageProxy i) { Matrix m = new Matrix(); m.postRotate(i.getImageInfo().getRotationDegrees()); Bitmap b = i.toBitmap(); return Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true); }
+    private void take() {
+        if (shutter == null || reading) return; reading = true; hint.setText("Hold still"); buttons();
+        shutter.takePicture(work, new ImageCapture.OnImageCapturedCallback() {
+            @Override public void onCaptureSuccess(ImageProxy i) { try (i) { Bitmap b = upright(i); ui.post(() -> took(b)); } catch (RuntimeException | OutOfMemoryError e) { ui.post(Capture.this::missed); } }
+            @Override public void onError(ImageCaptureException e) { Log.w(Catch.TAG, "picture", e); ui.post(Capture.this::missed); }
+        });
+    }
+    private void missed() { reading = false; hint.setText("That didn't work. Try again."); buttons(); }
+    private void took(Bitmap b) {
+        if (camera != null) camera.unbindAll(); now = null; float k = Math.min(1, 3000f / Math.max(b.getWidth(), b.getHeight())); page = k < 1 ? Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true) : b;
+        sheet.pic = page; reading = true; hint.setText("Reading"); buttons(); sheet.invalidate(); read(0, 0, null, 0);
+    }
+    /** Held flat over a table, a phone doesn't know which way is up. So a page with hardly any text is tried the other ways round too, and the one with the most words stays. */
+    private void read(int step, int most, List<Paper.Part> best, int way) {
+        int mine = turn; Bitmap b = turned(page, step * 90);
+        reader.process(InputImage.fromBitmap(b, 0)).addOnCompleteListener(done -> {
+            if (mine != turn || isFinishing()) return; List<Paper.Part> found = new ArrayList<>(); int words = 0;
+            if (done.isSuccessful()) for (Text.TextBlock t : done.getResult().getTextBlocks()) { Rect r = t.getBoundingBox(); if (r == null) continue; List<String> l = new ArrayList<>(); for (Text.Line x : t.getLines()) { l.add(x.getText()); if (Math.abs(x.getAngle()) < 40) for (String w : x.getText().split("\\s+")) if (w.length() > 2) words++; } found.add(new Paper.Part(l, r.left, r.top, r.right, r.bottom)); }
+            boolean more = words > most; List<Paper.Part> top = more || best == null ? found : best; int side = more ? step : way, high = Math.max(words, most);
+            if (high < 12 && step < 3) { read(step + 1, high, top, side); return; }
+            page = turned(page, side * 90); parts = high == 0 ? new ArrayList<>() : top; sheet.pic = page; reading = false; asText = !parts.isEmpty(); ready();
+        });
+    }
+    private static Bitmap turned(Bitmap b, int by) { if (by == 0) return b; Matrix m = new Matrix(); m.postRotate(by); return Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true); }
+    private void ready() { hint.setText(parts.isEmpty() ? "No printed text found, so it goes as a picture.\nPress Super+G on the laptop and throw it." : asText ? "Tap a paragraph to leave it out.\nPress Super+G on the laptop and throw it." : "The whole page goes as a picture.\nPress Super+G on the laptop and throw it."); buttons(); sheet.invalidate(); }
+
+    private void buttons() {
+        bar.removeAllViews();
+        if (page == null) {
+            if (reading) return;
+            pill(back ? "Front camera" : "Back camera", false, () -> { back = !back; live(); }); if (now != null) pill("Take it", true, this::take);
+            if (now != null && now.getCameraInfo().hasFlashUnit()) pill(lamp ? "Light off" : "Light", false, () -> { lamp = !lamp; now.getCameraControl().enableTorch(lamp); buttons(); });
+        } else if (!reading) {
+            if (!parts.isEmpty()) { pill("Text", asText, () -> { asText = true; ready(); }); pill("Picture", !asText, () -> { asText = false; ready(); }); }
+            pill("Again", false, this::live);
+        }
+    }
+    private void pill(String t, boolean main, Runnable go) {
+        TextView v = new TextView(this); v.setText(t); v.setTextSize(17); v.setTextColor(main ? Color.WHITE : 0xFF23211D); v.setPadding((int) (20 * d), (int) (13 * d), (int) (20 * d), (int) (13 * d)); var g = new android.graphics.drawable.GradientDrawable(); g.setCornerRadius(26 * d); g.setColor(main ? 0xFF2546E8 : 0xFFF7F5F0); v.setBackground(g); v.setClickable(true); v.setFocusable(true);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.setMargins((int) (6 * d), 0, (int) (6 * d), 0); bar.addView(v, p); v.setOnClickListener(x -> go.run());
+    }
+
+    /** The laptop pressed its shortcut while this is in front: the page is what gets thrown. False when this screen isn't open. */
+    static boolean gives(Grabber.What w) {
+        Capture c = on; if (c == null) return false;
+        try {
+            w.paper = true; w.read = true; w.said.put("app", c.getPackageName()).put("label", "Page"); Bitmap p = c.page;
+            if (p == null || c.reading) { w.said.put("paper", p == null ? "none" : "reading"); w.shot = Bitmap.createBitmap(540, 720, Bitmap.Config.ARGB_8888); w.shot.eraseColor(0xFFF1EEE6); return true; }
+            String t = c.asText ? Paper.text(c.parts, true) : ""; w.said.put("paper", t.isEmpty() ? "picture" : "text"); if (!t.isEmpty()) w.said.put("text", t.length() > 400_000 ? t.substring(0, 400_000) : t); w.shot = t.isEmpty() ? p : c.cut(p);
+        } catch (JSONException e) { return false; }
+        return true;
+    }
+    /** Only the part of the page whose text goes. */
+    private Bitmap cut(Bitmap p) { Rect r = new Rect(); for (Paper.Part x : parts) if (x.on) r.union(x.l, x.t, x.r, x.b); int m = p.getWidth() / 40; r.inset(-m, -m); return r.intersect(0, 0, p.getWidth(), p.getHeight()) && r.width() > 40 && r.height() > 40 ? Bitmap.createBitmap(p, r.left, r.top, r.width(), r.height()) : p; }
+
+    private final class Sheet extends View {
+        Bitmap pic; float top, low; private final Paint in = new Paint(Paint.FILTER_BITMAP_FLAG), box = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF at = new RectF();
+        Sheet() { super(Capture.this); setContentDescription("The page"); }
+        @Override protected void onDraw(Canvas c) {
+            if (pic == null) return; float w = getWidth(), h = Math.max(1, getHeight() - top - low), k = Math.min(w / pic.getWidth(), h / pic.getHeight()); at.set((w - pic.getWidth() * k) / 2, top + (h - pic.getHeight() * k) / 2, (w + pic.getWidth() * k) / 2, top + (h + pic.getHeight() * k) / 2); c.drawBitmap(pic, null, at, in);
+            if (page == null || !asText) return;
+            for (Paper.Part p : parts) { RectF r = new RectF(at.left + p.l * k - 4 * d, at.top + p.t * k - 4 * d, at.left + p.r * k + 4 * d, at.top + p.b * k + 4 * d); box.setStyle(Paint.Style.FILL); box.setColor(p.on ? 0x302546E8 : 0xB023211D); c.drawRoundRect(r, 6 * d, 6 * d, box); if (p.on) { box.setStyle(Paint.Style.STROKE); box.setStrokeWidth(1.5f * d); box.setColor(0xFF2546E8); c.drawRoundRect(r, 6 * d, 6 * d, box); } }
+        }
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (e.getAction() != MotionEvent.ACTION_UP) return true; if (page == null || !asText || at.width() < 1) return true; float x = (e.getX() - at.left) * page.getWidth() / at.width(), y = (e.getY() - at.top) * page.getHeight() / at.height(); Paper.Part hit = null;
+            for (Paper.Part p : parts) if (x >= p.l - 20 && x <= p.r + 20 && y >= p.t - 20 && y <= p.b + 20 && (hit == null || (p.r - p.l) * (p.b - p.t) < (hit.r - hit.l) * (hit.b - hit.t))) hit = p;
+            if (hit == null) return true; int left = 0; for (Paper.Part p : parts) if (p.on) left++; if (hit.on && left == 1) for (Paper.Part p : parts) p.on = true; else hit.on = !hit.on;   // nothing left to throw makes no sense, so all come back
+            performClick(); invalidate(); return true;
+        }
+        @Override public boolean performClick() { return super.performClick(); }
+    }
+}

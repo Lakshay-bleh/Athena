@@ -6,6 +6,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Capture a page: hold the app icon, or add the tile to the quick settings. The back camera takes a picture of a page on paper, the phone reads its printed text, and you throw it to the laptop like any other screen. Text arrives as a text file in `Documents/Athena`; a drawing or a photo as a picture made straight, in `Pictures/Athena`. Leave out paragraphs with a tap, or send the whole page as a picture. (Latin letters only; not tried with a real camera yet.)
 - Throw and fetch with one key press, without a hand and without any camera. Choose the two shortcuts in the settings window. The phone app must be 3.3 or newer.
 - Grab with a pinch instead of a fist, for hands that can't close fully (not tried by a real hand yet).
 - A settings window for the phone, the camera, the shortcut and the sounds: `gnome-extensions prefs grab-throw@local`.
