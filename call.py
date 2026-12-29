@@ -1,64 +1,132 @@
-"""A call from the phone goes on here, completely: the laptop finds the same person on the app's own website, the phone hangs up, and the laptop calls them back at once.
-No app lets another take a running call away, so it is a new call. The phone only hangs up when everything here is ready, and nobody but that very person is ever called."""
-import json, os, socket, subprocess, time
+"""The running call goes on here: the same call, not a new one. Android itself can hand a call's sound to another device, whatever app it belongs to; the app doesn't notice and nobody has to answer again.
+The other person comes out of this laptop's loudspeaker, its microphone is what they hear, and the call's own screen moves into a window here. Closing that window gives the call back to the phone. See Bridge.java for the phone's side.
+call.py <line> <app> <name>: keeps one call here until it ends."""
+import json, os, re, subprocess, sys, threading, time
+from collections import deque
 from pathlib import Path
-import own, pick
+import direct, own
 
-SITES = {"com.whatsapp": "whatsapp", "com.whatsapp.w4b": "whatsapp", "org.telegram.messenger": "telegram", "org.telegram.messenger.web": "telegram", "com.instagram.android": "instagram"}
-NAMES = {"whatsapp": "WhatsApp", "telegram": "Telegram", "instagram": "Instagram"}
-WHY = {"signin": "Sign in to {app} in Chrome on this laptop once, then throw the call again. It goes on at {{phone}}.",
-       "several": "There are several chats with this name in {app}, so nobody was called. The call goes on at {{phone}}.",
-       "nobody": "{app} on this laptop has no chat with exactly this name, so nobody was called. The call goes on at {{phone}}.",
-       "nobutton": "{app} shows no call button here for this person. The call goes on at {{phone}}.",
-       "slow": "{app} didn't open in time here. The call goes on at {{phone}}."}
+RATE, PART = 48000, 960   # 10 ms of sound, 16 bit
+HERE = Path(__file__).resolve().parent
+NEW = "Calls need to be allowed once: a window with a picture code opens now. The call goes on at {phone}."
 
+def move(w, front=lambda: None):
+    """w: what the phone said. front(): the phone brings the call's screen back when it has shrunk. Returns (it is here, what to say)."""
+    if w.get("sim"): return False, own.words("Ordinary phone calls stay on {phone}; calls in apps can move.")
+    s = direct.serial(wake=True)
+    if not s: direct.begin(); return False, own.words(NEW)
+    front()
+    p = subprocess.Popen([sys.executable, str(HERE / "call.py"), s, w.get("app") or "", w.get("label") or "Call"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
+    late = threading.Timer(20, p.terminate); late.start()
+    try: said = json.loads(p.stdout.readline() or "{}")
+    except ValueError: said = {}
+    late.cancel()
+    return (True, "") if said.get("here") else (False, own.words((said.get("why") or "The call could not be moved.") + " It goes on at {phone}."))
 
-def ask(**m):
-    """One question to the add-on "Athena calls". None when it isn't there."""
-    for s in pick.RUN.glob("calls-*.sock"):
-        try:
-            with socket.socket(socket.AF_UNIX) as c:
-                c.settimeout(5); c.connect(str(s)); c.sendall(json.dumps(m).encode()); a = json.loads(c.recv(65536) or b"{}")
-                if isinstance(a, dict) and a.get("ok"): return a
-        except (OSError, ValueError): pass
+def adb(s, *a): return ["adb", "-s", s, *a]
 
+class Sound:
+    """Both directions. Late sound is thrown away, or the two would talk past each other after every hiccup of the Wi-Fi."""
+    def __init__(self, s):
+        self.over, self.why = threading.Event(), ""; self.modules = []
+        apk = direct.sh(s, f"pm path {direct.APP}").strip().removeprefix("package:").split("\n")[0]
+        self.phone = subprocess.Popen(adb(s, "shell", "-T", f"CLASSPATH={apk} exec app_process / {direct.APP}.Bridge {RATE}"), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0)
+    def ready(self):
+        """The phone says one line before the sound."""
+        line = b""; watch = threading.Timer(8, self.phone.kill); watch.start()
+        while not line.endswith(b"\n"):
+            b = self.phone.stdout.read(1)
+            if not b: break
+            line += b
+        watch.cancel(); self.why = {"no call": "There is no call in an app now.", "refused": "This phone doesn't let its calls move."}.get(line.decode(errors="ignore").strip(), ""); return line == b"here\n"
+    def start(self):
+        """This laptop's own echo canceller keeps the other person from hearing themselves."""
+        env = dict(os.environ); mic, out = [], []
+        r = subprocess.run(["pactl", "load-module", "module-echo-cancel", "aec_method=webrtc", "source_name=athena_mic", "sink_name=athena_out", "source_properties=device.description=Athena", "sink_properties=device.description=Athena"], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip().isdigit(): self.modules.append(r.stdout.strip()); mic, out = ["--device=athena_mic"], ["--device=athena_out"]
+        form = ["--raw", "--format=s16le", f"--rate={RATE}", "--channels=1", "--client-name=Athena", "--stream-name=Call"]
+        self.mic = subprocess.Popen(["parec", *form, "--latency-msec=20", *mic], stdout=subprocess.PIPE, bufsize=0, env=env); self.out = subprocess.Popen(["pacat", "--playback", *form, "--latency-msec=40", *out], stdin=subprocess.PIPE, bufsize=0, env=env)
+        for a, b in ((self.phone.stdout, self.out.stdin), (self.mic.stdout, self.phone.stdin)): self._pass(a, b)
+        threading.Thread(target=lambda: (self.phone.wait(), self.over.set()), daemon=True).start()
+    def _pass(self, a, b):
+        import fcntl
+        try: fcntl.fcntl(b, fcntl.F_SETPIPE_SZ, 4096)
+        except OSError: pass
+        parts, more = deque(maxlen=20), threading.Condition()   # at most a fifth of a second waits here
+        def read():
+            rest = b""
+            try:
+                while True:
+                    p = a.read(PART)
+                    if not p: break
+                    rest += p; n = len(rest) // 2 * 2
+                    with more: parts.append(rest[:n]); more.notify()
+                    rest = rest[n:]
+            except (OSError, ValueError): pass
+            self.over.set()
+            with more: more.notify()
+        def write():
+            try:
+                while True:
+                    with more:
+                        while not parts:
+                            if self.over.is_set(): return
+                            more.wait(1)
+                        p = parts.popleft()
+                    v = memoryview(p)
+                    while v: v = v[b.write(v):]
+            except (OSError, ValueError): self.over.set()
+        for f in (read, write): threading.Thread(target=f, daemon=True).start()
+    def stop(self):
+        for p in (self.phone, getattr(self, "mic", None), getattr(self, "out", None)):
+            if p and p.poll() is None: p.terminate()
+        for m in self.modules: subprocess.run(["pactl", "unload-module", m], capture_output=True)
 
-def step(wait, **m):
-    """Starts something there and waits for how it ended."""
-    if not ask(**m): return None
-    end = time.time() + wait
-    while time.time() < end:
-        a = ask(do="how")
-        if a and a.get("step") != "busy": return a.get("step")
-        time.sleep(.15)
-    return "slow"
+class Screen:
+    """The call's own screen, moved to a display of its own that is this window. On the phone it is gone, and nothing about the app has to be known."""
+    def __init__(self, s, app, name):
+        self.s, self.app, self.task, self.log = s, app, None, []
+        wide, high = map(int, (re.findall(r"(\d+)x(\d+)", direct.sh(s, "wm size")) or [(1080, 2340)])[-1]); thick = (re.findall(r"density: (\d+)", direct.sh(s, "wm density")) or [420])[-1]
+        k = min(1, 1080 / wide)
+        self.p = subprocess.Popen([str(own.SCRCPY), "-s", s, f"--new-display={round(wide * k) // 8 * 8}x{round(high * k) // 8 * 8}/{round(int(thick) * k)}", "--no-vd-destroy-content", "--no-vd-system-decorations", "--no-audio", "--no-clipboard-autosync", "--keep-active", f"--window-title={name}", "--window-height=820"],
+                                  env={**os.environ, "ADB": "/usr/bin/adb"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+        self.id, self.came = None, threading.Event(); threading.Thread(target=self._read, daemon=True).start()
+    def _read(self):
+        for l in self.p.stdout:
+            m = re.search(r"New display:.*\(id=(\d+)\)", l)
+            if m: self.id = int(m[1]); self.came.set()
+        self.came.set()
+    def where(self): return next(((t[0], t[3]) for t in direct.tasks(self.s) if t[2] == self.app and (self.task is None or t[0] == self.task)), (None, None))
+    def take(self):
+        """True when the call's screen is in the window."""
+        if not self.came.wait(8) or self.id is None: return False
+        self.task, _ = self.where()
+        if self.task is None: return False
+        for _ in range(3):
+            direct.sh(self.s, f"am display move-stack {self.task} {self.id}"); time.sleep(.25)
+            if self.where()[1] == self.id: return True
+        return False
+    def give(self):
+        """Back to the phone."""
+        if self.task and self.where()[1] == self.id: direct.sh(self.s, f"am display move-stack {self.task} 0")
+        self.shut()
+    def end(self):
+        """The call is over, so its app closes too."""
+        if self.task: direct.sh(self.s, f"am stack remove {self.task}")
+        self.shut()
+    def shut(self):
+        if self.p.poll() is None: self.p.terminate()
 
+def main(s, app, name):
+    say = lambda **m: print(json.dumps(m), flush=True); sound = Sound(s); screen = None
+    try:
+        screen = Screen(s, app, name)
+        if not sound.ready(): say(here=False, why=sound.why); return screen.shut()
+        if not screen.take(): say(here=False, why="The call's screen could not be moved."); return screen.give()
+        sound.start(); say(here=True); os.close(1); os.open(os.devnull, os.O_WRONLY)
+        while not sound.over.wait(.4) and screen.p.poll() is None: pass
+        if sound.over.is_set(): screen.end()
+        else: screen.give()   # the window was closed: the call lives on, over there
+    finally: sound.stop(); screen and screen.shut()
 
-def move(w, hang_up, camera=lambda: None):
-    """w: what the phone said. hang_up(): the phone ends its call, True when it did. camera(): makes the webcam free for the browser. Returns (it goes on here, what to say)."""
-    site = SITES.get(w.get("app")); say = lambda text: own.words(text.format(app=NAMES[site]))
-    if not site: return False, own.words("Only calls in WhatsApp, Telegram and Instagram can move. This one goes on at {phone}.")
-    if w.get("group"): return False, say("A group call can't be called again from here. Open {app} on the laptop and join it there.")
-    if not w.get("caller"): return False, own.words("{phone} didn't say who is on the call, so it stays there. Go back into the call and throw it again.")
-    who = {"site": site, "name": w["caller"], "video": bool(w.get("video"))}
-    how = step(45, do="ready", **who)
-    if how is None: return False, own.words("Chrome needs the add-on \"Athena calls\" for this, see the README. The call goes on at {phone}.")
-    if how != "ready": return False, say(WHY.get(how, WHY["slow"]))
-    if who["video"]: camera()
-    if not hang_up(): return False, own.words("{phone} couldn't end the call there, so it goes on at {phone}.")
-    time.sleep(1)   # the app's own service has to notice that you are free again
-    for _ in range(2):
-        how = step(12, do="call", **who)
-        if how == "called": return True, ""
-        if step(12, do="ready", **who) != "ready": break
-    return True, say("The call ended on {{phone}}, but {app} here didn't start the new one. Its chat is open: press the call button there.")
-
-
-def webcam():
-    """The second phone as the webcam of the browser, until the browser stops using it."""
-    here = Path(__file__).resolve().parent
-    if own.CAMERA or not os.path.exists("/dev/video10"): return
-    if subprocess.run(["systemctl", "--user", "-q", "is-active", "redmi-cam"]).returncode == 0: return
-    subprocess.run(["sh", str(here / "redmi-cam.sh")], timeout=30, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    subprocess.Popen(["systemd-run", "--user", "-q", "--collect", "sh", "-c", 'n=0; sleep 40; while [ $n -lt 3 ]; do sleep 5; if fuser /dev/video10 2>/dev/null | tr " " "\\n" | grep -v "^$" | while read p; do grep -q scrcpy /proc/$p/comm || echo x; done | grep -q x; then n=0; else n=$((n+1)); fi; done; systemctl --user stop redmi-cam'],
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+if __name__ == "__main__": main(*sys.argv[1:4])
