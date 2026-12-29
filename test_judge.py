@@ -96,6 +96,9 @@ class T(unittest.TestCase):
         for mine, there in ((.3, 1.21), (.14, 1.13), (.7, .95), (.75, .97), (0, .46), (0, 1.33)):
             side, late = self.grabs([("open" if mine else "none", mine, "open", there, .4), ("open" if mine else "none", mine, "fist", there, .6)]); self.assertEqual(side, "phone"); self.assertLess(late, .05)
         side, late = self.grabs([("none", 0, "open", .8, .4), ("open", 1, "fist", .8, .04), ("none", 0, "fist", .8, .8)]); self.assertEqual(side, "phone"); self.assertLess(late, .6)   # one wrong find at the laptop only holds it up for a moment
+    def test_the_phone_compared_its_pictures_already(self):
+        import throw
+        g = throw.Gesture(1); self.assertEqual([g.feed(s) for s in ("fist", "open", "between", "fist")], ["show", "ready", "ready", "grabbed"]); g = throw.Gesture(); self.assertEqual([g.feed(s) for s in ("open", "open", "fist", "open", "fist", "fist")][-3:], ["ready", "grabbed", "grabbed"])
     def test_seen_as_well_by_both(self): self.assertLess(self.grabs([("open", .8, "open", .85, .4), ("fist", .8, "open", .85, 1)])[1], .5); self.assertEqual(self.grabs([("open", .8, "open", .85, .4), ("fist", .8, "open", .85, 1)])[0], "laptop")
     def test_the_carry_has_its_own_rule(self):
         """An open hand on either side still keeps the window where it is while it is carried."""

@@ -29,12 +29,12 @@ class Gesture:
     """open -> fist = grab. Throw = the fist leaves the picture (carried to the phone), or opens in view.
     Two of the last three frames must agree; GONE frames without a hand mean it really left."""
     GONE = 5
-    def __init__(self): self.recent = collections.deque(maxlen=3); self.stage = "show"; self.gone = 0
+    def __init__(self, of=3): self.recent = collections.deque(maxlen=of); self.stage = "show"; self.gone = 0   # of: 1 for the phone, which has compared three pictures already
     def feed(self, s):
         self.recent.append(s); self.gone = self.gone + 1 if s == "none" else 0
         top, k = collections.Counter(self.recent).most_common(1)[0]
         if self.stage == "grabbed" and self.gone >= self.GONE: self.stage = "thrown"
-        elif k >= 2:
+        elif k >= min(2, self.recent.maxlen):
             if self.stage == "show" and top == "open": self.stage = "ready"
             elif self.stage == "ready" and top == "fist": self.stage = "grabbed"
             elif self.stage == "grabbed" and top == "open": self.stage = "thrown"
@@ -278,7 +278,7 @@ def main():
             if dark_there() and may_light() and eyes.too_dark(some, True) and not lit("phone"): return stuck()   # its word came while waiting for it
         sound("on"); beeped.append(1); note("ready", laptop=round(mine - T0, 2), phone=round(line.eyes - T0, 2) if line and line.eyes else None, beep=round(time.time() - T0, 2), room=eyes.room(some), light=night() and bool(cam))
         print(f"watching after {time.time() - T0:.2f}s", flush=True)
-        g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge(usual=carry.usual()) if carry else None; there = Gesture(); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0; closed = card = None; both = []; looks = [0, 0, 1]
+        g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge(usual=carry.usual()) if carry else None; there = Gesture(1); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0; closed = card = None; both = []; looks = [0, 0, 1]
         while going or time.time() < end:
             ok, f = cap.read()
             for _ in range(20):   # one lost picture is no reason to stop
@@ -323,13 +323,13 @@ def main():
                     judge.feed("phone", e["shape"], e["score"], t, e.get("x")); was = there.stage
                     if there.feed(e["shape"]) != was: end = t + WAIT; was == "show" and sound("seen")
                 took = judge.grab("phone", t) if line and there.stage == "grabbed" else None
-                if took is False: there = Gesture()   # the hand is at the laptop
+                if took is False: there = Gesture(1)   # the hand is at the laptop
                 if took:
                     both = judge.clear(t)
                     if not carry.Card().new: return problem("Log out of the laptop and back in once, then this works.")   # the desktop still runs an older version
                     judge.now = "phone"; held = {"kind": "from the phone", "send": "none", "value": []}
                     carry.learn("phone", judge); going = carry.Bring(line, judge); sight.holding = True; marks["phone"] = round(t - T0, 2); continue
-                if judge and (there.stage == "thrown" or there.stage == "grabbed" and judge.shape("phone", t) == "none"): there = Gesture()
+                if judge and (there.stage == "thrown" or there.stage == "grabbed" and judge.shape("phone", t) == "none"): there = Gesture(1)
                 if judge and not held and now in ("grabbed", "thrown"):
                     took = judge.grab("laptop", t, bool(line and line.state == "ready" and not line.over)) if now == "grabbed" else False
                     if took is False: g = Gesture(); now = "show"   # the hand is at the S26, or opened before it was sure
