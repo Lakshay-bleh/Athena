@@ -1,0 +1,17 @@
+SCREEN	com.nononsenseapps.feeder	Feeder	Feeder	0,0,1080,2340	2.625	false	false
+Refreshing			514,152,567,205	s-	0.0
+Open navigation drawer			43,116,106,179	s-	0.0
+All feeds			148,110,364,184	-	28.90625
+Mark all as read			933,2130,996,2193	s-	0.0
+Article image			42,273,1038,833	s-	0.0
+2.26.0 released 🚀 Features  * Added buttons for saving and marking as unread on reader screen (#1284) by @spacecowboy in #1284 * A			126,865,1017,991	-	24.609375
+Feeder News			126,1002,803,1044	-	32.8125
+Nov 23, 2026			814,1002,1017,1044	-	0.0
+Article image			42,1107,1038,1667	s-	0.0
+2.25.0 released 🚀 Features  * Added justified article text setting (#1263) by @cherishmashankar in #1263 🐛 Bug Fixes & Minor Chang			126,1699,1017,1825	-	24.609375
+Feeder News			126,1836,808,1878	-	32.8125
+Oct 23, 2026			819,1836,1017,1878	-	0.0
+Article image			42,1941,1038,2340	s-	0.0
+Search			723,116,786,179	s-	0.0
+Filter			849,116,912,179	s-	0.0
+Open menu			975,116,1038,179	s-	0.0

@@ -80,7 +80,7 @@ export default class GrabThrow {
 
   _front(win) {
     const app = win ? Shell.WindowTracker.get_default().get_window_app(win) : null;
-    return {wm_class: win?.get_wm_class() || win?.get_gtk_application_id() || app?.get_id()?.replace(/\.desktop$/, '') || '', title: win?.get_title() ?? '', pid: win?.get_pid() ?? 0, app: app?.get_name() ?? '',
+    return {wm_class: win?.get_wm_class() || win?.get_gtk_application_id() || app?.get_id()?.replace(/\.desktop$/, '') || '', title: win?.get_title() ?? '', pid: win?.get_pid() ?? 0, app: app?.get_name() ?? '', app_id: app?.get_id() ?? '',
       windows: this._cards.visible().map((w) => w.get_title() ?? ''), fresh: true};
   }
 

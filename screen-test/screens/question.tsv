@@ -1,0 +1,5 @@
+SCREEN	com.flipkart.android	app	Rate this app?	28,913,1052,1426	2.625	false	false
+Rate this app?	alertTitle		133,1002,947,1073	a-	0.0
+It helps	message		70,1094,1010,1151	a-	0.0
+	buttonPanel		70,1220,1010,1384	sa-	0.0
+YES	button1		810,1231,978,1373	tba-	0.0

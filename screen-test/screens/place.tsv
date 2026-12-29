@@ -1,0 +1,6 @@
+SCREEN	com.flipkart.android	app	app	0,0,1080,2340	2.625	false	false
+Close			0,105,126,231	tsb-	0.0
+Cubbon Park	place_name		0,231,1080,346	-	63.0
+Kasturba Road, Bengaluru 560001			0,346,1080,425	-	36.75
+DIRECTIONS			0,425,1080,551	tb-	0.0
+Share Cubbon Park			0,551,126,677	tsb-	0.0

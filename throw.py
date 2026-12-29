@@ -9,7 +9,6 @@ HERE = Path(__file__).resolve().parent
 REDMI, S26 = redmi.REDMI, own.PHONE
 SCRCPY = own.SCRCPY
 WAIT, HARD_LIMIT, PATIENCE = 10, 260, 45  # a frozen Redmi camera needs about 30 seconds to restart itself
-BIGGEST = 2_000_000_000  # largest folder to zip
 T0 = time.time()
 
 class Shape:
@@ -56,7 +55,7 @@ def sound(name):
 
 def problem(text):
     sound("problem")
-    subprocess.run(["notify-send", "-a", "Grab and Throw", "Grab and Throw", text]); return text
+    subprocess.run(["notify-send", "-a", "Athena", "Athena", text]); return text
 
 def open_camera(cv2):
     """The webcam from config.json, or the camera phone's picture on /dev/video10."""
@@ -65,9 +64,16 @@ def open_camera(cv2):
     for k, v in ((cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG")), (cv2.CAP_PROP_FRAME_WIDTH, 640), (cv2.CAP_PROP_FRAME_HEIGHT, 480), (cv2.CAP_PROP_FPS, 30)): cap.set(k, v)
     return cap
 
+NIGHT = Path.home() / ".cache/grab-throw/night"   # its time says when the room was last dark
+def night(now=None):
+    """The room was dark a moment ago, so the next throw starts with the light on. After 20 minutes it is looked at again."""
+    try: return own.LIGHT and 0 <= time.time() - NIGHT.stat().st_mtime < 1200
+    except OSError: return False
+
 def start_camera():
+    torch = ["--camera-torch"] if night() else []
     cmd = [str(SCRCPY), "-s", REDMI, "--video-source=camera", "--camera-id=0", "--camera-size=640x480", "--camera-fps=30",
-           "--video-bit-rate=2M", "--no-audio", "--no-window", "--v4l2-sink=/dev/video10", f"--time-limit={HARD_LIMIT}"]
+           "--video-bit-rate=2M", "--no-audio", "--no-window", "--v4l2-sink=/dev/video10", f"--time-limit={HARD_LIMIT}", *torch]
     first = ["sh", "-c", 'timeout 5 adb -s "$1" shell "$2" >/dev/null 2>&1; shift 2; exec "$@"', "_", REDMI, redmi.SCREEN_ON % 15]
     return subprocess.Popen(first + cmd, env={**os.environ, "ADB": "/usr/bin/adb"}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -76,18 +82,8 @@ def first_in_line(on):
     try: subprocess.Popen(["systemctl", "--user", "set-property", "--runtime", "session.slice", f"CPUWeight={2000 if on else 100}"], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError: pass
 
-def zipped(folder):
-    """A folder can't be sent as it is, so it goes as a zip. Old zips are cleared a day later."""
-    import shutil, tempfile
-    box = Path.home() / ".cache/grab-throw"; box.mkdir(mode=0o700, parents=True, exist_ok=True)
-    for old in box.glob("zip-*"):
-        if time.time() - old.stat().st_mtime > 86400: shutil.rmtree(old, ignore_errors=True)
-    size = sum(f.stat().st_size for f in Path(folder).rglob("*") if f.is_file())
-    if size > BIGGEST: raise ValueError(f"That folder is too big to throw ({size / 1e9:.1f} GB, most is {BIGGEST / 1e9:.0f} GB)")
-    d = Path(folder); return shutil.make_archive(tempfile.mkdtemp(prefix="zip-", dir=box) + "/" + d.name, "zip", d.parent, d.name)
-
 def deliver(item):
-    if item["send"] == "files": item["value"] = [zipped(f) if os.path.isdir(f) else f for f in item["value"]]
+    if item["send"] == "files": item["value"] = [pick.zipped(f) if os.path.isdir(f) else f for f in item["value"]]
     if item["send"] == "files":
         if not phone.send(S26, item["value"]): return False
         subprocess.Popen(["/usr/bin/python3", str(HERE / "phone.py"), S26, *item["value"]], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -98,7 +94,15 @@ def deliver(item):
     return all(subprocess.run(base + j, capture_output=True, timeout=10).returncode == 0 for j in jobs)
 
 def remember(item, ctx):
-    if item["kind"].startswith("copied"): (pick.RUN / "thrown-copy").write_text(str(ctx.get("copy_id")))
+    try: item["kind"].startswith("copied") and (pick.RUN / "thrown-copy").write_text(str(ctx.get("copy_id")))
+    except OSError: pass
+
+def tell(item, going):
+    """What the person should know after a throw that worked."""
+    if item.get("say"): text = "Not all of it moved", own.words(item["say"])
+    elif going.item["kind"] == "screenshot" and not getattr(going, "missing", False): text = "Sent as a picture", own.words("{phone} has no app for this window.")
+    else: return
+    subprocess.Popen(["notify-send", "-e", "-a", "Athena", *text])
 
 def wait_for(going):
     """The hand has opened over the S26. The camera is off; a big file may still be on its way."""
@@ -115,11 +119,13 @@ def by_key(way, ctx, items, note):
         held = found[0]
         if held["send"] == "none": return problem(held["why"]), None
         if held["send"] == "app": held["shot"] = ctx.get("shot")
-        if held["send"] == "files": held["value"] = [zipped(f) if os.path.isdir(f) else f for f in held["value"]]
-    line = carry.Phone(S26, phone.address(), keys=True); line.start(); judge = carry.Judge()
-    going = carry.Carry(held, ctx, .5, .45, line, judge) if way == "send" else carry.Bring(line, judge)
+    try: line = carry.Phone(S26, phone.address(), keys=True)
+    except OSError: return problem(own.words("The laptop has no connection to {phone}. Check that both are on the same Wi-Fi.")), None
+    line.start(); judge = carry.Judge()
+    try: going = carry.Carry(held, ctx, .5, .45, line, judge) if way == "send" else carry.Bring(line, judge)
+    except OSError: line.stop(cancel=True); return problem("The window could not be lifted, so it stays here. Try again."), None
     how = going.by_itself(); note("by key", way=way, kind=going.item["kind"], look=going.look, end=how if how in ("back", "opened") else "problem")
-    if how == "opened" and way == "send": remember(held, ctx)
+    if how == "opened" and way == "send": remember(held, ctx); tell(held, going)
     return (how if how in ("back", "opened") else problem(how)), held
 
 def clean(ctx, sent):
@@ -133,9 +139,11 @@ def clean(ctx, sent):
 
 def note(what, **more):
     """A short diary for finding faults: what happened, never page titles, links or file names. The last 300 lines are kept."""
-    f = Path.home() / ".cache/grab-throw/diary.log"; f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    old = f.read_text().splitlines()[-299:] if f.exists() else []
-    f.write_text("\n".join(old + [time.strftime("%d %b %H:%M:%S ") + what + " " + json.dumps(more, default=str)]) + "\n")
+    try:
+        f = Path.home() / ".cache/grab-throw/diary.log"; f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        old = f.read_text().splitlines()[-299:] if f.exists() else []
+        f.write_text("\n".join(old + [time.strftime("%d %b %H:%M:%S ") + what + " " + json.dumps(more, default=str)]) + "\n")
+    except (OSError, ValueError): pass   # a full disk must not stop a throw
 
 class Cancelled(BaseException):
     """The shortcut was pressed again. Not an Exception, so nothing on the way swallows it."""
@@ -229,12 +237,25 @@ def main():
                 unstuck = True; stop(); redmi.unstick(); redmi.wake(); cam = start_camera()
             elif cam and (cam.poll() is not None or time.time() - began > 11):  # still nothing: the Redmi's camera itself is restarting
                 if not told:
-                    told = True; subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Grab and Throw", own.words("The camera of {camera} is restarting. Wait for the beep.")])
+                    told = True; subprocess.Popen(["notify-send", "-e", "-a", "Athena", "Athena", own.words("The camera of {camera} is restarting. Wait for the beep.")])
                 stop(); time.sleep(1.5); cam = start_camera(); began = time.time()
             cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
             if not ok: cap.release(); time.sleep(0.03)
             else: cap = eyes.Newest(cap)
         if not ok: return problem("The webcam gives no picture. Another app may be using it." if own.CAMERA else own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
+        if own.LIGHT and not own.CAMERA and cam and not night():   # an ordinary webcam has no light
+            time.sleep(.25); some = [p for good, p in (cap.read() for _ in range(6)) if good]
+            if eyes.too_dark(some):
+                NIGHT.parent.mkdir(parents=True, exist_ok=True); NIGHT.touch(); note("dark", light=True); cap.release(); ok = False
+                for light in (True, False):   # a flash that doesn't work must not stop the throw
+                    if not light: own.LIGHT = False; note("no light")
+                    stop(); cam = start_camera(); began = time.time()
+                    while not ok and time.time() - began < 6:
+                        cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
+                        if not ok: cap.release(); time.sleep(.03)
+                    if ok: break
+                if not ok: return problem(own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
+                cap = eyes.Newest(cap)
         # The beep means "now": both cameras see. The phone's may need a moment more than this one, or never come (locked, away).
         mine, end = time.time(), time.time() + 2.5
         while line and not line.eyes and time.time() < end and (line.tells and line.state == "ready" or not line.state and time.time() - mine < 1.2): cap.read()
@@ -267,13 +288,12 @@ def main():
                 if seen and steady == "none": steady = "fist" if seen_now == "fist" else "between"   # a single find is better than none
                 how = going.hand(steady, shape.gone, *at, points, raw)
                 if how is None:
-                    if going.opening and cam: cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
+                    if going.opening and (cam or own.CAMERA): cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
                     else: continue
                 note("carried", fault=getattr(going, "fault", None), both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], look=going.look, cost=round(sight.cost * 1000), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks)
                 going_was, going = going, None
                 if how == "opened":
-                    sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx)
-                    if going_was.item["kind"] == "screenshot" and not getattr(going_was, "missing", False): subprocess.Popen(["notify-send", "-e", "-a", "Grab and Throw", "Sent as a picture", own.words("{phone} has no app for this window.")])
+                    sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx); tell(held, going_was)
                 print(marks, how, "%.2f" % (time.time() - T0), held["kind"]); return how if how in ("back", "opened") else problem(how)
             else:
                 now = g.feed(seen_now); t = time.time()
@@ -291,12 +311,11 @@ def main():
                 if now == "grabbed" and judge and judge.owner(t) == "phone": g = Gesture(); now = "show"   # the hand is at the S26
             if now != prev: end = time.time() + WAIT; marks[now] = round(time.time() - T0, 2); prev = now; now == "ready" and sound("seen")
             if now in ("grabbed", "thrown") and not held:
-                brain.join(3); items = box.get("items") or []
+                brain.join(5); items = box.get("items") or [i for i in [brain.is_alive() and pick.unasked(ctx)] if i]   # an app that doesn't answer in time: its picture
                 if not items: note("nothing to throw", why=box.get("error"), heard=heard.is_set(), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), chrome=len(pick.chrome_tabs())); return problem("Nothing to throw")
                 held = items[0]
                 if now == "grabbed" and carry and carry.CARD_SOCK.exists() and held["send"] != "none":
                     if held["send"] == "app": held["shot"] = ctx.get("shot")
-                    if held["send"] == "files": held["value"] = [zipped(f) if os.path.isdir(f) else f for f in held["value"]]
                     try:
                         if not line or line.over or state in ("locked", "nocamera", "gone", "left"): line = call()   # it was locked or away a moment ago
                         judge.now = "laptop"; judge.s.get("laptop") and carry.learn("laptop", judge); going = carry.Carry(held, ctx, *at, line, judge); sight.moving.grabbed(); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
@@ -329,5 +348,5 @@ def main():
 if __name__ == "__main__":
     os.chdir(HERE)
     try: end = main()
-    except Exception as e: note("crash", why=repr(e)); raise
+    except Exception as e: note("crash", why=repr(e)); problem("Something went wrong, so it stays here. Try again."); raise
     note("end", how=end); print(end, flush=True); os._exit(0)   # at once, without waiting for the hand finders to close

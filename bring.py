@@ -1,7 +1,7 @@
 """Finds on the laptop the very thing the S26 was showing, and opens it."""
-import json, re, shutil, subprocess, sys, time, urllib.request
+import json, re, shutil, subprocess, sys, time, unicodedata, urllib.request
 from pathlib import Path
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote, quote_plus, urlsplit
 import pick
 
 KNOWN = {p: a for a in reversed(pick.KNOWN) for p in a["android"]}   # the first entry with this app counts
@@ -9,29 +9,35 @@ SITES = {p: a["web"] for p, a in KNOWN.items() if "web" in a}   # apps that are 
 FRONT = {p: "https://" + a["sites"][0] + "/" for p, a in KNOWN.items() if a.get("sites") and "web" not in a and not a.get("picture")}   # apps with a website, where the exact page can't be known from outside
 clean = lambda s: re.sub(r"[^\w]+", " ", (s or "").lower()).strip()
 
-def ask(url):
+def ask(url, wait=4):
     q = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/142 Safari/537.36", "Accept-Language": "en", "Cookie": "SOCS=CAI"})
-    with urllib.request.urlopen(q, timeout=4) as r: return r.read(4_000_000).decode("utf-8", "ignore")
+    with urllib.request.urlopen(q, timeout=wait) as r: return r.read(4_000_000).decode("utf-8", "ignore")
 
 def videos(page):
-    """(id, title, channel) of every video in a YouTube results page, best first."""
+    """(id, title, channel, seconds) of every video in a YouTube results page, best first."""
     m = re.search(r"var ytInitialData = (\{.*?\});</script>", page, re.S); out = []
     def walk(o):
         if isinstance(o, dict):
             v = o.get("videoRenderer")
-            if v and v.get("videoId"): out.append((v["videoId"], "".join(x.get("text", "") for x in v.get("title", {}).get("runs", [])), "".join(x.get("text", "") for x in v.get("ownerText", {}).get("runs", []))))
+            if v and v.get("videoId"): out.append((v["videoId"], "".join(x.get("text", "") for x in v.get("title", {}).get("runs", [])), "".join(x.get("text", "") for x in v.get("ownerText", {}).get("runs", [])), seconds(v.get("lengthText", {}).get("simpleText"))))
             for x in o.values(): walk(x)
         elif isinstance(o, list):
             for x in o: walk(x)
     if m: walk(json.loads(m[1]))
     return out
 
-def youtube(title, who, at, site="www"):
+def seconds(clock):
+    """10:35 or 1:02:03 as seconds."""
+    return sum(int(n) * 60 ** i for i, n in enumerate(reversed(clock.split(":")))) if re.fullmatch(r"\d+(:\d\d)*", clock or "") else 0
+
+def youtube(title, who, at, site="www", long=0):
     """The exact video, at the same second. When none has this very title, the search results, never a wrong video."""
     look = "https://www.youtube.com/results?search_query=" + quote_plus(f"{title} {who}".strip())
     try: hits = [v for v in videos(ask(look)) if clean(v[1]) == clean(title)]
     except (OSError, ValueError): hits = []
-    hits.sort(key=lambda v: clean(v[2]) != clean(re.sub(r" - Topic$", "", who)))
+    maker = lambda n: clean(re.sub(r" - Topic$", "", n))   # others upload copies under the same title, some cut or with something else inside
+    fits = lambda v: (maker(v[2]) == maker(who), bool(long) and abs(v[3] - long) <= 1)
+    if who: hits = sorted((v for v in hits if any(fits(v))), key=lambda v: [not x for x in fits(v)])
     if not hits: return look
     return f"https://{site}.youtube.com/watch?v={hits[0][0]}" + (f"&t={int(at)}s" if at > 5 and site == "www" else "")
 
@@ -49,44 +55,159 @@ def laptop_app(name, known=None):
             if not second and any(k in f.stem.lower() for k in marks): second = str(f)
     return second
 
+QUOTES = ('""', "''", "\u201c\u201d", "\u2018\u2019", "\u00ab\u00bb")
+def names_of(w):
+    """What the app and its website call themselves."""
+    a = KNOWN.get(w.get("app") or "", {}); hosts = [h.split("/")[0] for h in a.get("sites", ())]
+    return {clean(n) for n in (a.get("name"), w.get("label"), *hosts, *(h.split(".")[0] for h in hosts)) if n}
+
+def thing(s, names=(), letters=True):
+    """A title as words to look for: one line, without emoji, count, quotes around it or the app's own name. Empty when nothing is left to find."""
+    s = "".join(" " if unicodedata.category(c) == "Cc" else "" if unicodedata.category(c) in ("So", "Cs", "Co", "Cn") or c in "\ufe0f\ufeff\u200b\u200e\u200f" else c for c in str(s or ""))
+    s = pick.bare(" ".join(re.sub(r"(?<!\S)\u200d", "", s).split()))
+    while True:
+        old = s
+        if len(s) > 1 and s[0] + s[-1] in QUOTES: s = s[1:-1].strip()
+        head = re.match(r"([^:|]{1,30})\s*[:|]\s+(.+)$", s); tail = re.match(r"(.*\S)(?:\s+[-|/\u2013\u2014\u00b7\u2022]|\s*:)\s+([^-|/:\u2013\u2014\u00b7\u2022]{1,40})$", s)
+        if head and clean(head[1]) in names: s = head[2]
+        elif tail and clean(tail[2]) in names: s = tail[1]
+        if s == old: break
+    if len(s) > 120: s = s[:121].rsplit(" ", 1)[0][:120]
+    s = s.rstrip(" .\u2026")
+    return "" if not clean(s) or clean(s) in names or letters and not any(c.isalpha() for c in s) else s
+
+def fill(template, q):
+    """The site's own search address. In the path of an address a slash would be another folder."""
+    before = template.split("%s")[0]
+    if "?" not in before and "#" not in before: q = q.replace("/", " ")
+    return template.replace("%s", quote(q, safe=""))
+
+def address(w):
+    """The page's own address: the browser's, or a link on the screen. A link wins over an address that names only its site."""
+    out = []
+    for u in (w.get("url"), w.get("link")):
+        u = (u or "").strip()
+        if u and not re.match(r"https?://", u): u = "https://" + u
+        if pick.web(u) and "." in (urlsplit(u).hostname or ""): out.append(u)
+    bare = lambda u: urlsplit(u).path in ("", "/") and not urlsplit(u).query and not urlsplit(u).fragment
+    if len(out) == 2 and bare(out[0]) and not bare(out[1]) and urlsplit(out[0]).hostname.removeprefix("www.") == urlsplit(out[1]).hostname.removeprefix("www."): return out[1]
+    return out[0] if out else None
+
+def on_site(url, known):
+    u = urlsplit(url or ""); host = u.hostname or ""
+    return u.scheme == "https" and u.path not in ("", "/") and any(host == h or host.endswith("." + h) for h in (s.split("/")[0] for s in known.get("sites", ()))) and bool(pick.web(url))
+
+def private(w):
+    """A screen the phone keeps to itself, or a bank, payment or identity app: only the app, never its content or a picture."""
+    return bool(w.get("private") or KNOWN.get(w.get("app") or "", {}).get("private"))
+
+SHARED = {"google", "samsung", "sec", "android", "example", "github", "gitlab"}   # the name after com. is not the maker's own website
+def own_site(app, fetch=True):
+    """The website of an app that isn't in the list, only when the site itself names this package (the file Android checks app links with). No guessing."""
+    p = app.split(".")
+    if len(p) < 2 or p[0] not in ("com", "in", "org", "net", "io", "app", "co", "ai", "me") or p[1] in SHARED or not re.fullmatch(r"[\w.]+", app): return None
+    f = ASKED.with_name("sites.json")
+    try: seen = json.loads(f.read_text())
+    except (OSError, ValueError): seen = {}
+    if app in seen or not fetch: return seen.get(app)
+    domain = f"{p[1]}.{p[0]}".replace("_", "-")
+    try: said = json.loads(ask(f"https://{domain}/.well-known/assetlinks.json", 1.5))
+    except (OSError, ValueError): return None
+    if not isinstance(said, list) or not any(isinstance(x, dict) and isinstance(x.get("target"), dict) and x["target"].get("package_name") == app for x in said): return None
+    seen[app] = f"https://{domain}/"; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(seen))
+    return seen[app]
+
 def find(w):
-    """w: what the S26's app says it shows. Returns (kind, what): page, site (a whole app that is a website), app or address of the laptop's own app. None: only a picture."""
-    app, m = w.get("app") or "", w.get("media") or {}; title, who, at = m.get("title") or "", m.get("artist") or "", (m.get("at") or 0) / 1000
-    u = (w.get("url") or "").strip()
-    if u:
-        u = u if re.match(r"https?://", u) else "https://" + u
-        if pick.web(u): return "page", u
-    if re.fullmatch(r"[a-z]{3}-[a-z]{4}-[a-z]{3}", w.get("meeting") or ""): return "page", "https://meet.google.com/" + w["meeting"]
-    ours, own = title and m.get("app") == app, laptop_app(w.get("label"), KNOWN.get(app))
-    if app == "com.google.android.youtube" and ours: return "page", youtube(title, who, at)
-    if app == "com.google.android.apps.youtube.music" and ours: return "page", youtube(title, who, 0, "music")
-    if app == "com.spotify.music" and ours:
-        t = re.search(r"spotify:(track|episode):(\w+)", (m.get("id") or "") + " " + (m.get("uri") or ""))
-        if own: return "address", f"spotify:{t[1]}:{t[2]}" if t else "spotify:search:" + quote(f"{title} {who}")
-        return "page", f"https://open.spotify.com/{t[1]}/{t[2]}" if t else "https://open.spotify.com/search/" + quote(f"{title} {who}")
-    if app == "com.google.android.gm" and w.get("subject"): return "page", "https://mail.google.com/mail/u/0/#search/" + quote_plus(f'subject:"{w["subject"]}"')
-    if app.startswith("com.google.android.apps.docs") and w.get("name"): return "page", "https://drive.google.com/drive/search?q=" + quote(f'title:"{w["name"]}"')
+    """w: what the S26's app says it shows. Returns (kind, what): page, site (a whole app that is a website), front (only a website's front page), app or address of the laptop's own app. None: only a picture."""
+    app, m = w.get("app") or "", w.get("media") or {}; known = KNOWN.get(app, {}); own = laptop_app(w.get("label"), KNOWN.get(app))
+    if not private(w):
+        got = exact(w, app, m, known, own) or looked_up(w, app, m, known, own)
+        if got: return got
     if own: return "app", own
     if app in SITES: return "site", SITES[app]
     if app in FRONT: return "front", FRONT[app]
+    site = not known and not private(w) and own_site(app)
+    if site: return "front", site
+
+def exact(w, app, m, known, own):
+    """The very thing: its address, the meeting, or an app that is known well."""
+    title, who, at, long = m.get("title") or "", m.get("artist") or "", (m.get("at") or 0) / 1000, (m.get("long") or 0) / 1000; ours = title and m.get("app") == app
+    u = address(w)
+    if u: return "page", u
+    if re.fullmatch(r"[a-z]{3}-[a-z]{4}-[a-z]{3}", w.get("meeting") or ""): return "page", "https://meet.google.com/" + w["meeting"]
+    host = urlsplit(w.get("meeting") or "").hostname or ""   # an invitation others can join by too, only to the known makers of meetings
+    if str(w.get("meeting")).startswith("https://") and any(host == h or host.endswith("." + h) for h in ("zoom.us", "teams.microsoft.com", "teams.live.com", "webex.com", "meet.jit.si")) and pick.web(w["meeting"]): return "page", w["meeting"]
+    if ours:
+        for u in (m.get("uri"), m.get("id")):
+            if isinstance(u, str) and on_site(u, known): return "page", u
+    if app == "com.google.android.youtube" and ours: return "page", youtube(title, who, at, long=long)
+    if app == "com.google.android.apps.youtube.music" and ours: return "page", youtube(title, who, 0, "music", long)
+    if app == "com.spotify.music" and ours:
+        t = re.search(r"spotify:(track|episode):(\w+)", (m.get("id") or "") + " " + (m.get("uri") or ""))
+        if own: return "address", f"spotify:{t[1]}:{t[2]}" if t else "spotify:search:" + quote(f"{title} {who}".strip())
+        return "page", f"https://open.spotify.com/{t[1]}/{t[2]}" if t else "https://open.spotify.com/search/" + quote(f"{title} {who}".strip(), safe="")
+    if app == "com.google.android.gm" and w.get("subject"): return "page", "https://mail.google.com/mail/u/0/#search/" + quote_plus(f'subject:"{" ".join(str(w["subject"]).replace(chr(34), " ").split())}"')
+    if app.startswith("com.google.android.apps.docs") and w.get("name"):
+        name = thing(w["name"], names_of(w), False)
+        if name: return "page", "https://drive.google.com/drive/search?q=" + quote(f'title:"{name.replace(chr(34), " ")}"')
+
+def looked_up(w, app, m, known, own):
+    """The thing by its name, through the site's own search: what is playing in this app, else what is on the screen, else what was searched for."""
+    names = names_of(w); title = thing(w.get("title"), names)
+    if title and w.get("route") and known.get("route"): return "page", fill(known["route"], title)
+    if not known.get("find"): return None
+    song = m.get("app") == app and thing(m.get("title"), names, False)
+    q = thing(f"{song} {m.get('artist') or ''}", names, False) if song else title or thing(w.get("search"), (), False)
+    if not q: return None
+    if app == "com.spotify.music" and own: return "address", "spotify:search:" + quote(q, safe="")
+    if app in ("com.google.android.youtube", "com.google.android.apps.youtube.music") and len(clean(q).split()) >= 4:   # a short title is shared by too many videos
+        return "page", youtube(q, "", 0, "music" if "music" in app else "www")
+    return "page", fill(known["find"], q)
+
+EXACT = {"com.google.android.youtube", "com.google.android.apps.youtube.music", "com.spotify.music", "com.google.android.gm", "com.google.android.apps.tachyon", "com.google.android.apps.meetings",
+         "com.android.chrome", "com.sec.android.app.sbrowser", "org.mozilla.firefox", "com.microsoft.emmx", "com.brave.browser", "com.opera.browser"}   # these say the address, the song or the meeting
+LEVELS = ("exact", "search", "own app", "front page", "picture only")
+def level(app, label="", here=True):
+    """How close a throw from this app can get, at best. here=False: as on a laptop without any app. Nothing is asked from the network."""
+    known = KNOWN.get(app, {}); own = here and laptop_app(label, KNOWN.get(app))
+    if not known.get("private"):
+        if app in EXACT or app.startswith("com.google.android.apps.docs"): return "exact"
+        if known.get("find"): return "search"
+    if own or app in SITES: return "own app"
+    if app in FRONT or not known and own_site(app, False): return "front page"
+    return "picture only"
+
+def coverage(path=None):
+    """What each app on the phone reaches, from the list of them the laptop keeps."""
+    path = Path(path or Path.home() / ".cache/grab-throw/phone-apps.json")
+    try: apps = json.loads(path.read_text())
+    except (OSError, ValueError): print(f"No list of the phone's apps at {path}"); return 1
+    rows = sorted((LEVELS.index(level(a["package"], a.get("label") or "")), (a.get("label") or a["package"]).lower(), a.get("label") or "", a["package"]) for a in apps if a.get("package"))
+    for n, _, label, app in rows: print(f"{LEVELS[n]:13} {label[:32]:32} {app}")
+    print(", ".join(f"{name}: {sum(r[0] == n for r in rows)}" for n, name in enumerate(LEVELS)), f"(of {len(rows)})")
+    return 0
 
 ASKED = Path.home() / ".cache/grab-throw/offered.json"
 def offer(found, w, shot):
-    """After it landed: where to get the app for this laptop, or the picture when only the website's front page could be opened. Asked once a month for each app; nothing is installed without a click."""
+    """After it landed: where to get the app for this laptop, or the picture and a web search when the very thing could not be opened. The app is offered once a month; nothing is installed without a click."""
     app, name = w.get("app") or "", w.get("label") or "this app"; kind = found[0] if found else None; known = KNOWN.get(app, {}); get = known.get("install", {})
-    if kind in ("page", "app", "address"): return None
+    title = thing(w.get("title") or (w.get("media") or {}).get("title"), names_of(w)) if not private(w) and (kind == "front" or not known and kind in (None, "app")) else ""
+    if kind in ("page", "address") or kind == "app" and not title: return None
     acts = {}
-    if get.get("snap") and shutil.which("snap"): acts["install"] = ("Install", ["xdg-open", f"snap://{get['snap']}"])
+    if kind == "app": pass
+    elif get.get("snap") and shutil.which("snap"): acts["install"] = ("Install", ["xdg-open", f"snap://{get['snap']}"])
     elif get.get("flatpak"): acts["install"] = ("Install", ["xdg-open", f"https://flathub.org/apps/{get['flatpak']}"])
     elif not kind and re.fullmatch(r"[\w.]+", app) and "." in app and not known.get("local") and clean(name) not in NOT_HERE: acts["about"] = ("What is it?", window(f"https://play.google.com/store/apps/details?id={app}"))
-    if kind == "front" and not w.get("private") and shot and Path(shot).exists(): acts["picture"] = ("Show the picture", None)
+    if title: acts["search"] = ("Search the web", window("https://www.google.com/search?q=" + quote(title, safe="")))
+    if kind == "front" and not private(w) and shot and Path(shot).exists(): acts["picture"] = ("Show the picture", None)
     f = ASKED
     try: seen = json.loads(f.read_text())
     except (OSError, ValueError): seen = {}
-    if time.time() - seen.get(app, 0) < 30 * 86400: acts = {k: v for k, v in acts.items() if k == "picture"}
+    each = ("picture", "search")   # about what was thrown, so offered every time
+    if time.time() - seen.get(app, 0) < 30 * 86400: acts = {k: v for k, v in acts.items() if k in each}
     if not acts: return None
-    if set(acts) - {"picture"}: seen[app] = int(time.time()); f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(seen))
-    text = f"{name} isn't on this laptop." if "install" in acts else f"There is no {name} for this laptop, so it came as a picture." if not kind else f"{name} opened at its front page. The exact place can't be read from the phone."
+    if set(acts) - set(each): seen[app] = int(time.time()); f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(seen))
+    text = f"{name} opened, but not at that place." if kind == "app" else f"{name} isn't on this laptop." if "install" in acts else f"There is no {name} for this laptop, so it came as a picture." if not kind else f"{name} opened at its front page. The exact place can't be read from the phone."
     return text, acts
 
 def ask_later(found, w, shot):
@@ -98,7 +219,7 @@ def ask_later(found, w, shot):
     subprocess.Popen([sys.executable, __file__, json.dumps({"text": o[0], "acts": o[1], "picture": keep})], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 def wait_for_answer(o):
-    cmd = ["notify-send", "-a", "Grab and Throw", "-t", "12000", *[f"--action={k}={v[0]}" for k, v in o["acts"].items()], "Grab and Throw", o["text"]]
+    cmd = ["notify-send", "-a", "Athena", "-t", "12000", *[f"--action={k}={v[0]}" for k, v in o["acts"].items()], "Athena", o["text"]]
     try: said = subprocess.run(cmd, capture_output=True, text=True, timeout=90).stdout.strip()
     except subprocess.TimeoutExpired: said = ""
     if said == "picture": subprocess.Popen(["xdg-open", keep_picture(o["picture"])], start_new_session=True)
@@ -106,7 +227,7 @@ def wait_for_answer(o):
     if o["picture"]: Path(o["picture"]).unlink(missing_ok=True)
 
 def keep_picture(shot):
-    box = Path.home() / "Pictures/Grab and Throw"; box.mkdir(parents=True, exist_ok=True); f = box / time.strftime("Phone %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); return str(f)
+    box = Path.home() / "Pictures/Athena"; box.mkdir(parents=True, exist_ok=True); f = box / time.strftime("Phone %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); return str(f)
 
 def window(url, app=False):
     """Always a new window, so nothing that is already open changes. app: without tabs and address bar."""
@@ -121,10 +242,12 @@ def show(found, w, shot):
     kind, what = found or (None, None)
     if kind: order = window(what, kind in ("site", "front")) if kind in ("page", "site", "front") else ["gio", "launch", what] if kind == "app" else ["xdg-open", what]
     else:
-        if not shot or not Path(shot).exists(): return False, True
+        if private(w) or not shot or not Path(shot).exists(): return False, True
         order = ["xdg-open", keep_picture(shot)]
     p = subprocess.Popen(order, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     try: return p.wait(1.2) == 0, not kind
     except subprocess.TimeoutExpired: return True, not kind   # it runs on by itself
 
-if __name__ == "__main__": wait_for_answer(json.loads(sys.argv[1]))
+if __name__ == "__main__":
+    if sys.argv[1] == "coverage": sys.exit(coverage(*sys.argv[2:3]))
+    wait_for_answer(json.loads(sys.argv[1]))

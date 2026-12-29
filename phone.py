@@ -111,4 +111,4 @@ def follow(device, files, tries=4):
 
 if __name__ == "__main__":  # phone.py DEVICE FILE...
     if not follow(sys.argv[1], sys.argv[2:]):
-        subprocess.run(["notify-send", "-e", "-a", "Grab and Throw", "Grab and Throw", own.words("{phone}'s Wi-Fi kept cutting out, so the file didn't arrive. Move closer to the router and throw again.")])
+        subprocess.run(["notify-send", "-e", "-a", "Athena", "Athena", own.words("{phone}'s Wi-Fi kept cutting out, so the file didn't arrive. Move closer to the router and throw again.")])

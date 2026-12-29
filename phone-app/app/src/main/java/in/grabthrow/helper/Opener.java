@@ -16,11 +16,19 @@ public class Opener extends NotificationListenerService {
     @Override public void onListenerConnected() { on = this; }
     @Override public void onListenerDisconnected() { on = null; }
     interface Words { void hear(CharSequence t) throws org.json.JSONException; }
-    /** What this app's own notification says while a call is on: whether there is one, and maybe its code. */
-    static void call(String app, org.json.JSONObject said, Words w) {
-        try { if (on != null) for (StatusBarNotification n : on.getActiveNotifications()) if (app.equals(n.getPackageName()) && n.isOngoing()) {
-            said.put("call", true); Bundle x = n.getNotification().extras; for (String k : new String[]{Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT, Notification.EXTRA_BIG_TEXT}) w.hear(x.getCharSequence(k)); }
-        } catch (Exception e) { android.util.Log.w(Catch.TAG, "call", e); }
+    private static final String[] LINES = {Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT, Notification.EXTRA_BIG_TEXT};
+    private static final java.util.regex.Pattern TO = java.util.regex.Pattern.compile("(?i)^(?:navigating to|heading to|directions to|destination:?|arriving at) (.{2,80})$");
+    /** What this app's own notification says while a call is on or it shows the way: whether there is one, and maybe the call's code or where the way leads. */
+    static void now(android.content.Context c, String app, org.json.JSONObject said, boolean meets, Words w) {
+        try {
+            int mode = c.getSystemService(android.media.AudioManager.class).getMode(); boolean talks = (mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION) && c.getPackageManager().checkPermission(android.Manifest.permission.RECORD_AUDIO, app) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (mode == android.media.AudioManager.MODE_IN_CALL && app.equals(c.getSystemService(android.telecom.TelecomManager.class).getDefaultDialerPackage())) said.put("call", true);
+            if (on != null) for (StatusBarNotification n : on.getActiveNotifications()) if (app.equals(n.getPackageName())) {
+                Notification m = n.getNotification(); Bundle x = m.extras; boolean lasts = n.isOngoing() || (m.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0;
+                if (lasts && (meets || talks && (m.category == null || Notification.CATEGORY_SERVICE.equals(m.category)) && !x.containsKey(Notification.EXTRA_MEDIA_SESSION) || Notification.CATEGORY_CALL.equals(m.category)) || String.valueOf(x.getString(Notification.EXTRA_TEMPLATE)).endsWith("$CallStyle")) { said.put("call", true); for (String k : LINES) w.hear(x.getCharSequence(k)); }
+                if (lasts && Notification.CATEGORY_NAVIGATION.equals(m.category)) { said.put("route", true); for (String k : LINES) { CharSequence t = x.getCharSequence(k); var to = TO.matcher(t == null ? "" : t); if (to.matches()) said.put("title", to.group(1)); } }
+            }
+        } catch (Exception e) { android.util.Log.w(Catch.TAG, "now", e); }
     }
     @Override public void onNotificationPosted(StatusBarNotification n) {
         if (!"org.kde.kdeconnect_tp".equals(n.getPackageName())) return;

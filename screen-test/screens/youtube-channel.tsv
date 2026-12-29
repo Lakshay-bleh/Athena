@@ -1,0 +1,50 @@
+SCREEN	com.google.android.youtube	YouTube	YouTube	0,0,1080,2340	2.625	false	false
+	more_drawer_container		0,0,1080,2340	s-	0.0
+	slim_status_bar_player_container		0,0,1080,2340	s-	0.0
+	accessibility_layer_container		0,0,1080,2277	s-	0.0
+Minimized player	floaty_bar_controls_view		540,1712,1059,2130	ts-	0.0
+	watch_while_time_bar_view		540,1712,1059,2049	s-	0.0
+	floaty_bar_time_bar_view		540,1712,1059,2049	s-	0.0
+Minimized player			540,1712,1059,2004	s-	0.0
+	watch_while_layout_coordinator_layout		0,63,1080,2277	s-	0.0
+	pivot_bar		0,2151,1080,2277	s-	0.0
+Seek Backward	modern_miniplayer_rewind_button		610,2004,736,2130	ts-	0.0
+Play video	floaty_play_pause_button		736,2004,862,2130	ts-	0.0
+Seek Forward	modern_miniplayer_forward_button		862,2004,988,2130	ts-	0.0
+Close minimized player	modern_miniplayer_close		954,1712,1059,1817	ts-	0.0
+	modern_miniplayer_subtitle_text		561,1935,583,1983	s-	0.0
+	toolbar_container		0,63,1080,573	s-	0.0
+	loading_layout		0,573,1080,2277	s-	0.0
+	collapsing_header_container		0,63,1080,573	s-	0.0
+	toolbar		0,63,1080,189	s-	0.0
+	results		0,573,1080,2277	s-	0.0
+Home			0,2151,270,2277	tsb-	0.0
+Shorts			270,2151,540,2277	tsb-	0.0
+Subscriptions			540,2151,810,2277	tsb-	0.0
+You			810,2151,1080,2277	tsb-	0.0
+Brenda Won			273,226,1038,304	s-	0.0
+71 subscribers			273,368,486,410	s-	0.0
+Navigate up			0,63,147,189	tsb-	0.0
+Brenda Won			157,90,445,161	-	53.0
+Cast. Disconnected	media_route_button		722,63,849,189	tsb-	0.0
+Search	menu_item_view		849,63,975,189	ts-	0.0
+More options			975,63,1080,189	ts-	0.0
+Home	text		97,2233,174,2263	-	0.0
+Shorts	text		364,2233,446,2263	-	0.0
+Subscriptions	text		593,2233,757,2263	-	0.0
+You	text		920,2233,971,2263	-	0.0
+Subscribe to Brenda Won.			42,457,1038,552	ts-	0.0
+Playlist - Art - Brenda Won - 4 videos			0,720,1080,999	ts-	0.0
+Playlist - Russ' Favourites - Brenda Won - 30 videos			0,999,1080,1278	ts-	0.0
+Playlist - Morning or Night - Brenda Won - 37 videos			0,1278,1080,1557	ts-	0.0
+Playlist - Dance Exercise - Brenda Won - 7 videos			0,1557,1080,1836	ts-	0.0
+Playlist - Indie Indie - Brenda Won - 17 videos			0,1836,1080,2115	ts-	0.0
+Playlist - Exercise - Brenda Won - 39 videos			0,2115,1080,2277	ts-	0.0
+Latest			42,615,209,699	s-	0.0
+Recently updated			231,615,582,699	ts-	0.0
+Action menu			1015,754,1062,801	ts-	0.0
+Action menu			1015,1033,1062,1080	ts-	0.0
+Action menu			1015,1312,1062,1359	ts-	0.0
+Action menu			1015,1591,1062,1638	ts-	0.0
+Action menu			1015,1870,1062,1917	ts-	0.0
+Action menu			1015,2149,1062,2196	ts-	0.0

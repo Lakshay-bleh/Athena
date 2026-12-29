@@ -17,7 +17,11 @@ const real = (w) => w && !w.minimized && !w.is_skip_taskbar() && [Meta.WindowTyp
 /** Windows that can be seen, the most recently used first. The desktop with its icons does not count. */
 export const visible = () => global.display.get_tab_list(Meta.TabList.NORMAL_ALL, global.workspace_manager.get_active_workspace()).filter(real);
 /** The window in front. Clicking the desktop, a panel or a notification leaves no focused window, but there is still one in front of you. */
-export const front = () => { const w = global.display.focus_window; return real(w) ? w : visible()[0] ?? null; };
+export const front = () => {
+  const w = global.display.focus_window; let top = real(w) ? w : visible()[0] ?? null;
+  for (let up = top?.get_transient_for(), n = 0; up && n < 5; up = up.get_transient_for(), n++) if (real(up)) top = up;   // a dialog, such as "Save as" or "Print", belongs to the window behind it
+  return top;
+};
 
 /** The screen this window is on; without one, the screen you are working on. */
 const screen = (win) => Main.layoutManager.monitors[win?.get_monitor() ?? global.display.get_current_monitor()] ?? Main.layoutManager.primaryMonitor;

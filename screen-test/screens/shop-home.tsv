@@ -1,0 +1,10 @@
+SCREEN	com.flipkart.android	app	app	0,0,1080,2340	2.625	false	false
+	search_edit_text	Search for products	0,105,682,223	tf-	0.0
+Recommended for you			0,223,1080,324	-	0.0
+Wireless mouse 0	product_title		0,324,1080,403	-	36.75
+Wireless mouse 1	product_title		0,403,1080,482	-	56.88
+Wireless mouse 2	product_title		0,482,1080,561	-	56.88
+Wireless mouse 3	product_title		0,561,1080,640	-	56.88
+Wireless mouse 4	product_title		0,640,1080,719	-	56.88
+Wireless mouse 5	product_title		0,719,1080,798	-	56.88
+Deals of the day			0,798,1080,899	-	72.72

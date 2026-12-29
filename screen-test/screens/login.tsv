@@ -1,0 +1,4 @@
+SCREEN	com.flipkart.android	app	app	0,0,1080,2340	2.625	true	false
+Back			0,105,126,231	tsb-	0.0
+Sign in to your account			0,231,1080,353	-	0.0
+someone@example.com	email	Email	0,353,682,471	tf-	0.0

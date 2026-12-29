@@ -40,7 +40,7 @@ def main(title):
     front = [f for f in frames if f.get_state_set().contains(S.ACTIVE)] or [f for f in frames if f.get_name() == title]
     names, labels = [], []
     if front: scan(front[0], names, labels)
-    if not names: return {"paths": [], "missing": 0}
+    if not names: here = [d for d in dict.fromkeys(folders()) if os.path.basename(d.rstrip("/")) == title]; return {"paths": [], "missing": max([count(l) for l in labels] + [0]), "folder": here[0] if len(here) == 1 else None}
     # the open folder that holds every selected name; the one named in the title wins
     hold = [d for d in dict.fromkeys(folders()) if all(os.path.lexists(os.path.join(d, n)) for n in names)]
     hold.sort(key=lambda d: (os.path.basename(d.rstrip("/")) or "/") != title)

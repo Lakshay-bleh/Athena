@@ -1,0 +1,7 @@
+SCREEN	com.flipkart.android	Flipkart	Flipkart	0,0,1080,2340	2.625	false	false
+Navigate up			0,105,126,231	tsb-	0.0
+Asha Example	conversation_contact_name		126,105,508,198	-	47.25
+Hi	message_text		0,231,1080,318	-	0.0
+Look at https://example.com/secret	message_text		0,318,1080,405	-	0.0
+See you at five	message_text		0,405,1080,492	-	42.0
+half written		Message	0,492,682,610	tf-	0.0

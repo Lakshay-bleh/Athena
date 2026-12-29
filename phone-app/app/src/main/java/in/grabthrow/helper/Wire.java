@@ -10,8 +10,17 @@ final class Wire implements Closeable {
     static final int JSON = 0, CARD = 1, DATA = 2;
     private final Socket s = new Socket(); private final SecretKeySpec key; private DataInputStream in; private DataOutputStream out; private long sent, got;
     Wire(byte[] key) { this.key = new SecretKeySpec(key, "AES"); }
-    void open(String host, int port) throws IOException {
-        s.connect(new InetSocketAddress(host, port), 4000); s.setTcpNoDelay(true);
+    /** Wi-Fi can drop for a moment just as the phone calls. The laptop waits, so it is called again for five seconds. */
+    static Wire reach(byte[] key, String host, int port, java.util.function.BooleanSupplier over) throws IOException {
+        for (long end = System.nanoTime() + 5_000_000_000L; ; ) {
+            Wire w = new Wire(key);
+            try { w.open(host, port, (int) Math.max(500, Math.min(2500, (end - System.nanoTime()) / 1_000_000))); return w; }
+            catch (IOException e) { w.close(); if (over.getAsBoolean() || System.nanoTime() > end) throw e; }
+            try { Thread.sleep(150); } catch (InterruptedException e) { throw new InterruptedIOException(); }
+        }
+    }
+    void open(String host, int port, int patience) throws IOException {
+        s.connect(new InetSocketAddress(host, port), patience); s.setTcpNoDelay(true);
         in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 1 << 16)); out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
     }
     private Cipher cipher(int mode, int side, long n) throws Exception {

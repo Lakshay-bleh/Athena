@@ -125,11 +125,26 @@ class T(unittest.TestCase):
         try:
             for app, kind in (("com.whatsapp", "site"), ("com.instagram.android", "front"), ("com.google.android.keep", "site"), ("com.google.android.calendar", "site"), ("com.google.android.apps.photos", None), ("some.bank.app", None)): self.assertEqual((bring.find({"app": app, "label": "x"}) or [None])[0], kind, app)
         finally: bring.laptop_app = keep
+    def test_a_dark_room(self):
+        import eyes, numpy as np
+        p = lambda v: np.full((480, 640, 3), v, np.uint8); self.assertTrue(eyes.too_dark([p(12)] * 6)); self.assertFalse(eyes.too_dark([p(12)] * 5 + [p(60)])); self.assertFalse(eyes.too_dark([p(12)]))   # one bright picture: the camera was still getting used to it
+    def test_never_a_wrong_video(self):
+        """Copies of a film share its title. The channel must match, or the length to the second; else the search results open."""
+        import bring
+        row = lambda i, who, long: (i, "A Film", who, long); go = lambda rows, who="Maker", long=635: self.look(bring, rows, who, long)
+        self.assertIn("v=good", go([row("copy", "Other", 316), row("good", "Maker", 635)])); self.assertIn("v=same", go([row("cut", "Other", 316), row("same", "Label", 634)]))
+        self.assertIn("results?", go([row("copy", "Other", 316)])); self.assertIn("v=b", go([row("a", "Maker", 100), row("b", "Maker - Topic", 635)])); self.assertIn("results?", go([row("copy", "Other", 316)], long=0))
+        self.assertEqual([bring.seconds(t) for t in ("10:35", "1:02:03", None, "LIVE")], [635, 3723, 0, 0])
+    def look(self, bring, rows, who, long):
+        with mock.patch.object(bring, "ask", lambda *a: ""), mock.patch.object(bring, "videos", lambda p: rows): return bring.youtube("A Film", who, 0, long=long)
     def test_a_meeting(self):
         """The same meeting opens, not only Meet. Without a code the call stays on the phone."""
         import bring
         m = {"app": "com.google.android.apps.tachyon", "label": "Meet"}
         self.assertEqual(bring.find(dict(m, meeting="abc-defg-hij")), ("page", "https://meet.google.com/abc-defg-hij")); self.assertEqual(bring.find(dict(m, meeting="../evil"))[0], "site")
+        z = {"app": "us.zoom.videomeetings", "label": "Zoom", "call": True}
+        self.assertEqual(bring.find(dict(z, meeting="https://zoom.us/j/123456789")), ("page", "https://zoom.us/j/123456789"))
+        for bad in ("https://evil.example/j/1", "https://zoom.us.evil.example/j/1", "http://zoom.us/j/1"): self.assertNotEqual((bring.find(dict(z, meeting=bad)) or ("", ""))[1], bad)
     def test_a_private_screen(self):
         """Only the app's name comes from a private screen: it opens the app, never a picture."""
         import bring
@@ -203,6 +218,43 @@ class T(unittest.TestCase):
         self.assertEqual(self.c.card.log, ["grab", "land"]); self.assertEqual(self.c.phone.said, ["grab", "drop", "landed", "bye"])
     def test_bring_and_put_back(self):
         self.assertEqual(self.go([("none", 0, "fist", .3, .5), ("fist", .3, "none", 0, 1), ("none", 0, "fist", .3, 1), ("none", 0, "open", .3, .4)], bring=True), "back"); self.assertEqual(self.c.phone.said, ["grab", "drop", "hold", "stay", "bye"])
+    def test_calls_stay_on_the_phone(self):
+        """A call of any app stays there, unless others can join it too. A screen without a call lands as always."""
+        def land(what, found):
+            c = carry.Bring(FakePhone(), carry.Judge("phone"), FakeCard()); c.ready.set(); c.what, c.found = what, found
+            with mock.patch.object(carry.time, "sleep", lambda s: None), mock.patch("bring.show", return_value=(True, False)), mock.patch("bring.ask_later"): how = c.land_laptop()
+            return how, "landed" in c.phone.said
+        for what, found in (({"app": "com.whatsapp", "call": True}, ("app", "x.desktop")), ({"app": "com.whatsapp", "call": True}, None), ({"app": "org.telegram.messenger", "call": True}, ("page", "https://web.telegram.org/")), ({"app": "us.zoom.videomeetings", "call": True, "meeting": "https://zoom.us/j/85212345678"}, None)):
+            how, landed = land(what, found); self.assertIn("A call can't move", how); self.assertFalse(landed)
+        self.assertIn("meeting's code", land({"app": carry.MEET[0], "call": True}, ("site", "https://meet.google.com/"))[0])
+        for what in ({"app": carry.MEET[0], "call": True, "meeting": "abc-defg-hij"}, {"app": "com.whatsapp"}): self.assertEqual(land(what, ("page", "https://meet.google.com/abc-defg-hij")), ("opened", True))
+    def test_private_app_with_nothing_here(self):
+        for found, opens in ((None, True), (("site", "https://example.com/"), False)):
+            c = carry.Bring(FakePhone(), carry.Judge("phone"), FakeCard()); c.ready.set(); c.what, c.found = {"app": "com.phonepe.app", "label": "PhonePe", "private": True}, found
+            with mock.patch.object(carry.time, "sleep", lambda s: None), mock.patch("bring.show", return_value=(opens, False)): self.assertIn("PhonePe keeps this screen private", c.land_laptop())
+    def test_apps_of_the_phone(self):
+        """The list is kept in one file only this user can read. Nonsense changes nothing."""
+        import json, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(carry, "PHONE_APPS", Path(d) / "a/phone-apps.json"):
+            carry.keep_apps([{"package": "com.a", "label": "A"}, {"package": "com.b"}]); f = carry.PHONE_APPS; good = [{"package": "com.a", "label": "A"}, {"package": "com.b", "label": ""}]
+            self.assertEqual((json.loads(f.read_text()), f.stat().st_mode & 0o777), (good, 0o600))
+            for bad in (None, 5, "x", [1], [{}], {"a": 1}): carry.keep_apps(bad)
+            self.assertEqual((json.loads(f.read_text()), [p.name for p in f.parent.iterdir()]), (good, [f.name]))
+    def test_screens(self):
+        """What the phone makes of 30 screens, real apps and stand-ins: the one thing that is open, what was searched for, or nothing when it can't be sure."""
+        import shutil, subprocess, tempfile
+        from pathlib import Path
+        if not shutil.which("javac"): self.skipTest("needs Java")
+        here = Path(__file__).parent; want = {"chat": ("Asha Example",), "maps-place": ("Gateway Of India Mumbai", "Gateway of India Mumbai"), "maps-search": (None, "pizza"), "news-article": ("Scientists map the deepest trench in the Indian Ocean in full detail for the first time",), "page-in-an-app": ("How tides work",),
+            "place": ("Cubbon Park",), "podcast": ("Planet Money",), "reader-article": ("2.26.0 released",), "shop-plain": ("Handmade Oak Desk Lamp",), "shop-product": ("Nike Revolution 7 Road Running Shoes", "running shoes"), "shop-results": (None, "steel water bottle"), "store-app": ("AntennaPod - Podcast Player",),
+            "unknown-browser": ("Example Domain", None, "https://example.com/", "https://example.com/"), "wikipedia-article": ("Banyan",), "wikipedia-search": (None, "neem"), "youtube-channel": ("Brenda Won",), "youtube-search": (None, "lofi beats")}
+        files = sorted((here / "screen-test/screens").glob("*.tsv")); self.assertEqual(len(files), 30)
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["javac", "-d", d, str(here / "phone-app/app/src/main/java/in/grabthrow/helper/Page.java"), str(here / "screen-test/Screens.java")], check=True)
+            out = subprocess.run(["java", "-Dstdout.encoding=UTF-8", "-cp", d, "in.grabthrow.helper.Screens", *map(str, files)], capture_output=True, text=True, check=True).stdout.splitlines()
+        self.assertEqual(len(out), 30)
+        for line in out: name, *said = line.split("\t"); name = name[:-4]; self.assertEqual(said, [str(v or "null") for v in (*want.get(name, ()), None, None, None, None)[:4]], name)
     def test_lost(self): self.assertEqual(self.go([("fist", .3, "fist", .1, 1), ("none", 0, "none", 0, 14)]), "back")
     def test_front_tab_is_real_window(self):
         item = pick.choices(CTX, [TAB], [])[0]; self.assertEqual((item["value"], carry.style(item, CTX)), (TAB["url"], "window"))
@@ -216,7 +268,7 @@ class T(unittest.TestCase):
     def test_out_of_view_stays(self): self.assertEqual(self.go([("fist", .3, "none", 0, .5), ("none", 0, "none", 0, 5)]), "laptop"); self.assertEqual(self.c.card.log, ["grab"])
     def test_no_addon(self):
         t = {"url": TAB["url"], "title": "YouTube", "active": True, "focused": True}
-        with mock.patch.object(pick, "from_history", lambda *_: t): i = pick.choices(CTX, [], [])[0]
+        with mock.patch.object(pick, "from_history", lambda *_, **k: t): i = pick.choices(CTX, [], [])[0]
         self.assertEqual((i["value"], carry.style(i, CTX)), (TAB["url"], "window"))
     def sent(self, item, picture=b"jpg"):
         """What really goes over the line to the phone for this item."""
@@ -239,15 +291,200 @@ class T(unittest.TestCase):
         _, p = self.sent(pick.choices(CTX, [TAB], [])[0], bad); self.assertEqual(p.event()["t"], "failed")
     def test_firefox(self):
         """Firefox says its own address. A page that is open in Chrome is never taken for it, and a private window gives no address."""
-        c = dict(CTX, wm_class="firefox", title="(3) Example \u2014 Mozilla Firefox", windows=[]); no = lambda *_: None
-        with mock.patch.object(pick, "from_history", no), mock.patch.object(pick, "inside", lambda _: {"url": "https://example.com/"}):
+        c = dict(CTX, wm_class="firefox", title="(3) Example \u2014 Mozilla Firefox", windows=[]); no = lambda *_, **k: None
+        with mock.patch.object(pick, "from_history", no), mock.patch.object(pick, "inside", lambda *_: {"url": "https://example.com/"}):
             i = pick.choices(c, [TAB], [])[0]; self.assertEqual((i["value"], i["title"], carry.style(i, c)), ("https://example.com/", "Example", "window")); self.assertNotIn("id", i["tab"])
             self.assertEqual([x for x in pick.choices(dict(c, title="Example \u2014 Mozilla Firefox Private Browsing"), [TAB], []) if x["send"] == "link"], [])
-        with mock.patch.object(pick, "from_history", no), mock.patch.object(pick, "inside", lambda _: {}): self.assertEqual([x for x in pick.choices(c, [TAB], []) if x["send"] == "link"], [])
+        with mock.patch.object(pick, "from_history", no), mock.patch.object(pick, "inside", lambda *_: {}): self.assertEqual([x for x in pick.choices(c, [TAB], []) if x["send"] == "link"], [])
+    def box(self):
+        """An empty place for this test's own files, so nothing of the real desktop is touched."""
+        import tempfile, pathlib
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); b = pathlib.Path(d.name)
+        for k, v in (("RUN", b / "run"), ("ZIPS", b / "zips")): m = mock.patch.object(pick, k, v); m.start(); self.addCleanup(m.stop)
+        e = mock.patch.dict("os.environ", {"XDG_DATA_HOME": str(b / "data")}); e.start(); self.addCleanup(e.stop); return b
+    def first(self, cls, title, said={}, tabs=(), players=(), **more):
+        with mock.patch.object(pick, "inside", lambda *_: dict(said)), mock.patch.object(pick, "from_history", lambda *_, **k: None), mock.patch.object(pick, "real_site", lambda u, e: "xpui" not in u): return (pick.choices({"wm_class": cls, "title": title, "fresh": True, "windows": [title], **more}, list(tabs), list(players)) or [None])[0]
+    def test_any_browser_says_its_page(self):
+        """Without the add-on: Chromium from the Snap store, Brave, Edge. Another browser's tab with the same title is not touched."""
+        for cls, name in (("chromium", "Chromium"), ("brave-browser", "Brave"), ("microsoft-edge", "Microsoft\u200b Edge"), ("firefox_firefox", "Mozilla Firefox"), ("librewolf", "LibreWolf")):
+            i = self.first(cls, "YouTube - " + name, {"url": "https://example.com/a"}, [dict(TAB, browser=[11, 12])], pid=99); self.assertEqual(i["value"], "https://example.com/a", cls); self.assertNotIn("id", i["tab"])
+        i = self.first("google-chrome", "YouTube - Google Chrome", {}, [dict(TAB, browser=[11, 99])], pid=99); self.assertEqual(i["tab"]["id"], 4)
+    def test_private_windows(self):
+        """Nothing of them leaves the laptop: no address, no picture, and not the normal tab with the same page."""
+        url = {"url": "https://example.com/secret"}
+        for cls, title, name in (("google-chrome", "YouTube - Google Chrome", "YouTube - Google Chrome (Incognito)"), ("chromium", "A - Chromium", "A - Chromium (Inkognito)"), ("brave-browser", "A - Brave", "A - Brave (Private)"), ("google-chrome", "A - Google Chrome", "A - Google Chrome (Guest)"),
+            ("microsoft-edge", "A - [InPrivate] - Microsoft Edge", ""), ("firefox", "A \u2014 Mozilla Firefox Private Browsing", ""), ("firefox", "A \u2014 Mozilla Firefox (Privates Fenster)", ""), ("firefox", "Mozilla Firefox Private Browsing", "")):
+            i = self.first(cls, title, dict(url, name=name), [TAB], shot=__file__); self.assertEqual((i["kind"], i["send"]), ("private window", "none"), title)
+        for cls, title, name in (("google-chrome", "How incognito works (Private) - Google Chrome", ""), ("firefox", "Private Browsing explained \u2014 Mozilla Firefox", ""), ("google-chrome", "A - Google Chrome", "A - Google Chrome - Work")): self.assertEqual(self.first(cls, title, dict(url, name=name or title))["send"], "link", title)
+    def test_the_file_in_the_title(self):
+        """The very file, not one of the same name somewhere else."""
+        b = self.box()
+        for f in ("a/cv.pdf", "b/cv.pdf", "a/my cv.pdf", "a/report (1).pdf", "a/x - y.txt"): (b / f).parent.mkdir(exist_ok=True); (b / f).write_text(f)
+        self.assertEqual(pick.open_document({"title": f"cv.pdf ({b}/b) - Viewer"})["value"], [f"{b}/b/cv.pdf"])
+        self.assertEqual(pick.open_document({"title": f"x - y.txt ({b}/a) - Text Editor"})["value"], [f"{b}/a/x - y.txt"]); self.assertEqual(pick.open_document({"title": f"report (1).pdf ({b}/a)"})["value"], [f"{b}/a/report (1).pdf"])
+        import subprocess; p = subprocess.Popen(["python3", "-c", "import sys, time; f = open(sys.argv[1]); print(flush=True); time.sleep(20)", str(b / "b/cv.pdf")], stdout=subprocess.PIPE); p.stdout.readline()
+        try:
+            self.assertEqual(pick.open_document({"title": "cv.pdf", "pid": p.pid})["value"], [f"{b}/b/cv.pdf"]); self.assertEqual(pick.open_document({"title": "Its own title", "pid": p.pid})["value"], [f"{b}/b/cv.pdf"])
+            (b / "b/next.pdf").write_text("n"); self.assertEqual(pick.open_document({"title": "next.pdf", "pid": p.pid})["value"], [f"{b}/b/next.pdf"])   # the next picture in the same folder
+        finally: p.kill(); p.wait(); p.stdout.close()
+        self.assertEqual(pick.spans("a - b.txt (~/x) - Editor") & {"a - b.txt", "b.txt"}, {"a - b.txt", "b.txt"})
+    def test_unsaved_work(self):
+        """What is on the screen goes, and the editor stays open. When it can't be read, the person hears that the file is older."""
+        b = self.box(); f = b / "notes.md"; f.write_text("one\ntwo\n"); title = f"notes.md ({b}) - Text Editor"
+        i = self.first("org.gnome.TextEditor", title, {"text": "one\ntwo"}); self.assertEqual((i["value"], i.get("stay")), ([str(f)], None))
+        i = self.first("org.gnome.TextEditor", title, {"text": "one\ntwo\nthree"}); self.assertTrue(i["stay"]); self.assertEqual((i["value"][0].rsplit("/")[-1], __import__("pathlib").Path(i["value"][0]).read_text(), f.read_text()), ("notes.md", "one\ntwo\nthree", "one\ntwo\n"))
+        i = self.first("org.gnome.TextEditor", title, {"text": "one", "cut": True, "tabs": 1}); self.assertEqual(i["value"], [str(f)])
+        i = self.first("kate", "*" + title); self.assertEqual((i["value"], i["stay"]), ([str(f)], True)); self.assertIn("saved", i["say"])
+        i = self.first("libreoffice-writer", title, {"undo": True}); self.assertTrue(i["stay"]); self.assertIn("saved", i["say"])
+        i = self.first("org.gnome.TextEditor", title, {"text": "one\ntwo", "tabs": 2}); self.assertTrue(i["stay"])   # the other tabs
+        for t in ("\u25cf a.py - x", "*a.txt - Mousepad", "a.txt* - Kate", "a.txt + (~/x) - VIM", "a.svg [modified]"): self.assertTrue(pick.unsaved(t), t)
+        for t in ("a.py - x", "C++ (~/x)", "a*b.txt - x", "2 + 2"): self.assertFalse(pick.unsaved(t), t)
+    def test_code_editor(self):
+        """Unsaved text comes from the editor's own notes. Of several files with one name, the one it had open last, and it says so."""
+        import json, sqlite3
+        b = self.box(); own = b / "cfg/Code"; pro = b / "proj"
+        for d in "ab": (pro / d).mkdir(parents=True); (pro / d / "index.js").write_text(d)
+        (pro / "one.py").write_text("old"); w = own / "User/workspaceStorage/1"; w.mkdir(parents=True); (own / "User/globalStorage").mkdir(); (w / "workspace.json").write_text(json.dumps({"folder": pro.as_uri()}))
+        def put(f, k, v):
+            db = sqlite3.connect(f); db.execute("create table if not exists ItemTable (key text, value text)"); db.execute("insert into ItemTable values (?, ?)", (k, json.dumps(v))); db.commit(); db.close()
+        put(own / "User/globalStorage/state.vscdb", "history.recentlyOpenedPathsList", {"entries": [{"folderUri": pro.as_uri()}]}); go = lambda t: pick.code_file({"title": t}, b / "cfg")
+        self.assertIsNone(go("index.js - proj - Visual Studio Code")); put(w / "state.vscdb", "history.entries", [{"editor": {"resource": (pro / "b/index.js").as_uri()}}])
+        i = go("index.js - proj - Visual Studio Code"); self.assertEqual((i["value"], i["stay"]), ([str(pro / "b/index.js")], True)); self.assertIn("in b.", i["say"])
+        i = go("\u25cf one.py - proj - Visual Studio Code"); self.assertEqual((i["value"], i["old"]), ([str(pro / "one.py")], True)); k = own / "Backups/1/file"; k.mkdir(parents=True); (k / "x").write_text((pro / "one.py").as_uri() + ' {"mtime":1}\nnew')
+        self.assertEqual(__import__("pathlib").Path(go("\u25cf one.py - proj - Visual Studio Code")["value"][0]).read_text(), "new"); self.assertIsNone(go("one.py - proj [SSH: box] - Visual Studio Code"))
+    def test_other_apps(self):
+        b = self.box(); app = lambda *a, **k: (lambda i: (i["kind"], bool(i.get("stay"))))(self.first(*a, shot=__file__, **k))
+        self.assertEqual(self.first("slack", "Slack", {"url": "https://app.slack.com/client/T1/C1"})["value"], "https://app.slack.com/client/T1/C1")
+        with mock.patch.object(pick, "inside", lambda *_: {"url": "https://xpui.app.spotify.com/index.html"}): self.assertEqual(pick.choices({"wm_class": "spotify", "title": "Spotify"}, [], [])[0]["kind"], "app")
+        self.assertEqual(app("Signal", "Signal", {"url": "file:///snap/signal-desktop/1/resources/app.asar/background.html", "text": ""}), ("app", False)); self.assertEqual(app("signal", "Signal", {"text": "half a message"}), ("app", False))
+        self.assertEqual(app("org.gnome.Calculator", "Calculator"), ("app", True)); self.assertEqual(app("some-app", "Some App"), ("app", True)); self.assertEqual(app("org.gnome.Logs", "Logs", {"tool": True}), ("screenshot", False))
+        self.assertEqual(app("gnome-terminal-server", "me@box: ~", {"terminal": True, "text": "$ ls\na b"}), ("text", False)); i = self.first("thunderbird", "Lunch - Mozilla Thunderbird", {"mail": True, "text": "At one?"}); self.assertTrue(i["value"][0].endswith("/Lunch.txt"))
+        s = b / "song.mp3"; s.write_text("x"); i = self.first("rhythmbox", "Song", players=[{"name": "rhythmbox", "url": s.as_uri(), "at": 12.5, "title": "Song"}]); self.assertEqual((i["value"], i["at"], i["stay"], i["pause"]), ([str(s)], 12.5, True, True))
+        self.assertIsNone(self.first("", "", tabs=[TAB], windows=[]))   # everything is minimised: nothing is in front
+        self.assertEqual(self.first("google-chrome", "New Tab - Google Chrome", tabs=[dict(TAB, active=False, focused=False, audible=True)], shot=__file__)["kind"], "screenshot")   # not the song in another tab
+    def test_password_apps(self):
+        """No picture, no text and not the file: only the same app, or nothing."""
+        i = self.first("Bitwarden", "Vault", {"text": "secret"}, shot=__file__); self.assertEqual((i["send"], i["secret"], i["stay"], i.get("shot")), ("app", True, True, None)); self.assertIsNone(carry.picture(i, {"shot": __file__}, "window"))
+        for cls in ("org.gnome.seahorse.Application", "KeePassXC"): self.assertEqual(self.first(cls, "x.kdbx", {"text": "secret", "file": __file__}, shot=__file__)["send"], "none", cls)
+        for cls in ("Bitwarden", "google-chrome", "firefox"): self.assertIsNone(pick.unasked({"wm_class": cls, "shot": __file__}), cls)
+        self.assertEqual(pick.unasked({"wm_class": "some-app", "shot": __file__})["kind"], "screenshot")
+    def test_files_that_cannot_go(self):
+        import os
+        b = self.box(); f = b / "a.txt"; f.write_text("x"); f.chmod(0); self.assertEqual(pick.file_item("selected file", [str(f)])["send"], "none" if os.getuid() else "files"); f.chmod(0o600)
+        self.assertEqual(pick.file_item("selected file", [str(f), str(b / "gone")])["send"], "none"); self.assertIsNone(pick.file_item("open file", [str(b / "gone")]))
+        d = b / "trip"; d.mkdir(); self.assertIsNone(pick.folder_item(str(d))); (d / "1.jpg").write_text("x"); self.assertEqual(pick.folder_item(str(d))["value"], [str(d)]); self.assertIsNone(pick.folder_item(str(d), most=0)); self.assertIsNone(pick.folder_item(str(pick.Path.home())))
+        self.assertTrue(pick.zipped(str(d)).endswith("/trip.zip"))
+        with mock.patch.object(pick.shutil, "make_archive", side_effect=OSError(28, "full")): self.assertRaises(OSError, pick.zipped, str(d))
+        self.assertEqual(len(list(pick.ZIPS.glob("zip-*"))), 1)   # half a zip is cleared away
+    def test_every_failure_is_told(self):
+        """A file that is gone or can't be read, a full disk, a folder that is too big: the window comes back at once and says why."""
+        b = self.box(); f = b / "a.txt"; f.write_text("x"); d = b / "d"; d.mkdir(); item = pick.file_item("open file", [str(f)]); f.unlink()
+        self.assertIn("not there", self.sent(item)[1].event()["why"]); whole = pick.file_item("open file", [str(d)])
+        for e, words in ((OSError(28, "full"), "disk is full"), (PermissionError(13, "no"), "may not read"), (pick.TooBig("That folder is too big to throw"), "too big")):
+            with mock.patch.object(pick, "zipped", side_effect=e): self.assertIn(words, self.sent(whole)[1].event()["why"])
+        self.assertIsNone(carry.picture({"send": "files", "value": [str(b)]}, {"shot": str(b)}, "window"))   # no picture is no reason to stop
+        self.go([("fist", .3, "none", 0, .1)]); self.c.answered = False; self.c.phone.queue.append({"t": "gone"}); self.assertIn("didn't answer", self.c.hand("fist", 0, .5, .5, .3)); self.assertEqual(self.c.card.log[-1], "back")
+    def test_big_file_takes_its_time(self):
+        class P: uploaded = None; moved = 1000
+        c = carry.Carry.__new__(carry.Carry); c.phone, c.let_go, c.start = P(), 100, 90; self.assertFalse(c.stuck(1050)); self.assertTrue(c.stuck(1061))
+    def test_no_wifi(self):
+        """By key, without any connection: a message at once, and nothing is lifted."""
+        import throw
+        told = []; item = {"kind": "page", "send": "link", "value": "https://example.com/"}
+        with mock.patch.object(throw, "problem", lambda t: told.append(t) or t), mock.patch.object(throw.phone, "address", lambda: None), mock.patch.object(carry, "CARD_SOCK", __import__("pathlib").Path(__file__)):
+            with mock.patch.object(carry, "Phone", side_effect=OSError(101, "Network is unreachable")): throw.by_key("send", {}, lambda: [item], lambda *a, **k: None); self.assertIn("same Wi-Fi", told.pop())
+            line = mock.Mock()
+            with mock.patch.object(carry, "Phone", return_value=line), mock.patch.object(carry, "Carry", side_effect=OSError("no card")): throw.by_key("send", {}, lambda: [item], lambda *a, **k: None); self.assertIn("stays here", told.pop()); line.stop.assert_called_once()
+            throw.by_key("send", {}, lambda: [{"kind": "private window", "send": "none", "value": [], "why": "private"}], None); self.assertEqual(told, ["private"])
+    def test_what_stays(self):
+        """Closes only what the phone really has now."""
+        for item, log in (({"kind": "app", "stay": True}, "back"), ({"kind": "app"}, "close window"), ({"kind": "open file"}, "close window"), ({"kind": "open file", "stay": True}, "back"), ({"kind": "open folder", "stay": True}, "back"), ({"kind": "page in app"}, "back")):
+            self.go([("fist", .3, "none", 0, .1)], dict(item, send="app", value="x", name="x"), {"wm_class": "x", "title": "x"}); self.c.opened(); self.assertEqual(self.c.card.log[-1], log, item)
     def test_page_names(self):
         for end in ("Google Chrome", "Chromium", "Mozilla Firefox", "Brave", "Vivaldi", "Opera", "Microsoft\u200b Edge"):
             for dash in "-\u2014": self.assertEqual(pick.page_name(f"(2) A - B {dash} {end}"), "A - B")
     def test_video_goes_on(self):
         t = dict(TAB, url="https://www.youtube.com/watch?v=abc&t=3s", title="(4) A film - YouTube"); i = pick.choices(dict(CTX, title="A film - YouTube - Google Chrome"), [t], [{"title": "A film", "at": 450.7}])[0]
         self.assertEqual((i["value"], i["address"]), ("https://www.youtube.com/watch?v=abc&t=450s", t["url"]))
+class Bring(unittest.TestCase):
+    """What a throw from the phone opens. No network, no window, no notification."""
+    def setUp(self):
+        import bring, tempfile; from pathlib import Path
+        self.b, self.dir = bring, Path(tempfile.mkdtemp())
+        for name, value in (("laptop_app", lambda *a: None), ("ASKED", self.dir / "offered.json"), ("ask", mock.Mock(side_effect=OSError))):
+            p = mock.patch.object(bring, name, value); p.start(); self.addCleanup(p.stop)
+    def go(self, app, **w): return self.b.find(dict(w, app=app, label=w.get("label", "x")))
+    def test_the_order(self):
+        amazon, shoes = "in.amazon.mShop.android.shopping", "https://www.amazon.in/s?k=Blue%20shoes"
+        all_ = {"url": "amazon.in/dp/B1", "link": "https://amazon.in/dp/B2", "meeting": "abc-defg-hij", "title": "Blue shoes", "search": "red hat"}
+        self.assertEqual(self.go(amazon, **all_), ("page", "https://amazon.in/dp/B1")); del all_["url"]
+        self.assertEqual(self.go(amazon, **all_), ("page", "https://amazon.in/dp/B2")); del all_["link"]
+        self.assertEqual(self.go(amazon, **all_)[1], "https://meet.google.com/abc-defg-hij"); del all_["meeting"]
+        self.assertEqual(self.go(amazon, **all_), ("page", shoes)); del all_["title"]
+        self.assertEqual(self.go(amazon, **all_), ("page", "https://www.amazon.in/s?k=red%20hat")); self.assertEqual(self.go(amazon), ("front", "https://amazon.in/"))
+    def test_the_address_of_the_page_itself(self):
+        self.assertEqual(self.go("com.android.chrome", url="example.com", link="https://www.example.com/a/b"), ("page", "https://www.example.com/a/b"))
+        self.assertEqual(self.go("com.android.chrome", url="example.com", link="https://other.org/a"), ("page", "https://example.com"))
+        for url in ("blue shoes", "shoes", "javascript:alert(1)", "file:///etc/passwd"): self.assertIsNone(self.go("com.android.chrome", url=url), url)
+    def test_media(self):
+        song = {"app": "com.jio.media.jiobeats", "title": "Kesariya", "artist": "Arijit Singh"}
+        self.assertEqual(self.go(song["app"], media=song, title="Now playing"), ("page", "https://www.jiosaavn.com/s/Kesariya%20Arijit%20Singh/"))
+        self.assertEqual(self.go("com.soundcloud.android", media={"app": "com.soundcloud.android", "title": "x", "uri": "https://soundcloud.com/a/b"}), ("page", "https://soundcloud.com/a/b"))
+        self.assertIn("arijit", self.go("com.soundcloud.android", media={"app": "com.soundcloud.android", "title": "arijit", "uri": "https://evil.example/a"})[1])
+        self.assertIn("Blue%20shoes", self.go("com.flipkart.android", media=song, title="Blue shoes")[1])   # another app's music is not it
+        self.assertEqual(self.go("com.spotify.music", title="Kesariya"), ("page", "https://open.spotify.com/search/Kesariya"))
+    def test_the_site_before_an_app_that_cannot_be_told(self):
+        with mock.patch.object(self.b, "laptop_app", lambda *a: "steam.desktop"):
+            self.assertEqual(self.go("com.valvesoftware.android.steam.community", title="Portal 2"), ("page", "https://store.steampowered.com/search/?term=Portal%202"))
+            self.assertEqual(self.go("com.valvesoftware.android.steam.community"), ("app", "steam.desktop"))
+            self.assertEqual(self.go("org.telegram.messenger", title="Asha"), ("app", "steam.desktop"))
+    def test_chats_open_the_app(self):
+        for app in ("com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "com.discord", "com.Slack", "com.facebook.orca", "com.google.android.apps.messaging"):
+            self.assertEqual(self.go(app, title="Asha", search="Asha")[0], "site", app)
+        self.assertIsNone(self.go("org.thoughtcrime.securesms", title="Asha"))
+    def test_navigation(self):
+        self.assertIn("/dir/?api=1&destination=India%20Gate", self.go("com.google.android.apps.maps", title="India Gate", route=True)[1])
+        self.assertIn("/search/?api=1&query=India%20Gate", self.go("com.google.android.apps.maps", title="India Gate")[1])
+    def test_odd_titles(self):
+        t = lambda s, *n: self.b.thing(s, set(n))
+        self.assertEqual(t("(3) Blue\nshoes \U0001f45f\ufe0f | Amazon.in", "amazon in"), "Blue shoes"); self.assertEqual(t("Amazon.in: Blue shoes", "amazon in"), "Blue shoes")
+        self.assertEqual(t("A film - YouTube", "youtube"), "A film"); self.assertEqual(t("Spider-Man: No Way Home"), "Spider-Man: No Way Home")
+        self.assertEqual(t("\u201cDune\u201d"), "Dune"); self.assertEqual(t('Say "hi"'), 'Say "hi"'); self.assertEqual(t("\u0d28\u0d28\u0d4d\u200d \u092e\u0947\u0930\u093e"), "\u0d28\u0d28\u0d4d\u200d \u092e\u0947\u0930\u093e")
+        for s in ("", None, "  ", "12:45", "\u20b9499", "\U0001f600\U0001f600", "YouTube", "!!!", "\ud800"): self.assertEqual(t(s, "youtube"), "", repr(s))
+        self.assertEqual(self.b.thing("1984", letters=False), "1984")
+        long = t("shoe " * 80); self.assertTrue(len(long) <= 120 and long.endswith("shoe")); self.assertEqual(len(t("x" * 500)), 120)
+        self.assertEqual(self.go("com.flipkart.android", title='a&b=c #1 "d"')[1], "https://www.flipkart.com/search?q=a%26b%3Dc%20%231%20%22d%22")
+        self.assertEqual(self.go("com.myntra.android", title="Shirt 1/2 sleeve")[1], "https://www.myntra.com/Shirt%201%202%20sleeve")
+        self.assertEqual(self.go("com.flipkart.android", title="12:45")[0], "front"); self.assertEqual(self.go("com.flipkart.android", search="501")[0], "page")
+    def test_private_screens_and_apps(self):
+        everything = {"url": "https://a.com/x", "link": "https://a.com/y", "title": "Secret thing", "search": "secret", "subject": "secret", "name": "secret", "meeting": "abc-defg-hij"}
+        for w in (dict(everything, app="com.flipkart.android", private=True), dict(everything, app="com.phonepe.app"), dict(everything, app="com.sbi.lotusintouch"), dict(everything, app="com.google.android.gm", private=True)):
+            found = self.b.find(dict(w, label="x")); self.assertIn(found[0], ("front", "site"), w["app"]); self.assertNotIn("ecret", found[1])
+        shot = self.dir / "a.jpg"; shot.write_bytes(b"x")
+        for w in ({"app": "com.phonepe.app", "title": "Secret thing"}, {"app": "com.flipkart.android", "private": True, "title": "Secret"}):
+            self.assertIsNone(self.b.offer(("front", "https://x/"), dict(w, label="x"), shot))
+        with mock.patch.object(self.b, "keep_picture") as keep, mock.patch.object(self.b.subprocess, "Popen") as run:
+            self.assertEqual(self.b.show(None, {"app": "com.phonepe.app"}, shot), (False, True)); keep.assert_not_called(); run.assert_not_called()
+    def test_an_app_that_is_not_in_the_list(self):
+        import json
+        links = json.dumps([{"target": {"namespace": "android_app", "package_name": "com.acme.shop"}}])
+        self.assertIsNone(self.go("com.acme.shop", title="Lamp"))
+        with mock.patch.object(self.b, "ask", return_value=links) as ask:
+            self.assertEqual(self.go("com.acme.shop", title="Lamp"), ("front", "https://acme.com/")); self.assertEqual(ask.call_args.args[0], "https://acme.com/.well-known/assetlinks.json")
+            self.assertIsNone(self.go("com.acme.other")); ask.reset_mock()   # the site does not name it
+            self.assertIsNone(self.go("com.acme.shop", private=True)); self.assertIsNone(self.go("com.google.thing")); ask.assert_not_called()
+        self.assertEqual(self.b.level("com.acme.shop"), "front page")
+        shot = self.dir / "a.jpg"; shot.write_bytes(b"x"); w = {"app": "com.other.shop", "label": "Other", "title": "Red lamp"}
+        for _ in range(2): acts = self.b.offer(None, w, shot)[1]; self.assertIn("q=Red%20lamp", acts["search"][1][-1])   # about this throw, so every time
+        self.assertIn("search", self.b.offer(("app", "x"), w, shot)[1]); self.assertIsNone(self.b.offer(("app", "x"), dict(w, title=""), shot)); self.assertNotIn("search", self.b.offer(None, dict(w, private=True), shot)[1] if self.b.offer(None, dict(w, private=True), shot) else {})
+    def test_what_each_app_reaches(self):
+        import contextlib, io, json
+        f = self.dir / "apps.json"; f.write_text(json.dumps([{"package": p, "label": p} for p in ("com.google.android.youtube", "com.flipkart.android", "com.whatsapp", "com.phonepe.app", "x.y")]))
+        with contextlib.redirect_stdout(io.StringIO()) as out: self.assertEqual(self.b.coverage(f), 0)
+        self.assertIn("exact: 1, search: 1, own app: 1, front page: 1, picture only: 1", out.getvalue())
+    def test_the_list_is_sound(self):
+        import check_apps, pick
+        self.assertEqual(check_apps.check(pick.KNOWN), [])
+        bad = check_apps.check([{"name": "A", "android": ["a b"], "sites": ["https://a.com"], "find": "http://a.com/%s%s", "private": True, "colour": "red"}])
+        self.assertEqual(len(bad), 5, bad)
 if __name__ == "__main__": unittest.main()

@@ -1,5 +1,5 @@
 """The carry: the card on the laptop, the encrypted line to the S26, and who holds the window right now."""
-import base64, json, math, os, queue, secrets, socket, struct, subprocess, threading, time
+import base64, errno, json, math, os, queue, secrets, socket, struct, subprocess, threading, time
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 import own, pick
@@ -30,12 +30,31 @@ class Card:
 def my_address(peer):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s: s.connect((peer or "8.8.8.8", 9)); return s.getsockname()[0]
 
+PHONE_APPS = Path.home() / ".cache/grab-throw/phone-apps.json"
+def keep_apps(apps):
+    """Which apps the phone has, told at most once a day. It stays in this one file, which only you can read."""
+    try:
+        apps = [{"package": str(a["package"])[:200], "label": str(a.get("label") or "")[:200]} for a in apps[:2000]]; PHONE_APPS.parent.mkdir(parents=True, exist_ok=True); new = PHONE_APPS.with_suffix(".new"); new.unlink(missing_ok=True)
+        with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f: json.dump(apps, f)
+        new.replace(PHONE_APPS)
+    except (OSError, TypeError, KeyError, AttributeError): pass   # the throw goes on without it
+
+class LineGone(OSError):
+    """The phone can't be reached any more. Not the same as a file that can't be read."""
+
+def trouble(e):
+    """Why it could not be sent, for a person."""
+    if isinstance(e, FileNotFoundError): return "The file is not there any more, so nothing was sent."
+    if isinstance(e, PermissionError): return "The laptop may not read all of it, so nothing was sent."
+    if isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT): return "The laptop's disk is full, so nothing was sent."
+    return str(e) if isinstance(e, pick.TooBig) else "It could not be sent, so it is back here."
+
 class Phone(threading.Thread):
     """Invites the S26 with a KDE Connect ping (address and a key for this one throw), then talks to its app directly."""
     def __init__(self, device, peer, invite=None, keys=False):
         super().__init__(daemon=True)
         self.state, self.events, self.key = "", queue.Queue(), secrets.token_bytes(32)
-        self.uploaded = None   # when the last of it was sent
+        self.uploaded = self.moved = None   # when the last of it was sent; when a part of a file was
         self.eyes = self.tells = False   # its camera sees now
         self.box, self.sent, self.got, self.lock, self.conn, self.over = AESGCM(self.key), 0, 0, threading.Lock(), None, False
         self.srv = socket.create_server((my_address(peer), 0)); self.srv.settimeout(12)
@@ -44,7 +63,8 @@ class Phone(threading.Thread):
     def _send(self, kind, body):
         with self.lock:
             c = self.box.encrypt(struct.pack(">IQ", 0, self.sent), bytes([kind]) + body, None); self.sent += 1
-            self.conn.sendall(struct.pack(">I", len(c)) + c)
+            try: self.conn.sendall(struct.pack(">I", len(c)) + c)
+            except OSError as e: raise LineGone(str(e)) from e
     def say(self, **m):
         if self.conn and not self.over:
             try: self._send(JSON, json.dumps(m).encode())
@@ -68,10 +88,11 @@ class Phone(threading.Thread):
             self.srv.close(); self.conn.settimeout(None); self.conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             for o, v in ((socket.TCP_KEEPIDLE, 3), (socket.TCP_KEEPINTVL, 2), (socket.TCP_KEEPCNT, 4), (socket.TCP_USER_TIMEOUT, 11000)): self.conn.setsockopt(socket.IPPROTO_TCP, o, v)   # Wi-Fi that went away is noticed in 11 seconds
             self.conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-            self.say(t="hello", grab="pinch" if own.PINCH else "fist"); self.tells = bool(first.get("tells")); self.state = first.get("t", ""); self.events.put(first)
+            self.say(t="hello", grab="pinch" if own.PINCH else "fist", light=own.LIGHT); self.tells = bool(first.get("tells")); self.state = first.get("t", ""); self.events.put(first)
             while True:
                 e = self._read()
                 if e.get("t") == "looking": self.eyes = time.time(); continue
+                if e.get("t") == "apps": keep_apps(e.get("list")); continue
                 self.events.put(e)
         except Exception as e:
             self.state = "gone"
@@ -90,7 +111,8 @@ class Phone(threading.Thread):
             while not self.conn or not self.state:   # still connecting
                 if self.over or self.state == "gone": return
                 time.sleep(.01)
-            i = self.item; files = i["value"] if i["send"] == "files" else [i["shot"]] if i["send"] == "app" and i.get("shot") else []   # the picture, in case the S26 has no such app
+            i = self.item; files = i["value"] if i["send"] == "files" else [i["shot"]] if i["send"] == "app" and i.get("shot") and os.path.isfile(i["shot"]) else []   # the picture, in case the S26 has no such app
+            files = [pick.zipped(f) if os.path.isdir(f) else f for f in files]   # here, so a big folder never keeps the window from lifting off
             self._send(JSON, json.dumps({"t": "item", "judge": 1, "send": i["send"], "label": i.get("label") or "", "size": sum(os.path.getsize(f) for f in files), "at": int(i.get("at") or 0), "page": int(i.get("page") or 0),
                                          **({"url": i["value"], "title": i.get("title") or ""} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {})}).encode())
             pic = self.picture() if callable(self.picture) else self.picture
@@ -98,13 +120,13 @@ class Phone(threading.Thread):
             for f in files:
                 self._send(JSON, json.dumps({"t": "file", "name": os.path.basename(f)}).encode())
                 with open(f, "rb") as h:
-                    while (part := h.read(1 << 18)): self._send(DATA, part)
+                    while (part := h.read(1 << 18)): self._send(DATA, part); self.moved = time.time()
                 self._send(JSON, b'{"t": "endfile"}')
             self._send(JSON, b'{"t": "all"}')
             self.uploaded = time.time()
-        except OSError: pass   # the line is gone, which the reader reports
+        except LineGone: pass   # the reader reports it
         except Exception as e:   # never leave the phone waiting for something that will not come
-            self.events.put({"t": "failed", "why": "It could not be sent, so it is back here.", "error": repr(e)})
+            self.events.put({"t": "failed", "why": trouble(e), "error": type(e).__name__})
     def event(self):
         try: return self.events.get_nowait()
         except queue.Empty: return None
@@ -119,7 +141,7 @@ def style(item, ctx):
     """What lifts off the screen: the real window, or a small card when the item has no window that can be seen."""
     tab, cls = item.get("tab"), (ctx.get("wm_class") or "").lower()
     if tab and tab.get("active") and ((pick.is_browser(cls) and (tab.get("focused") or same(ctx.get("title"), tab))) or window_of(tab, ctx) or not cls and tab.get("focused")): return "window"   # without a word from the desktop, Chrome still knows its window is in front
-    if item["kind"] in ("open file", "screenshot", "app", "text", "page in app") or (item["kind"] == "song" and "spotify" in cls): return "window"
+    if item["kind"] in ("open file", "open folder", "screenshot", "app", "text", "page in app") or (item["kind"] == "song" and "spotify" in cls): return "window"
     return "item"
 
 def same(title, tab): return pick.shows(title, tab)
@@ -129,7 +151,12 @@ def window_of(tab, ctx):
     return next((w for w in ctx.get("windows") or [] if ("Chrom" in w or w == ctx.get("title") and pick.is_browser((ctx.get("wm_class") or "").lower())) and same(w, tab)), None)
 
 def picture(item, ctx, look, now=None):
-    """A small JPEG for the phone's card. `now` is the picture made at the grab, newer than the one from the shortcut."""
+    """A small JPEG for the phone's card. `now` is the picture made at the grab, newer than the one from the shortcut. Without one the card shows only the name."""
+    if item.get("secret"): return None
+    try: return _picture(item, ctx, look, now)
+    except Exception as e: print("no picture", repr(e), flush=True)
+
+def _picture(item, ctx, look, now):
     import cv2
     if now:
         end = time.time() + 1
@@ -227,7 +254,7 @@ class Held:
         except (OSError, ValueError): self.where = 0
         self.since = self.start = time.time(); self.answered = phone.state == "ready"; self.trace = []
     def heard(self, e): return None
-    def stuck(self, now): return False
+    def stuck(self, now): return now - self.start > 380
     def way(self, new):
         """Which side of the laptop the S26 stands on, from where the hand is when each of them holds the window. Learned once, kept for next time."""
         old = self.places["phone" if new == "laptop" else "laptop"]
@@ -246,11 +273,12 @@ class Held:
             if t == "see": self.judge.feed("phone", e["shape"], e["score"], now, e.get("x")); self.far = e.get("x")
             elif t == "ready": self.answered = True
             elif t == "locked": return self.back(own.words("{phone} is locked. Unlock it, then grab again."))
-            elif t == "nocamera": return self.back(own.words("Allow the camera in the Grab and Throw app on {phone}."))
+            elif t == "nocamera": return self.back(own.words("Allow the camera in the Athena app on {phone}."))
+            elif t == "gone" and not self.answered: return self.back(own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))   # nothing will come any more
             elif t in ("left", "gone") and self.answered: return self.back(own.words("{phone} let go of it, so it is back here."))
             elif (how := self.heard(e)): return how
         while self.soon and now >= self.soon[0][0]: self.soon.pop(0)[1]()
-        if self.opening: return self.back(own.words("{phone} took too long.")) if now - self.start > 380 or self.stuck(now) else None
+        if self.opening: return self.back(own.words("{phone} took too long.")) if self.stuck(now) else None
         if not gone and shape != "none":
             self.judge.feed("laptop", shape, score, now, raw); self.x, self.y, self.raw = x, y, raw
             if raw is not None: o = self.places[self.at]; self.places[self.at] = raw if o is None else o + (raw - o) * .1
@@ -311,7 +339,10 @@ class Carry(Held):
     def land_laptop(self): return self.back()
     ANSWER = 8   # seconds the phone has to say that it opened, once it has everything
     def land_phone(self): self.opening = True; self.let_go = time.time(); self.phone.say(t="open")
-    def stuck(self, now): return bool(self.phone.uploaded) and now - max(self.phone.uploaded, self.let_go) > self.ANSWER
+    def stuck(self, now):
+        """A big file may take many minutes, as long as it keeps moving."""
+        if self.phone.uploaded: return now - max(self.phone.uploaded, self.let_go) > self.ANSWER
+        moved = getattr(self.phone, "moved", None); return now - max(moved or 0, self.let_go) > (60 if moved else 380)
     def back(self, why=None):
         self.phone.stop(cancel=True)
         self.card.ask(do="back"); time.sleep(.4); self.card.leave(); return why or "back"
@@ -325,7 +356,7 @@ class Carry(Held):
             if others and "id" in tab: pick.close_tab(tab, self.item.get("address", self.item["value"]))
             self.card.ask(do="close", window=self.look == "window" and not others, **({"key": tab["title"]} if by_key and self.look == "window" else {}))
             if tab and "id" in tab and not others and self.look != "window": pick.close_tab(tab, self.item.get("address", self.item["value"]))
-        if kind == "song": pick.pause_music()
+        if kind == "song" or self.item.get("pause"): pick.pause_music()
         self.card.leave(); return "opened"
 
 def rounded(jpg):
@@ -339,6 +370,7 @@ def rounded(jpg):
     for c in ((R, R), (2 * w - R, R), (R, 2 * h - R), (2 * w - R, 2 * h - R)): cv2.circle(mask, c, R, 255, -1)
     out = jpg.with_name("from-phone.png"); cv2.imwrite(str(out), np.dstack([im, cv2.resize(mask, (w, h), interpolation=cv2.INTER_AREA)]), [cv2.IMWRITE_PNG_COMPRESSION, 1]); out.chmod(0o600); return out
 
+MEET = ("com.google.android.apps.tachyon", "com.google.android.apps.meetings")
 class Bring(Held):
     """From the S26 to the laptop. The card is a picture of the S26's screen; the real thing opens here."""
     item, look = {"kind": "from the phone"}, "phone"
@@ -353,7 +385,7 @@ class Bring(Held):
             self.shot = pick.RUN / "from-phone.jpg"; self.shot.touch(0o600); self.shot.write_bytes(e["data"]); self.card_pic = rounded(self.shot)
         elif e.get("t") == "asleep": return self.back(own.words("{phone} can't see its own screen. In the Athena app there, turn step 4 off and on."))
         elif e.get("t") == "failed": return self.back(own.words("{phone} couldn't see what is open there. Try again."))
-        elif e.get("t") == "blind": return self.back(own.words("Turn on step 4 in the Grab and Throw app on {phone}, so it can see its own screen."))
+        elif e.get("t") == "blind": return self.back(own.words("Turn on step 4 in the Athena app on {phone}, so it can see its own screen."))
     def _find(self):
         import bring
         try: self.found = bring.find(self.what)
@@ -370,13 +402,15 @@ class Bring(Held):
     def land_laptop(self):
         import bring
         self.ready.wait(3)
-        if not self.found and (self.what or {}).get("private"): return self.back(own.words(f"{self.what.get('label') or 'This app'} keeps this screen private, and there is nothing like it on the laptop. It stays on {{phone}}."))
-        if (self.what or {}).get("call") and self.found and self.found[0] == "site": return self.back(own.words("Meet isn't showing the meeting's code, so the call stays on {phone}. Tap the meeting's name there, then grab again."))
+        w = self.what or {}; hidden = own.words(f"{w.get('label') or 'This app'} keeps this screen private, and there is nothing like it on the laptop. It stays on {{phone}}.")
+        if not self.found and w.get("private"): return self.back(hidden)
+        if w.get("call") and not (w.get("meeting") and self.found and self.found[0] in ("page", "address")):   # only a meeting that others can join too can go on here
+            return self.back(own.words("Meet isn't showing the meeting's code, so the call stays on {phone}. Tap the meeting's name there, then grab again." if w.get("app") in MEET else "A call can't move to the laptop, so it stays on {phone}."))
         self.card.ask(do="land")
         good, picture = bring.show(self.found, self.what or {}, self.shot)
         self.item = {"kind": "from the phone" + (", picture" if picture else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
-        return "opened" if good else "The laptop could not open it."
+        return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
     def back(self, why=None):
         if self.at == "laptop" and self.made: self.card.ask(do="off", side=self.side); time.sleep(.15)
         self.phone.say(t="stay"); time.sleep(.05); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); return why or "back"

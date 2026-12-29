@@ -1,0 +1,29 @@
+SCREEN	com.google.android.youtube	YouTube	YouTube	0,0,1080,2340	2.625	false	false
+	more_drawer_container		0,0,1080,2340	s-	0.0
+	slim_status_bar_player_container		0,0,1080,2340	s-	0.0
+	accessibility_layer_container		0,0,1080,2277	s-	0.0
+	watch_while_layout_coordinator_layout		0,0,1080,2277	s-	0.0
+	pivot_bar		0,2151,1080,2277	s-	0.0
+	toolbar_container		0,0,1080,189	s-	0.0
+	loading_layout		0,189,1080,2277	s-	0.0
+	toolbar		0,63,1080,189	s-	0.0
+	results		0,189,1080,2277	s-	0.0
+Home			0,2151,270,2277	tspb-	0.0
+Shorts			270,2151,540,2277	tsb-	0.0
+Subscriptions			540,2151,810,2277	tsb-	0.0
+You			810,2151,1080,2277	tsb-	0.0
+YouTube	youtube_logo		0,63,320,189	s-	0.0
+Notifications	menu_item_view		828,63,954,189	ts-	0.0
+Search	menu_item_view		954,63,1080,189	ts-	0.0
+Home	text		97,2233,174,2263	p-	0.0
+Shorts	text		364,2233,446,2263	-	0.0
+Subscriptions	text		593,2233,757,2263	-	0.0
+You	text		920,2233,971,2263	-	0.0
+Sponsored - Gemini helps Shubhman Gill find Butter Chicken in Paris - 20 seconds - Shubhman uses Gemini Live to find Butter Chicke			0,189,1080,1273	ts-	0.0
+AI Info: Disclosed as containing AI generated content. Click to learn more			21,210,143,303	ts-	0.0
+GUZARISH (गुज़ारिश) - SATINDER SARTAAJ | BHUSHAN KUMAR - 7 minutes, 47 seconds -  - TrendTune - 2.6 million views - 7 days ago - p			0,1294,1080,2091	ts-	0.0
+More options			975,828,1038,891	ts-	0.0
+Watch			32,1114,530,1209	ts-	0.0
+Learn more			551,1114,1048,1209	ts-	0.0
+Go to channel TrendTune			32,1933,127,2028	ts-	0.0
+Action menu for GUZARISH (गुज़ारिश) - SATINDER SARTAAJ | BHUSHAN KUMAR			975,1933,1038,1996	ts-	0.0
