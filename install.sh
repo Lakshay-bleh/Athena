@@ -19,7 +19,7 @@ for b in google-chrome chromium BraveSoftware/Brave-Browser microsoft-edge vival
   mkdir -p "$HOME/.config/$b/NativeMessagingHosts"
   cat > "$HOME/.config/$b/NativeMessagingHosts/in.grabthrow.host.json" <<J
 {"name": "in.grabthrow.host", "description": "Athena", "path": "$here/host.py", "type": "stdio",
- "allowed_origins": ["chrome-extension://gijkipkbeieijmnijkgiompmekbjgidg/", "chrome-extension://pkldcoocgeilfjggekjiicdbnfkpbnij/"]}
+ "allowed_origins": ["chrome-extension://gijkipkbeieijmnijkgiompmekbjgidg/"]}
 J
 done
 

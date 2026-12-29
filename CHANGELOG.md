@@ -11,7 +11,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - Check & fix: after a throw that failed, Athena looks at the laptop, the camera and the phone by itself, repairs what it can and says only what needs you. Also among the laptop's apps, and as a button in the phone app from version 3.12.
 - A throw can start on the phone (version 3.12): press both volume buttons together, or "Throw" among the quick settings.
 - A camera phone that was left on as a webcam and has frozen is started afresh, so the shortcut no longer waits in silence.
-- Calls move too, with sound and picture: throw a WhatsApp, Telegram or Instagram call from the phone. The laptop finds the same person on the app's website, the phone hangs up and the laptop calls them back at once. Needs the small add-on in `call-addon`.
+- A running call moves to the laptop as it is: the same call, with its sound, the laptop's microphone and its own screen in a window, from any app that makes calls. Nobody has to answer again. Closing the window gives it back to the phone. Needs Wireless debugging on the phone, allowed once with a picture code, and phone app 3.13. Tried on a test phone (Android 16). Your picture still comes from the phone's camera.
+- What was thrown from the phone is closed there instead of only put away, once calls are allowed.
 - Works during calls and films: the laptop calls the phone directly instead of through a notification, and Athena no longer needs "appear on top" for that. A video call keeps its camera; the laptop's camera then does the watching alone.
 - The window follows the hand with about a third less delay, and reading notes stops while something is thrown.
 - The small pink window with the bar shows on the laptop too while a file is on its way.

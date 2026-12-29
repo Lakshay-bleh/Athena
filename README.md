@@ -47,7 +47,7 @@ cd Athena && ./install.sh
 
 Any folder works; run `./install.sh` again if you move it. Log out and in once, then run `gnome-extensions enable grab-throw@local`.
 
-**2. Chrome.** Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `chrome-addon` folder. Do the same with the `call-addon` folder if calls should move from the phone to the laptop; it only works on the websites of WhatsApp, Telegram and Instagram, and allows them the camera and the microphone.
+**2. Chrome.** Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `chrome-addon` folder.
 
 **3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. Open it once and allow the camera. To grab things from the phone too, turn on its accessibility service.
 
@@ -106,6 +106,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |
 | `door.py` | Takes pages the phone sends without the shortcut |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
+| `call.py`, `direct.py` | Move a running call here over Wireless debugging, and close what was thrown on the phone |
 | `heal.py` | Checks all devices after a fault, or when asked, and repairs them |
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
 | `phone-app/` | The Android app: camera, floating window, opening and grabbing |

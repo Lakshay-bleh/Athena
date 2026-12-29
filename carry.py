@@ -485,22 +485,19 @@ class Bring(Held):
         good, picture = bring.show(self.found, self.what or {}, self.shot)
         self.item = {"kind": "from the phone" + (", picture" if picture else ", file" if w.get("file") else ", file not found" if w.get("lost") else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
+        if good and not picture and not w.get("call"): self.close_there(w.get("app"))
         return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
-    free = staticmethod(lambda: None)   # lets go of the webcam, set by throw.py
+    def close_there(self, app):
+        """It is here now, so it doesn't stay open there. Only with the straight way into the phone; else it is just put away."""
+        import direct
+        try: self.closing = "closed" if direct.close(app) else "put away"
+        except Exception as e: print("not closed", repr(e), flush=True)
     def take_call(self):
-        """Any other call: this laptop calls the same person back, see call.py."""
+        """Any other call: the very same call goes on here, see call.py."""
         import call
-        self.card.ask(do="land"); good, said = call.move(self.what, self.hang_up, lambda: (self.free(), call.webcam()))
+        self.card.ask(do="land"); good, said = call.move(self.what, lambda: self.phone.say(t="callscreen"))
         if not good: return self.back(said)
-        self.item = {"kind": "from the phone, call"}; self.phone.say(t="landed"); time.sleep(.45); self.phone.stop(); self.card.leave(); return said or "opened"
-    def hang_up(self):
-        self.phone.say(t="hangup"); end = time.time() + 6
-        while time.time() < end:
-            e = self.phone.event()
-            if e and e.get("t") == "hungup": return bool(e.get("ok"))
-            if e and e.get("t") in ("gone", "left"): return False
-            time.sleep(.02)
-        return False
+        self.item = {"kind": "from the phone, call"}; self.phone.say(t="landed"); time.sleep(.45); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); return "opened"
     def back(self, why=None):
         self.phone.parcel.lose()
         if self.at == "laptop" and self.made: self.card.ask(do="off", side=self.side); time.sleep(.15)
