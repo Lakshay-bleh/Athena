@@ -239,6 +239,7 @@ def offer(found, w, shot):
     """After it landed: where to get the app for this laptop, or the picture and a web search when the very thing could not be opened. The app is offered once a month; nothing is installed without a click."""
     app, name = w.get("app") or "", w.get("label") or "this app"; kind = found[0] if found else None; known = KNOWN.get(app, {}); get = known.get("install", {})
     title = thing(w.get("title") or (w.get("media") or {}).get("title"), names_of(w)) if not private(w) and (kind == "front" or not known and kind in (None, "app")) else ""
+    if kind == "page" and w.get("lost"): return "Athena didn't find this file on the phone, so it searched your Drive for it. If it isn't there, download it on the phone and throw it again.", {}
     if kind in ("page", "address", "paper", "file") or kind == "app" and not title: return None
     if not kind and w.get("lost"): return "This file isn't saved on the phone, so it came as a picture. Download it there, then throw it again.", {"picture": ("Show the picture", None)}
     acts = {}

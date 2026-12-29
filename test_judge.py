@@ -749,6 +749,12 @@ class Fetching(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
 
+    def test_a_file_that_is_not_there_is_said(self):
+        import bring
+        w = {"app": "com.google.android.apps.docs", "name": "Unit 3.pdf", "lost": "gone"}
+        self.assertIn("didn't find", bring.offer(("page", "https://drive.google.com/"), w, None)[0])
+        self.assertIsNone(bring.offer(("page", "https://drive.google.com/"), {**w, "lost": None}, None))
+
     def parcel(self, *parts):
         import parcel
         p = parcel.Parcel(self.dir.name)

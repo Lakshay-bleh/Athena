@@ -16,7 +16,7 @@ final class Shown {
     private static final Set<String> KINDS = Set.of("pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "epub", "djvu",
         "zip", "jpg", "jpeg", "png", "webp", "gif", "heic", "mp4", "mkv", "mov", "webm", "mp3", "m4a", "flac", "wav", "ogg", "opus");
     private static final int ROUGH = 48, FINE = 96, RECENT = 25, BEST = 3;
-    private static final long PATIENCE = 3500;
+    private static final long PATIENCE = 3500, WALK = 1200;
     /** Two sheets of the same lecture look alike, so nearly right isn't enough. */
     private static final float SURE = .8f, AHEAD = .06f, SAME = .02f;
 
@@ -84,9 +84,9 @@ final class Shown {
 
     /** Every document on the shared storage, the newest first. Other apps' own folders stay closed to everyone. */
     private static List<File> files(Context c) {
-        List<File> out = new ArrayList<>();
+        Set<File> out = new LinkedHashSet<>();
         String[] want = {MediaStore.Files.FileColumns.DATA};
-        try (Cursor q = c.getContentResolver().query(MediaStore.Files.getContentUri("external"), want, MediaStore.Files.FileColumns.MIME_TYPE + " IS NOT NULL", null, MediaStore.Files.FileColumns.DATE_ADDED + " DESC")) {
+        try (Cursor q = c.getContentResolver().query(MediaStore.Files.getContentUri("external"), want, null, null, null)) {
             while (q != null && q.moveToNext()) {
                 String path = q.getString(0);
                 if (path != null && named(new File(path).getName())) out.add(new File(path));
@@ -94,8 +94,31 @@ final class Shown {
         } catch (RuntimeException e) {
             Log.w(Catch.TAG, "files", e);
         }
-        out.removeIf(f -> !f.isFile());
-        return out;
+
+        // Android's own list leaves out what lies next to a .nomedia file, such as all documents of a chat that WhatsApp keeps out of the gallery
+        long end = SystemClock.uptimeMillis() + WALK;
+        File all = Environment.getExternalStorageDirectory();
+        for (String first : new String[]{"Android/media", "Download", "Documents", ""}) walk(new File(all, first), out, first.isEmpty() ? 4 : 7, end);
+
+        Map<File, Long> age = new HashMap<>();
+        for (File f : out) {
+            long t = f.lastModified();
+            if (t > 0) age.put(f, t);   // 0: it is gone
+        }
+        List<File> l = new ArrayList<>(age.keySet());
+        l.sort(Comparator.comparing(age::get, Comparator.reverseOrder()));
+        Log.i(Catch.TAG, "files " + l.size() + ", ms " + (SystemClock.uptimeMillis() - end + WALK));
+        return l;
+    }
+
+    private static void walk(File folder, Set<File> out, int deep, long end) {
+        File[] in = deep < 0 || SystemClock.uptimeMillis() > end ? null : folder.listFiles();
+        if (in == null) return;
+        for (File f : in) {
+            String n = f.getName();
+            if (named(n)) out.add(f);
+            else if (!n.startsWith(".") && !n.equals("data") && !n.equals("obb") && f.isDirectory()) walk(f, out, deep - 1, end);
+        }
     }
 
     /** Viewers leave a different margin around a page, so a few are tried. */

@@ -429,7 +429,7 @@ class Bring(Held):
     def land_phone(self): return self.back()
     def land_laptop(self):
         import bring
-        self.ready.wait(6)   # longer only when the phone is still looking for the file
+        self.ready.wait(9)   # longer only when the phone is still looking for the file
         w = self.what or {}; hidden = own.words(f"{w.get('label') or 'This app'} keeps this screen private, and there is nothing like it on the laptop. It stays on {{phone}}.")
         if not self.found and w.get("private"): return self.back(hidden)
         if w.get("call") and not (w.get("meeting") and self.found and self.found[0] in ("page", "address")):   # only a meeting that others can join too can go on here
@@ -442,7 +442,7 @@ class Bring(Held):
                 return self.back(own.words(f"{self.phone.parcel.why or 'The file did not come through'}, so it is still on {{phone}}. Try again."))
             self.found = "file", self.phone.parcel.keep(name)
         good, picture = bring.show(self.found, self.what or {}, self.shot)
-        self.item = {"kind": "from the phone" + (", picture" if picture else "")}
+        self.item = {"kind": "from the phone" + (", picture" if picture else ", file" if w.get("file") else ", file not found" if w.get("lost") else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
         return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
     def back(self, why=None):
