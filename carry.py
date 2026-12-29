@@ -176,7 +176,7 @@ def style(item, ctx):
     """What lifts off the screen: the real window, or a small card when the item has no window that can be seen."""
     tab, cls = item.get("tab"), (ctx.get("wm_class") or "").lower()
     if tab and tab.get("active") and ((pick.is_browser(cls) and (tab.get("focused") or same(ctx.get("title"), tab))) or window_of(tab, ctx) or not cls and tab.get("focused")): return "window"   # without a word from the desktop, Chrome still knows its window is in front
-    if item["kind"] in ("open file", "open folder", "screenshot", "app", "text", "page in app") or (item["kind"] == "song" and "spotify" in cls): return "window"
+    if item["kind"] in ("open file", "open folder", "screenshot", "app", "text", "page in app", "call") or (item["kind"] == "song" and "spotify" in cls): return "window"
     return "item"
 
 def same(title, tab): return pick.shows(title, tab)
@@ -410,6 +410,9 @@ class Carry(Held):
     def opened(self):
         """Only now does it leave the laptop. Files themselves are never touched."""
         self.phone.stop(); self.unwrap(); tab, kind = self.item.get("tab"), self.item["kind"]
+        if kind == "call":
+            import talk
+            self.card.ask(do="back"); time.sleep(.4); self.card.leave(); good, said = talk.move(self.item, self.ctx); diary.note("call to the phone", moved=good, why=said); return "opened" if good else said
         if kind in ("screenshot", "text", "page in app") or self.item.get("stay"): self.card.ask(do="back"); time.sleep(.4)   # a laptop-only app: the phone got a picture, the app stays
         else:
             address, cls = self.item.get("address", self.item["value"]), self.ctx.get("wm_class") or ""

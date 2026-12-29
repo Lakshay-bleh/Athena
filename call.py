@@ -27,10 +27,10 @@ def adb(s, *a): return ["adb", "-s", s, *a]
 
 class Sound:
     """Both directions. Late sound is thrown away, or the two would talk past each other after every hiccup of the Wi-Fi."""
-    def __init__(self, s):
+    def __init__(self, s, side=""):
         self.over, self.why = threading.Event(), ""; self.modules = []
         apk = direct.sh(s, f"pm path {direct.APP}").strip().removeprefix("package:").split("\n")[0]
-        self.phone = subprocess.Popen(adb(s, "shell", "-T", f"CLASSPATH={apk} exec app_process / {direct.APP}.Bridge {RATE}"), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0)
+        self.phone = subprocess.Popen(adb(s, "shell", "-T", f"CLASSPATH={apk} exec app_process / {direct.APP}.Bridge {RATE} {side}"), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0)
     def ready(self):
         """The phone says one line before the sound."""
         line = b""; watch = threading.Timer(8, self.phone.kill); watch.start()
@@ -38,12 +38,13 @@ class Sound:
             b = self.phone.stdout.read(1)
             if not b: break
             line += b
-        watch.cancel(); self.why = {"no call": "There is no call in an app now.", "refused": "This phone doesn't let its calls move."}.get(line.decode(errors="ignore").strip(), ""); return line == b"here\n"
-    def start(self):
+        watch.cancel(); self.why = {"no call": "There is no call in an app now.", "busy": "The phone is in a call already.", "refused": "This phone doesn't let its calls move."}.get(line.decode(errors="ignore").strip(), ""); return line == b"here\n"
+    def start(self, mic=None, out=None):
         """This laptop's own echo canceller keeps the other person from hearing themselves."""
-        env = dict(os.environ); mic, out = [], []
-        r = subprocess.run(["pactl", "load-module", "module-echo-cancel", "aec_method=webrtc", "source_name=athena_mic", "sink_name=athena_out", "source_properties=device.description=Athena", "sink_properties=device.description=Athena"], capture_output=True, text=True)
-        if r.returncode == 0 and r.stdout.strip().isdigit(): self.modules.append(r.stdout.strip()); mic, out = ["--device=athena_mic"], ["--device=athena_out"]
+        env = dict(os.environ)
+        r = None if mic else subprocess.run(["pactl", "load-module", "module-echo-cancel", "aec_method=webrtc", "source_name=athena_mic", "sink_name=athena_out", "source_properties=device.description=Athena", "sink_properties=device.description=Athena"], capture_output=True, text=True)
+        mic, out = mic or [], out or []
+        if r and r.returncode == 0 and r.stdout.strip().isdigit(): self.modules.append(r.stdout.strip()); mic, out = ["--device=athena_mic"], ["--device=athena_out"]
         form = ["--raw", "--format=s16le", f"--rate={RATE}", "--channels=1", "--client-name=Athena", "--stream-name=Call"]
         self.mic = subprocess.Popen(["parec", *form, "--latency-msec=20", *mic], stdout=subprocess.PIPE, bufsize=0, env=env); self.out = subprocess.Popen(["pacat", "--playback", *form, "--latency-msec=40", *out], stdin=subprocess.PIPE, bufsize=0, env=env)
         for a, b in ((self.phone.stdout, self.out.stdin), (self.mic.stdout, self.phone.stdin)): self._pass(a, b)

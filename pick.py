@@ -336,6 +336,7 @@ def from_app(ctx, players, cls, title, add):
         if safe.get("android"): add({"kind": "app", "send": "app", "value": " ".join(safe["android"]), "store": safe.get("store", True), "name": safe["name"], "label": safe["name"], "secret": True, "stay": True})
         else: add({"kind": "private window", "send": "none", "value": ["private"], "label": "", "why": "This app keeps your passwords, so it stays on the laptop."})
         return
+    add(attempt(call_in, ctx, safe))
     code = attempt(code_file, ctx); said = inside(ctx, "" if re.search(EDITORS, title) else "wake"); url, term = said.get("url") or "", said.get("terminal")   # a code editor would ask whether you use a screen reader
     entry = phone_app(cls); known = entry or {}
     if web(url) and real_site(url, entry) and lan(url): add(dict(link(lan(url), title), kind="page in app"))
@@ -368,6 +369,13 @@ def unasked(ctx):
 
 def picture_of(ctx): return {"kind": "screenshot", "send": "files", "value": [ctx["shot"]], "label": ""} if ctx.get("shot") and os.path.isfile(ctx["shot"]) else None
 
+def call_in(ctx, app, tab=None):
+    """The call that runs in the program in front. It goes to the phone as it is, see talk.py."""
+    import direct, talk
+    if not app or not app.get("chat") or not talk.running(ctx.get("pid")): return None
+    item = {"kind": "call", "tab": tab, "send": "link", "value": f"athena:call/{quote(app['name'], safe='')}", "title": app["name"], "label": f"{app['name']} call", "stay": True}
+    return item if direct.KNOWN.exists() else dict(item, send="none", why="Calls need to be allowed once: open “Athena: Connect phone” from your apps.")
+
 def choices(ctx, tabs, players, thrown_copy=None):
     """ctx: from the desktop add-on. tabs: active/audible Chrome tabs. players: Spotify and similar."""
     out, seen = [], set()
@@ -391,7 +399,7 @@ def choices(ctx, tabs, players, thrown_copy=None):
         if private(ctx, said): add({"kind": "private window", "send": "none", "value": ["private"], "label": "", "why": "This is a private window, so it stays on the laptop."}); return out
         ctx["chrome"] = {"tabs": len(tabs), "front": sum(bool(t.get("focused")) for t in tabs), "this": len(act), "title": any(shows(title, t) for t in act), "installed": any(installed(cls, t) for t in act)}   # for the diary
         hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if shows(title, t) or installed(cls, t)] or [t for t in [from_window(ctx, said) or attempt(from_history, title, cls=cls)] if t] or [t for t in act if t.get("focused")]
-        if hit: add(attempt(page, hit[0], players))
+        if hit: add(attempt(call_in, ctx, next((a for a in KNOWN if a.get("chat") and urlsplit(a["chat"]).netloc == urlsplit(hit[0].get("url") or "").netloc), None), hit[0])); add(attempt(page, hit[0], players))
         add(picture)   # what you see beats a song in some other tab
     elif cls or title: attempt(from_app, ctx, players, cls, title, add); add(picture)
     elif not (ctx.get("fresh") and ctx.get("windows") == []):   # the desktop could not say what is in front

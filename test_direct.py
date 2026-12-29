@@ -48,6 +48,20 @@ class Direct(unittest.TestCase):
         self.assertNotIn("chat", thrown(app, focused=False))          # another window of Chrome
         self.assertNotIn("chat", thrown(app, app=False))              # an ordinary window
         self.assertNotIn("chat", thrown("google-chrome"))             # its title has to match
+    def test_running_call_is_what_goes(self):
+        """A chat website that plays and listens is in a call, and then the call goes, not the page."""
+        import pick, talk
+        out, into = [{"index": 4, "source": 9, "properties": {"application.process.id": "71"}}], [{"index": 5, "sink": 8, "properties": {"application.process.id": "71"}}, {"index": 6, "sink": 8, "corked": True, "properties": {"application.process.id": "71"}}, {"index": 7, "sink": 8, "properties": {"application.process.id": "99"}}]
+        with mock.patch.object(talk, "sound", return_value="4"), mock.patch.object(talk, "family", return_value={7, 71}), mock.patch.object(talk, "told", side_effect=lambda w: into if w == "sink-inputs" else out):
+            self.assertEqual(talk.streams(7), {"sink": {5: 8}, "source": {4: 9}}); self.assertTrue(talk.running(7)); out.clear(); self.assertFalse(talk.running(7))   # a video alone is no call
+        tab = {"id": 5, "active": True, "focused": True, "url": "https://web.telegram.org/k/#1", "title": "Telegram Web", "browser": [7]}
+        def thrown(on, known=True):
+            with mock.patch.object(pick, "inside", return_value={}), mock.patch.object(talk, "running", return_value=on), mock.patch.object(direct, "KNOWN", mock.Mock(exists=lambda: known)): return pick.choices({"wm_class": "google-chrome", "title": "Telegram Web - Google Chrome", "pid": 7, "fresh": True, "windows": ["x"]}, [tab], [])[0]
+        self.assertEqual((thrown(True)["kind"], thrown(True)["value"]), ("call", "athena:call/Telegram")); self.assertEqual(thrown(False)["kind"], "page"); self.assertIn("allowed once", thrown(True, False)["why"])
+    def test_user_name_goes_along(self):
+        import chat
+        w = {"app": "com.instagram.android", "label": "Instagram", "chat": {"name": "Asha", "seen": [], "user": "asha_two"}}
+        self.assertEqual(chat.of(w)["user"], "asha_two"); w["chat"]["user"] = "../x"; self.assertNotIn("user", chat.of(w))
     def test_sound_catches_up(self):
         """After a hiccup the call is soon as fresh as before it."""
         import call, struct
