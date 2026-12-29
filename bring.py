@@ -238,12 +238,19 @@ def wait_for_answer(o):
 def keep_picture(shot):
     box = Path.home() / "Pictures/Athena"; box.mkdir(parents=True, exist_ok=True); f = box / time.strftime("Phone %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); return str(f)
 
+SURE = .72   # how sure the phone must be of its reading on average; below this it is handwriting
 def keep_page(what, w, shot):
-    """A page on paper, taken with the phone's camera: a text file to work with, or a picture seen straight from above."""
-    box = Path.home() / ("Documents" if what == "text" else "Pictures") / "Athena"; box.mkdir(parents=True, exist_ok=True); name = time.strftime("Page %d %b %H.%M.%S")
-    if what == "text": f = box / (name + ".txt"); f.write_text(str(w.get("text") or "").strip() + "\n"); return str(f)
+    """A page on paper, taken with the phone's camera. Returns what to open now: the page seen from above, or for print a document with its text and drawings. Handwriting is read afterwards, and its document opens by itself."""
     import page
-    f = box / (name + ".jpg"); page.save(shot, f); return str(f)
+    name = time.strftime("Page %d %b %H.%M.%S"); box = Path.home() / "Pictures/Athena"; box.mkdir(parents=True, exist_ok=True); f = box / (name + ".jpg"); way = page.save(shot, f)
+    if what != "text" or way is None: return str(f)
+    box = Path.home() / "Documents/Athena"; box.mkdir(parents=True, exist_ok=True); doc = box / (name + ".odt"); text = str(w.get("text") or "").strip()
+    if text and float(w.get("sure") or 1) >= SURE:
+        page.printed(text, w.get("boxes") or [], w.get("texts") or [], f, shot, way, doc); return str(doc)
+    model = page.reader()
+    if model: subprocess.Popen([sys.executable, page.__file__, str(f), str(doc), model], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    else: page.tell("This looks like handwriting, so you got the picture. The README says how this laptop can learn to read it.")
+    return str(f)
 
 def window(url, app=False):
     """Always a new window, so nothing that is already open changes. app: without tabs and address bar."""

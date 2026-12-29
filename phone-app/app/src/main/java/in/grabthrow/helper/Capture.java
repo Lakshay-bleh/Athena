@@ -20,7 +20,7 @@ public class Capture extends ComponentActivity {
     private static volatile Capture on;
     private final Handler ui = new Handler(Looper.getMainLooper()); private final ExecutorService work = Executors.newSingleThreadExecutor();
     private ProcessCameraProvider camera; private ImageCapture shutter; private androidx.camera.core.Camera now; private TextRecognizer reader; private boolean back = true, lamp, asText = true, reading;
-    private Bitmap page; private List<Paper.Part> parts = new ArrayList<>(); private Sheet sheet; private TextView hint; private LinearLayout bar; private float d; private int turn;
+    private Bitmap page; private List<Paper.Part> parts = new ArrayList<>(); private Sheet sheet; private TextView hint; private LinearLayout bar; private float d, sure; private int turn; private static final float SURE = .72f;   // the same as in bring.py on the laptop
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); d = getResources().getDisplayMetrics().density; getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -63,22 +63,23 @@ public class Capture extends ComponentActivity {
     private void missed() { reading = false; hint.setText("That didn't work. Try again."); buttons(); }
     private void took(Bitmap b) {
         if (camera != null) camera.unbindAll(); now = null; float k = Math.min(1, 3000f / Math.max(b.getWidth(), b.getHeight())); page = k < 1 ? Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true) : b;
-        sheet.pic = page; reading = true; hint.setText("Reading"); buttons(); sheet.invalidate(); read(0, 0, null, 0);
+        sheet.pic = page; reading = true; hint.setText("Reading"); buttons(); sheet.invalidate(); read(0, 0, null, 0, 0);
     }
     /** Held flat over a table, a phone doesn't know which way is up. So a page with hardly any text is tried the other ways round too, and the one with the most words stays. */
-    private void read(int step, int most, List<Paper.Part> best, int way) {
+    private void read(int step, int most, List<Paper.Part> best, int way, float how) {
         int mine = turn; Bitmap b = turned(page, step * 90);
         reader.process(InputImage.fromBitmap(b, 0)).addOnCompleteListener(done -> {
-            if (mine != turn || isFinishing()) return; List<Paper.Part> found = new ArrayList<>(); int words = 0;
-            if (done.isSuccessful()) for (Text.TextBlock t : done.getResult().getTextBlocks()) { Rect r = t.getBoundingBox(); if (r == null) continue; List<String> l = new ArrayList<>(); for (Text.Line x : t.getLines()) { l.add(x.getText()); if (Math.abs(x.getAngle()) < 40) for (String w : x.getText().split("\\s+")) if (w.length() > 2) words++; } found.add(new Paper.Part(l, r.left, r.top, r.right, r.bottom)); }
-            boolean more = words > most; List<Paper.Part> top = more || best == null ? found : best; int side = more ? step : way, high = Math.max(words, most);
-            if (high < 12 && step < 3) { read(step + 1, high, top, side); return; }
-            page = turned(page, side * 90); parts = high == 0 ? new ArrayList<>() : top; sheet.pic = page; reading = false; asText = !parts.isEmpty(); ready();
+            if (mine != turn || isFinishing()) return; List<Paper.Part> found = new ArrayList<>(); int words = 0; float sum = 0; int all = 0;
+            if (done.isSuccessful()) for (Text.TextBlock t : done.getResult().getTextBlocks()) { Rect r = t.getBoundingBox(); if (r == null) continue; List<String> l = new ArrayList<>(); for (Text.Line x : t.getLines()) { l.add(x.getText()); int n = x.getText().length(); sum += x.getConfidence() * n; all += n; if (Math.abs(x.getAngle()) < 40) for (String w : x.getText().split("\\s+")) if (w.length() > 2) words++; } found.add(new Paper.Part(l, r.left, r.top, r.right, r.bottom)); }
+            boolean more = words > most; List<Paper.Part> top = more || best == null ? found : best; int side = more ? step : way, high = Math.max(words, most); float is = more || best == null ? all == 0 ? 0 : sum / all : how;
+            if (high < 12 && step < 3) { read(step + 1, high, top, side, is); return; }
+            page = turned(page, side * 90); parts = high == 0 ? new ArrayList<>() : top; sheet.pic = page; reading = false; asText = !parts.isEmpty(); sure = is; Log.i(Catch.TAG, "page: " + high + " words, sure " + is); ready();
         });
     }
     private static Bitmap turned(Bitmap b, int by) { if (by == 0) return b; Matrix m = new Matrix(); m.postRotate(by); return Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true); }
-    private void ready() { hint.setText(parts.isEmpty() ? "No printed text found, so it goes as a picture.\nPress Super+G on the laptop and throw it." : asText ? "Tap a paragraph to leave it out.\nPress Super+G on the laptop and throw it." : "The whole page goes as a picture.\nPress Super+G on the laptop and throw it."); buttons(); sheet.invalidate(); }
+    private void ready() { hint.setText(parts.isEmpty() ? "No printed text found, so it goes as a picture.\nPress Super+G on the laptop and throw it." : asText && !print() ? "Handwriting. The laptop reads it after the throw.\nPress Super+G on the laptop and throw it." : asText ? "Tap a paragraph to leave it out.\nPress Super+G on the laptop and throw it." : "The whole page goes as a picture.\nPress Super+G on the laptop and throw it."); buttons(); sheet.invalidate(); }
 
+    private boolean print() { return sure >= SURE; }
     private void buttons() {
         bar.removeAllViews();
         if (page == null) {
@@ -101,23 +102,21 @@ public class Capture extends ComponentActivity {
         try {
             w.paper = true; w.read = true; w.said.put("app", c.getPackageName()).put("label", "Page"); Bitmap p = c.page;
             if (p == null || c.reading) { w.said.put("paper", p == null ? "none" : "reading"); w.shot = Bitmap.createBitmap(540, 720, Bitmap.Config.ARGB_8888); w.shot.eraseColor(0xFFF1EEE6); return true; }
-            String t = c.asText ? Paper.text(c.parts, true) : ""; w.said.put("paper", t.isEmpty() ? "picture" : "text"); if (!t.isEmpty()) w.said.put("text", t.length() > 400_000 ? t.substring(0, 400_000) : t); w.shot = t.isEmpty() ? p : c.cut(p);
+            String t = c.asText ? Paper.text(c.parts, true) : ""; w.said.put("paper", t.isEmpty() ? "picture" : "text"); if (!t.isEmpty()) w.said.put("text", t.length() > 400_000 ? t.substring(0, 400_000) : t); if (!t.isEmpty()) { JSONArray on = new JSONArray(), every = new JSONArray(); for (Paper.Part x : Paper.order(c.parts)) { JSONArray b = new JSONArray(List.of(x.l / (float) p.getWidth(), x.t / (float) p.getHeight(), x.r / (float) p.getWidth(), x.b / (float) p.getHeight())); every.put(b); if (x.on) on.put(b); } w.said.put("sure", c.sure).put("boxes", on).put("texts", every); }
+            w.shot = p;
         } catch (JSONException e) { return false; }
         return true;
     }
-    /** Only the part of the page whose text goes. */
-    private Bitmap cut(Bitmap p) { Rect r = new Rect(); for (Paper.Part x : parts) if (x.on) r.union(x.l, x.t, x.r, x.b); int m = p.getWidth() / 40; r.inset(-m, -m); return r.intersect(0, 0, p.getWidth(), p.getHeight()) && r.width() > 40 && r.height() > 40 ? Bitmap.createBitmap(p, r.left, r.top, r.width(), r.height()) : p; }
-
     private final class Sheet extends View {
         Bitmap pic; float top, low; private final Paint in = new Paint(Paint.FILTER_BITMAP_FLAG), box = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF at = new RectF();
         Sheet() { super(Capture.this); setContentDescription("The page"); }
         @Override protected void onDraw(Canvas c) {
             if (pic == null) return; float w = getWidth(), h = Math.max(1, getHeight() - top - low), k = Math.min(w / pic.getWidth(), h / pic.getHeight()); at.set((w - pic.getWidth() * k) / 2, top + (h - pic.getHeight() * k) / 2, (w + pic.getWidth() * k) / 2, top + (h + pic.getHeight() * k) / 2); c.drawBitmap(pic, null, at, in);
-            if (page == null || !asText) return;
+            if (page == null || !asText || !print()) return;
             for (Paper.Part p : parts) { RectF r = new RectF(at.left + p.l * k - 4 * d, at.top + p.t * k - 4 * d, at.left + p.r * k + 4 * d, at.top + p.b * k + 4 * d); box.setStyle(Paint.Style.FILL); box.setColor(p.on ? 0x302546E8 : 0xB023211D); c.drawRoundRect(r, 6 * d, 6 * d, box); if (p.on) { box.setStyle(Paint.Style.STROKE); box.setStrokeWidth(1.5f * d); box.setColor(0xFF2546E8); c.drawRoundRect(r, 6 * d, 6 * d, box); } }
         }
         @Override public boolean onTouchEvent(MotionEvent e) {
-            if (e.getAction() != MotionEvent.ACTION_UP) return true; if (page == null || !asText || at.width() < 1) return true; float x = (e.getX() - at.left) * page.getWidth() / at.width(), y = (e.getY() - at.top) * page.getHeight() / at.height(); Paper.Part hit = null;
+            if (e.getAction() != MotionEvent.ACTION_UP) return true; if (page == null || !asText || !print() || at.width() < 1) return true; float x = (e.getX() - at.left) * page.getWidth() / at.width(), y = (e.getY() - at.top) * page.getHeight() / at.height(); Paper.Part hit = null;
             for (Paper.Part p : parts) if (x >= p.l - 20 && x <= p.r + 20 && y >= p.t - 20 && y <= p.b + 20 && (hit == null || (p.r - p.l) * (p.b - p.t) < (hit.r - hit.l) * (hit.b - hit.t))) hit = p;
             if (hit == null) return true; int left = 0; for (Paper.Part p : parts) if (p.on) left++; if (hit.on && left == 1) for (Paper.Part p : parts) p.on = true; else hit.on = !hit.on;   // nothing left to throw makes no sense, so all come back
             performClick(); invalidate(); return true;
