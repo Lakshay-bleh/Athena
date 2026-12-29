@@ -239,7 +239,7 @@ def main():
             try: box["items"] = items()
             except Exception as e: box["items"] = []; box["error"] = repr(e)
         brain = threading.Thread(target=think, daemon=True); brain.start()
-        os.environ["OPENCV_LOG_LEVEL"] = "OFF"
+        os.environ["OPENCV_LOG_LEVEL"] = "OFF"; os.environ["OPENCV_VIDEOIO_V4L_SELECT_TIMEOUT"] = "3"   # a camera without a picture is noticed after 3 seconds, not 10
         import cv2, mediapipe as mp
         from mediapipe.tasks.python import BaseOptions, vision
         options = lambda mode, sure=0.3, hands=2: vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(HERE / "hand_landmarker.task")), running_mode=mode,
@@ -263,6 +263,9 @@ def main():
                     told = True; subprocess.Popen(["notify-send", "-e", "-a", "Athena", "Athena", own.words("The camera of {camera} is restarting. Wait for the beep.")])
                 if night(): found("no light")   # perhaps it is the light that keeps it from starting
                 stop(); time.sleep(1.5); cam = start_camera(); began = time.time()
+            elif webcam_on and not cam and not own.CAMERA and time.time() - began > 2:   # it was left on as a webcam and has frozen: that helps nobody, so it is started afresh
+                webcam_on = False; subprocess.run(["systemctl", "--user", "stop", "redmi-cam"], timeout=15); note("webcam was frozen")
+                redmi.unstick(); redmi.wake(); cam = start_camera(); began = time.time()
             cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
             if not ok: cap.release(); time.sleep(0.03)
             else: cap = eyes.Newest(cap)
