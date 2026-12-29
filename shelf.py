@@ -9,6 +9,9 @@ WIDE, TALL = 176, 226
 SPINES = ("#F0503C", "#3558E6", "#F6B73C", "#FF7FA0", "#4FA97A")
 
 STYLE = """
+button.cute { background: #FF8FB3; color: #4A1430; font-family: "Patrick Hand", "Noto Sans"; font-size: 18px; border-radius: 16px; padding: 1px 16px; }
+button.cute:hover { background: #FFA3C1; }
+button.cute:checked { background: #FFE6EE; }
 .shelf { background: #FFF6F1; }
 .shelf .book { background: #FFFDF7; border-radius: 5px 14px 14px 5px; padding: 0; box-shadow: 0 2px 7px rgba(70, 30, 50, .22); }
 .shelf .book:hover { box-shadow: 0 7px 16px rgba(70, 30, 50, .3); }
@@ -34,11 +37,6 @@ def kinds(folder):
     return [k for k in KINDS if k == "Photo" or any((Path(folder) / k).glob("*.jpg"))]
 
 
-def usual(folder):
-    """How a booklet opens: clean, in your own words. The cute one may have a word read wrong, so that is a click away."""
-    return "Clean" if "Clean" in kinds(folder) else "Photo"
-
-
 def booklets():
     """All of them, the newest first."""
     found = [f for home in (HOME, OLD) if home.is_dir() for f in home.iterdir() if f.is_dir() and not f.is_symlink() and pages(f)]
@@ -55,14 +53,17 @@ def name(folder):
     return about or "Notes", f"{m[1]} {m[2]}, {m[3]}:{m[4]}"
 
 
+def dress():
+    from gi.repository import Gdk, Gtk
+    css = Gtk.CssProvider()
+    css.load_from_data(STYLE, -1)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
+
+
 def window(app, open_):
     import gi
     gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
     from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
-
-    css = Gtk.CssProvider()
-    css.load_from_data(STYLE, -1)
-    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
 
     class Shelf(Adw.ApplicationWindow):
         def __init__(self):
@@ -93,7 +94,7 @@ def window(app, open_):
 
         def fill(self):
             self.wait = 0
-            now = [(f, name(f), len(pages(f)), usual(f)) for f in booklets()]
+            now = [(f, name(f), len(pages(f)), kinds(f)[-1]) for f in booklets()]
             if now == self.seen: return False
             self.seen = now
             self.box.remove_all()

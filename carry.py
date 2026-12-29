@@ -14,6 +14,13 @@ def sign(text):
         with socket.socket(socket.AF_UNIX) as s: s.settimeout(1); s.connect(str(CARD_SOCK)); s.sendall((json.dumps({"do": "sign", "text": text}) + "\n").encode()); return bool(json.loads(s.makefile("r").readline() or "{}").get("ok"))
     except (OSError, ValueError): return False
 
+def wrapped(share, name=""):
+    """The pink parcel on the laptop's screen while a file is on its way. share: how much has arrived, None when it is over."""
+    m = {"do": "sign", "text": "" if share is None else f"{name[:40]}  {share:.0%}".strip(), "share": share}   # an older add-on shows the text
+    try:
+        with socket.socket(socket.AF_UNIX) as s: s.settimeout(1); s.connect(str(CARD_SOCK)); s.sendall((json.dumps(m) + "\n").encode()); s.makefile("r").readline()
+    except OSError: pass
+
 class Card:
     """The floating window drawn by the desktop add-on. If this program dies, the add-on puts the window back by itself."""
     stats = None   # how evenly the desktop drew the last carry
@@ -51,6 +58,7 @@ def trouble(e):
 
 class Phone(threading.Thread):
     """Invites the S26 with a KDE Connect ping (address and a key for this one throw), then talks to its app directly."""
+    tell = None   # told how much of the files is on the phone
     def __init__(self, device, peer, invite=None, keys=False):
         super().__init__(daemon=True)
         self.state, self.events, self.key = "", queue.Queue(), secrets.token_bytes(32)
@@ -127,10 +135,13 @@ class Phone(threading.Thread):
                                          **({"url": i["value"], "title": i.get("title") or ""} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {})}).encode())
             pic = self.picture() if callable(self.picture) else self.picture
             if pic: self._send(CARD, pic)
+            whole, sent, told = max(1, sum(os.path.getsize(f) for f in files)), 0, 0.
             for f in files:
                 self._send(JSON, json.dumps({"t": "file", "name": os.path.basename(f)}).encode())
                 with open(f, "rb") as h:
-                    while (part := h.read(1 << 18)): self._send(DATA, part); self.moved = time.time()
+                    while (part := h.read(1 << 18)):
+                        self._send(DATA, part); self.moved = now = time.time(); sent += len(part)
+                        if self.tell and now - told > .12: told = now; self.tell(sent / whole)
                 self._send(JSON, b'{"t": "endfile"}')
             self._send(JSON, b'{"t": "all"}')
             self.uploaded = time.time()
@@ -360,17 +371,21 @@ class Carry(Held):
         if e.get("t") == "failed": self.fault = e.get("error"); return self.back(e.get("why") or own.words("{phone} could not open it."))
     def land_laptop(self): return self.back()
     ANSWER = 8   # seconds the phone has to say that it opened, once it has everything
-    def land_phone(self): self.opening = True; self.let_go = time.time(); self.phone.say(t="open")
+    def land_phone(self):
+        self.opening = True; self.let_go = time.time(); self.phone.say(t="open")
+        if self.item["send"] == "files" and not self.phone.uploaded: self.phone.tell = wrapped; wrapped(0)
+    def unwrap(self):
+        if getattr(self.phone, "tell", None) is wrapped: self.phone.tell = None; wrapped(None)
     def stuck(self, now):
         """A big file may take many minutes, as long as it keeps moving."""
         if self.phone.uploaded: return now - max(self.phone.uploaded, self.let_go) > self.ANSWER
         moved = getattr(self.phone, "moved", None); return now - max(moved or 0, self.let_go) > (60 if moved else 380)
     def back(self, why=None):
-        self.phone.stop(cancel=True)
+        self.phone.stop(cancel=True); self.unwrap()
         self.card.ask(do="back"); time.sleep(.4); self.card.leave(); return why or "back"
     def opened(self):
         """Only now does it leave the laptop. Files themselves are never touched."""
-        self.phone.stop(); tab, kind = self.item.get("tab"), self.item["kind"]
+        self.phone.stop(); self.unwrap(); tab, kind = self.item.get("tab"), self.item["kind"]
         if kind in ("screenshot", "text", "page in app") or self.item.get("stay"): self.card.ask(do="back"); time.sleep(.4)   # a laptop-only app: the phone got a picture, the app stays
         else:
             address, cls = self.item.get("address", self.item["value"]), self.ctx.get("wm_class") or ""
@@ -438,7 +453,8 @@ class Bring(Held):
         self.card.ask(do="land")
         if w.get("file"):
             name = parcel.safe(w["file"])
-            if not self.phone.parcel.wait(int(w.get("size") or 0), lambda share: sign(f"{name[:40]}  {share:.0%}")):
+            here = self.phone.parcel.wait(int(w.get("size") or 0), lambda share: wrapped(share, name)); wrapped(None)
+            if not here:
                 return self.back(own.words(f"{self.phone.parcel.why or 'The file did not come through'}, so it is still on {{phone}}. Try again."))
             self.found = "file", self.phone.parcel.keep(name)
         good, picture = bring.show(self.found, self.what or {}, self.shot)

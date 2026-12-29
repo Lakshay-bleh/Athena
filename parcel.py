@@ -42,7 +42,7 @@ class Parcel:
     def wait(self, size, tell=lambda share: None):
         """True when all of it is here."""
         self.moved = time.time()
-        while not self.done.wait(.4):
+        while not self.done.wait(.2):
             if time.time() - self.moved > STALLED:
                 self.lose("It stopped halfway")
                 return False

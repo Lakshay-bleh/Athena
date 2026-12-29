@@ -117,17 +117,29 @@ def read(book):
                 if time.time() - b["last"] > QUIET: break
                 time.sleep(2); continue
             if not asked: asked, model = True, page.reader()
-            if not model: page.tell("Your clean notes are ready. The README says how this laptop can learn to read handwriting, for the cute ones."); break
-            if not told: told = True; page.tell("Your clean notes are in the booklet. The cute ones follow, page by page.", "-e")
+            if not model: booklet.say(1, do="look", folder=str(folder), note="This laptop can't read handwriting yet, see the README"); page.tell("To write your notes again, this laptop must learn to read handwriting. The README says how."); break
+            if not told: told = True; page.tell(f"Writing your notes again, {page.long()} a page. Click Cute notes in the booklet to watch.", "-e")
             n = min(todo, key=lambda n: (failed[n, b["last"]], int(n))); im = cv2.imread(str(photo(n))); was = photo(n).stat().st_mtime; t = time.time()
             try:
                 rows = neat.read(im, lambda picture, words: page.ask(model, picture, 1500, words, 900)); cute, much = neat.cute(im, rows)
                 if photo(n).stat().st_mtime != was: continue   # it was taken again meanwhile
-                if much > .2: put(folder, "Cute", int(n), cute)
+                put(folder, "Cute", int(n), cute)
                 store(box / f"{n}.rows.json", rows); store(box / f"{n}.json", [rows[k] for k in sorted(rows)])
             except Exception as e: print("page", n, "not read", repr(e), flush=True); failed[n, b["last"]] += 1
             else: page.took(time.time() - t); bind(b)
         finish(book, told)
+
+def cute(folder):
+    """The button in the booklet: its pages are written again, also those the phone took for a picture, and booklets from long ago."""
+    folder = Path(folder).resolve(); BOOKS.mkdir(parents=True, exist_ok=True)
+    book = next((d.name for d in BOOKS.iterdir() if (b := load(d.name)) and Path(b["folder"]).resolve() == folder), None) or os.urandom(8).hex()
+    box = BOOKS / book; box.mkdir(exist_ok=True, mode=0o700)
+    with open(box / "lock", "w") as l:
+        fcntl.flock(l, fcntl.LOCK_EX); b = load(book) or {"folder": str(folder), "name": folder.name}
+        numbers = sorted(shelf.pages(folder)); b.update(pages={str(n): "yes" for n in numbers}, last=time.time()); store(about(book), b)
+        for n in numbers:
+            if not (folder / "Cute" / f"{n:02}.jpg").exists(): (box / f"{n}.json").unlink(missing_ok=True)
+    later(book)
 
 def finish(book, told):
     """The text of all pages in one ordinary document, and the name of the booklet."""
@@ -148,7 +160,7 @@ def finish(book, told):
     while doc.exists() and doc.stat().st_mtime != b.get("wrote"): doc = Path(b["folder"]) / f'{b["name"]} ({k}).odt'; k += 1   # you may have worked in it
     page.document(pages, doc, page.HAND if told else page.PRINT)
     with open(BOOKS / book / "lock", "w") as k: fcntl.flock(k, fcntl.LOCK_EX); b = load(book); b["wrote"] = doc.stat().st_mtime; store(about(book), b)
-    if told: page.tell("Your notes are ready: photo, clean and cute, all in the booklet.")
+    if told: page.tell("Your cute notes are ready: click Cute notes in the booklet.")
     else: show(doc)
 
 def clean():
@@ -157,4 +169,4 @@ def clean():
     for d in BOOKS.glob("*"):
         if re.fullmatch(r"[0-9a-f]{16}", d.name) and time.time() - d.stat().st_mtime > 7 * 86400: shutil.rmtree(d, ignore_errors=True)
 
-if __name__ == "__main__" and sys.argv[1] == "read": read(sys.argv[2])
+if __name__ == "__main__": {"read": read, "cute": cute}[sys.argv[1]](sys.argv[2])

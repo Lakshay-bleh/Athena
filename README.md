@@ -101,7 +101,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `pick.py`, `front.py`, `selected.py` | Work out what is in front on the laptop |
 | `bring.py` | Finds the thing the phone was showing and opens it on the laptop |
 | `page.py`, `book.py` | Straighten a page on paper, read handwriting, make documents and booklets |
-| `neat.py` | Clean and cute versions of a page of notes |
+| `neat.py` | A page of notes, written again in a round hand |
 | `shelf.py` | All booklets on one shelf |
 | `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |
 | `door.py` | Takes pages the phone sends without the shortcut |

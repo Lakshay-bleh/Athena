@@ -256,6 +256,20 @@ def read(im, ask):
     return out
 
 
+def known():
+    """Ordinary English words, where the system has a list of them."""
+    if not hasattr(known, "words"):
+        try: known.words = {w.strip().lower() for w in open("/usr/share/dict/words", encoding="utf-8")}
+        except OSError: known.words = set()
+    return known.words
+
+
+def sound(line):
+    """Mostly real words. A misread short line would otherwise turn into nonsense; a long one may have some names in it."""
+    said = [w for w in re.findall(r"[a-z]{3,}", line.lower())]
+    return not known() or not said or sum(w in known() for w in said) >= (.99 if len(said) < 3 else .6) * len(said)
+
+
 def plain(line):
     """Words, not a formula: only those are written again, a formula stays as it was drawn."""
     letters = sum(c.isalpha() and c.isascii() for c in line)
@@ -274,7 +288,7 @@ def cute(im, read):
     fit = {j: alike(t, lined[j], hand.getlength) for j, t in read.items() if j < len(lined)}
     good = [scale for j, (off, scale) in fit.items() if off < .3 and len(read[j].split()) > 3]
     size = float(np.median(good)) if good else .75
-    sure = {j: j for j, (off, scale) in fit.items() if off < .42 and .66 < scale / size < 1.5 and plain(read[j])}
+    sure = {j: j for j, (off, scale) in fit.items() if off < .42 and .66 < scale / size < 1.5 and plain(read[j]) and sound(read[j])}
     lines = read
 
     gone = np.zeros(int(blob.max()) + 1, bool)
