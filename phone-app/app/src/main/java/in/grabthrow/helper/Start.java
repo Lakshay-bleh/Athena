@@ -54,7 +54,7 @@ public class Start extends TileService {
 
     static void laptop(Context c) {
         if (!Door.known(c)) {
-            say(c, "Press Super+G on your laptop once, so that it knows this phone. Or add another phone in the Athena app.");
+            say(c, "Scan your laptop's code in the Athena app first. Or add another phone there.");
             return;
         }
         new Thread(() -> {

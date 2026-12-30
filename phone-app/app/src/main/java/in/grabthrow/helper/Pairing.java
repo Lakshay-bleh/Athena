@@ -39,14 +39,18 @@ public class Pairing extends ComponentActivity {
     private ImageView picture;
     private TextView title, says, other, guest;
     private ProcessCameraProvider camera;
-    private boolean scanning;
+    private boolean scanning, laptop;
     private volatile boolean busy, done;
+
+    /** For the laptop: it shows the code, so this screen begins with the camera. */
+    static android.content.Intent laptop(android.content.Context c) { return new android.content.Intent(c, Pairing.class).putExtra("laptop", true); }
 
     /** Good for one phone, as long as the code is on the screen. */
     synchronized byte[] secret() { return mine.secret; }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        laptop = scanning = getIntent().getBooleanExtra("laptop", false);
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -122,28 +126,37 @@ public class Pairing extends ComponentActivity {
         }
         says.setText("On the other phone, open Athena, tap Phone to phone, then Scan, and point it here.");
         try {
-            BitMatrix m = new QRCodeWriter().encode(mine.text(), BarcodeFormat.QR_CODE, 640, 640);
-            int[] dots = new int[640 * 640];
-            for (int i = 0; i < dots.length; i++) dots[i] = m.get(i % 640, i / 640) ? 0xFF000000 : 0xFFFFFFFF;
-            picture.setImageBitmap(Bitmap.createBitmap(dots, 640, 640, Bitmap.Config.ARGB_8888));
+            picture.setImageBitmap(drawn(mine.text()));
             picture.setContentDescription("Code for the other phone");
             if (BuildConfig.DEBUG) Log.d("GrabPair", mine.text());
-        } catch (WriterException e) {
+        } catch (IllegalStateException e) {
             says.setText("The code couldn't be drawn. Use the other phone's code instead.");
         }
     }
 
+    static Bitmap drawn(String text) {
+        try {
+            BitMatrix m = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 640, 640);
+            int[] dots = new int[640 * 640];
+            for (int i = 0; i < dots.length; i++) dots[i] = m.get(i % 640, i / 640) ? 0xFF000000 : 0xFFFFFFFF;
+            return Bitmap.createBitmap(dots, 640, 640, Bitmap.Config.ARGB_8888);
+        } catch (WriterException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private void next() {
-        if (done) finish();
+        if (done && laptop && Setup.needs(this)) startActivity(new android.content.Intent(this, Setup.class));
+        if (done || laptop) finish();
         else if (scanning) show();
         else scan();
     }
 
     private void scan() {
         scanning = true;
-        title.setText("Scan the other phone");
-        says.setText("Point the camera at the code on the other phone.");
-        other.setText("Show my code instead");
+        title.setText(laptop ? "Scan the laptop's code" : "Scan the other phone");
+        says.setText(laptop ? "On the laptop, open \"Athena: Set up phone\" and point the camera at the code there." : "Point the camera at the code on the other phone.");
+        other.setText(laptop ? "Not now" : "Show my code instead");
         picture.setImageDrawable(null);
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
@@ -168,7 +181,7 @@ public class Pairing extends ComponentActivity {
     @Override public void onRequestPermissionsResult(int n, String[] p, int[] got) {
         super.onRequestPermissionsResult(n, p, got);
         if (got.length > 0 && got[0] == PackageManager.PERMISSION_GRANTED) scan();
-        else says.setText("Athena needs the camera to scan. Or show this phone's code instead.");
+        else says.setText(laptop ? "Athena needs the camera to scan the code." : "Athena needs the camera to scan. Or show this phone's code instead.");
     }
 
     private void see(ImageProxy i) {
@@ -205,7 +218,7 @@ public class Pairing extends ComponentActivity {
     private void join(String text) {
         Invite i = Invite.read(text);
         if (i == null || i.id.equals(mine.id)) {
-            say(i == null ? "That's another kind of code. Open Phone to phone in Athena on the other phone." : "That's this phone's own code.");
+            say(i != null ? "That's this phone's own code." : laptop ? "That's another kind of code. Open \"Athena: Set up phone\" on the laptop." : "That's another kind of code. Open Phone to phone in Athena on the other phone.");
             return;
         }
         if (Friends.isBlocked(this, i.id)) {
@@ -216,16 +229,24 @@ public class Pairing extends ComponentActivity {
         say("Found " + i.name + "…");
         new Thread(() -> {
             for (String host : i.hosts) try (Wire w = Friends.dial(i.secret, host, i.port, 1500)) {
-                w.send(new JSONObject().put("pair", mine.id).put("name", mine.name).put("line", mine.port).toString());
+                JSONObject hello = new JSONObject().put("pair", mine.id).put("name", mine.name).put("line", mine.port);
+                if (Door.known(this)) hello.put("again", Friends.hex(Door.again(this, i.secret)));
+                w.send(hello.toString());
                 JSONObject said = w.hear();
+                if (said.optString("t").equals("other")) {   // the laptop has another phone; its person decides there, and then this one reads the next code
+                    say(said.optString("why"));
+                    android.os.SystemClock.sleep(4000);
+                    busy = false;
+                    return;
+                }
                 if (!said.optString("t").equals("paired")) continue;
                 if (said.has("door")) laptop(said, i.name, host);   // a computer shows the same kind of code
-                else keep(i.id, i.name, host, i.port, i.lasting(mine.id));
+                else keep(i.id, i.name, host, i.port, i.lasting(mine.id), said.optBoolean("tv"));
                 return;
             } catch (Exception e) {
                 Log.i(Catch.TAG, "pair " + e.getClass().getSimpleName());
             }
-            say("Couldn't reach " + i.name + ". Both phones must be on the same Wi-Fi, and its code still on the screen.");
+            say("Couldn't reach " + i.name + ". Both must be on the same Wi-Fi, and its code still on the screen.");
             busy = false;
         }, "pair").start();
     }
@@ -241,24 +262,33 @@ public class Pairing extends ComponentActivity {
             mine.secret = Friends.fresh(32);   // this code is used up
         }
         w.send("{\"t\":\"paired\"}");
-        keep(id, Invite.name(asks.optString("name")), host, port, key);
+        keep(id, Invite.name(asks.optString("name")), host, port, key, false);
     }
 
     private void laptop(JSONObject said, String name, String host) {
         Door.learn(getApplicationContext(), said, host);
+        laptop = true;
         ready(name);
+        Setup.ask(getApplicationContext());
+        boolean more = Setup.needs(this);
+        runOnUiThread(() -> {
+            says.setText(more ? "This phone and " + name + " know each other. Android wants a few switches from you now." : "This phone and " + name + " know each other. Press Super + G there, or both volume buttons here.");
+            other.setText(more ? "Next" : "Done");
+        });
     }
 
-    private void keep(String id, String name, String host, int port, byte[] key) {
+    private void keep(String id, String name, String host, int port, byte[] key, boolean tv) {
         Friends.One f = new Friends.One();
         f.id = id;
         f.name = name;
         f.host = host;
         f.port = port;
         f.key = Friends.hex(key);
+        f.tv = tv;
         Friends.keep(getApplicationContext(), f);
         ready(name);
         runOnUiThread(() -> {
+            if (tv) { title.setText("The TV is ready!"); says.setText("Open something, press both volume buttons and choose " + name + "."); }
             guest.setVisibility(android.view.View.VISIBLE);
             guest.setOnClickListener(v -> {
                 long now = System.currentTimeMillis();

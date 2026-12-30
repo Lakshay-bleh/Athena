@@ -53,6 +53,7 @@ public class Setup extends Activity {
         ComponentName eyes = new ComponentName(c, Grabber.class), ears = new ComponentName(c, Opener.class);
         Uri me = Uri.parse("package:" + c.getPackageName());
 
+        must(l, "laptop", "Meet your laptop", "Open \"Athena: Set up phone\" there and scan its code", null, R.drawable.laptop, Door.known(c) || !Friends.all(c).isEmpty(), List.of());
         must(l, "eyes", "Grab from this screen", b.apps(), null, R.drawable.hand_grab, Grabber.on != null, List.of(lit(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), eyes)));
         Intent all = lit(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), ears);
         must(l, "ears", "Hear the laptop calling", "Switch Athena on", null, R.drawable.laptop, c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(ears),
@@ -74,7 +75,8 @@ public class Setup extends Activity {
             held ? List.of() : List.of(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me), new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)));
         if (b.starts()) add(l, c, "start", "Start by herself", b.startSwitch(), b.name + " can keep Athena from starting again after a restart", R.drawable.icon_face, b.mayStart(c), b.startPages());
         if (b.clears()) add(l, c, "lock", "Stay when you clear all", b.lockSwitch(), "Clearing all recent apps can stop Athena on this phone", R.drawable.letter, null, List.of());
-        must(l, "kde", "Get KDE Connect", "Install it, then pair it with your laptop", null, R.drawable.mouse, Kde.here(c), List.of());
+        must(l, "kde", "Get KDE Connect", "It carries your files", null, R.drawable.mouse, Kde.here(c), List.of());
+        if (Kde.here(c) && Door.known(c)) must(l, "pair", "Pair KDE Connect", "Tap your laptop there, then Pair", null, R.drawable.letter, notes(c).getBoolean("linked", true), List.of());
         return l;
     }
 
@@ -100,6 +102,14 @@ public class Setup extends Activity {
         l.removeIf(s -> s.done);
         return l;
     }
+
+    /** Only the laptop knows whether KDE Connect is paired there. One that is too old to say it is left alone. Not on the main thread. */
+    static void ask(Context c) {
+        JSONObject a = Together.ask(c, Side.question("linked"));
+        if (a != null && a.has("linked")) notes(c).edit().putBoolean("linked", a.optBoolean("linked")).apply();
+    }
+
+    static boolean needs(Context c) { return !left(c).isEmpty(); }
 
     // for the other screens
 
@@ -151,6 +161,8 @@ public class Setup extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String now = "", drawn = "", went = "";
     private boolean stuck;
+    private volatile boolean asks;
+    private int turn;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -200,6 +212,10 @@ public class Setup extends Activity {
         @Override public void run() {
             List<Step> all = steps(Setup.this);
             Step next = null;
+            for (Step s : all) if (s.id.equals("pair") && !s.done && !asks && turn++ % 5 == 0) {   // only while this screen is open
+                asks = true;
+                new Thread(() -> { ask(getApplicationContext()); asks = false; }, "linked").start();
+            }
             for (Step s : all) if (!s.done && (next == null || s.id.equals(now))) next = s;
             if (next == null || !next.id.equals(now)) stuck = false;
             now = next == null ? "" : next.id;
@@ -249,7 +265,7 @@ public class Setup extends Activity {
                 card.addView(how, l.gap(4));
             }
             Step s = next;
-            card.addView(l.button(s.id.equals("camera") ? "Allow" : s.id.equals("kde") ? "Get it" : s.id.equals("lock") ? "Show me" : "Open", v -> go(s)), l.gap(14));
+            card.addView(l.button(s.id.equals("camera") ? "Allow" : s.id.equals("kde") ? "Get it" : s.id.equals("lock") ? "Show me" : s.id.equals("laptop") ? "Scan the laptop's code" : "Open", v -> go(s)), l.gap(14));
             if (stuck && locked(s)) {
                 TextView grey = l.words("Greyed out? Three dots at the top, then \"Allow restricted settings\"", 18, R.color.ink);
                 grey.setGravity(Gravity.CENTER);
@@ -292,6 +308,8 @@ public class Setup extends Activity {
         went = s.id;
         switch (s.id) {
             case "camera" -> camera();
+            case "laptop" -> startActivity(Pairing.laptop(this));
+            case "pair" -> Kde.open(this);
             case "kde" -> open(List.of(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=org.kde.kdeconnect_tp")), new Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/packages/org.kde.kdeconnect_tp/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
             case "lock" -> {
                 Toast.makeText(this, s.how, Toast.LENGTH_LONG).show();

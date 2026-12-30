@@ -15,6 +15,8 @@ final class Door {
         notes(c).edit().putString("key", d.optString("key")).putInt("port", d.optInt("port")).putString("name", d.optString("name")).putString("host", host).apply();
     }
     static String key(Context c) { return notes(c).getString("key", ""); }
+    /** Shows a laptop that this phone has its key already, without telling the key. */
+    static byte[] again(Context c, byte[] secret) { return Invite.mac(bytes(key(c)), "athena again", secret); }
     static boolean known(Context c) { return notes(c).contains("key"); }
 
     interface Early { JSONObject say() throws Exception; } interface Picture { byte[] make() throws Exception; }
@@ -34,7 +36,7 @@ final class Door {
                 n.edit().putString("host", a.getHostAddress()).apply(); return null;
             } catch (Exception e) { last = e; android.util.Log.w(Catch.TAG, "door " + e.getClass().getSimpleName()); }
         }
-        return last instanceof javax.crypto.AEADBadTagException || last instanceof EOFException ? "The laptop doesn't know this phone any more. Press Super+G there once, then send again." : "The laptop didn't answer. It must be on and on the same Wi-Fi.";
+        return last instanceof javax.crypto.AEADBadTagException || last instanceof EOFException ? "The laptop doesn't know this phone any more. Scan its code again in the Athena app, then send again." : "The laptop didn't answer. It must be on and on the same Wi-Fi.";
     }
     /** A line to the laptop, or null when it isn't there. */
     static Wire open(Context c, int patience) {
@@ -66,16 +68,17 @@ final class Door {
     }
     interface Got { void one(JSONObject said, byte[] picture) throws Exception; }
     /** One question with many answers, some of them pictures. False when the laptop wasn't reached or went away. */
-    static boolean fetch(Context c, JSONObject question, byte[] picture, Got got) {
+    static boolean fetch(Context c, JSONObject question, byte[] picture, Got got) { return bring(c, question, picture == null ? java.util.List.of() : java.util.List.of(picture), got); }
+    static boolean bring(Context c, JSONObject question, java.util.List<byte[]> pictures, Got got) {
         SharedPreferences n = notes(c);
         for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {
             if (host.isEmpty()) continue;
             boolean began = false;
             try (Socket s = new Socket()) {
-                InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(15_000); s.setTcpNoDelay(true);
+                InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(15_000 + 2_000 * pictures.size()); s.setTcpNoDelay(true);
                 DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 1 << 16)); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
                 Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
-                s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); w.send(question.toString()); if (picture != null) w.send(Wire.CARD, picture);
+                s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); w.send(question.toString()); for (byte[] p : pictures) w.send(Wire.CARD, p);
                 while (true) {
                     byte[] r = w.read(); began = true;
                     if (r[0] != Wire.JSON) { got.one(new JSONObject(), r); continue; }

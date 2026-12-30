@@ -199,7 +199,7 @@ public class Main extends Activity {
             });
             go.setCompoundDrawablesRelative(null, null, go.getCompoundDrawablesRelative()[2], null);
             row.addView(go, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView off = words(f.until > 0 ? "until " + Let.clock(f.until) : f.free ? "Always" : "Asks", 15, R.color.soft);
+            TextView off = words(f.until > 0 ? "until " + Let.clock(f.until) : f.tv ? "TV" : f.free ? "Always" : "Asks", 15, R.color.soft);
             off.setGravity(Gravity.CENTER);
             off.setBackground(ripple());
             off.setContentDescription("Change " + f.name);
@@ -360,7 +360,7 @@ public class Main extends Activity {
                 try {
                     org.json.JSONArray mine = Care.look(getApplicationContext());
                     for (int i = 0; i < mine.length(); i++) heard.step(mine.getJSONObject(i));
-                    if (!Door.known(this)) heard.step(new org.json.JSONObject().put("state", "you").put("text", "Press Super + G on your laptop once, so that it knows this phone"));
+                    if (!Door.known(this)) heard.step(new org.json.JSONObject().put("state", "you").put("text", "Open \"Athena: Set up phone\" on your laptop and scan its code"));
                     else if (!Door.check(this, heard)) heard.step(new org.json.JSONObject().put("state", "you").put("text", "Your laptop didn't answer. Wake it and join the same Wi-Fi"));
                 } catch (Exception e) {
                     android.util.Log.w(Catch.TAG, "care", e);
@@ -438,7 +438,7 @@ public class Main extends Activity {
         SharedPreferences n = getSharedPreferences("door", MODE_PRIVATE);
         if (!n.contains("key")) {
             java.util.List<Friends.One> phones = Friends.all(this);
-            laptop.setText(phones.isEmpty() ? "Press Super + G on your laptop" : "Friends with " + phones.get(0).name);
+            laptop.setText(phones.isEmpty() ? "No laptop yet" : "Friends with " + phones.get(0).name);
             return;
         }
         TextView line = laptop;

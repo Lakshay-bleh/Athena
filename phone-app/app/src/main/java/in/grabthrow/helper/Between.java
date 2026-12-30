@@ -85,6 +85,13 @@ final class Between {
             return;
         }
         if (on != null || Catch.busy()) return;
+        List<Friends.One> to = new ArrayList<>(also);
+        to.add(0, f);
+        Friends.One first = to.stream().filter(o -> !o.tv).findFirst().orElse(null);
+        if (first == null) { Everyone.start(c, to); return; }   // a TV sees no hand, so the thing goes there by itself
+        to.remove(first);
+        f = first;
+        also = to;
         Between b = on = new Between(c.getApplicationContext(), f);
         b.also = new ArrayList<>(also);
         new Thread(b::run, "between").start();

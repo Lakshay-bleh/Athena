@@ -25,6 +25,16 @@ public class FriendsTest {
         assertFalse(new Friends.One().free);
     }
 
+    /** The laptop's code (meet.py) reads like a phone's, and the proof is the one worked out there. */
+    @Test public void theLaptopsCodeIsUnderstood() {
+        byte[] secret = new byte[32];
+        for (int n = 0; n < 32; n++) secret[n] = (byte) n;
+        Invite i = Invite.read("ATHENA1 192.168.1.4,10.0.0.2 40000 AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 0123456789abcdef My+Laptop");
+        assertArrayEquals(secret, i.secret);
+        assertEquals("My Laptop", i.name);
+        assertEquals("3755eeaadf6227280af4892f63571c41100db5e7190ad1f836d61a8dcb24ad43", Friends.hex(Invite.mac(Door.bytes("ab".repeat(32)), "athena again", secret)));
+    }
+
     @Test public void aGuestIsGoneAfterAnHour() throws Exception {
         Friends.One f = Friends.One.of(old());
         f.guest(NOW);

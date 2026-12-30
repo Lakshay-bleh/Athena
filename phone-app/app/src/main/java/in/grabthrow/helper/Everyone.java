@@ -27,7 +27,10 @@ final class Everyone {
     private static volatile boolean on;
 
     /** What is open on this phone goes to the laptop and to all paired phones. */
-    static void start(Context c) {
+    static void start(Context c) { start(c, null); }
+
+    /** only: just these paired ones. Null: every device there is. */
+    static void start(Context c, List<Friends.One> only) {
         Context all = c.getApplicationContext();
         if (Grabber.on == null) { Start.say(all, "Switch Athena on under Accessibility first."); return; }
         if (on || Catch.busy() || Between.on != null) return;
@@ -35,14 +38,14 @@ final class Everyone {
         Grabber.look(Grabber.on, () -> {
             Grabber.What w = Grabber.seen;
             new Thread(() -> {
-                try { send(all, w); } catch (Thing.Stays e) { Start.say(all, e.getMessage().replace("{from}", "this phone")); }
+                try { send(all, w, only); } catch (Thing.Stays e) { Start.say(all, e.getMessage().replace("{from}", "this phone")); }
                 catch (Exception e) { Log.w(Catch.TAG, "everyone", e); Start.say(all, "This can't go to all of them."); }
                 finally { if (Grabber.seen == w) Grabber.seen = null; on = false; }
             }, "everyone").start();
         });
     }
 
-    private static void send(Context c, Grabber.What w) throws Exception {
+    private static void send(Context c, Grabber.What w, List<Friends.One> only) throws Exception {
         if (w == null) return;
         Grabber.guard(c, w);
         if (w.search != null) w.search.join(4500);
@@ -52,12 +55,12 @@ final class Everyone {
         JSONObject line = Recent.made(c, w, what);
         List<String> came = Collections.synchronizedList(new ArrayList<>()), not = Collections.synchronizedList(new ArrayList<>());
         List<Runnable> jobs = new ArrayList<>();
-        if (Door.known(c)) jobs.add(() -> {
+        if (only == null && Door.known(c)) jobs.add(() -> {
             JSONObject said = null;
             try { said = Later.deliver(c, Later.one(w, what, line)); } catch (JSONException e) { Log.w(Catch.TAG, "laptop", e); }
             (said != null && said.optBoolean("ok") ? came : not).add("your laptop");
         });
-        for (Friends.One f : Friends.all(c)) jobs.add(() -> (give(c, f, item, files) ? came : not).add(f.name));
+        for (Friends.One f : only == null ? Friends.all(c) : only) jobs.add(() -> (give(c, f, item, files) ? came : not).add(f.name));
         together(jobs);
         Start.say(c, words(came, not));
         if (came.isEmpty()) return;

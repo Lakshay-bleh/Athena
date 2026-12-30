@@ -29,6 +29,8 @@ final class Friends {
         int port;
         /** What comes from this one opens without a question. Only you can say so. */
         boolean free;
+        /** A TV with Athena open. It only catches, and without a hand. */
+        boolean tv;
         /** A guest: from when until when, in ms. 0: stays. */
         long since, until;
 
@@ -50,13 +52,14 @@ final class Friends {
             f.port = j.getInt("port");
             f.key = j.getString("key");
             f.free = j.optBoolean("free");   // phones paired before this was asked start with a question
+            f.tv = j.optBoolean("tv");
             f.since = j.optLong("since");
             f.until = j.optLong("until");
             return f;
         }
 
         JSONObject json() throws JSONException {
-            return new JSONObject().put("id", id).put("name", name).put("host", host).put("port", port).put("key", key).put("free", free).put("since", since).put("until", until);
+            return new JSONObject().put("id", id).put("name", name).put("host", host).put("port", port).put("key", key).put("free", free).put("tv", tv).put("since", since).put("until", until);
         }
     }
 

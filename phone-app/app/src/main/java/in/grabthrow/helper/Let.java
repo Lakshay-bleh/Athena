@@ -90,8 +90,8 @@ final class Let {
     static void options(Activity a, Friends.One f, Runnable after) {
         List<String> names = new ArrayList<>();
         List<Runnable> does = new ArrayList<>();
-        names.add(f.free ? "Ask me each time" : "Always let in");
-        does.add(() -> Friends.change(a, f, o -> o.free = !f.free));
+        if (!f.tv) names.add(f.free ? "Ask me each time" : "Always let in");
+        if (!f.tv) does.add(() -> Friends.change(a, f, o -> o.free = !f.free));
         names.add(f.until > 0 ? "Keep as a friend" : "Guest for an hour");
         does.add(() -> Friends.change(a, f, o -> o.guest(f.until > 0 ? 0 : System.currentTimeMillis())));
         names.add("Forget");
