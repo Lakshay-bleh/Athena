@@ -146,7 +146,7 @@ final class Copied {
             byte[] part = new byte[1 << 16];
             for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
         } catch (IOException | RuntimeException e) {
-            Log.w(Catch.TAG, "copied file", e);
+            Log.w(Catch.TAG, "copied file " + e.getClass().getSimpleName());
             to.delete();
             return false;
         }

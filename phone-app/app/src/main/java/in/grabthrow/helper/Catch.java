@@ -266,7 +266,7 @@ public class Catch extends ComponentActivity {
             for (int n; giving && !done && (n = in.read(part)) > 0; ) wire.send(Wire.DATA, n == part.length ? part : Arrays.copyOf(part, n));
             if (giving && !done) { wire.send("{\"t\":\"endfile\"}"); return true; }
         } catch (Exception e) {
-            Log.w(TAG, "give", e);
+            Log.w(TAG, "give " + e.getClass().getSimpleName());
             tell("{\"t\":\"nofile\"}");
         }
         return false;
@@ -317,7 +317,7 @@ public class Catch extends ComponentActivity {
             else if (kind.equals("text")) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Thrown", item.getString("text"))); Typed.into(this, item.getString("text")); }
             else if (kind.equals("tabs")) { Tabs.open(this, item.optJSONArray("urls"), item.optInt("front"), ok -> landed(ok ? null : "Not every tab opened there.", "itself")); return; }
             else view();
-        } catch (ActivityNotFoundException e) { why = kind.equals("files") ? "No app on this phone opens this. It is saved in Downloads." : "This phone doesn't have this app."; } catch (Exception e) { Log.e(TAG, "open", e); why = "This phone could not open it."; }
+        } catch (ActivityNotFoundException e) { why = kind.equals("files") ? "No app on this phone opens this. It is saved in Downloads." : "This phone doesn't have this app."; } catch (Exception e) { Log.e(TAG, "open " + e.getClass().getSimpleName()); why = "This phone could not open it."; }
         landed(why, how);
     }); }
     /** Tells the other side, which only then lets go of it, and leaves. */
