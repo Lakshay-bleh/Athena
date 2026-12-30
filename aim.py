@@ -19,11 +19,11 @@ class Row:
             self.at = x
             if now - self.since >= self.SOON: self.seen = True; self.show()
             return
+        if self.on == 0: self.at = min(self.at, x)
+        if self.on == len(self.names) - 1: self.at = max(self.at, x)   # past the end of the row, the way back stays as short as any other
         far = (x - self.at) / self.STEP
         if abs(far) < 1: return
-        step = 1 if far > 0 else -1; new = min(len(self.names) - 1, max(0, self.on + step))
-        self.at = self.at + step * self.STEP if new != self.on else x   # at the end of the row the way back is as short as any other
-        if new != self.on: self.on = new; self.show()
+        step = 1 if far > 0 else -1; self.at += step * self.STEP; self.on += step; self.show()
     def show(self):
         """An add-on from before this has no row, so the sign at the top says it."""
         if self.card.ask(do="names", names=self.names, on=self.on): return
