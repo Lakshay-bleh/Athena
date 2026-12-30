@@ -34,6 +34,32 @@ final class Shown {
         return !c.getPackageManager().queryIntentActivities(i, 0).isEmpty();
     }
 
+    /** An app that plays films handed over by others, such as VLC. */
+    static boolean plays(Context c, String app) {
+        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://x/y"), "video/mp4").setPackage(app);
+        return !c.getPackageManager().queryIntentActivities(i, 0).isEmpty();
+    }
+
+    /** The file such an app plays: its name or title, and exactly its length. Null when none or several fit. */
+    static Shown song(Context c, String title, long lasts) {
+        if (!may() || title.isEmpty() || lasts <= 0) return null;
+        String[] want = {MediaStore.MediaColumns.DATA, MediaStore.MediaColumns.TITLE};
+        String[] from = {String.valueOf(lasts - 1500), String.valueOf(lasts + 1500)};
+        Set<File> hits = new HashSet<>();
+        for (Uri u : new Uri[]{MediaStore.Video.Media.EXTERNAL_CONTENT_URI, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI}) {
+            try (Cursor q = c.getContentResolver().query(u, want, "duration between ? and ?", from, null)) {
+                while (q != null && q.moveToNext()) {
+                    if (q.getString(0) == null) continue;
+                    File f = new File(q.getString(0));
+                    if (f.exists() && (fits(plain(title), plain(f.getName())) || plain(title).equals(plain(q.getString(1))))) hits.add(f);
+                }
+            } catch (RuntimeException e) {
+                Log.w(Catch.TAG, "song", e);
+            }
+        }
+        return hits.size() == 1 ? new Shown(hits.iterator().next(), 0) : null;
+    }
+
     final File file;
     /** The page that was being read, or 0. */
     final int page;

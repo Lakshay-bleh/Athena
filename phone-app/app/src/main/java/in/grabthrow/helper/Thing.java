@@ -38,15 +38,20 @@ final class Thing {
         String meeting = meeting(what.optString("meeting"));
         if (meeting != null) return link(item, meeting, "");
         if (what.optBoolean("call")) throw new Stays("Calls can't move between phones yet. It goes on on {from}.");
-        if (what.has("file")) return item.put("send", "files").put("name", name(what.getString("file"))).put("size", what.optLong("size")).put("page", what.optInt("page"));
+        if (what.has("file")) return more(what, item).put("send", "files").put("name", name(what.getString("file"))).put("size", what.optLong("size")).put("page", what.optInt("page"));
         String page = address(what);
-        if (page != null) return link(item, page, what.optString("window"));
+        if (page != null) return more(what, link(item, page, what.optString("window")));
         if (what.has("chat")) return itself.put("chat", what.getJSONObject("chat"));
         if ("ask".equals(what.optString("lost"))) throw new Stays("Open Athena on {from} and tap \"Find the PDF you're reading\" first.");
         if ("slow".equals(what.optString("lost"))) throw new Stays("{from} is still looking for this file. Try again in a moment.");
         if (what.has("lost")) throw new Stays("This file isn't saved on {from}. Download it there first.");
         String place = place(what, known, videos);
-        return place == null ? itself : link(item, place, what.optString("subject").isEmpty() ? "" : what.optString("subject") + " - me@gmail.com - Gmail");
+        return more(what, place == null ? itself : link(item, place, what.optString("subject").isEmpty() ? "" : what.optString("subject") + " - me@gmail.com - Gmail"));
+    }
+
+    private static JSONObject more(JSONObject what, JSONObject item) throws JSONException {
+        Spot.more(what, item);
+        return item;
     }
 
     private static JSONObject page(JSONObject what, JSONObject item) throws Stays, JSONException {
@@ -109,6 +114,8 @@ final class Thing {
             if (TUBES.contains(app)) return videos.find(m.optString("title"), m.optString("artist"), m.optLong("at") / 1000, m.optLong("long") / 1000, app.contains("music"));
             title = tidy(m.optString("title") + " " + m.optString("artist"));
         }
+        if (what.has("way")) return Spot.route(what.optJSONObject("way"));
+        if (known.optBoolean("exact")) title = "";   // one song or product is meant, and a list of similar ones isn't it
         // Links finds the mail again by its subject, which it takes from the title an opened mail has on the website.
         if (app.equals("com.google.android.gm") && !what.optString("subject").isEmpty()) return "https://mail.google.com/mail/u/0/#inbox/" + "x".repeat(16);
         if (!title.isEmpty() && what.optBoolean("route") && known.has("route")) return fill(known.optString("route"), title);
@@ -166,6 +173,7 @@ final class Thing {
     static JSONObject safe(JSONObject j) throws JSONException {
         String send = j.optString("send"), app = j.optString("app");
         JSONObject s = new JSONObject().put("t", "item").put("send", send).put("label", brief(j.optString("label"), 120));
+        if (!send.equals("text")) Spot.safe(j, s);
         switch (send) {
             case "link":
                 return web(j.optString("url")) ? s.put("url", j.getString("url")).put("title", brief(j.optString("title"), 300)) : null;

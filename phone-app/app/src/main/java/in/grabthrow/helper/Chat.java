@@ -57,10 +57,16 @@ final class Chat {
 
     private static boolean says(String s) { return s.replaceAll("[^\\p{L}]", "").length() > 3; }
 
+    /** The box to write in, at the bottom. */
+    static Page.Bit box(Page p) {
+        Page.Bit box = null;
+        for (Page.Bit x : p.bits) if (x.field && x.b > p.t + (p.b - p.t) * (p.typing ? .35f : .7f) && (box == null || x.b > box.b)) box = x;
+        return box;
+    }
+
     /** What the laptop needs to open this chat, or null when the screen isn't a chat: one has a name on top and a box to write in at the bottom. */
     static JSONObject of(Page p) throws JSONException {
-        Page.Bit box = null, name = null;
-        for (Page.Bit x : p.bits) if (x.field && x.b > p.t + (p.b - p.t) * (p.typing ? .35f : .7f) && (box == null || x.b > box.b)) box = x;
+        Page.Bit box = box(p), name = null;
         if (box == null || p.title == null) return null;
         for (Page.Bit x : p.bits) if (name == null && plain(x.text).equals(plain(p.title)) && x.b - p.t < 130 * p.dp) name = x;
         if (name == null) return null;
@@ -112,6 +118,33 @@ final class Chat {
             }
             told.accept(s);
         }, "chat").start();
+    }
+
+    /** Puts what was typed on the laptop into the box of this very chat. It is never sent, and never written over something. */
+    static void write(String app, String name, String text, Runnable failed) {
+        new Thread(() -> {
+            long end = SystemClock.uptimeMillis() + 15_000;
+            while (SystemClock.uptimeMillis() < end) {
+                SystemClock.sleep(250);
+                Grabber g = Grabber.eyes();
+                AccessibilityNodeInfo root = g == null ? null : g.getRootInActiveWindow();
+                if (root == null || !app.contentEquals(root.getPackageName() == null ? "" : root.getPackageName())) continue;
+                try {
+                    Page p = g.page(root);
+                    JSONObject here = of(p);
+                    if (here == null || !plain(here.getString("name")).equals(plain(name))) continue;
+                    Page.Bit box = box(p);
+                    if (box.text.equals(text)) return;   // the app had it already
+                    if (!box.text.trim().isEmpty() && !box.text.equals(box.hint)) break;
+                    Bundle b = new Bundle();
+                    b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+                    if (((AccessibilityNodeInfo) box.from).performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) return;
+                } catch (RuntimeException | JSONException e) {
+                    android.util.Log.w(Catch.TAG, "write " + e.getClass().getSimpleName());   // the screen changed while it was read
+                }
+            }
+            failed.run();
+        }, "write").start();
     }
 
     private Step step() throws JSONException {

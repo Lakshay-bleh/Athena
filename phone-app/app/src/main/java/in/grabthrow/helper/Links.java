@@ -74,7 +74,7 @@ final class Links {
     }
 
     /** Returns how it was opened. Throws only if even the browser failed. */
-    static String open(Context c, String url) { return open(c, url, ""); }
+    static String open(Context c, String url) { return open(c, url, "", ""); }
     /** An opened mail has no link its app accepts, but the app can be asked to find it. title: "Subject - me@x.com - Gmail" */
     /** The app on this phone for an app on the laptop: the known one, else the one with the same name. Empty when there is none. */
     static String app(Context c, String known, String name) {
@@ -88,7 +88,8 @@ final class Links {
         String f = u.getFragment(); if (!"mail.google.com".equals(u.getHost()) || f == null || title == null || !f.matches("[^?]*/[A-Za-z0-9]{16,}.*")) return null;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(.+) - \\S+@\\S+ - .*$").matcher(title); return m.matches() ? m.group(1).replace('"', ' ').trim() : null;
     }
-    static String open(Context c, String url, String title) {
+    /** words: what stood in the middle of the page. Only a browser finds them again. */
+    static String open(Context c, String url, String title, String words) {
         Uri u = Uri.parse(url); String mail = subject(u, title);
         if (mail != null && go(c, new Intent("com.google.android.gms.actions.SEARCH_ACTION").setPackage("com.google.android.gm").putExtra("query", "subject:\"" + mail + "\"").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return "mail";
         if (place(c, url)) return "same place";
@@ -100,7 +101,15 @@ final class Links {
             if ((itself || !a[3].isEmpty()) && go(c, home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return "app home " + a[1];
         }
         if (Build.VERSION.SDK_INT >= 30 && go(c, view(u).addFlags(Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER))) return "some app";
-        c.startActivity(view(u)); return "browser";
+        c.startActivity(view(Uri.parse(Spot.words(url, words)))); return "browser";
+    }
+    /** A new mail with what was written on the laptop. It stays open; sending is up to you. */
+    static boolean write(Context c, org.json.JSONObject d) {
+        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        String[] row = {"to", "cc", "bcc"}, name = {Intent.EXTRA_EMAIL, Intent.EXTRA_CC, Intent.EXTRA_BCC};
+        for (int k = 0; k < row.length; k++) { var a = d.optJSONArray(row[k]); if (a == null) continue; String[] to = new String[a.length()]; for (int n = 0; n < to.length; n++) to[n] = a.optString(n); i.putExtra(name[k], to); }
+        i.putExtra(Intent.EXTRA_SUBJECT, d.optString("subject")).putExtra(Intent.EXTRA_TEXT, d.optString("text"));
+        return go(c, new Intent(i).setPackage(Grabber.GMAIL)) || go(c, i);
     }
     private static Intent view(Uri u) { return new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
     private static boolean go(Context c, Intent i) { try { c.startActivity(i); return true; } catch (RuntimeException e) { return false; } }
