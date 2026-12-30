@@ -101,7 +101,7 @@ public class Catch extends ComponentActivity {
                     case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; if (!peer) { Door.learn(this, j, host); apps(); } break;
                     case "now": ui.post(() -> buzz(40)); break;   // both phones see: show your hand
                     case "grab": if (peer && SystemClock.uptimeMillis() - closedAt > 2500) { wire.send("{\"t\":\"failed\",\"why\":\"No hand was there.\"}"); break; } ui.post(this::lift); break;   // no other phone gets a look at this screen unless a fist is closed in front of it
-                    case "stay": giving = false; pace(); why(j); if (!j.optBoolean("fault") && j.optString("why").isEmpty()) declined(); ui.post(() -> { have = false; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
+                    case "stay": giving = false; pace(); why(j); if (!j.optBoolean("fault") && j.optString("why").isEmpty()) declined(); ui.post(() -> { have = false; stays = true; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
                     case "landed": pace(); done = true; Recent.sent(this, Grabber.seen, peer); if (!peer) Later.done(this, Grabber.seen); ui.post(() -> { stopCamera(); Grabber.What held = Grabber.seen; boolean copy = held != null && held.copied > 0; if (!peer) Undo.went(held); if (copy) Copied.went(held.copied); if (home || copy) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
                     case "callscreen": if (!peer) Opener.front(Grabber.seen == null ? "" : Grabber.seen.said.optString("app"), this); break;
                     case "file": now = create(peer ? Thing.name(j.getString("name")) : j.getString("name"), folder == null ? "" : "/" + Several.inside(folder, j.optString("in"))); saved.add(now); out = getContentResolver().openOutputStream(now); break;
@@ -226,7 +226,7 @@ public class Catch extends ComponentActivity {
         if (w != null) Grabber.guard(this, w);
         if (w != null && w.shot == null && Grabber.on != null && w.said.has("app")) { var m = card.getWidth() > 0 ? new android.util.Size(card.getWidth(), card.getHeight()) : new android.util.Size(1080, 2340); w.plain(this, m.getWidth() / 2, m.getHeight() / 2); }
         if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : Grabber.asleep() ? "asleep" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
-        w.lifted = have = true; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); Grabber g = Grabber.on; Runnable off = () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); boolean more = more(w); half = null; reads = more ? new CountDownLatch(1) : null; card.lift(w.shot, more ? () -> read(w, g, off) : off); card.hold(hx, hy);
+        w.lifted = have = true; stays = false; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); Grabber g = Grabber.on; Runnable off = () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); boolean more = more(w); half = null; reads = more ? new CountDownLatch(1) : null; card.lift(w.shot, more ? () -> read(w, g, off) : off); card.hold(hx, hy);
         talk.execute(() -> { try {
             if (wire == null) return; Grabber.again(this, w); boolean late = w.search != null && w.search.isAlive(); if (!late) what(w);   // the picture needn't wait for the file
             var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); int wide = w.paper ? 2400 : 1080; float k = Math.min(1, wide / (float) soft.getWidth());
@@ -234,14 +234,14 @@ public class Catch extends ComponentActivity {
         } catch (Exception e) { Log.w(TAG, "what", e); } });
     }
     /** What is being written goes along to one's own laptop, never to another phone. */
-    private volatile JSONObject half; private volatile CountDownLatch reads;
+    private volatile JSONObject half; private volatile CountDownLatch reads; private boolean stays;
     private boolean more(Grabber.What w) { return Grabber.on != null && !w.secret && !w.paper && w.copied == 0 && (w.said.has("scrolled") || !peer && (w.said.has("chat") || w.said.has("writes"))); }
     /** Android tells nothing about an app that is covered by something to touch. The card covers it now, so for this moment touches go through; behind the home screen it would be too late. */
     private void read(Grabber.What w, Grabber g, Runnable then) {
         CountDownLatch end = reads; getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); String app = w.said.optString("app"); boolean scrolled = w.said.has("scrolled");
         new Thread(() -> {
             try { half = g.half(app, scrolled, !peer); } catch (JSONException | RuntimeException e) { Log.w(TAG, "half " + e.getClass().getSimpleName()); }
-            end.countDown(); ui.post(() -> { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); if (!done) then.run(); });
+            end.countDown(); ui.post(() -> { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); if (!done && !stays) then.run(); });   // let go again while it was read: the app stays in front
         }, "half").start();
     }
     private void what(Grabber.What w) throws Exception {
