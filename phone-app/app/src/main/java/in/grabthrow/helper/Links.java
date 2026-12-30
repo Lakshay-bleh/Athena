@@ -49,7 +49,7 @@ final class Links {
         try (java.io.InputStream in = c.getAssets().open("apps.json")) {
             var all = new org.json.JSONArray(new String(android.os.Build.VERSION.SDK_INT >= 33 ? in.readAllBytes() : all(in), "UTF-8"));
             for (int i = 0; i < all.length(); i++) { var o = all.getJSONObject(i); if (o.has("chat")) for (int k = 0; k < o.getJSONArray("android").length(); k++) chats.add(o.getJSONArray("android").getString(k));
-                var same = o.optJSONArray("links"); for (int n = 0; same != null && n < same.length(); n++) for (int k = 0; k < o.getJSONArray("android").length(); k++) inside.add(new String[]{same.getJSONArray(n).getString(0), same.getJSONArray(n).getString(1), o.getJSONArray("android").getString(k)}); var sites = o.optJSONArray("sites"); var ids = o.getJSONArray("android"); if (o.optBoolean("private")) for (int k = 0; k < ids.length(); k++) closed.add(ids.getString(k));
+                var same = o.optJSONArray("links"); for (int n = 0; same != null && n < same.length(); n++) for (int k = 0; k < o.getJSONArray("android").length(); k++) inside.add(new String[]{same.getJSONArray(n).getString(0), same.getJSONArray(n).getString(1), o.getJSONArray("android").getString(k), o.getString("name")}); var sites = o.optJSONArray("sites"); var ids = o.getJSONArray("android"); if (o.optBoolean("private")) for (int k = 0; k < ids.length(); k++) closed.add(ids.getString(k));
                 for (int s = 0; sites != null && s < sites.length(); s++) for (int k = 0; k < ids.length(); k++) l.add(new String[]{sites.getString(s), ids.getString(k), o.optString("open"), o.optString("web"), o.getString("name")}); }
         } catch (Exception e) { android.util.Log.e(Catch.TAG, "apps", e); }
         return known = l;
@@ -59,6 +59,7 @@ final class Links {
     static String[] missing(Context c, String url) {
         String[] first = null; Uri u = Uri.parse(url);
         for (String[] a : apps(c)) if (a[2].equals("app") && matches(a[0], u)) { if (c.getPackageManager().getLaunchIntentForPackage(a[1]) != null) return null; if (first == null) first = new String[]{a[4], a[1]}; }
+        if (!url.startsWith("http")) for (String[] a : inside) if (url.matches(a[0])) { if (c.getPackageManager().getLaunchIntentForPackage(a[2]) != null) return null; if (first == null) first = new String[]{a[3], a[2]}; }
         return first;
     }
     /** The app's page in the phone's store, where the person can install it. Without a known app: a search for its name. */
