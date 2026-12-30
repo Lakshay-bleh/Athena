@@ -8,7 +8,13 @@ def of(w):
     """The chat from the phone's words, or None."""
     c = w.get("chat"); site = next((a["chat"] for a in pick.KNOWN if w.get("app") in a["android"] and a.get("chat")), None)
     if not site or not isinstance(c, dict) or not isinstance(c.get("name"), str) or not 0 < len(c["name"].strip()) <= 200: return None
+    if w["app"] in NUMBERED | UNSAID:
+        number = w["app"] in NUMBERED and re.fullmatch(r"\+?\d{5,15}", str(c.get("id") or ""))
+        return {"site": site, "app": str(w.get("label") or ""), "name": c["name"].strip(), "seen": [], **({"id": number[0]} if number else {"unsaid": True})}
     return {"site": site, "app": str(w.get("label") or ""), "name": c["name"].strip(), "seen": marks(c.get("seen")), **({"user": c["user"]} if re.fullmatch(r"[A-Za-z0-9._]{1,30}", str(c.get("user") or "")) else {})}
+
+NUMBERED = {"com.google.android.apps.messaging"}   # the phone may show the number itself, which leads to one chat only
+UNSAID = {"com.discord", "com.Slack", "com.microsoft.teams", "com.facebook.orca"}   # these show only a name on the phone. Several can have it, so nobody goes looking for it
 
 def marks(l): return [m for m in l if isinstance(m, str) and re.fullmatch("[0-9a-f]{16}", m)][:14] if isinstance(l, list) else []
 
@@ -22,7 +28,8 @@ def step(order):
     return next((x for x in ("open", "many", "none") if x in said), "wait")
 
 def follow(c, most=40, pause=.35):
-    order, end = {"do": "chat", "site": c["site"], "name": c["name"], "seen": c["seen"], **({"user": c["user"]} if c.get("user") else {})}, time.time() + most
+    if c.get("unsaid"): return "unsaid"
+    order, end = {"do": "chat", "site": c["site"], "name": c["name"], "seen": c["seen"], **{k: c[k] for k in ("user", "id") if c.get(k)}}, time.time() + most
     while time.time() < end:
         s = step(order)
         if s != "wait": return s
@@ -33,7 +40,7 @@ def begin(c):
     """On its own, because the page may need longer than the throw."""
     p = subprocess.Popen([sys.executable, str(Path(__file__).resolve())], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, text=True); p.stdin.write(json.dumps(c)); p.stdin.close()
 
-WHY = {"many": "{1} has several chats called {0}, so none was opened.", "none": "{1} on the laptop doesn't have the chat with {0}.", "late": "{1} is open, but it didn't show its chats in time. Tap {0} there."}
+WHY = {"unsaid": "{1} is open, but the phone doesn't show which chat it was exactly, so none was opened.", "many": "{1} has several chats called {0}, so none was opened.", "none": "{1} on the laptop doesn't have the chat with {0}.", "late": "{1} is open, but it didn't show its chats in time. Tap {0} there."}
 if __name__ == "__main__":
     c = json.load(sys.stdin); t = time.time(); s = follow(c); diary.note("chat", how=s, after=round(time.time() - t, 1), seen=len(c["seen"]))
     if s in WHY: subprocess.run(["notify-send", "-e", "-a", "Athena", "Athena", WHY[s].format(c["name"], c["app"] or "The app")])

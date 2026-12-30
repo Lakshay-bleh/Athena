@@ -147,10 +147,10 @@ class Chats(unittest.TestCase):
         tab = {"url": "https://web.whatsapp.com/", "title": "WhatsApp", "active": True, "id": 1, "chat": {"name": "Asha", "seen": []}}
         self.assertEqual(pick.page(tab)["chat"]["name"], "Asha"); self.assertNotIn("chat", pick.page(dict(tab, chat=None)))
     def test_websites_may_be_asked(self):
-        """Each chat website of the list is one the add-on may look at, and no other site is."""
+        """Each chat website of the list is one the add-on may look at, unless its address says enough, and no other site is."""
         import json, pick
-        may = json.loads((Path(pick.__file__).parent / "chrome-addon/manifest.json").read_text())["host_permissions"]; have = {a["chat"] for a in pick.PUBLIC if a.get("chat")}
-        for c in have: self.assertTrue(any(c.startswith(m[:-1]) for m in may), c)
+        may = json.loads((Path(pick.__file__).parent / "chrome-addon/manifest.json").read_text())["host_permissions"]; chats = [a for a in pick.PUBLIC if a.get("chat")]; have = {s for a in chats for s in (a["chat"], *(f"https://{h}/" for h in a["sites"]))}
+        for c in (a["chat"] for a in chats if a["name"] not in ("Discord", "Slack", "Messenger")): self.assertTrue(any(c.startswith(m[:-1]) for m in may), c)
         for m in may: self.assertTrue(any(c.startswith(m[:-1]) for c in have), m)
 
 class YourChanges(unittest.TestCase):

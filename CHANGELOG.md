@@ -6,6 +6,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Discord, Slack, Teams and Messenger chats go from the laptop to the phone by their own address, and Google Messages both ways by the number. Where the exact chat can't be known, the app opens and says so. Messenger and Google Messages are no longer searched by name.
+- Firefox: the page in front goes with its exact address, and the add-on can be loaded there too. Edge with a profile's name in its title is understood.
 - A PDF opens at the page it was on, also when its viewer doesn't tell the page, such as Google Drive on the phone or Chrome on the laptop. The page is found from the picture of the screen.
 - Check & fix finds Athena on the phone again when its port has changed.
 - Text lands in the box you are typing in, never in a password box, and nothing is sent. Several picked tabs go together, and the add-on's button throws all of a window. Todoist and Obsidian open at the exact place.

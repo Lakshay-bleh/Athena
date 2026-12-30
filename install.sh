@@ -43,6 +43,16 @@ for b in google-chrome chromium BraveSoftware/Brave-Browser microsoft-edge vival
 J
 done
 
+# Firefox and the browsers made from it look in folders of their own
+for b in .mozilla/native-messaging-hosts:.mozilla .librewolf/native-messaging-hosts:.librewolf .mozilla/native-messaging-hosts:snap/firefox; do
+  [ -d "$HOME/${b#*:}" ] || continue
+  mkdir -p "$HOME/${b%:*}"
+  cat > "$HOME/${b%:*}/in.grabthrow.host.json" <<J
+{"name": "in.grabthrow.host", "description": "Athena", "path": "$here/host.py", "type": "stdio",
+ "allowed_extensions": ["grab-throw@athena"]}
+J
+done
+
 apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; mkdir -p "$apps"
 fonts="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"; mkdir -p "$fonts" && cp phone-app/app/src/main/res/font/patrick_hand.ttf "$fonts/PatrickHand.ttf"
 cat > "$apps/in.grabthrow.Book.desktop" <<J
