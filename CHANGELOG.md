@@ -6,6 +6,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Windows and Mac: the same throws with a tray or menu bar icon, the card and pairing by code. Tried only on a stand-in for these systems so far, not on a real one: see docs/windows.md and docs/mac.md.
 - Songs and videos go on at the same second in more apps, long pages at the words you were reading or had marked, Google Maps with start, stops and way of travel, and shops with the chosen size and colour. A half-written mail or message comes along as a draft and is never sent for you. On websites other than chats this needs one switch in the add-on's options.
 - Several files or a whole folder go in one throw, both ways.
 - "Undo" for ten seconds after a throw, on both screens or with Super+Z: it goes back to where it was.
