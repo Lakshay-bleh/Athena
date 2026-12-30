@@ -181,7 +181,7 @@ def window():
             def got(d, r):
                 try: l = [f.get_path() for f in d.open_multiple_finish(r) if f.get_path()]
                 except GLib.Error: return   # nothing was picked
-                if l: subprocess.Popen([python, str(asone.HERE / "post.py"), "--told", *l], start_new_session=True)
+                if l: subprocess.Popen([python, str(asone.HERE / "post.py"), *l], start_new_session=True)
             Gtk.FileDialog(title="Send to the phone").open_multiple(self, None, got)
 
         def add(self):
