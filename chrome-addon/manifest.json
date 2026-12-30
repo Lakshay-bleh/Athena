@@ -1,7 +1,7 @@
 {
  "manifest_version": 3,
  "name": "Grab and Throw",
- "version": "3.8",
+ "version": "3.9",
  "description": "Lets your own laptop see, lift out and close the tab you throw with Super+G.",
  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6bUb95arjlVCaoYtKX6a+YrYofMgzyMn7voYgY7Hz2pNpLC+WXYSSsCTo5RPTB31X/WRsQ3XxnDfl/9rv5nTLgz/lxtzDF3FUJ3AK9JfFlOISGbUthVviKab/A2IVRDgGfLPn5aa1vToZ8cryNjDD9fG8vmn6YWP9oBkX+zGdTy6SGTAWesookuKUZ/rqZwQvLrEuosnCfk79qdu7cssJ/tg8Gf49mw5cZgKaTxj3lC56ph95eDosGCtt4GbdI7mj2/3ZGs6p8F/Ur/NjDJI0ZVNeRZzutp4LWK07IE3rQFfKSRdAis483kZe+mHmirdYa93DUXxJnNTrAWoASKQdwIDAQAB",
  "permissions": [

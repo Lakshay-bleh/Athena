@@ -69,6 +69,9 @@ class Link:
         print("not connected", why, file=sys.stderr, flush=True); self.down()
         if re.search(r"key.missing|auth|refused|not.available|unavailable", why, re.I): return AGAIN
         return "The laptop can't reach {phone} over Bluetooth. See that Bluetooth is on there."
+    def again(self):
+        """Tries to open it once more after it broke. The guard is still there."""
+        ok, why = bus(self.path, "org.bluez.Device1", "ConnectProfile", "s", GATE, wait=6); return ok or "AlreadyConnected" in why or "Already Connected" in why
     def there(self):
         ok, r = bus(self.path, "org.freedesktop.DBus.Properties", "Get", "ss", "org.bluez.Device1", "Connected"); return bool(ok and r and r[0].get("data"))
     def down(self):
@@ -122,6 +125,38 @@ class Sound:
         if self.mute: self.silent(False)
         for m in self.modules: pactl("unload-module", m)
         self.modules = []
+
+class Ear:
+    """How loud the other person's voice is that comes out here, 0 to 100, for the bar in the call's window and for the diary. It is measured and thrown away, never kept; the microphone is not looked at."""
+    def __init__(self): self.p, self.at, self.now, self.top = None, None, 0, 0
+    def follow(self, stream):
+        if stream == self.at and self.p and self.p.poll() is None: return
+        self.stop(); self.at = stream
+        try: p = self.p = subprocess.Popen(["parec", f"--monitor-stream={stream}", "--raw", "--format=s16le", "--rate=8000", "--channels=1", "--latency-msec=60"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        except OSError: return
+        def read():
+            while len(b := p.stdout.read(1600)) == 1600: self.now = level(b); self.top = max(self.top, self.now)
+            self.now = 0; p.stdout.close()
+        threading.Thread(target=read, daemon=True).start()
+    def stop(self):
+        p, self.p, self.at = self.p, None, None
+        if p: p.terminate(); p.wait(2)
+
+def level(pcm):
+    """From -50 dB, which is a quiet room, to full."""
+    x = struct.unpack(f"<{len(pcm) // 2}h", pcm); loud = math.sqrt(sum(v * v for v in x) / max(1, len(x))) / 32768
+    return max(0, min(100, round(100 + 40 * math.log10(loud)))) if loud > .003 else 0
+
+# ---- WhatsApp can move a call by itself, but only one of a group or of a call link; then it really ends on the phone. A call between two people has to come over Bluetooth.
+def browser(wait=3, **order):
+    """What WhatsApp in Chrome says: "ready", "here", "asked" or "none"."""
+    import pick
+    said = []
+    for f in pick.RUN.glob("chrome-*.sock"):
+        try:
+            with socket.socket(socket.AF_UNIX) as c: c.settimeout(wait); c.connect(str(f)); c.sendall(json.dumps({"do": "join", **order}).encode()); a = json.loads(c.recv(65536) or b"{}"); said.append(a.get("state") if isinstance(a, dict) else None)
+        except (OSError, ValueError): pass
+    return next((x for x in ("here", "asked", "ready") if x in said), "none")
 
 # ---- The line to the Athena app: who it is, hanging up, the picture of a video call.
 class Far:
@@ -177,60 +212,84 @@ class Early:
         try: self.p.stdin.close()
         except OSError: pass
 
+OWN_WAY = {"com.whatsapp", "com.whatsapp.w4b"}
+TRY, PAUSE = 25, 3   # seconds: how long a broken line is opened again by itself, and how long to wait in between
+
 def keep(w):
     """Holds one call. Told "go" on stdin when the hand has let go here; when stdin ends before that, everything goes back."""
-    import phone
-    told = lambda **m: print(json.dumps(m), flush=True); go, off, asked = threading.Event(), threading.Event(), threading.Event()
+    import phone, diary
+    told = lambda **m: print(json.dumps(m), flush=True); go, off = threading.Event(), threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: off.set())
     def orders():
         for l in sys.stdin:
             if l.strip() == "go": go.set()
         if not go.is_set(): off.set()
     threading.Thread(target=orders, daemon=True).start()
-    link, sound = Link(noted()), Sound(noted()); far = card = None
+    link, sound, ear, far, card = Link(noted()), Sound(noted()), Ear(), None, None; heard, face, group = {}, None, []; began, how = 0, None
+    def listen():
+        nonlocal heard, face
+        while not far.heard.empty():
+            m = far.heard.get()
+            if isinstance(m, tuple): face = m if m[0] == "face" else face; card and card.tell(*m)
+            elif m.get("t") == "call":
+                heard = m; card and card.tell(m)
+                if w.get("app") in OWN_WAY and m.get("name") and not group: group.append(None); threading.Thread(target=lambda: group.append(browser(name=m["name"])), daemon=True).start()
+            elif m.get("t") == "lost": card and card.tell({"t": "lost"})
     try:
+        far = Far(phone.address(), w.get("app") or "", bool(w.get("video")))   # the phone says whose call it is while the hand is still on its way
         why = link.up()
-        if off.is_set(): return
-        if why: go.wait(30); return told(here=False, why=why)
         while not go.wait(.05):
             if off.is_set(): return
-        far = Far(phone.address(), w.get("app") or "", bool(w.get("video"))); began = time.time(); heard = {}; nudged = 0; face = None
+            listen()
+        listen()
+        if group:
+            end = time.time() + 2.5
+            while len(group) < 2 and time.time() < end: time.sleep(.05)
+            if group[-1] == "ready" and browser(name=heard["name"], press=True) == "asked":
+                end, state = time.time() + 9, ""
+                while time.time() < end and state != "here": time.sleep(.3); state = browser(name=heard["name"])
+                diary.note("call in WhatsApp itself", here=state == "here"); return told(here=True)   # else Chrome is in front and still wants to know something, such as the microphone
+        if why: return told(here=False, why=why)
+        began = time.time(); nudged = 0
         while not sound.here():   # Android may leave the call where it is; then the call's own sound menu is used, on the phone
-            t = time.time() - began
-            while not far.heard.empty():
-                m = far.heard.get()
-                if isinstance(m, tuple): face = m if m[0] == "face" else face
-                else: heard = m if m.get("t") == "call" else heard
+            t = time.time() - began; listen()
             if t > 2 + 4 * nudged and nudged < 2: nudged += 1; far.say(do="route", name=socket.gethostname())
             if off.is_set() or t > 11 or heard.get("on") is False and t > 2:
-                return told(here=False, why="There is no call in an app now." if heard.get("on") is False else "{phone} didn't hand the call over. Pick Bluetooth in the call's own sound menu there, or go on at {phone}.")
+                began = 0; return told(here=False, why="There is no call in an app now." if heard.get("on") is False else "{phone} didn't hand the call over. Pick Bluetooth in the call's own sound menu there, or go on at {phone}.")
             time.sleep(.12)
         sound.lead_here(); card = Card(w, off, far, sound); face and card.tell(*face); heard and card.tell(heard); told(here=True); os.close(1); os.open(os.devnull, os.O_WRONLY)
-        gone = 0
+        gone = away = last = 0; trying = None; breaks = 0
         while not off.wait(.15) and card.runs():
-            while not far.heard.empty():
-                m = far.heard.get()
-                if isinstance(m, tuple): card.tell(*m)
-                elif m.get("t") == "call": heard = m; card.tell(m)
-                elif m.get("t") == "lost": card.tell({"t": "lost"})
-            if heard.get("on") is False: break   # it ended
-            if sound.lead_here(): gone = 0
-            else:
-                gone = gone or time.time()
-                if time.time() - gone > 3: break   # it was taken back at the phone, or the link broke; the call lives on there
+            listen()
+            if heard.get("on") is False: how = "ended"; break
+            if sound.lead_here():
+                if away: card.tell({"t": "back"})
+                gone = away = 0; ear.follow(sound.at[0]); card.tell({"t": "level", "at": ear.now}); continue
+            now = time.time(); gone = gone or now
+            if now - gone < 1.5: continue
+            open_ = link.there()   # still open: somebody chose another place for the sound on the phone, and that is left as it is
+            if not away or away != (1 if open_ else 2):
+                breaks += not away; away = 1 if open_ else 2; ear.stop(); card.tell({"t": "away", "why": "chosen" if open_ else "line"})
+            busy = trying and trying.is_alive(); wish = card.wish.is_set()
+            if wish and open_: card.wish.clear(); far.say(do="route", name=socket.gethostname())
+            elif not open_ and not busy and now - last > PAUSE and (wish or now - gone < TRY): card.wish.clear(); last = now; trying = threading.Thread(target=link.again, daemon=True); trying.start()
+        else: how = "window closed"
+        diary.note("call over", how=how, lasted=round(time.time() - began), loudest=ear.top, breaks=breaks)
         card.close()
     finally:
-        sound.stop(); link.down(); far and far.stop(); card and card.close()
+        ear.stop(); sound.stop(); link.down(); far and far.stop(); card and card.close()
 
 class Card:
     """The call's window, a small program of its own (callcard.py). Closing it gives the call back to the phone."""
     def __init__(self, w, off, far, sound):
+        self.wish = threading.Event()   # the button that brings the call back here
         self.p = subprocess.Popen(["/usr/bin/python3", os.environ.get("ATHENA_CALLCARD") or str(HERE / "callcard.py"), json.dumps(w)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         def read():
             for l in self.p.stdout:
                 try: m = json.loads(l)
                 except ValueError: continue
                 if m.get("do") == "mute": sound.silent(bool(m.get("on")))
+                elif m.get("do") == "again": self.wish.set()
                 elif m.get("do") in ("hangup", "tap", "watch"): far.say(**m)
             off.set()
         threading.Thread(target=read, daemon=True).start()

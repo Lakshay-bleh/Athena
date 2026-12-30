@@ -16,6 +16,9 @@ class Rules(unittest.TestCase):
         self.assertEqual([rules.clock(s) for s in (0, 61, 3661, -4)], ["0:00", "1:01", "1:01:01", "0:00"])
         self.assertEqual(rules.spot(200, 400, 400, 800, 1080, 2160), (.5, .5)); self.assertIsNone(rules.spot(5, 400, 800, 800, 1080, 2160))
         self.assertEqual(rules.name_of({"name": "Asha"}, {"label": "WhatsApp"}), "Asha"); self.assertEqual(rules.name_of({}, {"label": "WhatsApp"}), "WhatsApp")
+    def test_how_loud(self):
+        wave = lambda loud: b"".join(struct.pack("<h", int(loud * math.sin(i / 3))) for i in range(800))
+        self.assertEqual((headset.level(b"\0" * 1600), headset.level(wave(40))), (0, 0)); self.assertGreater(headset.level(wave(3000)), 40); self.assertGreater(headset.level(wave(30000)), headset.level(wave(3000)))
     def test_begins_on_the_way(self):
         """The line opens as soon as the hand is at the laptop, only for a call that can move, and goes back with the hand."""
         for w, begins in (({"call": True, "app": "com.whatsapp"}, True), ({"call": True, "sim": True, "app": "dialer"}, False), ({"app": "com.whatsapp"}, False), ({"call": True, "app": carry.MEET[0]}, False), ({"call": True, "meeting": "https://zoom.us/j/1"}, False)):
@@ -109,8 +112,37 @@ class Whole(unittest.TestCase):
         subprocess.run(["pkill", "-f", str(self.d / "card.py")])
     def test_the_hand_goes_back(self):
         p = self.call(); self.assertTrue(self.until(lambda: "ConnectProfile" in self.log.read_text())); p.stdin.close(); self.assertTrue(self.back()); p.wait(6); self.assertEqual((self.d / "card.log").read_text(), "")
-    def test_the_link_breaks(self):
-        p = self.moved(); self.order("drop"); self.quiet(); p.wait(9); self.assertIn("open", (self.d / "card.log").read_text())
+    def card(self): return (self.d / "card.log").read_text()
+    def test_the_link_breaks_and_comes_back(self):
+        """Bluetooth goes off on the phone in the middle of a call: the window stays, says so, and the call is here again when the line is."""
+        p = self.moved(); self.order("off"); self.order("drop"); self.quiet(); self.assertTrue(self.until(lambda: '"away", "why": "line"' in self.card(), 6), self.card()); self.assertIsNone(p.poll()); self.assertNotIn('"back"', self.card())
+        self.log.write_text(""); self.order("on"); self.talks(wait=9); self.assertTrue(self.until(lambda: '"back"' in self.card(), 6), self.card()); self.assertIsNone(p.poll())
+        self.app.say(t="call", on=False); self.assertTrue(self.back()); p.wait(6)
+    def test_the_phone_takes_the_sound(self):
+        """Somebody picks the phone's own loudspeaker there. That is respected: nothing is asked of the phone until the button here is pressed, and the window closes with the call."""
+        p = self.moved(); self.log.write_text(""); self.app.asked.clear(); self.quiet(); self.assertTrue(self.until(lambda: '"away", "why": "chosen"' in self.card(), 6), self.card()); time.sleep(1)
+        self.assertNotIn("ConnectProfile " + headset.GATE, self.log.read_text().replace("DisconnectProfile", "")); self.assertNotIn("route", [m.get("do") for m in self.app.asked]); self.app.say(t="call", on=False); self.assertTrue(self.back()); p.wait(6)
+    def test_the_voice_shows(self):
+        """The bar in the window moves with the sound that really comes out here."""
+        p = self.call(); self.talks(); tone = b"".join(struct.pack("<h", int(9000 * math.sin(2 * math.pi * 440 * i / 44100))) * 2 for i in range(44100 * 8)); self.voice[0].kill()
+        a = self.start("pacat", "--playback", "--raw", f"--property=api.bluez5.address={ADDRESS}", stdin=subprocess.PIPE); self.voice.append(a); threading.Thread(target=lambda: self.pour(a, tone), daemon=True).start(); self.assertEqual(self.go(p), {"here": True})
+        loud = lambda: max([json.loads(l)["at"] for l in self.card().splitlines() if '"level"' in l and l.endswith("}")] or [0]); self.assertTrue(self.until(lambda: loud() > 40, 6), loud()); self.app.say(t="call", on=False); p.wait(9)
+    @staticmethod
+    def pour(p, b):
+        try: p.stdin.write(b)
+        except OSError: pass
+    def test_a_group_goes_on_in_whatsapp(self):
+        """WhatsApp moves a group's call itself, so no Bluetooth sound is waited for; the line goes and no window of ours opens."""
+        run = self.d / "run/grab-throw"; run.mkdir(exist_ok=True); at = run / "chrome-1.sock"; srv = socket.socket(socket.AF_UNIX); srv.bind(str(at)); srv.listen(); heard = []
+        def chrome():
+            while True:
+                try: c, _ = srv.accept()
+                except OSError: return
+                m = json.loads(c.recv(4096)); heard.append(m); c.sendall(json.dumps({"ok": True, "state": "asked" if m.get("press") else "here" if len(heard) > 2 else "ready"}).encode()); c.close()
+        threading.Thread(target=chrome, daemon=True).start()
+        try:
+            p = self.call(); self.assertTrue(self.until(lambda: heard)); self.assertEqual(self.go(p), {"here": True}); p.wait(9); self.assertEqual(heard[1:], [{"do": "join", "name": "Asha", "press": True}, {"do": "join", "name": "Asha"}]); self.assertEqual(self.card(), ""); self.assertTrue(self.back())
+        finally: srv.shutdown(socket.SHUT_RDWR); srv.close(); at.unlink()
     def test_the_app_is_restarted(self):
         """The sound does not need the app, and the window finds it again."""
         p = self.moved(); self.until(lambda: self.app.asked); n = len(self.app.asked); self.app.c.shutdown(socket.SHUT_RDWR); self.assertTrue(self.until(lambda: len(self.app.asked) > n, 5)); self.assertIsNone(p.poll()); self.assertIn("lost", (self.d / "card.log").read_text()); self.app.say(t="call", on=False); p.wait(9)

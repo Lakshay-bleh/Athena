@@ -69,6 +69,14 @@ async function write(m) {
   const same = (s) => (s || "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), on = await inChat(all[0]);
   return on && (same(on.name) || on.name) === (same(m.name) || m.name) ? await ask(all[0].id, type, m.text) ?? "wait" : "wait";
 }
+// A group's call goes on in WhatsApp itself. Without an open WhatsApp, or for a call between two people, there is nothing to press.
+async function join(name, press) {
+  const all = (await chrome.tabs.query({ url: kind(WA) })).filter((t) => !t.incognito).sort((a, b) => b.id - a.id); if (!all.length || !name) return "none";
+  const id = all[0].id, run = (world, func, ...args) => chrome.scripting.executeScript({ target: { tabId: id }, func, args, world }).then((r) => r[0]?.result);
+  if (await run("MAIN", whatsapp, name, [], true) !== "open") return "none";
+  if (press) { await chrome.tabs.update(id, { active: true }); await chrome.windows.update(all[0].windowId, { focused: true }); }
+  return await run("ISOLATED", joinHere, press) ?? "none";
+}
 async function open(url) {
   const t = await chrome.tabs.create({ url, active: true }); await chrome.windows.update(t.windowId, { focused: true }); return true;
 }
@@ -92,6 +100,7 @@ function connect() {
       else if (m.do === "back") say({ ok: await putBack(m.id) });
       else if (m.do === "close") say({ ok: await close(m.id, m.url) });
       else if (m.do === "chat") say({ ok: true, state: await find(m.site, m.name, m.seen, m.user, m.id) });
+      else if (m.do === "join") say({ ok: true, state: await join(m.name, !!m.press) });
       else if (m.do === "spot") say({ ok: true, spot: await where(m.id, m.url) });
       else if (m.do === "write") say({ ok: true, state: await write(m) });
       else if (m.do === "open" && /^https?:\/\//.test(m.url)) say({ ok: await open(m.url) });
