@@ -111,6 +111,21 @@ class Direct(unittest.TestCase):
             good, said = call.move({"app": "com.whatsapp"}); self.assertFalse(good); self.assertIn("Calls on the laptop", said); self.assertNotIn("code", said)
         with mock.patch.object(headset, "move") as move: self.assertFalse(call.move({"app": "dialer", "sim": True})[0]); move.assert_not_called()
 
+class LeftAlone(unittest.TestCase):
+    """Android shows a message each time Wireless debugging is switched on, which can interrupt what plays on the phone."""
+    def test_nothing_switches_it_on_by_itself(self):
+        import inspect, ready, heal
+        for m in (ready, heal): self.assertNotIn("direct.serial", inspect.getsource(m)); self.assertNotIn("straight\"", inspect.getsource(m))
+    def test_asked_once_and_no_ports_are_tried(self):
+        import door, redmi, tempfile
+        asked, did = [], []
+        with tempfile.NamedTemporaryFile() as f, mock.patch.object(direct, "KNOWN", Path(f.name)), mock.patch.object(direct.phone, "address", lambda: "10.0.0.7"), mock.patch.object(direct, "here", lambda ip: None), mock.patch.object(direct, "sweep", lambda ip: None), \
+             mock.patch.object(direct, "seen", lambda k: {}), mock.patch.object(direct, "adb", lambda *a, **k: did.append(a) or (True, "")), mock.patch.object(direct.time, "sleep", lambda s: None), mock.patch.object(redmi, "open_ports", lambda *a: self.fail("knocked on ports")):
+            with mock.patch.object(door, "ask", lambda ip, what, *a: asked.append(what) or {"ok": True}): self.assertIsNone(direct.serial(wake=True)); self.assertEqual(asked, ["straight"])
+            with mock.patch.object(door, "ask", lambda ip, what, *a: asked.append(what)): self.assertIsNone(direct.serial()); self.assertEqual(asked, ["straight"])
+            with mock.patch.object(door, "ask", side_effect=OSError): self.assertIsNone(direct.serial(wake=True))
+        self.assertEqual(did, [])
+
 class Notebooks(unittest.TestCase):
     def test_open_notebook_is_thrown_as_one(self):
         """The page that lies open and its cute side go along; the PDF does not."""

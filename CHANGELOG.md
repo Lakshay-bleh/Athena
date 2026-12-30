@@ -84,6 +84,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- The laptop no longer switches Wireless debugging on at the phone again and again while nothing is thrown. It could interrupt music and videos there.
 - A page sent while the one before was still on its way, from a reopened capture screen, could replace that page in the booklet.
 - The text document of a booklet has no more nearly empty sheets: a page that couldn't be read is there as a picture. Pages with two drawings next to each other are read, a failed page is tried again, and the document only opens by itself when every page was read.
 - The screen your hand is really at is grabbed. The laptop could take its own window because its camera saw the hand first, though the hand was in front of the phone. A hand that both cameras see about as well, or that is far away, may wait up to 0.4 seconds.

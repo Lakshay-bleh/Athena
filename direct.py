@@ -1,7 +1,7 @@
 """The straight way into the phone: Android's own Wireless debugging, allowed once by you with a picture code. Only this laptop can use it.
 It lets a running call go on here with its own sound and screen, and closes the app that was thrown. Without it everything else works as before.
 direct.py pair: shows the picture code."""
-import asyncio, json, os, re, secrets, subprocess, sys, tempfile, threading, time
+import json, os, re, secrets, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 import own, phone, redmi
 
@@ -49,7 +49,8 @@ def own_port():
     except (OSError, ValueError): return 0
 
 def serial(wake=False):
-    """Finds the phone, and connects when it is only waiting for that. wake: asks the Athena app there to switch its side on first."""
+    """Finds the phone, and connects when it is only waiting for that. wake: asks the Athena app there to switch its side on first. Only for a throw somebody makes, never by itself:
+    Android shows a message each time, and that can interrupt what plays."""
     ip = phone.address()
     if not ip or not KNOWN.exists(): return None
     s = here(ip)
@@ -57,20 +58,14 @@ def serial(wake=False):
     sweep(ip)
     if wake:
         import door
-        door.health(ip)   # Care.java switches it on while it looks after itself
-    for n in range(2 if wake else 1):
+        try: wake = door.ask(ip, "straight", 4).get("ok") is True
+        except Exception as e: print("not switched on", type(e).__name__, flush=True); wake = False   # older than 3.21, or not there
+    for n in range(4 if wake else 1):
+        if n: time.sleep(.5)
         for a in seen("connect").values():
             if a.startswith(ip + ":"): adb("connect", a)
         s = here(ip)
         if s: return s
-    if wake:   # some routers keep phones from announcing themselves
-        for p in asyncio.run(redmi.open_ports(ip)):
-            if p >= 30000 and p != own_port(): adb("connect", f"{ip}:{p}", t=8)
-        end = time.time() + 3
-        while time.time() < end:
-            if s := here(ip): return s
-            time.sleep(.3)
-        sweep(ip)
 
 def sh(s, command, t=6): return adb("-s", s, "shell", command, t=t)[1]
 
@@ -87,7 +82,7 @@ def tasks(s):
 def close(app):
     """Closes the app on the phone as if you had swiped it away. Its alarms and messages keep working. One that shares the screen with another is left alone."""
     if not re.fullmatch(r"[\w.]+", app or "") or app == APP: return False
-    s = serial()
+    s = serial(wake=True)
     if not s: return False
     mine = [t for t in tasks(s) if t[2] == app and t[3] == 0][:1]
     if not mine or mine[0][0] != mine[0][1]: return False
