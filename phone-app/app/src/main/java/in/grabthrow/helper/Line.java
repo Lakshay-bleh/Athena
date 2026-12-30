@@ -36,9 +36,15 @@ final class Line {
         if (w.which < phones) return phone(c, friends.get(w.which), w, asks, Friends.seen(s.getInetAddress().getHostAddress()));
         if (w.which != laptop) { p.met(w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return false; }
         if (asks.optString("ask").equals("health")) { w.send(new JSONObject().put("t", "health").put("steps", Care.look(c)).toString()); return false; }
+        if (asks.optString("ask").equals("awake")) { w.send(new JSONObject().put("t", "awake").put("ok", awake(c)).toString()); return false; }
         if (asks.optString("ask").equals("call")) { s.setSoTimeout(0); new Thread(() -> Headset.serve(c, w, asks.optString("app")), "call").start(); return true; }
         if (Opener.is(say)) ring(c, w, say);
         return false;
+    }
+    /** Whether somebody is using this phone, so that a throw that waited can land. */
+    private static boolean awake(Context c) {
+        return c.getSystemService(android.os.PowerManager.class).isInteractive() && !c.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
+            && !Catch.busy() && Between.on == null && c.getSystemService(android.media.AudioManager.class).getMode() == android.media.AudioManager.MODE_NORMAL;
     }
     /** A paired phone calls. It is met where it really called from, whatever it says, and its throw is marked with a P: what comes over it is looked through first.
      * Who isn't let in always is asked about, and until then nothing starts here: no camera, no file. True when the line stays open for that. */

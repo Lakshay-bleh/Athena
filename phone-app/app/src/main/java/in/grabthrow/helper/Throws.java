@@ -103,7 +103,7 @@ public class Throws extends Activity {
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("pick", pick); }
     @Override protected void onResume() { super.onResume(); read(); }
 
-    private void read() { all = Recent.all(this); fill(Math.max(PART, shown)); }
+    private void read() { all = Later.lines(this); all.addAll(Recent.all(this)); fill(Math.max(PART, shown)); }
 
     private void fill(int many) {
         wanted = new ArrayList<>();
@@ -186,6 +186,7 @@ public class Throws extends Activity {
             String name = title(o), way = o.optBoolean("phone") ? o.optString("way").equals(Recent.SENT) ? "To the other phone" : "From the other phone" : o.optString("way").equals(Recent.SENT) ? "Phone to laptop" : "Laptop to phone";
             int n = o.optInt("n", 1);
             what.setText(name);
+            if (o.has("waits")) way = "Waiting for your laptop";
             this.way.setText(n > 1 ? way + " · " + n + " times" : way);
             at.setText(DateFormat.getTimeFormat(Throws.this).format(o.optLong("at")));
             Drawable d = icon(o);
@@ -234,6 +235,17 @@ public class Throws extends Activity {
 
     private void menu(View at, JSONObject o) {
         PopupMenu m = new PopupMenu(this, at, Gravity.END);
+        if (o.has("waits")) {
+            m.getMenu().add("Open");
+            m.getMenu().add("Take back");
+            m.setOnMenuItemClickListener(i -> {
+                if (i.getTitle().toString().equals("Open")) open(o);
+                else { say(Later.back(this, o.optString("waits")) ? "Taken back" : "It is on your laptop already"); read(); }
+                return true;
+            });
+            m.show();
+            return;
+        }
         String to = o.optString("open");
         boolean can = Kde.here(this) && (to.matches("https?://.*") || to.startsWith("content:"));
         for (String s : can ? new String[]{"Open", "Throw to laptop", "Remove"} : new String[]{"Open", "Remove"}) m.getMenu().add(s);

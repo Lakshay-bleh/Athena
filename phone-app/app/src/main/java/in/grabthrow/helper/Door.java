@@ -36,10 +36,26 @@ final class Door {
         }
         return last instanceof javax.crypto.AEADBadTagException || last instanceof EOFException ? "The laptop doesn't know this phone any more. Press Super+G there once, then send again." : "The laptop didn't answer. It must be on and on the same Wi-Fi.";
     }
+    /** A line to the laptop, or null when it isn't there. */
+    static Wire open(Context c, int patience) {
+        SharedPreferences n = notes(c);
+        for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {
+            if (host.isEmpty()) continue;
+            Socket s = new Socket();
+            try {
+                InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(patience); s.setTcpNoDelay(true);
+                DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream())); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
+                Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
+                s.getOutputStream().write(mine); return new Wire(m.doFinal(), s, in);
+            } catch (Exception e) { try { s.close(); } catch (IOException x) { /* closed */ } }
+        }
+        return null;
+    }
+    static final String AWAY = "The laptop didn't answer. It must be on and on the same Wi-Fi.";
     /** Asks for a throw. Returns null when it began, else what went wrong, for a person. */
     static String begin(Context c) {
         JSONObject[] said = {null};
-        if (!ask(c, "throw", 6_000, s -> said[0] = s) || said[0] == null) return "The laptop didn't answer. It must be on and on the same Wi-Fi.";
+        if (!ask(c, "throw", 6_000, s -> said[0] = s) || said[0] == null) return AWAY;
         return said[0].optBoolean("ok") ? null : said[0].optString("why", "The laptop couldn't begin.");
     }
     /** Lets the laptop write a notebook again. Returns null when it began. */

@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"><application>
-  <receiver android:name=".Look" android:exported="true" android:permission="android.permission.DUMP"/>
+  <activity android:name=".Boxes" android:exported="true" android:taskAffinity="test.boxes" />
+        <receiver android:name=".Look" android:exported="true" android:permission="android.permission.DUMP"/>
+  <activity android:name=".Throws" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported"/>
   <activity android:name=".Catch" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported"/>
   <activity android:name=".Pairing" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported"/></application></manifest>

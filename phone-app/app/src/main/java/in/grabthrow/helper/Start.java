@@ -59,7 +59,8 @@ public class Start extends TileService {
         }
         new Thread(() -> {
             String wrong = Door.begin(c);
-            if (wrong != null) say(c, wrong);
+            if (Door.AWAY.equals(wrong)) Later.keep(c, wrong);
+            else if (wrong != null) say(c, wrong);
         }, "start").start();
     }
 
