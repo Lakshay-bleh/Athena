@@ -4,7 +4,7 @@
 "sounds": false shows a small sign on the screen instead of the beeps. "grab": "pinch" grabs with thumb and finger instead of a fist.
 "phone" is only from the time before the code on the screen, see old_way.py; new ones have none.
 "light": false never turns on a flash or a bright screen in a dark room.
-"same_hand": false lets any hand put it down. "ask_me": true asks for your fingerprint on the phone, or Enter on the laptop, each time. "mirrored": true for a webcam that shows you as a mirror does.
+"same_hand": false lets any hand put it down. "mirrored": true for a webcam that shows you as a mirror does.
 "phone_mouse": true lets the phone be the touchpad and keyboard here. "commands": {"name": "shell line"} is what the phone may start; both are empty until you say so.
 "updates": false never asks GitHub whether there is a newer Athena.
 "reader": the Ollama model on this laptop that reads handwriting, such as "qwen3.5:4b". Left out, one that can read pictures is found by itself."""
@@ -20,7 +20,6 @@ CAMERA = _all.get("camera", "")
 PINCH = _all.get("grab") == "pinch"   # thumb and finger together grab, apart lets go; for hands that can't make a fist
 SOUNDS = _all.get("sounds", True) is not False   # false: a sign on the screen instead
 WHOSE = _all.get("same_hand", True) is not False   # only the hand that grabbed puts it down, or the one it was given to with a fist bump
-SURE = _all.get("ask_me") is True   # asks each time before something lands on the other device: the phone's own lock there, Enter here
 MIRRORED = _all.get("mirrored") is True   # this webcam already turns its picture round like a mirror, so left and right hands are swapped
 def _hand():
     try: h = json.loads(MY_HAND.read_text()); up, down = float(h["up"]), float(h["down"]); return (up, down) if .9 <= down <= up <= 1.6 else (1.15, 1.15)
