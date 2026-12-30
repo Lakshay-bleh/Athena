@@ -30,6 +30,7 @@ export default class GrabThrow {
     this._card.copy = (text) => { const set = () => St.Clipboard.get_default().set_text(CLIP, text); if (this._board) this._board.quietly(set, text); else set(); this._copiedAt = null; return true; };   // it came from the phone, so it is no copy of the laptop's to throw next
     this._card.hand = (act) => this._hand(act);
     try { this._wait(); } catch (e) { logError(e, 'grab-throw'); }
+    this._card.fill = (set) => { if (this._board) this._board.quietly(set, this._board._last); else set(); this._copiedAt = null; };
     this._board = this._boards ? new this._boards.Board() : null; this._away = this._aways ? new this._aways.Away(this._boards) : null;
     this._undo = this._undos ? new this._undos.Undo(this._settings) : null; this._card.undo = (conn, m) => this._undo?.ask(conn, m) ?? (this._undo ? undefined : false);
     this._selection = global.display.get_selection();

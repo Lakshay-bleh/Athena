@@ -65,9 +65,10 @@ export class Card {
       else if (m.do === 'raise') { const w = visible().find((x) => Number(x.get_id()) === m.num); ok = !!w && !Main.sessionMode.isLocked; if (ok && !m.look) { Main.overview.hide(); w.activate(global.get_current_time()); } if (ok) ok = share(w); }   // the phone taps in the window of its call
       else if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
       else if (m.do === 'hand') ok = !!this.hand && !Main.sessionMode.isLocked && this.hand(m.act);   // hand mode, see control.py
-      else if (m.do === 'front') { const w = real(global.display.focus_window) ? global.display.focus_window : null; ok = !!w && !Main.sessionMode.isLocked; if (ok) m.is = {pid: w.get_pid(), title: w.get_title() ?? '', wm_class: w.get_wm_class() ?? '', id: w.get_stable_sequence()}; }
+      else if (m.do === 'front') { const w = real(global.display.focus_window) ? global.display.focus_window : null; ok = !!w && !Main.sessionMode.isLocked; if (ok) this._keyboard(); if (ok) m.is = {pid: w.get_pid(), title: w.get_title() ?? '', wm_class: w.get_wm_class() ?? '', id: w.get_stable_sequence()}; }
       else if (m.do === 'awake') ok = !Main.sessionMode.isLocked;
       else if (m.do === 'paste') ok = this.paste(m);
+      else if (m.do === 'put' || m.do === 'putback') { ok = undefined; this._put(m, (yes) => { try { conn.get_output_stream().write(`${JSON.stringify({ok: yes})}\n`, null); } catch { /* gone */ } }); }
       else if (m.do === 'copy') ok = !!this.copy && typeof m.text === 'string' && this.copy(m.text);
       else if (m.do?.startsWith('undo')) try { ok = this.undo ? this.undo(conn, m) : false; } catch (e) { logError(e, 'athena undo'); }
       else if (m.do?.startsWith('plane')) try { ok = this._planes(conn, m); } catch (e) { logError(e, 'athena plane'); }   // beside a throw, never instead of it
@@ -363,8 +364,10 @@ export class Card {
     return true;
   }
 
+  /** Made a moment before it is needed: the first key of a brand-new keyboard gets lost. */
+  _keyboard() { return this._keys ??= backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE); }
   _press(...keys) {
-    this._keys ??= backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    this._keyboard();
     const one = (k, on) => this._keys.notify_keyval(GLib.get_monotonic_time(), k, on ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
     keys.forEach((k) => one(k, true)); keys.reverse().forEach((k) => one(k, false));
   }
@@ -375,6 +378,27 @@ export class Card {
     if (!w || w.get_stable_sequence() !== m.id || Main.sessionMode.isLocked || Main.overview.visible || Main.modalCount > 0 || held) return false;
     this._press(Clutter.KEY_Control_L, Clutter.KEY_v); return true;
   }
+
+  /** A scan from the phone goes in like something pasted (scan.py). What was on the clipboard is remembered at the first and comes back with "putback"; something a password manager put there isn't moved at all. */
+  _put(m, say) {
+    const board = St.Clipboard.get_default(), C = St.ClipboardType.CLIPBOARD, set = (type, bytes) => this.fill(() => board.set_content(C, type, bytes));
+    if (m.do === 'putback') { const old = this._before; this._before = null; if (old?.text) this.fill(() => board.set_text(C, old.text)); else if (old?.data?.length) set(old.type, new GLib.Bytes(old.data)); say(true); return; }
+    const go = () => {
+      let data = null; try { [, data] = GLib.file_get_contents(m.file); } catch { /* gone */ }
+      if (!data || typeof m.type !== 'string' || !this._mine(m.id)) { say(false); return; }
+      this._keyboard(); set(m.type, new GLib.Bytes(data));
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => { say(this.paste(m)); return GLib.SOURCE_REMOVE; });   // the window hears of the new clipboard first
+    };
+    if (this._before && GLib.get_monotonic_time() - this._before.at < 60e6) { go(); return; }   // older: that scan ended halfway
+    const types = board.get_mimetypes(C);
+    if (!this.fill || types.includes('x-kde-passwordManagerHint')) { say(false); return; }
+    const type = ['x-special/gnome-copied-files', 'image/png'].find((t) => types.includes(t)), before = this._before = {type, at: GLib.get_monotonic_time()}; if (!types.length) { go(); return; }
+    let done = false; const once = (what) => { if (!done) { done = true; Object.assign(before, what); go(); } };
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => { once(); return GLib.SOURCE_REMOVE; });   // its program hangs
+    if (type) board.get_content(C, type, (_b, bytes) => once({data: bytes?.toArray().slice()}));   // a copy of its own: the shell frees these bytes, and using them later ends the whole desktop
+    else board.get_text(C, (_b, text) => once({text}));
+  }
+  _mine(id) { return global.display.focus_window?.get_stable_sequence() === id && !Main.sessionMode.isLocked; }
 
   // Chrome's add-on is silent, so the tab is closed the way a person would. Only if it still shows the very page that was thrown.
   _closeTab(win, title) {

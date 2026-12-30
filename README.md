@@ -25,7 +25,7 @@ What lands is the real thing: the same web page at the same place, the same seco
 
 - The cameras run only after a shortcut, and stop when the throw or hand control ends.
 - Hands are found on your own devices. No picture of you or your hand is saved or sent.
-- "Capture a page" is the one exception, and only when you open it: you take a picture of a page, the phone reads it by itself, and only what you throw or send goes to your laptop, over the same encrypted line. "Send to laptop" works without the shortcut: pages sent one after the other become a booklet you turn with the arrow keys. For that the laptop keeps one port open, which answers only the phone that has the key. Handwriting is read on the laptop itself, if [Ollama](https://ollama.com) runs there with a model that sees pictures (`ollama pull qwen3.5:4b`); without it, you get the picture.
+- "Capture a page" is the one exception, and only when you open it: you take a picture of a page, the phone reads it by itself, and only what you throw or send goes to your laptop, over the same encrypted line. "To my notebook" works without the shortcut: pages sent one after the other become a booklet you turn with the arrow keys. "To the laptop" puts the pages straight into the document, mail, chat or folder that is in front there, as pictures or as a file; if it takes neither, they open, several as one PDF. A copy is always in Downloads/Athena. For both the laptop keeps one port open, which answers only the phone that has the key. Handwriting is read on the laptop itself, if [Ollama](https://ollama.com) runs there with a model that sees pictures (`ollama pull qwen3.5:4b`); without it, you get the picture.
 - The laptop and the phone talk directly over your Wi-Fi, encrypted with a new key for each throw. There is no server and no account.
 - To open the same thing, the laptop may look it up: a video's title on YouTube, a song's title on JioSaavn, or the website of an app that isn't in our list. Everything else is asked only when the page opens in your browser.
 - The add-on reads only chat sites. Switch on "Go on at the same place on every page" in its options (right-click its button, Options) and it may read other pages too, but does so only for the page you grab: what plays, the words in the middle of the screen, and what you were writing in Gmail or a chat. A draft goes straight to your own other device. It is never stored, logged or put in an address, and never goes to somebody else's phone.
@@ -108,6 +108,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `spot.py` | The exact place in it: the second, the words on the page, the route, the variant in a shop, a draft |
 | `page.py`, `book.py` | Straighten a page on paper, read handwriting, make documents and booklets |
 | `neat.py` | A page of notes, written again in a round hand |
+| `scan.py` | Pages scanned on the phone go into the window in front |
 | `shelf.py` | All booklets on one shelf |
 | `recent.py` | The list of recent throws, kept only on this laptop, and its window |
 | `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |

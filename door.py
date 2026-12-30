@@ -237,17 +237,17 @@ def visit(c, key, add, there=None):
                 if w.get("t") in ("check", "throw"):
                     for say in look() if w["t"] == "check" else [press()]: a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return
-                if w.get("t") == "later":   # it waited on the phone until this laptop was back
-                    import later
+                if w.get("t") in ("later", "scan"):   # it waited on the phone until this laptop was back
+                    import later, scan
                     def say(m):
                         nonlocal sent
                         a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(m).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     def hear():
                         nonlocal got
                         n, = struct.unpack(">I", exact(c, 4))
-                        if not 17 <= n <= 1 << 21: raise OSError("bad size")
+                        if not 17 <= n <= (1 << 23 if w["t"] == "scan" else 1 << 21): raise OSError("bad size")
                         p = box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None); got += 1; return p
-                    later.arrive(w, hear, say); return
+                    (scan if w["t"] == "scan" else later).arrive(w, hear, say); return
                 if w.get("t") in asone.DOES:
                     a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(asone.visit(w)).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a); return
                 if w.get("t") == "plane": plane = plane or Plane(w)   # said before the page, which takes longer
