@@ -13,6 +13,9 @@ Only the latest version on `main` gets fixes.
 - Cameras are on only between the shortcut and the end of a throw.
 - Camera pictures are never saved or sent over the network.
 - The line between laptop and phone is encrypted with AES-GCM, using a new key for each throw.
+- What tells hands apart are a few numbers. They stay in memory for one throw and only travel over the encrypted line. What "Teach my hand" keeps are two numbers in a file only you can read.
 - Nothing goes through a server of ours. There isn't one.
 
 A way to break any of these is a security bug.
+
+Not on that list: by default only the hand that grabbed can put it down, or one it was given to with a fist bump. This is a safeguard, not a lock: a camera can't prove whose hand it sees, and somebody with the same hand side and similar sleeves can pass. For a real check switch on "Ask for my fingerprint each time".

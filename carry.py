@@ -72,6 +72,7 @@ def trouble(e):
 
 class Phone(threading.Thread):
     """Invites the S26 with a KDE Connect ping (address and a key for this one throw), then talks to its app directly."""
+    asks = False   # the app there can ask for the phone's own lock
     teach = False   # it is only asked how far the fingers are out, see teach.py
     tell, many = None, False   # told how much of the files is on the phone; whether it takes folders as they are
     def __init__(self, device, peer, invite=None, keys=False):
@@ -125,7 +126,7 @@ class Phone(threading.Thread):
             self.srv.close(); self.conn.settimeout(None); self.conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             for o, v in ((getattr(socket, "TCP_KEEPIDLE", None) or socket.TCP_KEEPALIVE, 3), (socket.TCP_KEEPINTVL, 2), (socket.TCP_KEEPCNT, 4), *([(socket.TCP_USER_TIMEOUT, 11000)] if hasattr(socket, "TCP_USER_TIMEOUT") else [])): self.conn.setsockopt(socket.IPPROTO_TCP, o, v)   # Wi-Fi that went away is noticed in 11 seconds
             self.conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-            self.say(t="hello", grab="pinch" if own.PINCH else "fist", light=own.LIGHT, **({"whose": True} if own.WHOSE else {}), **({"teach": True} if self.teach else {}), **door.known(), **update.known()); self.tells = bool(first.get("tells")); self.many = bool(first.get("many")); self.state = first.get("t", ""); self.events.put(first)
+            self.say(t="hello", grab="pinch" if own.PINCH else "fist", light=own.LIGHT, **({"whose": True} if own.WHOSE else {}), **({"teach": True} if self.teach else {}), **door.known(), **update.known()); self.tells = bool(first.get("tells")); self.many = bool(first.get("many")); self.asks = bool(first.get("sure")); self.state = first.get("t", ""); self.events.put(first)
             if isinstance(first.get("line"), int) and first["line"] > 1023: door.LINE.write_text(str(first["line"]))
             while True:
                 e = self._read()
@@ -453,7 +454,10 @@ class Held:
     def ask(self, where, now):
         """Something no camera can judge: the phone's own lock, or a key on the laptop itself."""
         self.asking, self.answer, self.fault_there = (where, now), None, ""; mine = self.asking
-        if where == "phone": self.phone.say(t="sure"); return
+        if where == "phone":
+            if getattr(self.phone, "asks", True): self.phone.say(t="sure")
+            else: self.answer, self.fault_there = False, own.words("The Athena app on {phone} is too old to ask for your fingerprint")
+            return
         def wait(): got = key("Press Enter to let go here", lambda: self.asking is not mine); self.asking is mine and self.heard_key(got)
         threading.Thread(target=wait, daemon=True).start()
     def heard_key(self, got):

@@ -349,7 +349,7 @@ def main():
             return it
         def follow(camera, x, y):
             if camera == "laptop": sight.moving.give(1 - x * max(W, H) / W, y * max(W, H) / H)
-        def bumped(text, loud): carry.sign(text) and threading.Timer(2.5, carry.sign, ("",)).start(); loud and own.SOUNDS and sound("seen")
+        def bumped(text, loud): carry.sign(text) and threading.Timer(2.5, lambda: going and going.asking or carry.sign("")).start(); loud and own.SOUNDS and sound("seen")
         came = None   # since when there is a fist that was never an open hand here
         while going or time.time() < end:
             ok, f = cap.read()
