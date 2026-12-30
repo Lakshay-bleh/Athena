@@ -5,20 +5,13 @@ import asone, door, meet, own
 
 
 class Meeting(unittest.TestCase):
-    """The laptop's side with files of its own. No phone, no KDE Connect, no systemd."""
+    """The laptop's side with files of its own. No phone, no systemd."""
     def setUp(self):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.dir = Path(d.name); (self.dir / "units").mkdir(); (self.dir / "units/athena-door.socket").touch()
-        self.conf = self.dir / "config.json"; self.sys = []; self.kde = {}
-        for o, k, v in ((door, "NOTE", self.dir / "door.json"), (door, "LINE", self.dir / "line"), (door, "UNITS", self.dir / "units"), (asone, "AT", self.dir / "at"), (door.subprocess, "run", lambda cmd, **k: self.sys.append(cmd)), (meet, "bus", self.bus)):
+        self.conf = self.dir / "config.json"; self.sys = []
+        for o, k, v in ((door, "NOTE", self.dir / "door.json"), (door, "LINE", self.dir / "line"), (door, "UNITS", self.dir / "units"), (asone, "AT", self.dir / "at"), (door.subprocess, "run", lambda cmd, **k: self.sys.append(cmd))):
             p = mock.patch.object(o, k, v); p.start(); self.addCleanup(p.stop)
         p = mock.patch.dict(os.environ, {"ATHENA_CONFIG": str(self.conf)}); p.start(); self.addCleanup(p.stop)
-
-    def bus(self, path, method, *a):
-        """KDE Connect, as gdbus prints it."""
-        if method.endswith("requestPairing"): self.kde[path.rsplit("/", 1)[1]][1] = "paired"; return "()"
-        if self.kde is None: return ""
-        seen, paired = (x == "true" for x in a); l = {i: n for i, (n, how) in self.kde.items() if (not paired or how == "paired")}
-        return f"({l},)\n" if l else "(@a{ss} {},)\n"
 
     def config(self): return json.loads(self.conf.read_text())
     def asks(self, id_="a1" * 8, name="Pixel", **more): return {"pair": id_, "name": name, "line": 40123, **more}
@@ -55,19 +48,7 @@ class Meeting(unittest.TestCase):
         self.assertFalse(door.NOTE.exists()); self.assertEqual(meet.greet(self.asks(name="\n A\u202e  B" + "x" * 90), b"s" * 32, "10.0.0.2")[1]["name"][:4], "A Bx")
 
     def test_a_mistake_in_the_settings_stays(self):
-        self.conf.write_text("{oops"); self.assertEqual(meet.greet(self.asks(), b"s" * 32, "10.0.0.2")[1]["t"], "met"); self.assertEqual(self.conf.read_text(), "{oops")
-        self.kde = {"k1": ["Pixel", "paired"]}; self.assertEqual(meet.link("Pixel")["state"], "mistake")
-
-    def test_kde_is_recognised(self):
-        self.kde = None; self.assertEqual(meet.link("Pixel"), {"state": "none"})
-        self.kde = {}; self.assertEqual(meet.link("Pixel")["state"], "wait")
-        self.kde = {"k1": ["Pixel", "new"], "k2": ["Tab", "paired"]}; self.assertEqual(meet.link("Pixel"), {"state": "pair", "id": "k1"})
-        meet.ask_pair("k1"); self.assertFalse(meet.linked()); self.assertEqual(meet.link("pixel "), {"state": "ready"}); self.assertEqual(self.config()["phone"], "k1"); self.assertTrue(meet.linked())
-        self.assertEqual(meet.link("Another name"), {"state": "ready"})   # the choice that is there stays
-
-    def test_kde_never_guesses(self):
-        self.kde = {"k2": ["Tab", "paired"], "k3": ["Pixel", "paired"], "k4": ["Pixel", "paired"]}; self.assertEqual(meet.link("Pixel")["state"], "which"); self.assertFalse(self.conf.exists())
-        meet.ask_pair("../x"); self.assertFalse(any(h == "x" for h in self.kde))
+        self.conf.write_text("{oops"); e = meet.greet(self.asks(), b"s" * 32, "10.0.0.2")[1]; self.assertEqual((e["t"], e["mistake"]), ("met", True)); self.assertEqual(self.conf.read_text(), "{oops")
 
     def test_addresses(self):
         out = [{"ifname": n, "addr_info": [{"local": a}]} for n, a in (("docker0", "172.17.0.1"), ("eth0", "192.168.7.3"), ("wlan0", "192.168.1.4"), ("lo", "127.0.0.1"), ("ppp0", "81.2.3.4"))]
@@ -97,17 +78,17 @@ class Whole(Meeting):
             c = box.encrypt(struct.pack(">IQ", 0, 0), b"\0" + json.dumps(self.asks(**more)).encode(), None); s.sendall(mine + struct.pack(">I", len(c)) + c)
             n, = struct.unpack(">I", door.exact(s, 4)); return json.loads(box.decrypt(struct.pack(">IQ", 1, 0), door.exact(s, n), None)[1:])
 
-    def until(self, said, t, state=None):
+    def until(self, said, t):
         end = time.time() + 6
         while time.time() < end:
             m = said.get(timeout=6)
-            if m["t"] == t and (state is None or m.get("state") == state): return m
+            if m["t"] == t: return m
         self.fail(t)
 
     def test_from_code_to_ready(self):
-        self.kde = {"k1": ["Pixel", "new"]}; said, codes = self.start(); self.until(said, "code")
+        said, codes = self.start(); self.until(said, "code")
         with socket.create_connection(("127.0.0.1", int(codes[-1].split(" ")[2]))) as s: door.exact(s, 16); s.sendall(b"x" * 16 + struct.pack(">I", 40) + b"y" * 40); self.assertEqual(s.recv(9), b"")   # a stranger hears nothing
-        a = self.scan(codes[-1]); self.assertEqual(a["t"], "paired"); self.assertEqual(self.until(said, "met")["name"], "Pixel"); self.until(said, "kde", "pair"); self.orders.write("pair k1\n"); self.until(said, "kde", "ready")
+        a = self.scan(codes[-1]); self.assertEqual(a["t"], "paired"); self.assertEqual(self.until(said, "met")["name"], "Pixel"); self.assertNotIn("mistake", self.config())
         with self.assertRaises(OSError): self.scan(codes[-1])   # the code is used up
 
     def test_another_phone(self):
