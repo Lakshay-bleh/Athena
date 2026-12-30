@@ -53,7 +53,7 @@ class Where(unittest.TestCase):
         a = self.app(); door.LINE.write_text("40001"); self.net = {"addr": ["2: wlan0    inet 172.20.3.4/16 scope global wlan0"]}; self.shown = [("172.20.9.9", a.port)]; self.at(_172_20_9_9=1)
         self.assertEqual(where.phone(None), "172.20.9.9"); self.assertEqual(where.line(), a.port)
     def test_the_old_link_leads_nowhere(self):
-        """KDE Connect still has the line to the old address. The phone is where it was the time before."""
+        """The phone has left its last address. It is where it was the time before."""
         a = self.app(); door.LINE.write_text(str(a.port)); where.SEEN.write_text('["192.168.1.30", "192.168.1.9", "10.1.1.1"]'); self.net = {"addr": [HOME]}; self.at(_192_168_1_9=1)
         self.assertEqual(where.phone("192.168.1.30"), "192.168.1.9"); self.assertEqual(where.before()[0], "192.168.1.9")
     def test_the_usual_case_asks_nobody(self):
@@ -74,9 +74,11 @@ class Where(unittest.TestCase):
         where.KNOCKED.write_text("192.168.1.9"); where.SEEN.write_text('["10.1.1.1", "192.168.1.9"]'); self.assertEqual(where.before(), ["192.168.1.9", "10.1.1.1"])
 
     def test_the_check_away_from_home(self):
-        """Being somewhere else is no fault any more."""
-        with mock.patch.object(heal.own, "PHONE", "x"), mock.patch.object(heal.own, "HOME", "192.168.1."), mock.patch.object(ready, "home", lambda: False), mock.patch.object(ready, "s26_ok", lambda: False), mock.patch.object(ready, "link_s26", lambda hard: False):
-            for a, state in (("10.193.4.1", heal.TIP), (None, heal.YOU)):
-                with mock.patch.object(phone, "address", lambda: a): self.assertEqual(heal.link()[0], state)
+        """Being somewhere else is no fault any more; only a phone that answers nowhere is one, and one that was never set up."""
+        with mock.patch.object(heal.own, "HOME", "192.168.1."), mock.patch.object(ready, "home", lambda: False), mock.patch.object(where, "find", lambda *a: self.found):
+            self.found = None; self.assertEqual(heal.link()[0], heal.YOU); self.assertIn("Set up phone", heal.link()[1])
+            a = self.app(); door.LINE.write_text(str(a.port)); self.assertIn("Can't reach", heal.link()[1])
+            self.found = "10.193.4.1"; self.assertEqual(heal.link()[0], heal.FIXED)
+            where.KNOCKED.write_text("127.0.0.1"); self.assertEqual(heal.link()[0], heal.OK)
 
 if __name__ == "__main__": unittest.main()

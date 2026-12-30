@@ -34,7 +34,7 @@ def keep(**more):
 
 def renew():
     """A new key on the same port, so that a phone that was replaced stays outside. setup() after this starts the door afresh."""
-    keep(key=secrets.token_hex(32), phone=""); LINE.unlink(missing_ok=True)
+    keep(key=secrets.token_hex(32), phone="", post=False); LINE.unlink(missing_ok=True)
     subprocess.run(["systemctl", "--user", "stop", "athena-door.service"], capture_output=True)   # it may still know the old one
 
 def exact(c, n):
@@ -60,7 +60,7 @@ def ring(ip, call, heard, patience=1.2):
                 said = json.loads(box.decrypt(struct.pack(">IQ", 1, n), exact(s, size), None)[1:]).get("t")
                 if said == "heard": heard(); s.settimeout(4)
                 else: return said
-    except Exception as e: print("line", type(e).__name__, flush=True)   # KDE Connect calls then
+    except Exception as e: print("line", type(e).__name__, flush=True)   # it is looked for and called again, see carry.py
 
 def ask(ip, what, patience=8, most=9999, port=None):
     """One question to the Athena app on the phone, over its own line."""

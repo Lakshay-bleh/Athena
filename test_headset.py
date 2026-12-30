@@ -52,8 +52,8 @@ class Whole(unittest.TestCase):
     def setUpClass(k):
         k.box = tempfile.TemporaryDirectory(prefix="athena-call-", ignore_cleanup_errors=True); d = Path(k.box.name); k.d = d; run = d / "run"; run.mkdir(mode=0o700); (d / "bin").mkdir(); k.all = []
         for a, b in (("bluetooth", 'bluez_monitor.properties["with-logind"] = false\n'), ("main", "alsa_monitor.enabled = false\nv4l2_monitor.enabled = false\nlibcamera_monitor.enabled = false\n")): p = d / f"cfg/wireplumber/{a}.lua.d"; p.mkdir(parents=True); (p / "60-test.lua").write_text(b)
-        key = secrets.token_bytes(32); k.app = App(key); (d / "door.json").write_text(json.dumps({"key": key.hex(), "port": 1})); line = d / ".cache/grab-throw/phone-line"; line.parent.mkdir(parents=True); line.write_text(str(k.app.srv.getsockname()[1]))
-        for n, text in (("ss", "#!/bin/sh\necho 'ESTAB 0 0 127.0.0.1:1716 127.0.0.1:1716 users:((\"kdeconnectd\",pid=1,fd=1))'\n"), ("adb", f"#!/bin/sh\necho x >> {d}/adb-used\nexit 1\n")): (d / "bin" / n).write_text(text); (d / "bin" / n).chmod(0o755)
+        key = secrets.token_bytes(32); k.app = App(key); (d / "door.json").write_text(json.dumps({"key": key.hex(), "port": 1})); line = d / ".cache/grab-throw/phone-line"; line.parent.mkdir(parents=True); line.with_name("phone-at").write_text("127.0.0.1"); line.write_text(str(k.app.srv.getsockname()[1]))
+        for n, text in (("adb", f"#!/bin/sh\necho x >> {d}/adb-used\nexit 1\n"),): (d / "bin" / n).write_text(text); (d / "bin" / n).chmod(0o755)
         (d / "card.py").write_text(FAKE_CARD)
         bus = lambda: subprocess.run(["dbus-daemon", "--session", "--fork", "--print-address=1", "--print-pid=1"], capture_output=True, text=True).stdout.split()
         (one, p1), (two, p2) = bus(), bus(); k.buses = p1, p2

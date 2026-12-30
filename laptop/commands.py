@@ -8,7 +8,7 @@ from pathlib import Path
 import laptop
 
 HERE = Path(__file__).resolve().parent.parent
-OWN = ("book.py", "bring.py", "chat.py", "page.py", "throw.py")   # what may be started by itself
+OWN = ("book.py", "bring.py", "chat.py", "page.py", "post.py", "throw.py")   # what may be started by itself
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 FROZEN = getattr(sys, "frozen", False)
 
@@ -56,7 +56,7 @@ def plan(args):
         return plan(rest) if rest else ("", [])
     if first == "systemctl": return "no" if "is-active" in rest else "", []
     if first in ("gio", "sh", "gnome-extensions"): return "", []
-    if first in ("kdeconnect-cli", "gdbus", "xdg-mime", "pkill", "snap", "flatpak", "wpctl"): return "no", []
+    if first in ("gdbus", "xdg-mime", "pkill", "snap", "flatpak", "wpctl"): return "no", []
     if rest and os.path.basename(rest[0]) == "heal.py": return "self", ["check", *rest[1:]]
     if rest and os.path.basename(rest[0]) in OWN and (first.startswith("python") or str(args[0]) == sys.executable): return "self", [os.path.basename(rest[0]), *rest[1:]]
     return "run", list(args)

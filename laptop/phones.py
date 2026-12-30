@@ -1,4 +1,4 @@
-"""The phone, without KDE Connect. A code on the screen makes the two friends once; after that the laptop calls the phone's own line.
+"""The phone. A code on the screen makes the two friends once; after that the laptop calls the phone's own line.
 peer.json holds where the phone was last. When the router gave it another address, it is looked for by the number it made up for itself."""
 import base64
 import hashlib

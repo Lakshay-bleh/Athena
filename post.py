@@ -88,7 +88,7 @@ def receive(w, hear, say, box=None, tell=lambda share, name: None):
         if e.mine: shutil.rmtree(room, ignore_errors=True)
         raise
     except OSError as e:
-        if e.errno in (28, 122): raise No("The laptop's disk is full.") from e   # ENOSPC, EDQUOT
+        if e.errno in (28, 122): shutil.rmtree(room, ignore_errors=True); raise No("The laptop's disk is full.") from e   # ENOSPC, EDQUOT
         raise
     finally:
         with _lock:
@@ -236,10 +236,15 @@ class Line:
     def __exit__(self, *a): self.s.close()
 
 
+def port():
+    import door
+    return int(door.LINE.read_text())
+
+
 def able(ip):
     """What the app there says about itself: True, False when it is too old for this, None when it isn't there."""
     import door
-    try: a = door.ask(ip, "awake", 3)
+    try: a = door.ask(ip, "awake", 3, port=port())
     except Exception: return None
     new = a.get("post") == 1
     if new != bool((door.note() or {}).get("post")): door.keep(post=new)
@@ -304,7 +309,7 @@ def go(what, files=(), folder="", tell=lambda share: None, patience=PATIENCE, at
         if can is False: old = True; break
         if can:
             try:
-                with Line(ip, int(door.LINE.read_text()), bytes.fromhex(door.note()["key"])) as line:
+                with Line(ip, port(), bytes.fromhex(door.note()["key"])) as line:
                     if files: give(line, id_, folder, files, on); return None
                     line.send({"ask": "post", "id": id_, **what})
                     while (m := line.hear()).get("t") == "wait": pass

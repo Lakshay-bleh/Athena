@@ -10,7 +10,7 @@ from pathlib import Path
 import door, own, phone
 
 HERE = Path(__file__).resolve().parent
-AT = Path.home() / ".cache/grab-throw/phone-at"   # where the phone was last seen, for when KDE Connect doesn't know
+AT = Path.home() / ".cache/grab-throw/phone-at"   # where the phone was last seen, see where.py
 
 
 def here(address):
@@ -245,8 +245,8 @@ def told(w):
 
 def linked(w):
     """For the phone's list of what is still to do."""
-    import meet
-    return {"ok": True, "linked": meet.linked()}
+    import old_way
+    return {"ok": True, "post": 1, "linked": old_way.linked()}
 
 
 DOES = {"linked": linked, "ring": ring, "hush": hush, "undo": undo, "switches": switched, "clip": pasted, "news": told, "newsgone": told}

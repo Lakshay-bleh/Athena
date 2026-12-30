@@ -1,7 +1,8 @@
 """This laptop's own devices. They live in ~/.config/grab-throw/config.json, never in the code:
-{"phone": "KDE Connect id of the phone", "camera": "/dev/video0", "camera_ip": "...", "camera_mac": "...", "home": "192.168.1.", "scrcpy": "/usr/bin/scrcpy"}
+{"camera": "/dev/video0", "camera_ip": "...", "camera_mac": "...", "home": "192.168.1.", "scrcpy": "/usr/bin/scrcpy"}
 "camera" is an ordinary webcam. Leave it out to use a second Android phone as the camera; only that needs camera_ip, camera_mac and scrcpy.
 "sounds": false shows a small sign on the screen instead of the beeps. "grab": "pinch" grabs with thumb and finger instead of a fist.
+"phone" is only from the time before the code on the screen, see old_way.py; new ones have none.
 "light": false never turns on a flash or a bright screen in a dark room.
 "updates": false never asks GitHub whether there is a newer Athena.
 "reader": the Ollama model on this laptop that reads handwriting, such as "qwen3.5:4b". Left out, one that can read pictures is found by itself."""
