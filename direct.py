@@ -28,7 +28,7 @@ def browse(kind, wait):
         try: a = ask("ResolveService", "(iisssiu)", (face, proto, name, kind_, domain, 0, 0)).unpack(); found[name] = f"{a[7]}:{a[8]}"
         except GLib.Error: pass   # it has just gone
     bus.signal_subscribe("org.freedesktop.Avahi", "org.freedesktop.Avahi.ServiceBrowser", "ItemNew", None, None, 0, one)
-    ask("ServiceBrowserNew", "(iissu)", (-1, 0, f"_adb-tls-{kind}._tcp", "", 0)); GLib.timeout_add(int(wait * 1000), loop.quit); loop.run(); return found
+    ask("ServiceBrowserNew", "(iissu)", (-1, 0, "_athena._tcp" if kind == "athena" else f"_adb-tls-{kind}._tcp", "", 0)); GLib.timeout_add(int(wait * 1000), loop.quit); loop.run(); return found
 
 def here(ip):
     """The open line to this address, as adb calls it."""

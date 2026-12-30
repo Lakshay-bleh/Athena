@@ -2,11 +2,13 @@ import hand
 """Run: .venv/bin/python -m unittest test_judge"""
 import os, time, unittest
 os.environ["ATHENA_APPS"] = "/nonexistent"   # your own apps have no part in the tests
+import phone; phone.address = lambda: None   # no test asks a real phone
 from unittest import mock
-import carry, later, pick
+import asone, carry, later, pick
 import atexit, pathlib, tempfile
 AWAY = tempfile.TemporaryDirectory(); atexit.register(AWAY.cleanup)   # your own waiting throws have no part in the tests either, and nothing is sent to a real phone
 later.HOME = pathlib.Path(AWAY.name); later.FILE, later.BOX, later.start = later.HOME / "waiting.json", later.HOME / "waiting", lambda: None
+asone.AT = pathlib.Path(AWAY.name) / "phone-at"   # a visitor in a test is not where your phone is
 class FakeCard:
     stats = None
     def __init__(self): self.log = []

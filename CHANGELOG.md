@@ -6,6 +6,10 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Athena tells you once when there is a new version and updates with one tap. If the new one doesn't start, the old one comes back. It can be switched off.
+- A newer phone app comes straight from your laptop; Android asks before installing. Needs the phone app 3.22.
+- Tablets and unfolded phones use the whole screen, and nothing is lost when you turn or unfold them. Needs the phone app 3.22; not yet tried on a real one.
+- Phone and laptop find each other on another Wi-Fi or on either one's hotspot, without pairing again. Needs the phone app 3.22.
 - A WhatsApp group call or call link goes on in WhatsApp on the laptop and ends on the phone, with WhatsApp's own "Join here". WhatsApp must be open in Chrome. Not yet tried in a real group call. WhatsApp doesn't offer this for calls between two people; those still come over Bluetooth.
 - The window of a moved call shows the other person's voice as a moving bar.
 - Set up a phone with one picture code; the app then lists what Android still needs.
@@ -93,6 +97,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- Videos and music on the phone no longer stop when something is thrown or the tests run. KDE Connect shows them on the laptop as players, and "pause the music" reached them too.
 - A moved call's window no longer vanishes when the phone's Bluetooth goes off. It says where the call is, and the call comes back by itself when Bluetooth does, or with one button.
 - The laptop no longer switches Wireless debugging on at the phone again and again while nothing is thrown. It could interrupt music and videos there.
 - A page sent while the one before was still on its way, from a reopened capture screen, could replace that page in the booklet.
