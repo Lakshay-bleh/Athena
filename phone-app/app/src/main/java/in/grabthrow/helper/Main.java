@@ -378,6 +378,7 @@ public class Main extends Activity {
         java.util.List<String> want = new ArrayList<>();
         if (!Headset.may(this)) want.add(Manifest.permission.BLUETOOTH_CONNECT);
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) want.add(Manifest.permission.RECORD_AUDIO);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) want.add(Manifest.permission.POST_NOTIFICATIONS);   // for "This call is on your laptop"
         if (ask && !want.isEmpty()) { requestPermissions(want.toArray(new String[0]), CALLS); return; }
         if (!Headset.may(this)) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); return; }   // refused before, so Android asks no more
         if (!Headset.lit(this)) { startActivityForResult(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE), CALLS); return; }

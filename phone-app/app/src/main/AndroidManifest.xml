@@ -18,6 +18,8 @@
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+  <!-- Only for the quiet line that says that a call is on the laptop. Calls work without it. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
   <uses-feature android:name="android.hardware.microphone" android:required="false"/>
   <!-- Only the laptop can grant this, and only after you allowed it in. It is used for one switch: Wireless debugging. -->
@@ -56,6 +58,7 @@
     <provider android:name="androidx.core.content.FileProvider" android:authorities="in.grabthrow.helper.share" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share"/></provider>
     <activity android:name=".Pages" android:exported="false" android:label="Athena reader" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:configChanges="uiMode"/>
     <activity android:name=".Talk" android:exported="false" android:label="Athena call" android:theme="@android:style/Theme.Material.NoActionBar" android:launchMode="singleTask" android:taskAffinity="in.grabthrow.call" android:excludeFromRecents="true" android:supportsPictureInPicture="true" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"/>
+    <receiver android:name=".Headset$Back" android:exported="false"/>
     <service android:name=".Voice" android:exported="false" android:foregroundServiceType="microphone"/>
     <activity android:name=".Film" android:exported="false" android:label="Athena player" android:theme="@android:style/Theme.Material.NoActionBar" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"/>
     <service android:name=".Grabber" android:exported="true" android:label="Athena" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

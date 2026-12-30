@@ -11,5 +11,6 @@ public class Athena extends Application {
     @Override public void onCreate() {
         super.onCreate();
         on = this;
+        Headset.clear(this);
     }
 }
