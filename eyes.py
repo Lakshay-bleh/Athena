@@ -38,13 +38,22 @@ class Find(tuple):
 class Moving:
     """Tells the hand that carries something from things that only look like one: a fold of cloth, a handle, or the other hand resting on the desk. Those keep still."""
     SMALL, STILL = .055, .8   # a find this small must have moved first; and after this many seconds in one place it is resting
-    PARKED, TRAVEL = .8, .12   # while the phone holds something, a hand that stays in one place this long is not the one that carries; it is again once it has gone this far
+    PARKED, TRAVEL, ARRIVED = .8, .12, 3   # while the phone holds something, a hand that stays in one place this long is not the one that carries; it is again once it has gone this far. One that came here meanwhile may wait longer before it opens
+    JUMP, GAP = .55, .4   # a quick hand is this far off in the next picture, or this long out of it, and is still the same one
     def __init__(self): self.holds = False; self.spots, self.mine, self.elsewhere = [], None, False   # elsewhere: the phone holds it, so whatever carries has yet to arrive here
     def park(self, s, t):
         away = math.dist(s["base"], (s["x"], s["y"]))
+        if not self.elsewhere: s["from"] = None
+        elif s["from"] is None: s["from"] = s["x"], s["y"]
+        elif math.dist(s["from"], (s["x"], s["y"])) > self.TRAVEL: s["came"] = True
         if away > (self.TRAVEL if s["parked"] else .05): s["base"], s["still"], s["parked"] = (s["x"], s["y"]), t, False
-        elif self.elsewhere and t - s["still"] > self.PARKED: s["parked"] = True
+        elif self.elsewhere and t - s["still"] > (self.ARRIVED if s["came"] else self.PARKED): s["parked"] = True
         return s["parked"]
+    def jumped(self, x, y, size, finds, t):
+        """The moving hand that was seen a moment ago and is nowhere near its place now: this new find is where it went."""
+        gone = lambda s: all(math.hypot(s["x"] - q[0][9][0], s["y"] - q[0][9][1]) > .2 for q in finds)
+        near = [s for s in self.spots if s["alive"] and s["ours"] and not s["parked"] and 0 < t - s["t"] < self.GAP and math.hypot(s["x"] - x, s["y"] - y) < self.JUMP and .5 < size / s["size"] < 2 and gone(s)]
+        return min(near, key=lambda s: math.hypot(s["x"] - x, s["y"] - y), default=None)
     def pick(self, finds, t):
         """finds: [(landmarks, world)]. Returns the one to follow, or None."""
         self.spots = [s for s in self.spots if t - s["t"] < (60 if s["rest"] else 3)]; good = []
@@ -52,7 +61,11 @@ class Moving:
             p = f[0]; x, y = sum(p[i][0] for i in (0, 5, 9, 13, 17)) / 5, sum(p[i][1] for i in (0, 5, 9, 13, 17)) / 5; size = math.hypot(p[0][0] - p[9][0], (p[0][1] - p[9][1]) * .75)
             near = [s for s in self.spots if math.hypot(s["x"] - x, s["y"] - y) < (.05 if s["rest"] or t - s["t"] > .6 else .2) and .5 < size / s["size"] < 2]
             s = min(near, key=lambda s: math.hypot(s["x"] - x, s["y"] - y), default=None)
-            if s is None: s = dict(x=x, y=y, size=size, t=t, t0=t, low=(x, y), high=(x, y), alive=False, rest=False, ours=False, show=shown(*f), base=(x, y), still=t, parked=False); self.spots.append(s)
+            old = None if s else self.jumped(x, y, size, finds, t)
+            if s is None: s = dict(x=x, y=y, size=size, t=t, t0=t, low=(x, y), high=(x, y), alive=False, rest=False, ours=False, show=shown(*f), base=(x, y), still=t, parked=False, came=False); s["from"] = None; self.spots.append(s)
+            if old:   # it is the same hand, so what is known of it stays
+                s.update(alive=True, ours=True, came=old["came"] or self.elsewhere, show=old["show"]); self.spots.remove(old)
+                if self.mine is old: self.mine = s
             if isinstance(f, Find): f.spot = s
             k = .5; s["x"] += (x - s["x"]) * k; s["y"] += (y - s["y"]) * k; s["size"] += (size - s["size"]) * .2; s["show"] += (shown(*f) - s["show"]) * .3; s["t"] = t
             s["low"] = min(s["low"][0], s["x"]), min(s["low"][1], s["y"]); s["high"] = max(s["high"][0], s["x"]), max(s["high"][1], s["y"])

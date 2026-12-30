@@ -33,6 +33,25 @@ class Still(unittest.TestCase):
         for i in range(40): got = self.m.pick([hand_at(self.shake(.5), .5)], i * .04)
         self.assertTrue(got)
 
+class Quick(unittest.TestCase):
+    def test_a_quick_hand_stays_the_same_one(self):
+        """Few pictures a second: it is half a picture further in the next one, and then keeps still until it opens."""
+        m = eyes.Moving(); m.elsewhere = True
+        for i, x in enumerate((.02, .09, .16, .5)): m.pick([hand_at(x, .5)], i * .07)
+        m.elsewhere = False
+        for i in range(25): got = m.pick([hand_at(.5, .5)], .28 + i * .07); self.assertTrue(got); self.assertFalse(m.thing())
+    def test_a_thing_is_no_hand_because_one_was_there(self):
+        m = eyes.Moving()
+        for i in range(8): m.pick([hand_at(.2 + i * .02, .5)], i * .04)
+        for i in range(8, 40): m.pick([hand_at(.34, .5), hand_at(.75, .6)], i * .04)
+        self.assertFalse(next(s for s in m.spots if s["x"] > .6)["ours"])
+    def test_it_may_wait_where_it_arrived(self):
+        """The laptop sees it only from the side, so it takes a while until the thing comes over."""
+        m = eyes.Moving(); m.elsewhere = True
+        for i in range(15): m.pick([hand_at(.05 + i * .03, .5)], i * .04)
+        for i in range(45): got = m.pick([hand_at(.5, .5)], .6 + i * .04)
+        self.assertTrue(got)
+
 class Shown(unittest.TestCase):
     FLAT = [(i % 5 - 2, i % 3 - 1, 0) for i in range(21)]
     def test_a_raised_hand_before_a_hanging_one(self):

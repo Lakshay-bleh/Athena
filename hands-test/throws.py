@@ -144,6 +144,12 @@ def story(kind, seed, **how):
     grab = close + shut + .15; end = there + 4; own_hand = kind in ("same hand", "hides while it opens")
     if own_hand:
         gap = r.uniform(.1, .6); a = [mine((let, quick, .05), hidden=("phone", let, let + gap) if kind != "same hand" else None)]; right = let
+    elif kind == "stays here":   # it wanders a little and opens where it grabbed; the other camera sees it too, from further off
+        home, away = path(r, 99, 1, side), path(r, go, take, side); far = r.uniform(.05, .11); near = r.uniform(.6, 1)
+        def here(c, t):
+            if c == "phone": return (.8 + .05 * math.sin(3 * t), .5, far)
+            x, y, size = home(c, t); s = ease(t, go, go + take); return x + .2 * s, y, size * (1 - (1 - near) * s)
+        a = [Fake(me, left, here, bends((close, shut, .92), (let, quick, .05)))]; right = let
     elif kind == "to the laptop":
         them = path(r, go, take, side); flip = lambda c, t: them({"laptop": "phone", "phone": "laptop"}[c], t); a = [Fake(me, left, lambda c, t: (q := flip(c, t)) and (q[0], q[1], q[2] * (.45 if c == "laptop" else 2.2)), bends((close, shut, .92), (let, quick, .05)))]; right = let
     elif kind in ("stranger opens there", "stranger makes a fist there", "stranger, my hand out of view"):
@@ -161,10 +167,10 @@ def story(kind, seed, **how):
         if kind == "giver opens after the bump": a[0].bend, a[1].bend = bends((close, shut, .92), (b2 + 1.1, quick, .05)), bends((b0 - .3, .15, .92)); right = None
     return play(seed, a, grab, end, **how, start="phone" if kind == "to the laptop" else "laptop"), right
 
-GOOD = ("same hand", "hides while it opens", "to the laptop", "a hand rests at the laptop", "two people in view", "fist bump")
+GOOD = ("same hand", "stays here", "hides while it opens", "to the laptop", "a hand rests at the laptop", "two people in view", "fist bump")
 BAD = ("stranger opens there", "stranger makes a fist there", "stranger, my hand out of view", "my other hand", "near miss of a fist bump", "giver opens after the bump")
 def count(kind, n, first=0, **how):
-    c, late = collections.Counter(), []; goal = "laptop" if kind == "to the laptop" else "phone"
+    c, late = collections.Counter(), []; goal = "laptop" if kind in ("to the laptop", "stays here") else "phone"
     for s in range(first, first + n):
         (end, t, said, g), right = story(kind, s, **how); gave = any(x[1] == "gave" for x in said)
         if kind == "giver opens after the bump" and not gave and how.get("rules", True): end = "void"   # then it is still the giver's
