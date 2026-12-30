@@ -20,6 +20,7 @@ Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../
 | `chat` | For chat apps with a website: the address where its chats are. The chat that is open is then opened on the other side too. The address also has to be in `host_permissions` of `chrome-addon/manifest.json`. |
 | `open` | `"app"` if the app shows a blank or wrong page for its website's address, so the app itself opens instead |
 | `links` | Website addresses the phone app only understands in its own words, such as one chat: `[pattern, address for the app]`, with `$1` for the part in brackets |
+| `window` | For a laptop app without a website: `[pattern of its window's title, address for the app]`. `$1` and `$2` are filled in from the title, such as the note and the vault in Obsidian. The phone needs the same address under `links`. |
 | `install` | Its official package for Linux: `{"snap": "...", "flatpak": "..."}`. The laptop offers it when the app is missing. Only packages from the app's own maker or the store's verified team. |
 | `private` | `true` for banks, payments, identity and passwords: only the app or its front page opens, and no picture is kept or offered. No `find`. |
 | `picture` | `true` when a picture of the screen says more than the website's front page, as with photos |

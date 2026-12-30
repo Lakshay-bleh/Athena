@@ -47,6 +47,7 @@ def _leaving(item, ctx):
     kind, cls = item["kind"], (ctx.get("wm_class") or "").lower() if item["kind"] in HERS else ""
     if item.get("secret") or item["send"] == "none" or kind.startswith("private") or cls and re.search(pick.SECRETS, cls): return "no"
     if item["send"] == "text": return "no" if word(item["value"]) else ""
+    if item["send"] == "tabs": every = {quiet(t["url"], (t.get("title"),)) for t in item["tabs"]}; return "no" if "no" in every else "app" if "app" in every else ""
     name = next(iter((pick.phone_app(cls) or {}).get("android", ())), "") if cls and not pick.is_browser(cls) else ""
     files = [os.path.basename(f) for f in item["value"]] if item["send"] == "files" and kind != "screenshot" else []
     return quiet(item["value"] if item["send"] == "link" else "", (item.get("name"), item.get("title"), item.get("label"), *files), name or ("" if pick.is_browser(cls) else cls), bool(item.get("chat")))
@@ -96,23 +97,28 @@ def one(way, kind, title, open_="", **more):
 def app_of(url): return next((a["name"] for a in pick.KNOWN if site_in(url, a.get("sites", ()))), "")
 def chat_name(c): return str(c.get("name") or "")[:80] if isinstance(c, dict) else ""
 
-@safely
-def sent(item, ctx):
-    if item["kind"] == "call": return add(one("sent", "call", item.get("label") or "Call"))   # its address holds the key of that one call
+def made(item, ctx):
+    """How it reads in the list, or None when nothing may be kept of it."""
+    if item["kind"] == "call": return one("sent", "call", item.get("label") or "Call")   # its address holds the key of that one call
     how = leaving(item, ctx); kind, send, v = item["kind"], item["send"], item["value"]
     if how == "no": return
+    if send == "tabs": return one("sent", "tabs", item["title"], "" if how else " ".join(v))
     if how == "app":
         name = send == "link" and app_of(v) or item.get("name") or (pick.phone_app((ctx.get("wm_class") or "").lower()) or {}).get("name") or ctx.get("app") or "Chat"
         address = next((a.get("chat") for a in pick.KNOWN if a["name"] == name), "")
-        return add(one("sent", "chat", name, address, chat=chat_name(item.get("chat"))))
+        return one("sent", "chat", name, address, chat=chat_name(item.get("chat")))
     if send == "link":
-        if kind == "notebook": return add(one("sent", "notebook", notebook(v, named=True) or "A notebook", v))
-        return add(one("sent", "link", pick.bare((item.get("tab") or {}).get("title")) or item.get("title") or item.get("label") or urlsplit(v).hostname, v))
-    if send == "text": return add(one("sent", "text", "Copied text"))
-    if send == "app": return add(one("sent", "app", item.get("name") or item.get("label")))
+        if kind == "notebook": return one("sent", "notebook", notebook(v, named=True) or "A notebook", v)
+        return one("sent", "link", pick.bare((item.get("tab") or {}).get("title")) or item.get("title") or item.get("label") or urlsplit(v).hostname, v)
+    if send == "text": return one("sent", "text", "Copied text")
+    if send == "app": return one("sent", "app", item.get("name") or item.get("label"))
     f = os.path.abspath(v[0]); mine = f.startswith((str(pick.RUN), str(pick.ZIPS), "/tmp/", str(Path.home() / ".cache")))   # made for the throw, gone soon
     picture = kind in ("screenshot", "copied picture")
-    add(one("sent", "picture" if picture else "file", "A picture" if picture else item.get("label") if mine and item.get("label") else os.path.basename(f) + (f" +{len(v) - 1}" if len(v) > 1 else ""), "" if mine else f))
+    return one("sent", "picture" if picture else "file", "A picture" if picture else item.get("label") if mine and item.get("label") else os.path.basename(f) + (f" +{len(v) - 1}" if len(v) > 1 else ""), "" if mine else f)
+
+@safely
+def sent(item, ctx):
+    line = made(item, ctx); line and add(line)
 
 @safely
 def received(w, found, picture=False):
@@ -146,13 +152,16 @@ def remove(i):
 def when(at, now=None):
     t, n = time.localtime(at), time.localtime(now); ago = (time.mktime((*n[:3], 12, 0, 0, 0, 0, -1)) - time.mktime((*t[:3], 12, 0, 0, 0, 0, -1))) / 86400
     return "Today" if round(ago) <= 0 else "Yesterday" if round(ago) == 1 else time.strftime("%A", t) if ago < 6.5 else f"{t.tm_mday} " + time.strftime("%B" if t.tm_year == n.tm_year else "%B %Y", t)
-def line(i): return ("Laptop to phone" if i.get("way") == "sent" else "Phone to laptop") + (f" · {i['n']} times" if i.get("n", 1) > 1 else "")
+def line(i): return own.words("Waiting for {phone}") if i.get("waits") else ("Laptop to phone" if i.get("way") == "sent" else "Phone to laptop") + (f" · {i['n']} times" if i.get("n", 1) > 1 else "")
 def title(i): return (i.get("title") or "Something") + (f" · {i['chat']}" if i.get("chat") else "")
 
 def order(i):
     """The program and what it opens, or None when there is nothing left to open."""
     o, kind = i.get("open") or "", i.get("kind")
     if o.startswith("athena:notes/"): return ["/usr/bin/python3", str(Path(__file__).with_name("booklet.py")), *notebook(o)]
+    if kind == "tabs":
+        import bring
+        return bring.tabs(o.split())
     if kind == "file": return ["xdg-open", o] if o and os.path.exists(o) else None
     if re.match(r"https?://|spotify:", o): return ["xdg-open", o]
     if kind in ("app", "chat", "call"):
@@ -166,7 +175,7 @@ def notebook(o, named=False):
 
 def again(i):
     """To the phone once more, through KDE Connect. Only what can go without its window."""
-    o = i.get("open") or ""; return ["kdeconnect-cli", "-d", own.PHONE, "--share", o] if own.PHONE and (pick.web(o) or i.get("kind") == "file" and os.path.isfile(o)) else None
+    o = i.get("open") or ""; return ["kdeconnect-cli", "-d", own.PHONE, "--share", o] if own.PHONE and i.get("kind") != "tabs" and (pick.web(o) or i.get("kind") == "file" and os.path.isfile(o)) else None
 
 # ---- the window
 
@@ -189,7 +198,7 @@ STYLE = """
 .recent.dark .pick:checked { background: #FF9DB5; color: #3B1F33; }
 .dot0 { background: #FFC4D1; } .dot1 { background: #FFE08A; } .dot2 { background: #DCCDFB; } .dot3 { background: #BFE6CF; } .dot4 { background: #BBD6FF; }
 """
-ICONS = {"file": "text-x-generic-symbolic", "picture": "image-x-generic-symbolic", "text": "edit-paste-symbolic", "call": "call-start-symbolic", "notebook": "accessories-dictionary-symbolic"}
+ICONS = {"file": "text-x-generic-symbolic", "picture": "image-x-generic-symbolic", "text": "edit-paste-symbolic", "tabs": "view-paged-symbolic", "call": "call-start-symbolic", "notebook": "accessories-dictionary-symbolic"}
 
 def main():
     import gi
@@ -224,11 +233,13 @@ def main():
             self.watch = Gio.File.new_for_path(str(FILE.parent)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None); self.watch.connect("changed", self.changed)
 
         def changed(self, _, f, other, *more):
-            if any(x and x.get_basename() == FILE.name for x in (f, other)) and not self.later: self.later = GLib.timeout_add(300, self.read)
+            if any(x and x.get_basename() in (FILE.name, "waiting.json") for x in (f, other)) and not self.later: self.later = GLib.timeout_add(300, self.read)
         def read(self):
             self.later = 0; many = max(PART, self.shown)
-            with kept() as d: self.all, self.keep = d["items"], d["keep"]; self.acts["keep"].set_state(GLib.Variant("b", d["keep"])); self.acts["names"].set_state(GLib.Variant("b", d["names"]))
-            self.acts["clear"].set_enabled(bool(self.all)); self.fill(many); return False
+            import later
+            with kept() as d: self.all, self.keep = d["items"], d["keep"]
+            self.all = [*later.waiting(), *self.all]; self.acts["keep"].set_state(GLib.Variant("b", d["keep"])); self.acts["names"].set_state(GLib.Variant("b", d["names"]))
+            self.acts["clear"].set_enabled(any(not i.get("waits") for i in self.all)); self.fill(many); return False
         def only(self, k): self.want = k; self.fill(PART); self.at.set_value(0)
         def fill(self, many):
             place = self.at.get_value(); self.items = [i for i in self.all if self.want in ("all", i.get("way"))]; self.shown, self.last = 0, None; self.store.remove_all(); self.more(many)
@@ -263,10 +274,14 @@ def main():
 
         def menu(self, at, i):
             pop, box = Gtk.Popover(), Gtk.Box(orientation=Gtk.Orientation.VERTICAL); share = again(i)
-            for t, do in (("Open", lambda: self.open(i)), ("Throw to phone", share and (lambda: self.throw(i, share))), ("Remove", lambda: self.remove(i))):
+            rows = (("Open", order(i) and (lambda: self.open(i))), ("Take back", lambda: self.take_back(i))) if i.get("waits") else (("Open", lambda: self.open(i)), ("Throw to phone", share and (lambda: self.throw(i, share))), ("Remove", lambda: self.remove(i)))
+            for t, do in rows:
                 if do: b = Gtk.Button(label=t, css_classes=["flat"]); b.connect("clicked", lambda _, do=do: (pop.popdown(), do())); box.append(b)
             pop.set_child(box); pop.set_parent(at); pop.connect("closed", lambda p: GLib.idle_add(lambda: p.unparent() and False)); pop.popup()
         def remove(self, i): remove(i); self.read()
+        def take_back(self, i):
+            import later
+            self.toasts.add_toast(Adw.Toast(title="Taken back" if later.drop(i["waits"], always=False) else own.words("It is on {phone} already"))); self.read()
         def open(self, i):
             if not i: return
             o = order(i)

@@ -1,6 +1,7 @@
 <schemalist><schema id="org.gnome.shell.extensions.grab-throw" path="/org/gnome/shell/extensions/grab-throw/">
 <key name="shortcut" type="as"><default>['&lt;Super&gt;g']</default><summary>Start</summary></key>
 <key name="grab-throw-start" type="as"><default>['&lt;Super&gt;g']</default><summary>Start (the old name stays so a running copy does not break)</summary></key>
+<key name="grab-throw-all" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;g']</default><summary>Throw to every device that is there</summary></key>
 <key name="grab-throw-send" type="as"><default>[]</default><summary>Throw to the phone without a hand</summary></key>
 <key name="grab-throw-fetch" type="as"><default>[]</default><summary>Fetch from the phone without a hand</summary></key>
 <key name="grab-throw-hands" type="as"><default>['&lt;Super&gt;j']</default><summary>Hand control on and off</summary></key></schema></schemalist>
