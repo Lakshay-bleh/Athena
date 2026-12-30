@@ -132,8 +132,14 @@ def remember(item, ctx):
     used(item, ctx)
     recent.sent(item, ctx)
 
+def landed(item):
+    """The same thing may still wait from an earlier try."""
+    try: import later; later.done(item)
+    except Exception as e: note("still waits", why=repr(e))
+
 def tell(item, going):
     """What the person should know after a throw that worked."""
+    landed(item)
     if item.get("say"): text = "Not all of it moved", own.words(item["say"])
     elif going.item["kind"] == "screenshot" and not getattr(going, "missing", False): text = "Sent as a picture", own.words("{phone} has no app for this window.")
     else: return
@@ -386,7 +392,7 @@ def main():
                 except subprocess.TimeoutExpired: good = False
                 except (OSError, ValueError) as e: return problem(str(e), False)
                 if not good: return or_later(own.words("{phone} didn't take it. Check it is unlocked and on the same Wi-Fi."), held, ctx)
-                sent = held; print(marks, "sent by %.2f" % (time.time() - T0), held["kind"])
+                landed(held); sent = held; print(marks, "sent by %.2f" % (time.time() - T0), held["kind"])
                 remember(held, ctx)
                 if held["kind"] == "song": pick.pause_music()
                 return "thrown"

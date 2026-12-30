@@ -59,6 +59,12 @@ def drop(name, always=True):
     if d.is_dir(): d.rmdir()
     return True
 
+def done(item):
+    """It has just been thrown by hand after all, so the same thing doesn't land a second time later."""
+    if not FILE.exists(): return
+    with list_() as l: same = [i["id"] for i in l if (i["item"].get("send"), i["item"].get("value")) == (item.get("send"), item.get("value"))]
+    for name in same: drop(name, always=False)
+
 def mark(name, how):
     with list_(True) as l:
         i = next((i for i in l if i["id"] == name), None)

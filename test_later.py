@@ -31,6 +31,11 @@ class Later(unittest.TestCase):
         self.assertEqual(later.FILE.stat().st_mode & 0o777, 0o600)
         line = Line({"t": "opened", "how": "itself"}); self.go(line)
         self.assertEqual((line.said, later.waiting(), self.shut, len(self.kept), self.said), (["hold", "open"], [], [("close", 4, "https://a.example/")], 1, []))
+    def test_thrown_by_hand_after_all(self):
+        later.done(page()); self.assertFalse((self.d / "waiting.json").exists())
+        for n in ("a", "b"): later.put(page(n), CTX)
+        later.done(page("c")); later.done(page("a")); self.assertEqual([w["title"] for w in later.waiting()], ["b"])
+        later.mark(self.first()["id"], "now"); later.done(page("b")); self.assertEqual(len(later.waiting()), 1)   # it is landing this very moment
     def test_still_away(self):
         later.put(page(), CTX)
         for early in ("locked", "gone", "covered"): self.go(Line(None, early=[early])); self.assertEqual(len(later.waiting()), 1)
