@@ -75,7 +75,8 @@ class Where(unittest.TestCase):
 
     def test_the_check_away_from_home(self):
         """Being somewhere else is no fault any more; only a phone that answers nowhere is one, and one that was never set up."""
-        with mock.patch.object(heal.own, "HOME", "192.168.1."), mock.patch.object(ready, "home", lambda: False), mock.patch.object(where, "find", lambda *a: self.found):
+        with mock.patch.object(heal.own, "HOME", "192.168.1."), mock.patch.object(ready, "home", lambda: False), mock.patch.object(where, "find", lambda *a: self.found), \
+             mock.patch.object(phone, "address", lambda: where.phone(next(iter(where.before()), None))):   # other tests switch the real one off
             self.found = None; self.assertEqual(heal.link()[0], heal.YOU); self.assertIn("Set up phone", heal.link()[1])
             a = self.app(); door.LINE.write_text(str(a.port)); self.assertIn("Can't reach", heal.link()[1])
             self.found = "10.193.4.1"; self.assertEqual(heal.link()[0], heal.FIXED)
