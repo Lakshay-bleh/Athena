@@ -14,10 +14,20 @@
   "https://web.whatsapp.com/*",
   "https://web.telegram.org/*",
   "https://www.instagram.com/direct/*",
-  "https://www.messenger.com/*",
-  "https://messages.google.com/web/*"
+  "https://messages.google.com/web/*",
+  "https://teams.microsoft.com/*",
+  "https://teams.live.com/*",
+  "https://teams.cloud.microsoft/*"
  ],
  "background": {
-  "service_worker": "worker.js"
+  "service_worker": "worker.js",
+  "scripts": ["chats.js", "whatsapp.js", "telegram.js", "instagram.js", "teams.js", "messages.js", "worker.js"]
+ },
+ "browser_specific_settings": {
+  "gecko": {
+   "id": "grab-throw@athena",
+   "strict_min_version": "128.0",
+   "data_collection_permissions": {"required": ["browsingActivity", "personalCommunications"]}
+  }
  }
 }

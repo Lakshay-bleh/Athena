@@ -493,7 +493,7 @@ class Bring(Held):
                 return self.back(own.words(f"{self.phone.parcel.why or 'The file did not come through'}, so it is still on {{phone}}. Try again."))
             self.found = "file", self.phone.parcel.keep(name)
         good, picture = bring.show(self.found, self.what or {}, self.shot)
-        c = good and not picture and self.found and (self.found[0] == "site" or self.found[0] == "app" and "/chrome-" in self.found[1]) and chat.of(w)   # a chat program of the laptop's own can't be asked
+        c = good and not picture and self.found and self.found[0] in ("site", "app") and chat.of(w); c = c if c and (c.get("unsaid") or self.found[0] == "site" or "/chrome-" in self.found[1]) else None   # a chat program of the laptop's own can't be asked
         diary.note("from the phone", app=w.get("app"), chat=diary.chat_facts(w.get("chat")), asked=bool(c), found=self.found and self.found[0], good=good)
         if c: chat.begin(c)
         self.item = {"kind": "from the phone" + (", chat" if c else ", picture" if picture else ", file" if w.get("file") else ", file not found" if w.get("lost") else "")}
