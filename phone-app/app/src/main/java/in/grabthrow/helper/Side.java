@@ -41,6 +41,7 @@ final class Side extends LinearLayout {
             if (rings) v.postDelayed(over, 60_000);
         }));
         row("Notifications", Ink.Is.ARROW).setOnClickListener(v -> c.startActivity(new android.content.Intent(c, News.class)));
+        row("Scan the laptop's code again", Ink.Is.ARROW).setOnClickListener(v -> c.startActivity(Pairing.laptop(c)));
         toggle("One clipboard", "clip");
         toggle("Lock when I leave", "leave");
         new Thread(() -> {

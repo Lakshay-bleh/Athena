@@ -15,6 +15,8 @@ final class Door {
         notes(c).edit().putString("key", d.optString("key")).putInt("port", d.optInt("port")).putString("name", d.optString("name")).putString("host", host).apply();
     }
     static String key(Context c) { return notes(c).getString("key", ""); }
+    /** Shows a laptop that this phone has its key already, without telling the key. */
+    static byte[] again(Context c, byte[] secret) { return Invite.mac(bytes(key(c)), "athena again", secret); }
     static boolean known(Context c) { return notes(c).contains("key"); }
 
     interface Early { JSONObject say() throws Exception; } interface Picture { byte[] make() throws Exception; }
