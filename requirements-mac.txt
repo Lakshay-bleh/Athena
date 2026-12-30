@@ -1,0 +1,12 @@
+mediapipe; platform_machine == "arm64"
+mediapipe==0.10.21; platform_machine == "x86_64"
+opencv-contrib-python==4.11.0.86
+cryptography
+numpy<2; platform_machine == "x86_64"
+numpy; platform_machine == "arm64"
+pillow
+pyobjc-framework-Cocoa
+pyobjc-framework-Quartz
+pyobjc-framework-ApplicationServices
+pyobjc-framework-AVFoundation
+pyobjc-framework-ScreenCaptureKit

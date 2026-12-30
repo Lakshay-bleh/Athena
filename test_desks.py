@@ -80,7 +80,7 @@ class Card(unittest.TestCase):
         r = subprocess.run(["/usr/bin/python3", "-c", """
 import sys, time; sys.path.insert(0, sys.argv[1])
 from desks import card
-from windows import motion
+from laptop import motion
 told = []
 class Desk:
     layered = False
