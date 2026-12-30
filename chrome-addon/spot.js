@@ -24,6 +24,20 @@ function spot(talks) {
     return out;
   }
 
+  // Proton Mail: the names of its parts are in its own source, github.com/ProtonMail/WebClients, packages/mail-composer. The text is in a frame of its own.
+  if (location.hostname === "mail.proton.me") {
+    const subject = [...document.querySelectorAll("[data-testid='composer:subject']")].filter(there).at(-1), frame = "[data-testid=rooster-iframe]";
+    let mail = subject; while (mail && !mail.querySelector(frame)) mail = mail.parentElement;
+    if (!mail) return out;
+    const field = (k) => [...mail.querySelectorAll(`[data-testid='composer:${k}-field'] [data-testid^='remove-address-button-']`)].map((e) => e.dataset.testid.slice("remove-address-button-".length)).filter((a) => a.includes("@"));
+    let body; try { body = mail.querySelector(frame).contentDocument?.querySelector("[contenteditable=true]"); } catch { /* it lets nobody in */ }
+    const copy = body?.cloneNode(true); copy?.querySelectorAll(".protonmail_signature_block,.protonmail_quote").forEach((e) => e.remove());
+    const lines = []; const read = (n) => { for (const c of n.childNodes) if (c.nodeType === 3) lines.push(c.data); else if (c.nodeName === "BR") lines.push("\n"); else { if (/^(DIV|P|LI)$/.test(c.nodeName) && lines.length && !lines.at(-1).endsWith("\n")) lines.push("\n"); read(c); } };
+    if (copy) read(copy);
+    out.mail = { to: field("to"), cc: field("cc"), bcc: field("bcc"), subject: subject.value, text: lines.join("").replace(/[\u200b\ufeff]/g, "").replace(/\u00a0/g, " ").trim() };
+    return out;
+  }
+
   // What plays: the largest one that has begun. A silent loop is decoration.
   const size = (e) => at(e).width * at(e).height, film = [...document.querySelectorAll("video,audio")].filter((e) => e.currentTime > 0 && !e.ended && !(e.muted && e.loop)).sort((a, b) => !b.paused - !a.paused || size(b) - size(a))[0];
   const now = navigator.mediaSession?.metadata, song = one(now?.title);
