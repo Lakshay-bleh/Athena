@@ -133,10 +133,16 @@ final class Everyone {
         }
     }
 
+    /** Without what was half written: that is only for one's own laptop and phone. */
+    static JSONObject bare(JSONObject item) throws JSONException {
+        JSONObject it = new JSONObject(item.toString()).put("t", "item");
+        for (String k : new String[]{"all", "typed", "mail"}) it.remove(k);
+        return it;
+    }
+
     /** What the other phone hears about it: the question there names the very same thing. */
     private static JSONObject ready(Context c, JSONObject item, List<Uri> files) throws Exception {
-        JSONObject it = new JSONObject(item.toString()).put("t", "item");
-        it.remove("all");
+        JSONObject it = bare(item);
         if (!item.optString("send").equals("files") || files.isEmpty()) return it.put("size", 0);
         long size = 0;
         for (Uri u : files) size += (long) about(c, u)[1];

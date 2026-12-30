@@ -45,7 +45,7 @@ final class Wire implements Closeable {
     int which;
     /** Several may call. The first message shows whose key it is; which says the place in the list. Throws when it is nobody's. */
     static Wire first(java.util.List<byte[]> keys, Socket s, DataInputStream in, int side) throws Exception {
-        int n = in.readInt(); if (n < 17 || n > 8192) throw new IOException("bad size");
+        int n = in.readInt(); if (n < 17 || n > 1 << 19) throw new IOException("bad size");
         byte[] c = new byte[n]; in.readFully(c);
         for (int i = 0; i < keys.size(); i++) {
             Wire w = new Wire(keys.get(i), s, in, side);

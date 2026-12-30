@@ -27,6 +27,7 @@ public class Grabber extends AccessibilityService {
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); p.setColor(0xFF23211D); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(s / 5f); on.drawText(own, wide / 2f, y + s + s / 5f, p);
         }
         private boolean own() { return media != null && media.getPackageName().equals(said.optString("app")); }
+        boolean plays() { try { return own() && media.getPlaybackState() != null && media.getPlaybackState().getState() == PlaybackState.STATE_PLAYING; } catch (RuntimeException e) { return false; } }
         void pause() { try { if (own() && media.getPlaybackState() != null && media.getPlaybackState().getState() == PlaybackState.STATE_PLAYING) { paused = true; media.getTransportControls().pause(); } } catch (RuntimeException e) { /* it ended */ } }
         void play() { try { if (paused) media.getTransportControls().play(); paused = false; } catch (RuntimeException e) { /* it ended */ } }
     }
@@ -197,7 +198,7 @@ public class Grabber extends AccessibilityService {
         if (scrolled) return out.put("url", bar(root, app));
         if (!writes) return out;
         Page p = page(root); if (app.equals(GMAIL)) return out.put("mail", Spot.letter(p));
-        Page.Bit box = Chat.of(p, app) == null ? null : Chat.box(p, app); return box == null || box.text.trim().isEmpty() || box.text.equals(box.hint) ? out : out.put("typed", Spot.most(box.text));
+        String typed = Chat.of(p, app) == null ? null : Chat.draft(p, app); return typed == null ? out : out.put("typed", Spot.most(typed));
     }
     /** Browsers hide the bar with the address while you scroll down. A step up brings it back, and a step down puts the page where it was. */
     private String bar(AccessibilityNodeInfo root, String app) {

@@ -193,7 +193,7 @@ final class Several {
         try {
             c.startActivity(i);
         } catch (ActivityNotFoundException | SecurityException e) {
-            Log.w(Catch.TAG, "folder", e);
+            Log.w(Catch.TAG, "folder " + e.getClass().getSimpleName());
             c.startActivity(new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
     }
