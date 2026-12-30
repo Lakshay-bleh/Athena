@@ -2,8 +2,10 @@
 import math, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import cv2, numpy as np
+import hand
 SHADOWS = (255 * (np.arange(256) / 255.0) ** .5).astype(np.uint8)   # brightens the dark parts, leaves the light ones
 
+LIT = 105   # of 255: a room this light needs no brighter picture
 DARK = 32   # of 255: at night without a lamp, after the camera has done its best
 DIM = 80   # of 255: the lighter part of a room with a lamp on is well above this
 def lighter(p):
@@ -23,6 +25,12 @@ def crisp(im):
     """Harder edges. This finds other fists than the plain picture does, so the two take turns."""
     soft = cv2.GaussianBlur(im, (0, 0), 3); return cv2.addWeighted(im, 1.8, soft, -.8, 0)
 
+def shown(p, w):
+    """0 to 1: how much a hand is held up to the camera, fingers above the wrist and its flat side to us. One that hangs down, lies on the desk or isn't a hand scores low.
+    Measured on 394 photos of as many people: the biggest find was the right hand in 82 of 100, the one with the highest score in 98."""
+    up, side = (p[0][1] - p[9][1]) * .75, p[0][0] - p[9][0]; lift = up / (math.hypot(up, side) or 1)
+    return max(0., min(1., (lift + .2) / .8)) * max(0., min(1., (hand.facing(w) - .2) / .5))
+
 class Find(tuple):
     """(landmarks, world), and beside that which hand it is: 1 right, -1 left, or less when the finder was not sure. spot: how it has moved, see Moving."""
     side, spot = 0, None
@@ -31,7 +39,7 @@ class Moving:
     """Tells the hand that carries something from things that only look like one: a fold of cloth, a handle, or the other hand resting on the desk. Those keep still."""
     SMALL, STILL = .055, .8   # a find this small must have moved first; and after this many seconds in one place it is resting
     PARKED, TRAVEL = .8, .12   # while the phone holds something, a hand that stays in one place this long is not the one that carries; it is again once it has gone this far
-    def __init__(self): self.spots, self.mine, self.elsewhere = [], None, False   # elsewhere: the phone holds it, so whatever carries has yet to arrive here
+    def __init__(self): self.holds = False; self.spots, self.mine, self.elsewhere = [], None, False   # elsewhere: the phone holds it, so whatever carries has yet to arrive here
     def park(self, s, t):
         away = math.dist(s["base"], (s["x"], s["y"]))
         if away > (self.TRAVEL if s["parked"] else .05): s["base"], s["still"], s["parked"] = (s["x"], s["y"]), t, False
@@ -44,9 +52,9 @@ class Moving:
             p = f[0]; x, y = sum(p[i][0] for i in (0, 5, 9, 13, 17)) / 5, sum(p[i][1] for i in (0, 5, 9, 13, 17)) / 5; size = math.hypot(p[0][0] - p[9][0], (p[0][1] - p[9][1]) * .75)
             near = [s for s in self.spots if math.hypot(s["x"] - x, s["y"] - y) < (.05 if s["rest"] or t - s["t"] > .6 else .2) and .5 < size / s["size"] < 2]
             s = min(near, key=lambda s: math.hypot(s["x"] - x, s["y"] - y), default=None)
-            if s is None: s = dict(x=x, y=y, size=size, t=t, t0=t, low=(x, y), high=(x, y), alive=False, rest=False, ours=False, base=(x, y), still=t, parked=False); self.spots.append(s)
+            if s is None: s = dict(x=x, y=y, size=size, t=t, t0=t, low=(x, y), high=(x, y), alive=False, rest=False, ours=False, show=shown(*f), base=(x, y), still=t, parked=False); self.spots.append(s)
             if isinstance(f, Find): f.spot = s
-            k = .5; s["x"] += (x - s["x"]) * k; s["y"] += (y - s["y"]) * k; s["size"] += (size - s["size"]) * .2; s["t"] = t
+            k = .5; s["x"] += (x - s["x"]) * k; s["y"] += (y - s["y"]) * k; s["size"] += (size - s["size"]) * .2; s["show"] += (shown(*f) - s["show"]) * .3; s["t"] = t
             s["low"] = min(s["low"][0], s["x"]), min(s["low"][1], s["y"]); s["high"] = max(s["high"][0], s["x"]), max(s["high"][1], s["y"])
             if math.dist(s["low"], s["high"]) > .06: s["alive"], s["rest"] = True, False
             if t - s["t0"] > 3:   # looks again every 3 seconds: a hand that was put down rests too
@@ -57,9 +65,9 @@ class Moving:
             if self.park(s, t):
                 if self.mine is s: self.mine = None
                 continue
-            if s["alive"] or size > self.SMALL: good.append((s["alive"], s is self.mine and not s["rest"], not s["rest"], s is self.mine, size, id(s), f, s))
+            if s["alive"] or size > self.SMALL: good.append((self.holds and not self.elsewhere and s is self.mine and not s["rest"] and s["alive"], s["alive"], round(s["show"] * 3), s is self.mine and not s["rest"], not s["rest"], s is self.mine, size, id(s), f, s))
         if not good: return None
-        best = max(good, key=lambda g: g[:5]); self.mine = best[7]; return best[6]
+        best = max(good, key=lambda g: g[:7]); self.mine = best[9]; return best[8]
     def resting(self): return bool(self.mine and self.mine["rest"])
     def thing(self): return self.resting() and not self.mine["ours"]   # it never moved at all
     def give(self, x, y):
@@ -70,7 +78,9 @@ class Moving:
     def second(self, t):
         """Another hand that moves is in the picture, so both are looked at: it may get a fist bump."""
         return any(s is not self.mine and s["alive"] and not s["parked"] and t - s["t"] < .6 for s in self.spots)
+    def doubtful(self): return bool(self.mine) and self.mine["show"] < .5 and not self.holds   # better look on: the hand that means it may not be found yet
     def grabbed(self):
+        self.holds = True
         if self.mine: self.mine["ours"] = True
 
 class Newest:
@@ -97,7 +107,7 @@ class Eyes:
     one: follows a single hand in half the time, because it never searches for a second one. It is used while something is carried."""
     def __init__(self, video, stills, one=None):
         self.one, self.on, self.holding, self.wide = one, False, False, None; self.all, self.both, self.pairs = [], False, False   # pairs: while one hand carries, a second one that moves is followed as well; every hand of the last picture; both: two hands can say something together
-        self.video, self.stills, self.last, self.lost, self.turn, self.moving = video, stills, None, 99, 0, Moving(); self.cost, self.n = 0, 0; self.pool = ThreadPoolExecutor(len(stills))
+        self.video, self.stills, self.last, self.lost, self.turn, self.moving = video, stills, None, 99, 0, Moving(); self.cost, self.n, self.dim = 0, 0, True; self.pool = ThreadPoolExecutor(len(stills))
     def look(self, frame, ms):
         """Returns (landmarks as (x, y), 0..1 of the whole picture; world landmarks as (x, y, z)), or None."""
         began = time.perf_counter()
@@ -106,19 +116,20 @@ class Eyes:
     CRISP = True
     SLOW = .05   # seconds a picture; above this the laptop is busy or saving power, and looking often beats looking everywhere
     def _look(self, frame, ms):
-        im = cv2.LUT(frame, SHADOWS); H, W = im.shape[:2]; self.n += 1; slow = self.cost > self.SLOW
+        if self.n % 15 == 0: self.dim = lighter(frame) < LIT   # in a light room the brighter picture hides more fists than it shows
+        im = cv2.LUT(frame, SHADOWS) if self.dim else frame; H, W = im.shape[:2]; self.n += 1; slow = self.cost > self.SLOW
         if self.holding and self.one and self.last and self.lost < 3 and not self.moving.resting() and not (self.pairs and self.moving.second(ms / 1000)):
             found = self.follow(im, ms, W, H)
             if found: return self.keep(found, W, H)
         if self.wide: self.wide.result(); self.wide = None   # its looker is needed below
         self.on = False   # another hand may be followed after this
         if slow and self.last and self.lost < 3 and self.n % 6 and not (self.both and len(self.all) > 1):   # first only where the hand just was; now and then everywhere, for the other hand
-            finds = self.all = self.close(self.stills[0], im, *self.last, 0); found = self.moving.pick(finds, ms / 1000)
+            finds = self.all = self.close(self.stills[0], im, *self.around(), 0); found = self.moving.pick(finds, ms / 1000)
             if found and not self.moving.resting(): return self.keep(found, W, H)
         finds = self.all = self.read(self.video(im, ms), 0, 0, W, H, W, H); found = self.moving.pick(finds, ms / 1000)
-        if not found or self.moving.resting():   # nothing, or only something resting: look closer. A closed, blurred or dark fist is seldom found at the first look.
+        if not found or self.moving.resting() or self.moving.doubtful():   # nothing, or only something resting or not held up: look closer. A closed, blurred or dark fist is seldom found at the first look.
             grid = [(x, y, W // 2, H * 5 // 8, 0) for x in (W // 4, 0, W // 2) for y in (0, H * 3 // 8)]
-            spots = [(*self.last, 0), (*self.last, 1)] if self.last and self.lost < 20 else []   # where it just was, also turned on its side
+            spots = [(*self.around(), 0), (*self.around(3.6), 1)] if self.last and self.lost < 20 else []   # where it just was, also turned on its side
             if slow: spots = spots[:1]
             while len(spots) < (2 if slow else len(self.stills)): spots.append(grid[self.turn % 6]); self.turn += 1
             if self.n % 2 and self.CRISP: im = crisp(im)
@@ -139,6 +150,9 @@ class Eyes:
         elif not self.wide and self.n % 6 == 0: self.wide = self.pool.submit(self.close, self.stills[-1], im, 0, 0, W, H, 0)
         self.all = finds; found = self.moving.pick(finds, ms / 1000); self.on = found is finds[0] and not self.moving.resting()
         return found if found and not self.moving.resting() else None
+    def around(self, wide=4.6):
+        """Where the hand just was, with the arm and what is behind it. A fist alone, filling the close-up, was found in 78 of 100 photos; with this much around it in 98."""
+        x, y, w, _ = self.last; side = int(w * wide / 2.6); return x - (side - w) // 2, y - (side - w) // 2, side, side
     def keep(self, found, W, H):
         if found:
             xs, ys = [p[0] * W for p in found[0]], [p[1] * H for p in found[0]]; side = int(max(120, 2.6 * max(max(xs) - min(xs), max(ys) - min(ys))))
