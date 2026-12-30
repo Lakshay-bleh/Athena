@@ -57,6 +57,12 @@ export default class Settings extends ExtensionPreferences {
       fill(which, list, conf.phone ?? '', (id) => id && keep({phone: id}));
     });
 
+    let home = `${GLib.get_home_dir()}/code/grab-throw`; try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed long ago */ }
+    for (const [title, key, name] of [['One clipboard', 'one_clipboard', 'clip'], ['Lock when my phone leaves', 'lock_when_away', 'leave']]) {
+      const r = new Adw.SwitchRow({title, active: conf[key] === true}); phone.add(r);
+      r.connect('notify::active', () => { keep({[key]: r.active}); try { Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/asone.py`, 'switch', name, r.active ? 'on' : 'off'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE); } catch { /* the phone hears it later */ } });
+    }
+
     const camera = new Adw.PreferencesGroup({title: 'Camera'}); page.add(camera);
     const eye = new Adw.ComboRow({title: 'Watch with'}), other = [entry('The camera phone’s address', 'camera_ip'), entry('Its Wi-Fi MAC address', 'camera_mac'), entry('Its name in messages', 'camera_name')];
     const show = () => other.forEach((r) => { r.visible = !conf.camera; });
