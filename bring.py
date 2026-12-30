@@ -287,6 +287,12 @@ def keep_picture(shot):
     box = Path.home() / "Pictures/Athena"; box.mkdir(parents=True, exist_ok=True); f = box / time.strftime("Phone %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); return str(f)
 
 
+def leafed(path, shot, said=0):
+    """The page of a PDF somebody was on: what the viewer said, else what the picture shows. 0 when neither is certain."""
+    if said or not shot or not path.lower().endswith(".pdf"): return int(said or 0)
+    try: import leaf; return leaf.page(path, shot)
+    except Exception as e: print("page not found", repr(e), flush=True); return 0
+
 def keep_page(what, w, shot):
     """A page on paper, taken with the phone's camera. Returns what to open now: the page seen from above, or for print a document with its text and drawings. Handwriting is read afterwards, and its document opens by itself."""
     import page
@@ -317,7 +323,7 @@ def show(found, w, shot):
     if kind == "paper":
         try: order = ["xdg-open", keep_page(what, w, shot)]
         except OSError as e: print("page not kept", repr(e), flush=True); return False, False
-    elif kind == "file": order = parcel.order(what, int(w.get("page") or 0))
+    elif kind == "file": order = parcel.order(what, leafed(what, shot, w.get("page")))
     elif kind: order = window(what, kind in ("site", "front")) if kind in ("page", "site", "front") else ["gio", "launch", what] if kind == "app" else ["xdg-open", what]
     else:
         if private(w) or not shot or not Path(shot).exists(): return False, True
