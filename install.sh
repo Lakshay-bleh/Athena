@@ -56,10 +56,10 @@ Categories=Office;Viewer;
 J
 
 # the notes also stand on the desktop, where everybody looks first
-desk=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
-if [ -d "$desk" ] && [ "$desk" != "$HOME" ]; then
-  cp "$apps/in.grabthrow.Book.desktop" "$desk/Athena Notes.desktop"; chmod +x "$desk/Athena Notes.desktop"
-  gio set "$desk/Athena Notes.desktop" metadata::trusted true 2>/dev/null || true
+folder=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
+if [ -d "$folder" ] && [ "$folder" != "$HOME" ]; then
+  cp "$apps/in.grabthrow.Book.desktop" "$folder/Athena Notes.desktop"; chmod +x "$folder/Athena Notes.desktop"
+  gio set "$folder/Athena Notes.desktop" metadata::trusted true 2>/dev/null || true
 fi
 
 cat > "$apps/in.grabthrow.Check.desktop" <<J

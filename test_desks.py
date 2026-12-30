@@ -47,6 +47,21 @@ class Install(unittest.TestCase):
             r = self.sh("--check", **env); self.assertEqual(r.returncode, 1); self.assertIn(word, r.stdout)
         self.assertEqual(os.listdir(self.home), [])
 
+    def test_each_desktop_gets_its_own_ending(self):
+        """The whole installer in a home of its own. Downloads, systemd and the helper itself are stand-ins."""
+        h = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, h, True); (h / "bin").mkdir(); (h / "Desktop").mkdir()
+        code = h / "code"; shutil.copytree(HERE, code, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "build", ".gradle")); (code / ".venv/bin").mkdir(parents=True)
+        (code / "desks/__main__.py").write_text("import os, socket, sys\nif 'keys' in sys.argv: print('Super+G')\nelse: d = os.environ['XDG_RUNTIME_DIR'] + '/grab-throw'; os.makedirs(d, exist_ok=True); socket.socket(socket.AF_UNIX).bind(d + '/card.sock')\n")
+        for p, says in ((code / ".venv/bin/pip", ""), (code / ".venv/bin/python", ""), (h / "bin/gnome-shell", "echo GNOME Shell 46.0"), (h / "bin/systemctl", "")): p.write_text("#!/bin/sh\n" + says + "\n"); p.chmod(0o755)
+        env = {"PATH": f"{h}/bin:/usr/bin:/bin", "HOME": str(h), "XDG_RUNTIME_DIR": str(h), "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nowhere"}
+        for name, word, extension in (("ubuntu:GNOME", "gnome-extensions enable", True), ("sway", ".config/sway/config", False)):
+            run = lambda *a: subprocess.run([str(code / "install.sh"), *a], env={**env, "XDG_CURRENT_DESKTOP": name}, capture_output=True, text=True, timeout=60)
+            if run("--check").stdout.count("Missing"): continue   # nothing is installed for a test
+            shutil.rmtree(h / ".local", True); shutil.rmtree(h / "grab-throw", True); r = run(); self.assertEqual(r.returncode, 0, r.stdout + r.stderr); self.assertIn(word, r.stdout)
+            self.assertEqual((h / ".local/share/gnome-shell/extensions/grab-throw@local/card.js").exists(), extension)
+            self.assertEqual((h / "grab-throw/card.sock").exists(), not extension, name)   # GNOME needs no helper
+            self.assertFalse((h / ".config/autostart").exists()); self.assertTrue((h / "Desktop/Athena Notes.desktop").exists())
+
     def test_remove_leaves_everything_of_yours(self):
         h = Path(tempfile.mkdtemp()); self.home = str(h)
         ours = [".local/share/gnome-shell/extensions/grab-throw@local/card.js", ".local/share/applications/in.grabthrow.Book.desktop", ".config/autostart/in.grabthrow.Desk.desktop", ".config/grab-throw/folder", ".config/chromium/NativeMessagingHosts/in.grabthrow.host.json"]
