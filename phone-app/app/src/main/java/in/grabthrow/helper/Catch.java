@@ -184,10 +184,10 @@ public class Catch extends ComponentActivity {
                     best = d.boundingBox().width(); now = Hand.face(k.get(0).x() * W, k.get(0).y() * H, k.get(1).x() * W, k.get(1).y() * H, k.get(2).x() * W, k.get(2).y() * H); }
                 face += (now - face) * .5f;
             }
-            List<Hand> all = hands(r, W, H); hand(all.isEmpty() ? Hand.NOTHING : all.get(0), all.isEmpty() ? null : also(all, raw, i.getImageInfo().getRotationDegrees(), W, H)); busy += SystemClock.uptimeMillis() - began;
+            List<Hand> all = hands(r, W, H); hand(all.isEmpty() ? Hand.NOTHING : all.get(0), all.isEmpty() ? null : also(all, W, H)); busy += SystemClock.uptimeMillis() - began;
         } catch (Exception e) { Log.w(TAG, "see", e); }
     }
-    // Whose hand it is. The laptop decides; this phone tells what it sees, in numbers, see Whose.java. Never a picture.
+    // Whose hand it is. The laptop decides; this phone tells which side it is and where its knuckles are, never a picture.
 
     private volatile boolean whose, teach; private boolean two; private Warm warm; private volatile float mainX = .5f, mainY = .5f; private volatile Sure sure;
     private static String name(int shape) { return shape == Hand.FIST ? "fist" : shape == Hand.OPEN ? "open" : "between"; }
@@ -203,27 +203,19 @@ public class Catch extends ComponentActivity {
         if (!all.isEmpty()) { mainX = all.get(0).x; mainY = all.get(0).y; }
         return all;
     }
-    private JSONObject also(List<Hand> all, Bitmap raw, int turned, int W, int H) throws JSONException {
+    private JSONObject also(List<Hand> all, int W, int H) throws JSONException {
         JSONObject o = new JSONObject(); Hand h = all.get(0);
         if (teach) { JSONArray f = new JSONArray(); for (double v : Hand.fingers(h.world)) f.put(Math.round(v * 1000) / 1000.0); o.put("fingers", f); }
         if (!whose) return o;
-        about(o, h, raw, turned); o.remove("x"); o.put("tall", Math.round(H * 1000f / W) / 1000.0); JSONArray more = new JSONArray();
-        for (Hand q : all.subList(1, all.size())) { JSONObject m = new JSONObject().put("shape", name(q.shape)); about(m, q, raw, turned); more.put(m); }
+        about(o, h); o.remove("x"); o.put("tall", Math.round(H * 1000f / W) / 1000.0); JSONArray more = new JSONArray();
+        for (Hand q : all.subList(1, all.size())) { JSONObject m = new JSONObject().put("shape", name(q.shape)); about(m, q); more.put(m); }
         return more.length() == 0 ? o : o.put("more", more);
     }
     private static double three(double v) { return Math.round(v * 1000) / 1000.0; }
-    private void about(JSONObject o, Hand h, Bitmap raw, int turned) throws JSONException {
-        float[][] at = looks % 2 == 0 ? Whose.places(h.image) : null; float[] room = at == null ? null : paint(raw, turned, -1, -1);   // colours only every other picture
-        JSONArray l = new JSONArray(), k = new JSONArray(); for (double v : Whose.look(h.world, h.shape == Hand.OPEN, at == null ? null : paint(raw, turned, at[0][0], at[0][1]), at == null ? null : paint(raw, turned, at[1][0], at[1][1]), room)) l.put(Double.isNaN(v) ? JSONObject.NULL : three(v));
+    private void about(JSONObject o, Hand h) throws JSONException {
+        JSONArray k = new JSONArray();
         for (float v : h.knuckles) k.put(three(v));
-        o.put("x", three(h.x)).put("y", three(h.y)).put("size", three(h.size)).put("side", three(h.side)).put("look", l).put("k", k);
-    }
-    /** The colour of a small patch, or of the whole room when x is below 0. x, y: in the upright mirrored picture. null past its edge. */
-    private static float[] paint(Bitmap b, int turned, float x, float y) {
-        int w = b.getWidth(), h = b.getHeight(), n = 0; float[] sum = new float[3]; boolean all = x == -1 && y == -1; if (!all && !(x >= 0 && x < 1 && y >= 0 && y < 1)) return null;
-        float[] at = all ? null : Whose.raw(x, y, turned); int cx = all ? 0 : (int) (at[0] * w), cy = all ? 0 : (int) (at[1] * h), step = all ? Math.max(1, w / 16) : 2, x0 = all ? 0 : cx - 4, x1 = all ? w - 1 : cx + 4, y0 = all ? 0 : cy - 4, y1 = all ? h - 1 : cy + 4;
-        for (int j = Math.max(0, y0); j <= Math.min(h - 1, y1); j += step) for (int i = Math.max(0, x0); i <= Math.min(w - 1, x1); i += step) { int c = b.getPixel(i, j); sum[0] += Color.red(c); sum[1] += Color.green(c); sum[2] += Color.blue(c); n++; }
-        if (n == 0) return null; for (int i = 0; i < 3; i++) sum[i] /= n; return sum;
+        o.put("x", three(h.x)).put("y", three(h.y)).put("size", three(h.size)).put("side", three(h.side)).put("k", k);
     }
     private Toast words;
     private void show(String text, int buzz) { ui.post(() -> { if (done) return; if (words != null) words.cancel(); words = Toast.makeText(getApplicationContext(), Thing.brief(text, 160), Toast.LENGTH_SHORT); words.show(); if (buzz > 0) buzz(buzz); }); }
