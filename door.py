@@ -34,7 +34,7 @@ def keep(**more):
 
 def renew():
     """A new key on the same port, so that a phone that was replaced stays outside. setup() after this starts the door afresh."""
-    keep(key=secrets.token_hex(32), phone=""); LINE.unlink(missing_ok=True)
+    keep(key=secrets.token_hex(32), phone="", post=False); LINE.unlink(missing_ok=True)
     subprocess.run(["systemctl", "--user", "stop", "athena-door.service"], capture_output=True)   # it may still know the old one
 
 def exact(c, n):
@@ -60,7 +60,7 @@ def ring(ip, call, heard, patience=1.2):
                 said = json.loads(box.decrypt(struct.pack(">IQ", 1, n), exact(s, size), None)[1:]).get("t")
                 if said == "heard": heard(); s.settimeout(4)
                 else: return said
-    except Exception as e: print("line", type(e).__name__, flush=True)   # KDE Connect calls then
+    except Exception as e: print("line", type(e).__name__, flush=True)   # it is looked for and called again, see carry.py
 
 def ask(ip, what, patience=8, most=9999, port=None):
     """One question to the Athena app on the phone, over its own line."""
@@ -209,14 +209,23 @@ def arrive(plane, w, show=None, load=None):
 def visit(c, key, add, there=None):
     """One visitor: a new key for this visit, then pages. Somebody without the key fails at the first message and hears nothing."""
     import asone
+    from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     with c:
-        c.settimeout(6); mine = secrets.token_bytes(16); c.sendall(mine); box = AESGCM(hmac.new(key, b"athena door" + mine + exact(c, 16), hashlib.sha256).digest()); got = sent = 0; w = plane = None
+        c.settimeout(6); mine = secrets.token_bytes(16); c.sendall(mine); theirs = exact(c, 16); box = AESGCM(hmac.new(key, b"athena door" + mine + theirs, hashlib.sha256).digest()); got = sent = 0; w = plane = None
         try:
           while True:
             n, = struct.unpack(">I", exact(c, 4))
             if not 17 <= n <= (1 << 23 if got else 1 << 20): raise OSError("bad size")
-            p = box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None); got += 1; c.settimeout(20)
+            sealed = exact(c, n)
+            try: p = box.decrypt(struct.pack(">IQ", 1, got), sealed, None)
+            except InvalidTag:
+                import mates
+                if got or not (who := mates.whose(mine, theirs, sealed)): raise
+                m, own_key, p = who; wire = mates.Wire(c, own_key, 0); wire.got = 1; c.settimeout(20)   # another computer: it may only throw
+                if c.family != socket.AF_UNIX: mates.alter(m["id"], host=c.getpeername()[0].removeprefix("::ffff:"))
+                mates.visit(m, wire, json.loads(p[1:])); return "computer"
+            got += 1; c.settimeout(20)
             if got == 1 and c.family != socket.AF_UNIX: asone.here(c.getpeername()[0].removeprefix("::ffff:"))
             if p[0] == 0:
                 w = json.loads(p[1:])
@@ -227,6 +236,17 @@ def visit(c, key, add, there=None):
                     for say in notes(w):
                         a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode() if isinstance(say, dict) else b"\1" + say, None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return
+                if w.get("t") == "touch":   # the phone as mouse and keyboard
+                    import remote
+                    def hear():
+                        nonlocal got
+                        n, = struct.unpack(">I", exact(c, 4))
+                        if not 17 <= n <= 1 << 16: raise OSError("bad size")
+                        m = json.loads(box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None)[1:]); got += 1; return m if isinstance(m, dict) else {}
+                    def say(m):
+                        nonlocal sent
+                        a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(m).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
+                    remote.touch(hear, say); return
                 if w.get("t") == "headset":   # calls on the laptop: set up, tried, or undone
                     import headset
                     steps = headset.pair(bool(w.get("bonded"))) if w.get("do") == "pair" else headset.test() if w.get("do") == "test" else []
@@ -242,8 +262,9 @@ def visit(c, key, add, there=None):
                 if w.get("t") in ("check", "throw"):
                     for say in look() if w["t"] == "check" else [press()]: a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return
-                if w.get("t") in ("later", "scan"):   # it waited on the phone until this laptop was back
-                    import later, scan
+                if w.get("t") == "webcam" and sys.platform != "linux":
+                    a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps({"t": "begun", "ok": False, "why": "The phone can be the webcam of a Linux laptop only, for now."}).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a); return
+                if w.get("t") in ("later", "scan", "post", "webcam"):   # it waited on the phone until this laptop was back, or somebody sends it
                     def say(m):
                         nonlocal sent
                         a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(m).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
@@ -252,7 +273,9 @@ def visit(c, key, add, there=None):
                         n, = struct.unpack(">I", exact(c, 4))
                         if not 17 <= n <= (1 << 23 if w["t"] == "scan" else 1 << 21): raise OSError("bad size")
                         p = box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None); got += 1; return p
-                    (scan if w["t"] == "scan" else later).arrive(w, hear, say); return
+                    if w["t"] == "webcam": c.settimeout(6); c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1) if c.family != socket.AF_UNIX else None   # the phone says something every second
+                    import importlib
+                    importlib.import_module(w["t"]).arrive(w, hear, say); return
                 if w.get("t") in asone.DOES:
                     a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(asone.visit(w)).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a); return
                 if w.get("t") == "plane": plane = plane or Plane(w)   # said before the page, which takes longer

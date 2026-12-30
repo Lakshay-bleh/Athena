@@ -1,7 +1,7 @@
 """Grab and throw to the S26. No window: a rising sound means the camera is on, a falling one means it is off. No video is saved."""
 import collections, fcntl, json, math, os, signal, subprocess, sys, threading, time
 from pathlib import Path
-import eyes, hand, phone, pick, recent, redmi, own, undo
+import eyes, hand, mates, old_way, phone, pick, post, recent, redmi, own, undo, whose
 try: import carry
 except ImportError: carry = None   # then it throws the old way, without the floating window
 
@@ -40,11 +40,27 @@ class Gesture:
             elif self.stage == "grabbed" and top == "open": self.stage = "thrown"
         return self.stage
 
-def classify(pts, pinch=own.PINCH):
+def fingers(pts):
+    """For each finger how much further from the wrist its tip is than its middle joint: well above 1 when it is out, below 1 when it is folded."""
+    d = lambda a: sum((x - y) ** 2 for x, y in zip(pts[0], pts[a])) ** .5; return [d(tip) / (d(joint) or 1) for tip, joint in ((8, 6), (12, 10), (16, 14), (20, 18))]
+
+def classify(pts, pinch=own.PINCH, up=own.UP, down=own.DOWN):
     d = lambda a, b: sum((x - y) ** 2 for x, y in zip(pts[a], pts[b])) ** .5
     if pinch: gap = d(4, 8) / (d(0, 9) or 1); return "fist" if gap < .28 else "open" if gap > .42 else "between"   # thumb tip to finger tip, against the length of the palm
-    out = sum(d(0, tip) > 1.15 * d(0, pip) for tip, pip in ((8, 6), (12, 10), (16, 14), (20, 18)))
-    return "open" if out >= 3 else "fist" if out == 0 else "between"
+    return shape(fingers(pts), up, down)
+
+def shape(f, up=1.15, down=1.15): return "open" if sum(v > up for v in f) >= 3 else "fist" if max(f) <= down else "between"
+
+def every_hand(all, main, W, H):
+    """All hands of this picture as whose.py takes them, the followed one first."""
+    out, long = [], max(W, H)
+    for f in ([main] if main else []) + [f for f in all if f is not main]:
+        p, w = f; x, y = palm(p); size = math.hypot((p[0][0] - p[9][0]) * W, (p[0][1] - p[9][1]) * H) / long; x, y, raw = x * W / long, y * H / long, x
+        if any(math.hypot(o["x"] - x, o["y"] - y) < .5 * max(size, o["size"]) for o in out): continue   # the same hand, found twice
+        shape, spot = classify(w), getattr(f, "spot", None)
+        out.append(dict(shape=shape, x=x, y=y, raw=raw, size=size, side=getattr(f, "side", 0) * (-1 if own.MIRRORED else 1),
+                        knuckles=[((1 - p[i][0]) * W / long, p[i][1] * H / long) for i in (5, 9, 13, 17)], still=bool(spot and (spot["rest"] or spot["parked"]))))
+    return out
 
 SIGNS = {"wait": "Starting the camera", "on": "Show your open hand", "seen": "I see your hand", "off": ""}
 def sound(name):
@@ -114,15 +130,16 @@ def first_in_line(on):
     except OSError: pass
 
 def deliver(item):
-    if item["send"] == "files": item["value"] = [pick.zipped(f) if os.path.isdir(f) else f for f in item["value"]]
-    if item["send"] == "files":
-        if not phone.send(S26, item["value"]): return False
-        subprocess.Popen(["/usr/bin/python3", str(HERE / "phone.py"), S26, *item["value"]], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return True
-    if item["send"] in ("app", "tabs"): return False
-    base = ["kdeconnect-cli", "-d", S26]
-    jobs = {"link": lambda v: [["--share", v]], "text": lambda v: [["--share-text", v]]}[item["send"]](item["value"])
-    return all(subprocess.run(base + j, capture_output=True, timeout=10).returncode == 0 for j in jobs)
+    """Without the floating window: straight to the phone, which keeps files and opens links. post.py says it when a file doesn't get there after all."""
+    how, what = item["send"], item["value"]
+    if how in ("app", "tabs"): return False
+    _, can = post.there()
+    if not can:
+        if how == "files": item["value"] = what = [pick.zipped(f) if os.path.isdir(f) else f for f in what]
+        return old_way.deliver(how, what)
+    if how != "files": return post.go({how: what}, patience=8) is None
+    subprocess.Popen([sys.executable, str(HERE / "post.py"), *map(os.path.abspath, what)], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
 
 def used(item, ctx):
     """A copy is thrown once; the next throw takes what is in front again."""
@@ -142,6 +159,7 @@ def tell(item, going):
     """What the person should know after a throw that worked."""
     landed(item)
     undo.left(item, going)
+    if item.get("all"): mates.everyone(item)
     if item.get("say"): text = "Not all of it moved", own.words(item["say"])
     elif going.item["kind"] == "screenshot" and not getattr(going, "missing", False): text = "Sent as a picture", own.words("{phone} has no app for this window.")
     else: return
@@ -151,6 +169,19 @@ def wait_for(going):
     """The hand has opened over the S26. The camera is off; a big file may still be on its way."""
     while (how := going.hand("none", 0, .5, .5)) is None: time.sleep(.02)
     return how
+
+def page_open():
+    """Whether Athena's page is open on an iPhone. Only Linux has the page."""
+    if sys.platform != "linux": return False
+    import iphone
+    return iphone.here()
+
+def line_to(**more):
+    """The line to the phone. When none is linked but Athena's page is open on an iPhone, the line to that. None when only other computers were paired."""
+    ip = phone.address()
+    if not ip and page_open(): import iphone; return iphone.Line()
+    if not ip and mates.all_() and not mates.phone_there(): return None
+    return carry.Phone(S26, ip, **more)
 
 def by_key(way, ctx, items, note):
     """Without a hand and without a camera: "send" throws what is in front to the phone, "fetch" brings what the phone shows."""
@@ -162,8 +193,12 @@ def by_key(way, ctx, items, note):
         held = found[0]
         if held["send"] == "none": return problem(held["why"], False), None
         if held["send"] == "app": held["shot"] = ctx.get("shot")
-    try: line = carry.Phone(S26, phone.address(), keys=True)
+    m = mates.button() if way == "send" else None
+    if m and not mates.aim() and page_open(): m = None   # nothing was chosen yet, and the page is open right now
+    if m: own.NAMES["phone"] = m["name"]
+    try: line = mates.Far(m) if m else line_to(keys=True)
     except OSError: return or_later(own.words("The laptop has no connection to {phone}. Check that both are on the same Wi-Fi."), held, ctx, way == "send"), None
+    if not line: return problem("What is open on another computer is thrown from there. Fetching needs a phone.", False), None
     line.start(); judge = carry.Judge()
     try: going = carry.Carry(held, ctx, .5, .45, line, judge) if way == "send" else carry.Bring(line, judge)
     except OSError: line.stop(cancel=True); return problem("The window could not be lifted, so it stays here. Try again."), None
@@ -220,7 +255,7 @@ def main():
     lock.truncate(0); lock.write(str(os.getpid())); lock.flush()
     if (pick.RUN / "heal").exists(): import heal as h; h.stop()   # a check may be using the camera
     ctx, box, cam, cap, rec, close, sent, going, line, going_was, held = {}, {}, None, None, None, None, None, None, None, None, None
-    some, lamp = [], False   # the last pictures before the beep; the light was tried
+    who = None; some, lamp = [], False   # the last pictures before the beep; the light was tried
     webcam_on = subprocess.run(["systemctl", "--user", "-q", "is-active", "redmi-cam"]).returncode == 0
     beeped = []  # the "off" sound plays only after an "on" sound, once the camera has really stopped
     def stop():
@@ -259,12 +294,13 @@ def main():
         def items(): heard.wait(1.6); used = pick.RUN / "thrown-copy"; return pick.choices(ctx, pick.chrome_tabs(), pick.players(), used.read_text() if used.exists() else None)
         way = next((a for a in sys.argv[1:] if a in ("send", "fetch")), None)
         if way: first_in_line(True); how, sent = by_key(way, ctx, items, note); return how
+        if not camera_there() and mates.all_(): first_in_line(True); how, sent = by_key("send", ctx, items, note); return how   # a computer without a camera can still throw
         if not camera_there(): return problem(f"There is no camera at {own.CAMERA}. Check \"camera\" in the settings file." if own.CAMERA else "Webcam driver is not loaded")
         if not webcam_on and not own.CAMERA: cam = start_camera()   # first, so it wakes while everything else loads
         first_in_line(True); link = {}; sound("wait")
         if not own.CAMERA: threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True).start()
         def call():   # the S26 opens its eyes too, so the hand can also start there
-            p = carry.Phone(S26, phone.address()); p.start(); return p
+            p = line_to(); p and p.start(); return p
         if carry and carry.CARD_SOCK.exists():
             try: line = call()
             except OSError as e: note("no line", why=repr(e))
@@ -313,9 +349,17 @@ def main():
             good, f = cap.read(); some = [*some, f][-6:] if good else some
             if dark_there() and may_light() and eyes.too_dark(some, True) and not lit("phone"): return stuck()   # its word came while waiting for it
         sound("on"); beeped.append(1); note("ready", laptop=round(mine - T0, 2), phone=round(line.eyes - T0, 2) if line and line.eyes else None, beep=round(time.time() - T0, 2), call=getattr(line, "steps", None), blind=bool(line and line.blind), room=eyes.room(some), light=night() and bool(cam))
-        if line and line.blind: carry.sign(own.words("{phone}'s camera is busy. Carry it out of this picture to send, or bring your fist here to fetch."))
+        if line and line.blind: carry.sign(getattr(line, "hint", None) or own.words("{phone}'s camera is busy. Carry it out of this picture to send, or bring your fist here to fetch."))
         print(f"watching after {time.time() - T0:.2f}s", flush=True)
         g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge(usual=carry.usual()) if carry else None; there = Gesture(1); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0; closed = card = None; both = []; looks = [0, 0, 1]
+        who = whose.Whose(own.PINCH) if judge and own.WHOSE else None; sight.pairs = bool(who) and not own.PINCH
+        def mine_now(it, camera):
+            """The hand that grabbed has it from now on."""
+            if who: who.begin(camera, time.time()); it.whose, it.given, it.show = who, follow, bumped
+            return it
+        def follow(camera, x, y):
+            if camera == "laptop": sight.moving.give(1 - x * max(W, H) / W, y * max(W, H) / H)
+        def bumped(text, loud): carry.sign(text) and threading.Timer(2.5, lambda: going and going.asking or carry.sign("")).start(); loud and own.SOUNDS and sound("seen")
         came = None   # since when there is a fist that was never an open hand here
         while going or time.time() < end:
             ok, f = cap.read()
@@ -341,13 +385,17 @@ def main():
                 if not going and seen_now != "fist": fx.low = fy.low = None   # the range starts where the hand closes
                 at = fx(sx(at[0], time.time(), .06)), fy(sy(at[1], time.time(), .06))
             steady = shape.feed(seen_now)
+            if who:
+                hands = every_hand(sight.all, seen, W, H)
+                if going: going.saw(hands, time.time(), bool(seen))
+                else: who.feed("laptop", hands, time.time(), first=bool(seen))
             if going:
                 if seen and steady == "none": steady = "fist" if seen_now == "fist" else "between"   # a single find is better than none
                 how = going.hand(steady, shape.gone, *at, points, raw)
                 if how is None:
                     if going.opening and (cam or own.CAMERA): cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
                     else: continue
-                diary.fingers(how); note("carried", fault=getattr(going, "fault", None), both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], closing=getattr(going, "closing", None), look=going.look, cost=round(sight.cost * 1000), saw=both, speed={"laptop": {"looks": round((looks[0] - 1) / max(.1, looks[2] - looks[1])), "card": card}, "phone": getattr(line, "pace", None) or None}, front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks, chat=chat_facts(held.get("chat")), chrome=ctx.get("chrome"))
+                diary.fingers(how); note("carried", fault=getattr(going, "fault", None), refused=going.refused, both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], closing=getattr(going, "closing", None), look=going.look, cost=round(sight.cost * 1000), saw=both, speed={"laptop": {"looks": round((looks[0] - 1) / max(.1, looks[2] - looks[1])), "card": card}, "phone": getattr(line, "pace", None) or None}, front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks, chat=chat_facts(held.get("chat")), chrome=ctx.get("chrome"))
                 going_was, going = going, None
                 if how == "back": remember(held, ctx)   # put back: the window was meant, so the next throw takes that
                 if how == "opened":
@@ -359,6 +407,7 @@ def main():
                 while line and (e := line.event()):
                     state = e["t"] if e.get("t") in ("ready", "locked", "nocamera", "gone", "left") else state
                     if e.get("t") != "see": continue
+                    if who: who.feed("phone", carry.hands_of(e), t, old="look" not in e)
                     judge.feed("phone", e["shape"], e["score"], t, e.get("x")); was = there.stage
                     if there.feed(e["shape"]) != was: end = t + WAIT; was == "show" and sound("seen")
                 if steady == "open" or g.stage != "show" or not seen and came and t - came > 1.5: came = None
@@ -369,7 +418,7 @@ def main():
                     both = judge.clear(t)
                     if not carry.Card().new: return problem("Log out of the laptop and back in once, then this works.")   # the desktop still runs an older version
                     judge.now = "phone"; held = {"kind": "from the phone", "send": "none", "value": []}
-                    judge.s.get("phone") and carry.learn("phone", judge); going = carry.Bring(line, judge); sight.holding = True; marks["phone"] = round(t - T0, 2); continue
+                    judge.s.get("phone") and carry.learn("phone", judge); going = mine_now(carry.Bring(line, judge), "phone"); sight.holding = True; marks["phone"] = round(t - T0, 2); continue
                 if judge and (there.stage == "thrown" or there.stage == "grabbed" and judge.shape("phone", t) == "none"): there = Gesture(1)
                 if judge and not held and now in ("grabbed", "thrown"):
                     took = judge.grab("laptop", t, bool(line and line.state == "ready" and not line.over and not line.blind)) if now == "grabbed" else False
@@ -384,8 +433,8 @@ def main():
                 if now == "grabbed" and carry and carry.CARD_SOCK.exists() and held["send"] != "none":
                     if held["send"] == "app": held["shot"] = ctx.get("shot")
                     try:
-                        if not line or line.over or state in ("locked", "nocamera", "gone", "left"): line = call()   # it was locked or away a moment ago
-                        judge.now = "laptop"; judge.s.get("laptop") and carry.learn("laptop", judge); going = carry.Carry(held, ctx, *at, line, judge); sight.holding = True; card = closed and round((time.time() - closed) * 1000); sight.moving.grabbed(); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
+                        if not line or line.over or state in ("locked", "nocamera", "gone", "left"): line = call() or mates.Nobody()   # it was locked or away a moment ago
+                        judge.now = "laptop"; judge.s.get("laptop") and carry.learn("laptop", judge); going = mine_now(carry.Carry(held, ctx, *at, line, judge), "laptop"); sight.holding = True; card = closed and round((time.time() - closed) * 1000); sight.moving.grabbed(); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
                     except OSError as e: note("no floating window", why=repr(e))
             if now == "thrown":
                 if held["send"] == "none": return problem(held["why"], False)
@@ -410,6 +459,7 @@ def main():
         busy[0] = False; first_in_line(False)
         if own.LIGHT and not own.CAMERA and not webcam_on and not lamp and dark_there() and not lately() and eyes.too_dark(some, True): found("dark")   # its word came too late for this throw, so the next one starts with the light
         if going_was: going_was.keep_side()
+        if who: who.wipe()
         if going: going.back()   # something failed on the way: the window goes home
         elif line and not line.over: line.stop(cancel=True)
         stop(); dog.cancel(); clean(ctx, sent)

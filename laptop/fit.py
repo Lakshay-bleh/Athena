@@ -27,14 +27,19 @@ from laptop import commands, desk, front, names, win
 own.CAMERA = str(own._all.get("camera", "") or "0")   # a number, or a film for the tests
 own.NAMES["camera"] = own._all.get("camera_name") or "the webcam"
 
-import bring, chat, door, page, parcel, phone, pick
+import bring, chat, door, later, mates, page, parcel, phone, pick, post
 from laptop import phones
 
-for part in (bring, chat, door, page, parcel, phone, pick): part.subprocess = commands
+for part in (bring, chat, door, later, mates, page, parcel, phone, pick, post): part.subprocess = commands
 own.NAMES["phone"] = own._all.get("phone_name") or phones.load().get("name") or "your phone"
 
 door.ring, door.health = phones.ring, phones.health
-phone.address, phone.send = phones.address, lambda *a, **k: False
+phone.address, post.port = phones.address, lambda: int(phones.load().get("line") or 0)
+
+# Other computers: the door is always open here, and the question is a window of our own
+mates.opened = lambda: phones.door_note()["port"]
+mates.phone_there = lambda: bool(phones.load())
+mates.question = lambda text: {10: "yes", 11: "always"}.get(commands.run(commands.athena("ask", text), timeout=mates.PATIENCE + 5).returncode, "no")
 
 # What is in front
 pick.inside, pick.selected_item, pick.players, pick.pause_music, pick.parents = front.inside, front.selected, front.players, front.quiet, win.parents

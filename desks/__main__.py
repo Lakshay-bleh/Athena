@@ -44,8 +44,8 @@ def desk():
 
 
 def shortcuts():
-    """~/.config/grab-throw/desk.json, for example {"throw": "<Super><Shift>g", "send": "", "fetch": ""}. In Plasma Meta+G is taken by its own grid of desktops."""
-    all = {"throw": "<Super><Shift>g" if "kde" in ENV.get("XDG_CURRENT_DESKTOP", "").lower() else "<Super>g", "send": "", "fetch": ""}
+    """~/.config/grab-throw/desk.json, for example {"throw": "<Super><Shift>g", "send": "", "fetch": "", "keys": "", "mirror": ""}. In Plasma Meta+G is taken by its own grid of desktops."""
+    all = {"throw": "<Super><Shift>g" if "kde" in ENV.get("XDG_CURRENT_DESKTOP", "").lower() else "<Super>g", "send": "", "fetch": "", "keys": "", "mirror": ""}
     try: mine = json.loads((SETTINGS / "desk.json").read_text())
     except (OSError, ValueError): mine = {}
     return {k: str(mine.get(k, v)) for k, v in all.items()}
@@ -61,6 +61,14 @@ def missing(d):
     if d.name in ("Sway", "Hyprland") and not shutil.which("grim"): out.append("grim")
     if d.name == "Plasma" and not shutil.which("spectacle"): out.append("spectacle")
     return out
+
+
+def more():
+    """What the two smaller things need here. Without them everything else works."""
+    import shutil
+    from desks import keys
+    why, scrcpy = keys.lack(), shutil.which("scrcpy")
+    return [f"Type on the phone: {'ready' if not why else 'not here, ' + why}", f"Phone's screen: {'ready, once the phone is connected' if scrcpy and shutil.which('adb') else 'not yet, it needs ' + ('adb' if scrcpy else 'scrcpy')}"]
 
 
 class Athena:
@@ -113,6 +121,7 @@ class Athena:
                     except ValueError: m = {}
                     do = m.get("do")
                     if do == "press": self.press(m.get("way")); said = True
+                    elif do == "awake": import locked; said = not locked.now()
                     elif do == "copy": said = isinstance(m.get("text"), str) and self.put(m["text"])
                     elif do == "move": self.draw(c, m, 0); continue
                     elif do == "hello" and not holds: holds = True; said = self.draw(c, m)
@@ -120,6 +129,12 @@ class Athena:
                     c.sendall((json.dumps({"ok": bool(said), "motion": self.cards.stats()}) + "\n").encode())
             except (OSError, ValueError): pass
         if holds: self.draw(c, {"do": "left"}, 0)
+
+    def waiting(self):
+        """What still waits for a device goes on waiting after a restart."""
+        if not (Path(ENV.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "athena/waiting.json").exists(): return
+        home = Path((SETTINGS / "folder").read_text().strip()) if (SETTINGS / "folder").exists() else HERE
+        if (home / ".venv/bin/python").exists(): subprocess.Popen([str(home / ".venv/bin/python"), str(home / "later.py")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     def put(self, text):
         from gi.repository import GLib
@@ -133,6 +148,11 @@ class Athena:
     def press(self, way=None): threading.Thread(target=self.start, args=(None if way == "throw" else way,), daemon=True).start()
 
     def start(self, way):
+        if way in ("keys", "mirror"):   # each is a program of its own that a second press ends
+            if way == "keys" and self.running: return
+            try: subprocess.Popen([sys.executable, str(HERE / ("desks/keys.py" if way == "keys" else "mirror.py"))], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            except OSError as e: print(way, "doesn't start", e, flush=True)
+            return
         with self.lock:   # two presses close together both count, one after the other: the second one cancels
             win = self.desk.front()
             stamp = time.time_ns()
@@ -210,7 +230,7 @@ def leave():
     if "cinnamon" in ENV.get("XDG_CURRENT_DESKTOP", "").lower():
         ENV["GDK_BACKEND"] = "x11"
         from desks.x11 import X11
-        X11.in_cinnamon({"throw": "", "send": "", "fetch": ""})
+        X11.in_cinnamon({"throw": "", "send": "", "fetch": "", "keys": "", "mirror": ""})
 
 
 def main():
@@ -227,6 +247,7 @@ def main():
         lack = missing(d)
         print(f"{d.name}: " + ("everything is there" if not lack else "still missing: " + ", ".join(lack)))
         d.stop()
+        for text in more(): print(text)
         sys.exit(bool(lack))
     RUN.mkdir(parents=True, exist_ok=True)
     only = open(RUN / "desk.lock", "a+")
@@ -241,6 +262,7 @@ def main():
     a = Athena(d)
     if not d.bind(shortcuts(), a.press): print("A shortcut is taken by something else; choose another in", SETTINGS / "desk.json", flush=True)
     print("ready on", d.name, flush=True)
+    a.waiting()
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): GLib.unix_signal_add(GLib.PRIORITY_HIGH, s, lambda: Gtk.main_quit() or False)
     Gtk.main()
     a.cards.finish()

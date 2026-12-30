@@ -4,9 +4,9 @@ after sleep, a Wi-Fi drop or a long break it reconnects by itself. The camera is
 import os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import own, phone, redmi
+import own, phone, redmi, where
 
-HERE, S26, EVERY = Path(__file__).resolve().parent, own.PHONE, 45
+HERE, EVERY = Path(__file__).resolve().parent, 45
 SCRCPY = own.SCRCPY
 
 def say(text): print(text, flush=True); subprocess.run(["notify-send", "-e", "-a", "Phones", "Phones", text], capture_output=True)
@@ -43,15 +43,10 @@ def finish_setup():
     redmi.wake(1); say(own.words("{camera} can now switch wireless debugging back on by itself.")); return True
 
 def s26_ok():
-    try: return phone.reachable(S26)
-    except subprocess.TimeoutExpired: return False
+    return phone.here()
 def link_s26(hard):
-    if s26_ok(): return True
-    run("kdeconnect-cli", "--refresh"); end = time.time() + 6
-    while time.time() < end:
-        if s26_ok(): return True
-        time.sleep(1)
-    return hard and not phone.ports()[1] and phone.restart(S26)   # never during a transfer
+    """hard: it has been away for a while, so every likely place is asked for longer."""
+    return s26_ok() or where.find(6 if hard else 2.5) is not None
 
 def camera_ok():
     """Takes a short look through the camera, so a jam is found now and not in a meeting."""

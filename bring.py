@@ -306,10 +306,10 @@ def keep_picture(shot):
     box = Path.home() / "Pictures/Athena"; box.mkdir(parents=True, exist_ok=True); f = box / time.strftime("Phone %d %b %H.%M.%S.jpg"); shutil.copyfile(shot, f); return str(f)
 
 
-def leafed(path, shot, said=0, patience=6):
-    """The page of a PDF somebody was on: what the viewer said, else what the picture shows. 0 when neither is certain."""
+def leafed(path, shot, said=0, patience=6, text=""):
+    """The page of a PDF somebody was on: what the viewer said, else what the words on the screen or its picture show. 0 when none of it is certain."""
     if said or not shot or not path.lower().endswith(".pdf"): return int(said or 0)
-    try: import leaf; return leaf.page(path, shot, patience)
+    try: import leaf; return leaf.page(path, shot, patience, text)
     except Exception as e: print("page not found", repr(e), flush=True); return 0
 
 def keep_page(what, w, shot):
@@ -328,8 +328,16 @@ def keep_page(what, w, shot):
     else: page.tell("This looks like handwriting, so you got the picture. The README says how this laptop can learn to read it.")
     return str(f)
 
+BROWSERS = (("firefox", "firefox"), ("librewolf", "librewolf"), ("microsoft-edge", "microsoft-edge"), ("brave", "brave-browser"), ("vivaldi", "vivaldi"), ("chromium", "chromium"))   # the name of the desktop's own entry, and the command
+def standard():
+    """The command of the browser that opens this person's links. None for Chrome, and for one that isn't known here."""
+    try: said = subprocess.run(["xdg-mime", "query", "default", "x-scheme-handler/https"], capture_output=True, text=True, timeout=2).stdout.lower()
+    except (OSError, subprocess.TimeoutExpired): return None
+    return next((path for name, command in BROWSERS if name in said and (path := shutil.which(command))), None)
+
 def window(url, app=False):
-    """Always a new window, so nothing that is already open changes. app: without tabs and address bar."""
+    """Always a new window, so nothing that is already open changes. app: without tabs and address bar. A page opens in the person's own browser; an app's website and a mail to go on writing open in Chrome, where the add-on is."""
+    if not app and url != chat.COMPOSE and (own := standard()): return [own, "--new-window", url]
     chrome = shutil.which("google-chrome")
     if not chrome: return ["xdg-open", url]
     try: profile = json.loads((Path.home() / ".config/google-chrome/Local State").read_text())["profile"]["last_used"]
@@ -338,7 +346,9 @@ def window(url, app=False):
 
 def tabs(urls):
     """All of them in one new window."""
-    urls = [u for u in urls if pick.web(u)]; return [*window(urls[0]), *(urls[1:] if shutil.which("google-chrome") else [])] if urls else None
+    urls = [u for u in urls if pick.web(u)]
+    if not urls: return None
+    first = window(urls[0]); return [*first, *(urls[1:] if first[0] != "xdg-open" else [])]
 
 def show(found, w, shot):
     """Returns (it opened, it is only a picture)."""
@@ -346,7 +356,7 @@ def show(found, w, shot):
     if kind == "paper":
         try: order = ["xdg-open", keep_page(what, w, shot)]
         except OSError as e: print("page not kept", repr(e), flush=True); return False, False
-    elif kind == "file": order = spot.document(what, w.get("words")) or parcel.order(what, leafed(what, shot, w.get("page")), (spot.after(w, found) or {}).get("at", 0))
+    elif kind == "file": order = spot.document(what, w.get("words")) or parcel.order(what, leafed(what, shot, w.get("page"), text=str(w.get("read") or "")), (spot.after(w, found) or {}).get("at", 0))
     elif kind: order = window(what, kind in ("site", "front")) if kind in ("page", "site", "front") else ["gio", "launch", what] if kind == "app" else ["xdg-open", what]
     else:
         if private(w) or not shot or not Path(shot).exists(): return False, True

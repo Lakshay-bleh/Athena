@@ -15,6 +15,16 @@ The Chrome add-on is in the folder `chrome-addon`; it works in Chrome and Edge: 
 
 To remove it: Quit beside the clock, then delete the folder. Turn off starting with Windows first if you had chosen it.
 
+## Type on the phone, and its screen here
+
+Both are in the menu, and can have a shortcut under Settings.
+
+- **Type on the phone** covers the screen and passes keys and mouse on. Hold Esc to leave. Alt+Tab, the Windows key and Ctrl+Alt+Del stay with the system, and when they bring something else to the front, it ends. It never types into passwords.
+- **Phone's screen** needs [scrcpy](https://github.com/Genymobile/scrcpy) and `adb`. Allow this computer once with `adb pair`, as [Android describes it](https://developer.android.com/tools/adb#wireless-android11-command-line), and switch Wireless debugging on when you want to use it.
+- Both end when the computer locks.
+
+Neither has been tried on a real Windows computer yet.
+
 ## From the source
 
     pip install -r requirements-windows.txt

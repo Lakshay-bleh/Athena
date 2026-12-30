@@ -9,7 +9,7 @@ import own, pick, recent
 HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "athena"
 FILE, BOX = HOME / "waiting.json", HOME / "waiting"
 DAY, OFTEN, MOST = 86400, 12, 50
-KEEP = ("kind", "send", "value", "label", "title", "chat", "at", "page", "front", "tabs", "tab", "address", "stay", "all")
+KEEP = ("kind", "send", "value", "label", "title", "chat", "at", "page", "front", "tabs", "tab", "address", "stay", "all", "to", "throw")
 
 @contextmanager
 def list_(write=False):
@@ -43,7 +43,7 @@ def put(item, ctx):
             if not f.startswith((str(pick.RUN), "/tmp/")): continue
             d = BOX / name; d.mkdir(mode=0o700, parents=True, exist_ok=True); files[n] = str(shutil.copy(f, d / os.path.basename(f))); os.chmod(files[n], 0o600)
     with list_(True) as l:
-        for old in [o for o in l if not o.get("going") and (o["item"]["send"], o["item"]["value"]) == (i["send"], i["value"])]: l.remove(old)   # the same thing twice waits once
+        for old in [o for o in l if not o.get("going") and (o["item"]["send"], o["item"]["value"], o["item"].get("to")) == (i["send"], i["value"], i.get("to"))]: l.remove(old)   # the same thing twice waits once
         if len(l) >= MOST: return False
         l.append({"id": name, "at": round(time.time(), 3), "item": i, "line": line, "keep": recent.leaving(item, ctx), "app": ctx.get("wm_class") or ""})
     start(); return True
@@ -62,7 +62,7 @@ def drop(name, always=True):
 def done(item):
     """It has just been thrown by hand after all, so the same thing doesn't land a second time later."""
     if not FILE.exists(): return
-    with list_() as l: same = [i["id"] for i in l if (i["item"].get("send"), i["item"].get("value")) == (item.get("send"), item.get("value"))]
+    with list_() as l: same = [i["id"] for i in l if tuple(i["item"].get(k) for k in ("send", "value", "to")) == tuple(item.get(k) for k in ("send", "value", "to"))]
     for name in same: drop(name, always=False)
 
 def mark(name, how):
@@ -149,10 +149,24 @@ def one(i, line):
     elif how == "gone": tell(f"{{phone}} went away while {braces(name_of(i))} was landing. It is still here.")
     elif how != "missing": tell(f"{{phone}} couldn't open {braces(name_of(i))}. It is still here.")
 
+def to_mate(i):
+    """The same for another computer. True when it doesn't wait any more."""
+    import mates
+    item, m = i["item"], mates.get(i["item"]["to"])
+    if not m: drop(i["id"]); return True   # it was forgotten here
+    if item["send"] == "files" and not all(os.path.exists(f) for f in item["value"]): drop(i["id"]); tell(f"{braces(name_of(i))} isn't on this computer any more, so it didn't land."); return True
+    if not mark(i["id"], "call"): return True
+    item.setdefault("throw", i["id"]); how, why = mates.give(m, item)
+    if how == "later": mark(i["id"], ""); return False
+    drop(i["id"])
+    if how != "failed": how == "opened" and close_here(item); recent.sent(item, {"wm_class": i.get("app") or ""})
+    else: tell(braces(f"{why} {name_of(i)} is still here."))
+    return True
+
 def old(now=None):
     """What nobody came for in a day."""
     with list_() as l: gone = [i for i in l if (now or time.time()) - i["at"] > DAY]
-    for i in gone: drop(i["id"]); tell(f"{braces(name_of(i))} waited a day for {{phone}} and is forgotten.")
+    for i in gone: drop(i["id"]); tell(f"{braces(name_of(i))} waited a day for {braces(recent.mate(i['item']['to'])) if i['item'].get('to') else '{phone}'} and is forgotten.")
 
 def run():
     import carry, door, page, phone
@@ -169,6 +183,12 @@ def run():
         with list_() as l: left = sorted(l, key=lambda i: i["at"])
         if not left: return
         try:
+            landed_, seen = False, set()
+            for i in left:   # one that sleeps doesn't keep the others waiting
+                to = i["item"].get("to")
+                if to and to not in seen and not page.throwing(): seen.add(to); landed_ |= to_mate(i)
+            left = [i for i in left if not i["item"].get("to")]
+            if not left: time.sleep(.5 if landed_ else OFTEN); continue
             if not page.throwing() and (ip := phone.address()) and door.awake(ip): one(left[0], carry.Phone(own.PHONE, ip, keys=True)); time.sleep(1.5)
             else: time.sleep(OFTEN)
         except Exception as e: print("later", repr(e), flush=True); time.sleep(OFTEN)

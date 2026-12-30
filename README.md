@@ -20,7 +20,11 @@ What lands is the real thing: the same web page at the same place, the same seco
 
 **The phone's screen.** In hand control, make a frame with both hands, thumb and finger out like two corners. The phone's screen opens in a window, where you can click and type; the same sign closes it. **Super+Shift+M** does it without a hand. It needs `scrcpy`, "Athena: Connect phone" done once, and Wireless debugging on: Athena doesn't switch that on for this, and leaves the phone's sound alone.
 
-**Type on the phone.** On GNOME, **Super+K** gives this keyboard and mouse to the phone: click to tap, turn the wheel to scroll, and type into the box you tapped. Both screens show it. Esc is "back" there; hold Esc, or press **Super+K** again, to have the keyboard back. It works only while the phone is unlocked, never in password fields or banking apps, ends after three minutes without use, and nothing you type is kept.
+**Another computer.** Two computers throw to each other too, once one has typed the short code of the other. [How it works](docs/computers.md)
+
+**Type on the phone.** **Super+K** (on GNOME; [elsewhere](docs/desktops.md) you choose the keys) gives this keyboard and mouse to the phone: click to tap, turn the wheel to scroll, and type into the box you tapped. Both screens show it. Esc is "back" there; hold Esc, or press **Super+K** again, to have the keyboard back. It works only while the phone is unlocked, never in password fields or banking apps, ends after three minutes without use, and nothing you type is kept.
+
+**Without a throw.** "Send to your laptop" is in every phone app's share menu, and "Athena: Phone" on the laptop sends files the other way. On GNOME the phone can be the laptop's touchpad and keyboard too; that is off until you switch it on in Athena's settings.
 
 **A TV.** The same app has a small receiving screen for Android TV. Open Athena there, scan its code from the phone app (Phone to phone, then Scan), and choose the TV when you throw. Videos, pictures, PDFs and web pages open on it, without a hand, while Athena is open there; **Super+Shift+G** reaches it from the laptop. The arrows turn pages, OK brings a PDF closer. Most TVs are 32-bit and need an app built with `gradle assembleRelease -Ptv`.
 
@@ -43,8 +47,8 @@ What lands is the real thing: the same web page at the same place, the same seco
 
 You need:
 
-- Linux with Python 3.12 or newer and Chrome. Desktop: GNOME 46 to 51, Plasma 6, Cinnamon (Mint), XFCE, Sway or Hyprland. [What works where](docs/desktops.md)
-- An Android 11+ phone, paired with the laptop in [KDE Connect](https://kdeconnect.kde.org/)
+- Linux with Python 3.12 or newer and Chrome. Desktop: GNOME 46 to 51, Plasma 6, Cinnamon (Mint), XFCE, Sway or Hyprland. [What works where](docs/desktops.md), [what goes along from which program](docs/programs.md)
+- An Android 11+ phone. Athena's own app on it is all the two need
 - A webcam. No webcam? An [old Android phone](#use-an-old-phone-as-the-camera) can be the camera
 
 **1. The laptop**
@@ -62,14 +66,14 @@ Once a day it asks GitHub whether there is a new release. If so, one quiet notic
 
 Firefox tells the address of its page once this is switched on, and Firefox started again: `gsettings set org.gnome.desktop.interface toolkit-accessibility true`. For the exact chat in WhatsApp, Telegram, Instagram, Teams or Google Messages, and to close the thrown tab, it needs the add-on too. Open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on", pick `chrome-addon/manifest.json`, and say yes if Ubuntu asks whether it may talk to Athena. Firefox forgets it when it closes; to keep it, the add-on has to be [signed by Mozilla](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/).
 
-**3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. The installer has opened a window with a picture code on the laptop; later it is "Athena: Set up phone" among the apps. In the phone app tap "Scan the laptop's code". The two know each other then, and the app lists the few switches Android wants from you, each with a button to its page. KDE Connect is found by itself once it is paired. You can scan again at any time; nothing that works is lost.
+**3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. The installer has opened a window with a picture code on the laptop; later it is "Athena: Set up phone" among the apps. In the phone app tap "Scan the laptop's code". The two know each other then, and the app lists the few switches Android wants from you, each with a button to its page. You can scan again at any time; nothing that works is lost.
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 
-**4. Your camera.** On GNOME, run `gnome-extensions prefs grab-throw@local` and pick your camera from the list. A phone paired in KDE Connect long ago can be picked there too. The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
+**4. Your camera.** On GNOME, run `gnome-extensions prefs grab-throw@local` and pick your camera from the list. The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
 
 ```json
-{"phone": "your phone's id", "camera": "/dev/video0"}
+{"camera": "/dev/video0"}
 ```
 
 ### Use an old phone as the camera
@@ -112,6 +116,8 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `eyes.py`, `hand.py` | Find the hand and turn its path into smooth movement |
 | `mine.py` | Your own hand signs for hand control |
 | `keys.py` | This keyboard and mouse on the phone |
+| `keyed.py`, `locked.py` | What each key means there on desktops other than GNOME; whether this computer is locked |
+| `mates.py`, `aim.py` | [Other computers](docs/computers.md): pairing, throwing, catching; and choosing one with the hand |
 | `mirror.py` | The phone's screen in a window here, on and off |
 | `control.py`, `signs.py` | Hand control: what one finger, two fingers or a thumb mean |
 | `carry.py` | Holds the window, talks to the phone, decides which screen the hand is facing |
@@ -125,6 +131,8 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `recent.py` | The list of recent throws, kept only on this laptop, and its window |
 | `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |
 | `meet.py` | One picture code that makes the laptop and the phone know each other |
+| `iphone.py`, `iphone/` | A page for Safari on an iPhone or iPad, without an app: [how it works](docs/iphone.md) |
+| `webcam.py` | The phone as this laptop's webcam and microphone: [what it needs](docs/webcam.md) |
 | `door.py` | Takes pages the phone sends without the shortcut |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
 | `desks/` | The same for every other Linux desktop: a small program that hears the shortcut and draws the window |
@@ -135,14 +143,18 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `heal.py` | Checks all devices after a fault, or when asked, and repairs them |
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
 | `phone-app/` | The Android app: camera, floating window, opening and grabbing |
+| `programs.py`, `selected.py`, `front.py` | What the program in front shows; [per program](docs/programs.md) |
 | `apps.json` | The apps Athena knows by name; [how to add yours](docs/apps.md) |
+| `post.py` | Files, links and words both ways, which go on where they stopped |
+| `old_way.py` | Only for a phone app from before that |
+| `remote.py` | The phone's battery and music here; the phone as mouse, keyboard and music remote, and the commands it may start |
 | `where.py` | Finds the phone again after the network has changed |
 | `update.py` | Looks for a new release once a day and puts it in place when you tap |
 | `redmi.py`, `redmi-wake/`, `ready.py` | Only for using an old phone as the laptop's camera |
 
 ## Where it's going
 
-- Any device to any device, without KDE Connect
+- Any device to any device
 
 The [open issues](https://github.com/Lakshay-bleh/Athena/issues) have the details.
 

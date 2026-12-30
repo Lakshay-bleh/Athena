@@ -43,4 +43,33 @@ class Leaf(unittest.TestCase):
             self.assertEqual(bring.leafed("/x/a.pdf", "/s.jpg", 3), 3); self.assertEqual(bring.leafed("/x/a.docx", "/s.jpg"), 0); look.assert_not_called(); self.assertEqual(bring.leafed("/x/a.pdf", "/s.jpg"), 7)
             i = pick.page({"url": "file://" + self.pdf, "title": "notes.pdf"}, (), "/s.jpg"); self.assertEqual(i["page"], 7)
 
+@unittest.skipUnless(all(map(shutil.which, ("pdftoppm", "pdftotext", "ps2pdf"))), "needs poppler and ghostscript")
+class ThickBook(unittest.TestCase):
+    """A made-up book of 320 pages, two of them the same. Drawing them all would take half a minute; a throw waits two and a half seconds."""
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory(); d = Path(cls.dir.name); cls.pdf = str(d / "book.pdf"); rnd = np.random.default_rng(5); some = ["".join(rnd.choice(list("aeinorstlmcdu"), rnd.integers(3, 11))) for _ in range(900)]
+        ps = "%!PS\n/Times-Roman findfont 11 scalefont setfont\n"; cls.text = {}
+        for n in range(1, 321):
+            cls.text[n] = cls.text[200] if n == 300 else [" ".join(some[i] for i in rnd.integers(0, 900, 12)) for _ in range(46)]
+            ps += "60 765 moveto (A made-up handbook) show\n" + "".join(f"60 {735 - 14 * k} moveto ({l}) show\n" for k, l in enumerate(cls.text[n])) + "showpage\n"
+        (d / "b.ps").write_text(ps); subprocess.run(["ps2pdf", str(d / "b.ps"), cls.pdf], check=True)
+    @classmethod
+    def tearDownClass(cls): cls.dir.cleanup()
+
+    def screen(self, n, dark=False):
+        d = Path(self.dir.name); subprocess.run(["pdftoppm", "-r", "130", "-f", str(n), "-l", str(n), "-singlefile", "-png", self.pdf, str(d / "p")], check=True); p = cv2.imread(str(d / "p.png")); s = np.full((1560, 720, 3), 200, np.uint8)
+        p = cv2.resize(p, (720, 720 * p.shape[0] // p.shape[1]), interpolation=cv2.INTER_AREA); s[150:150 + len(p)] = p; f = d / "s.png"; cv2.imwrite(str(f), 255 - s if dark else s); return f
+
+    def test_without_reading(self):
+        """Only the lengths of the words are looked at, and no page is drawn."""
+        with mock.patch.object(leaf, "agree", side_effect=AssertionError("drawn")):
+            for n, dark in ((3, False), (160, True), (319, False)): self.assertEqual(leaf.page(self.pdf, self.screen(n, dark), 20), n)
+    def test_the_words_come_first(self):
+        text = "\n".join(self.text[250]).replace("a", "o", 30)   # some letters were misread
+        with mock.patch.object(leaf, "screen", side_effect=AssertionError("looked at the picture")): self.assertEqual(leaf.page(self.pdf, "/nowhere.png", 20, text), 250)
+    def test_twins_are_no_guess(self):
+        self.assertEqual(leaf.page(self.pdf, self.screen(200), 20), 0); self.assertEqual(leaf.page(self.pdf, "/nowhere.png", 20, "\n".join(self.text[200])), 0)
+        self.assertEqual(leaf.surely({}), 0); self.assertEqual(leaf.surely({4: 9, 5: 8, 90: 2}), 4); self.assertEqual(leaf.surely({4: 9, 90: 8}), 0)
+
 if __name__ == "__main__": unittest.main()

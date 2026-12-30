@@ -54,7 +54,6 @@ look() {
   gir Gtk 4.0 || need gir1.2-gtk-4.0 gtk4 gtk4 typelib-1_0-Gtk-4_0
   gir Adw 1 || need gir1.2-adw-1 libadwaita libadwaita typelib-1_0-Adw-1
   has gdbus && has gio || need libglib2.0-bin glib2 glib2 glib2-tools
-  has kdeconnect-cli || need kdeconnect kde-connect kdeconnect kdeconnect-kde
   has notify-send || need libnotify-bin libnotify libnotify libnotify-tools
   has pdftoppm || need poppler-utils poppler-utils poppler poppler-tools
   has xdg-open || need xdg-utils xdg-utils xdg-utils xdg-utils

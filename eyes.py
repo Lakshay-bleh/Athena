@@ -31,16 +31,29 @@ def shown(p, w):
     up, side = (p[0][1] - p[9][1]) * .75, p[0][0] - p[9][0]; lift = up / (math.hypot(up, side) or 1)
     return max(0., min(1., (lift + .2) / .8)) * max(0., min(1., (hand.facing(w) - .2) / .5))
 
+class Find(tuple):
+    """(landmarks, world), and beside that which hand it is: 1 right, -1 left, or less when the finder was not sure. spot: how it has moved, see Moving."""
+    side, spot = 0, None
+
 class Moving:
     """Tells the hand that carries something from things that only look like one: a fold of cloth, a handle, or the other hand resting on the desk. Those keep still."""
     SMALL, STILL = .055, .8   # a find this small must have moved first; and after this many seconds in one place it is resting
-    PARKED, TRAVEL = .8, .12   # while the phone holds something, a hand that stays in one place this long is not the one that carries; it is again once it has gone this far
+    PARKED, TRAVEL, ARRIVED = .8, .12, 3   # while the phone holds something, a hand that stays in one place this long is not the one that carries; it is again once it has gone this far. One that came here meanwhile may wait longer before it opens
+    JUMP, GAP = .55, .4   # a quick hand is this far off in the next picture, or this long out of it, and is still the same one
     def __init__(self): self.holds = False; self.spots, self.mine, self.elsewhere = [], None, False   # elsewhere: the phone holds it, so whatever carries has yet to arrive here
     def park(self, s, t):
         away = math.dist(s["base"], (s["x"], s["y"]))
+        if not self.elsewhere: s["from"] = None
+        elif s["from"] is None: s["from"] = s["x"], s["y"]
+        elif math.dist(s["from"], (s["x"], s["y"])) > self.TRAVEL: s["came"] = True
         if away > (self.TRAVEL if s["parked"] else .05): s["base"], s["still"], s["parked"] = (s["x"], s["y"]), t, False
-        elif self.elsewhere and t - s["still"] > self.PARKED: s["parked"] = True
+        elif self.elsewhere and t - s["still"] > (self.ARRIVED if s["came"] else self.PARKED): s["parked"] = True
         return s["parked"]
+    def jumped(self, x, y, size, finds, t):
+        """The moving hand that was seen a moment ago and is nowhere near its place now: this new find is where it went."""
+        gone = lambda s: all(math.hypot(s["x"] - q[0][9][0], s["y"] - q[0][9][1]) > .2 for q in finds)
+        near = [s for s in self.spots if s["alive"] and s["ours"] and not s["parked"] and 0 < t - s["t"] < self.GAP and math.hypot(s["x"] - x, s["y"] - y) < self.JUMP and .5 < size / s["size"] < 2 and gone(s)]
+        return min(near, key=lambda s: math.hypot(s["x"] - x, s["y"] - y), default=None)
     def pick(self, finds, t):
         """finds: [(landmarks, world)]. Returns the one to follow, or None."""
         self.spots = [s for s in self.spots if t - s["t"] < (60 if s["rest"] else 3)]; good = []
@@ -48,7 +61,12 @@ class Moving:
             p = f[0]; x, y = sum(p[i][0] for i in (0, 5, 9, 13, 17)) / 5, sum(p[i][1] for i in (0, 5, 9, 13, 17)) / 5; size = math.hypot(p[0][0] - p[9][0], (p[0][1] - p[9][1]) * .75)
             near = [s for s in self.spots if math.hypot(s["x"] - x, s["y"] - y) < (.05 if s["rest"] or t - s["t"] > .6 else .2) and .5 < size / s["size"] < 2]
             s = min(near, key=lambda s: math.hypot(s["x"] - x, s["y"] - y), default=None)
-            if s is None: s = dict(x=x, y=y, size=size, t=t, t0=t, low=(x, y), high=(x, y), alive=False, rest=False, ours=False, show=shown(*f), base=(x, y), still=t, parked=False); self.spots.append(s)
+            old = None if s else self.jumped(x, y, size, finds, t)
+            if s is None: s = dict(x=x, y=y, size=size, t=t, t0=t, low=(x, y), high=(x, y), alive=False, rest=False, ours=False, show=shown(*f), base=(x, y), still=t, parked=False, came=False); s["from"] = None; self.spots.append(s)
+            if old:   # it is the same hand, so what is known of it stays
+                s.update(alive=True, ours=True, came=old["came"] or self.elsewhere, show=old["show"]); self.spots.remove(old)
+                if self.mine is old: self.mine = s
+            if isinstance(f, Find): f.spot = s
             k = .5; s["x"] += (x - s["x"]) * k; s["y"] += (y - s["y"]) * k; s["size"] += (size - s["size"]) * .2; s["show"] += (shown(*f) - s["show"]) * .3; s["t"] = t
             s["low"] = min(s["low"][0], s["x"]), min(s["low"][1], s["y"]); s["high"] = max(s["high"][0], s["x"]), max(s["high"][1], s["y"])
             if math.dist(s["low"], s["high"]) > .06: s["alive"], s["rest"] = True, False
@@ -65,6 +83,14 @@ class Moving:
         best = max(good, key=lambda g: g[:7]); self.mine = best[9]; return best[8]
     def resting(self): return bool(self.mine and self.mine["rest"])
     def thing(self): return self.resting() and not self.mine["ours"]   # it never moved at all
+    def give(self, x, y):
+        """The thing went to another hand: from now on that one is followed. x, y: 0..1 of the picture."""
+        s = min(self.spots, key=lambda s: math.hypot(s["x"] - x, s["y"] - y), default=None)
+        if not s or math.hypot(s["x"] - x, s["y"] - y) > .15: return False
+        self.mine = s; s.update(alive=True, rest=False, ours=True, parked=False); return True
+    def second(self, t):
+        """Another hand that moves is in the picture, so both are looked at: it may get a fist bump."""
+        return any(s is not self.mine and s["alive"] and not s["parked"] and t - s["t"] < .6 for s in self.spots)
     def doubtful(self): return bool(self.mine) and self.mine["show"] < .5 and not self.holds   # better look on: the hand that means it may not be found yet
     def grabbed(self):
         self.holds = True
@@ -93,7 +119,7 @@ class Eyes:
     """video: follows the hands it has found, quickly. stills: several close-up lookers that work at the same time. All take a BGR picture and give a MediaPipe result.
     one: follows a single hand in half the time, because it never searches for a second one. It is used while something is carried."""
     def __init__(self, video, stills, one=None):
-        self.one, self.on, self.holding, self.wide = one, False, False, None; self.all, self.both = [], False   # every hand of the last picture; both: two hands can say something together
+        self.one, self.on, self.holding, self.wide = one, False, False, None; self.all, self.both, self.pairs = [], False, False   # pairs: while one hand carries, a second one that moves is followed as well; every hand of the last picture; both: two hands can say something together
         self.video, self.stills, self.last, self.lost, self.turn, self.moving = video, stills, None, 99, 0, Moving(); self.cost, self.n, self.dim = 0, 0, True; self.pool = ThreadPoolExecutor(len(stills))
     def look(self, frame, ms):
         """Returns (landmarks as (x, y), 0..1 of the whole picture; world landmarks as (x, y, z)), or None."""
@@ -105,10 +131,11 @@ class Eyes:
     def _look(self, frame, ms):
         if self.n % 15 == 0: self.dim = lighter(frame) < LIT   # in a light room the brighter picture hides more fists than it shows
         im = cv2.LUT(frame, SHADOWS) if self.dim else frame; H, W = im.shape[:2]; self.n += 1; slow = self.cost > self.SLOW
-        if self.holding and self.one and self.last and self.lost < 3 and not self.moving.resting():
+        if self.holding and self.one and self.last and self.lost < 3 and not self.moving.resting() and not (self.pairs and self.moving.second(ms / 1000)):
             found = self.follow(im, ms, W, H)
             if found: return self.keep(found, W, H)
         if self.wide: self.wide.result(); self.wide = None   # its looker is needed below
+        self.on = False   # another hand may be followed after this
         if slow and self.last and self.lost < 3 and self.n % 6 and not (self.both and len(self.all) > 1):   # first only where the hand just was; now and then everywhere, for the other hand
             finds = self.all = self.close(self.stills[0], im, *self.around(), 0); found = self.moving.pick(finds, ms / 1000)
             if found and not self.moving.resting(): return self.keep(found, W, H)
@@ -134,7 +161,7 @@ class Eyes:
             mid = lambda f: (sum(f[0][i][0] for i in (0, 5, 9, 13, 17)) / 5, sum(f[0][i][1] for i in (0, 5, 9, 13, 17)) / 5); at = mid(finds[0])
             finds += [f for f in self.wide.result() if math.dist(mid(f), at) > .15]; self.wide = None   # it saw the carrying hand too, where it was a moment ago
         elif not self.wide and self.n % 6 == 0: self.wide = self.pool.submit(self.close, self.stills[-1], im, 0, 0, W, H, 0)
-        found = self.moving.pick(finds, ms / 1000); self.on = found is finds[0] and not self.moving.resting()
+        self.all = finds; found = self.moving.pick(finds, ms / 1000); self.on = found is finds[0] and not self.moving.resting()
         return found if found and not self.moving.resting() else None
     def around(self, wide=4.6):
         """Where the hand just was, with the arm and what is behind it. A fist alone, filling the close-up, was found in 78 of 100 photos; with this much around it in 98."""
@@ -149,7 +176,7 @@ class Eyes:
         H, W = im.shape[:2]; q = self.cut(im, x, y, w, h)
         if not side: return self.read(still(q), x, y, w, h, W, H)
         r = still(np.ascontiguousarray(np.rot90(q)))   # turned a quarter to the left, so the find is turned back
-        return [([((x + (1 - p.y) * w) / W, (y + p.x * h) / H) for p in a], [(-p.y, p.x, p.z) for p in b]) for a, b in zip(r.hand_landmarks, r.hand_world_landmarks)]
+        return Eyes.sided(r, [([((x + (1 - p.y) * w) / W, (y + p.x * h) / H) for p in a], [(-p.y, p.x, p.z) for p in b]) for a, b in zip(r.hand_landmarks, r.hand_world_landmarks)])
     @staticmethod
     def cut(im, x, y, w, h):
         """A close-up. Past the edge of the picture it is grey, which helps with a hand that is half out."""
@@ -158,4 +185,11 @@ class Eyes:
         return out
     @staticmethod
     def read(r, x, y, w, h, W, H):
-        return [([((x + p.x * w) / W, (y + p.y * h) / H) for p in a], [(p.x, p.y, p.z) for p in b]) for a, b in zip(r.hand_landmarks, r.hand_world_landmarks)]
+        return Eyes.sided(r, [([((x + p.x * w) / W, (y + p.y * h) / H) for p in a], [(p.x, p.y, p.z) for p in b]) for a, b in zip(r.hand_landmarks, r.hand_world_landmarks)])
+    @staticmethod
+    def sided(r, finds):
+        """The finder names a hand rightly in a plain picture, like this camera's: in 352 of 359 photos of open palms, going by where the thumb is. In a mirror's it says the other one, see Catch.java."""
+        finds = [Find(f) for f in finds]
+        for f, said in zip(finds, getattr(r, "handedness", None) or ()):
+            if said: f.side = said[0].score * (1 if said[0].category_name == "Right" else -1)
+        return finds

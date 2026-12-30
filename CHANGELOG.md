@@ -6,6 +6,12 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Only the hand that grabbed can put it down. If Athena isn't sure, it stays in your hand and the screen says why. A camera can't prove whose hand it is, so this is a safeguard and not a lock. Needs the phone app 3.22.
+- Give it to someone else with a fist bump in front of either camera. It isn't recognised every time yet; then nothing changes.
+- "Ask for my fingerprint each time": the phone's own lock, or Enter on the laptop (GNOME). Off by default. Needs the phone app 3.22.
+- "Teach my hand": half a minute for each camera. Only numbers are kept, and you can delete them.
+- A throw between phones can also go to a device whose camera isn't in it, such as the laptop or a TV: carry the thing for a moment, and their names stand below the card. Move the hand left or right to choose, and open it. The last choice is marked the next time.
+- With more than one device, both volume buttons start at once with the device of the last time. The tile still asks which.
 - Athena tells you once when there is a new version and updates with one tap. If the new one doesn't start, the old one comes back. It can be switched off.
 - A newer phone app comes straight from your laptop; Android asks before installing. Needs the phone app 3.22.
 - Tablets and unfolded phones use the whole screen, and nothing is lost when you turn or unfold them. Needs the phone app 3.22; not yet tried on a real one.
@@ -14,7 +20,20 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - The window of a moved call shows the other person's voice as a moving bar.
 - Set up a phone with one picture code; the app then lists what Android still needs.
 - Scan pages with the phone straight into the window that is open on the laptop.
-- Super+K: the laptop's keyboard and mouse on the phone, never in passwords. Hold Esc to leave. GNOME only.
+- Super+K: the laptop's keyboard and mouse on the phone, never in passwords. Hold Esc to leave.
+- Typing on the phone and its screen here now also exist for Plasma 6, Sway, Hyprland, X11 desktops, Windows and Mac. Not yet tried on a real one of these. They end when the computer locks.
+- Two computers can throw to each other: links at their place, tabs, text, files and folders. Pair them by typing a short code; no camera is needed. The other one asks first, and a throw waits while it sleeps. Tried only with two copies on one computer.
+- With another computer paired, its name stands below the card: move the hand left or right to choose where it goes. The last choice is remembered.
+- Athena now brings files, links and copied text over her own line, both ways, and needs no other program for it. What stopped halfway goes on where it was. An older phone app still works the way it did. Not yet tried between a real phone and a laptop.
+- "Send to your laptop" stands in the share menu of every phone app. Needs the newest phone app; not yet tried on a real phone.
+- "Athena: Phone" on the laptop: the phone's battery and music, ringing it, and sending files. The phone has buttons for the laptop's music and volume. Not yet tried with a real phone.
+- The phone as touchpad and keyboard for the laptop, on GNOME. It is off until you switch on "Phone as touchpad and keyboard" in Athena's settings, and a sign shows while it is in use. Not yet tried with a real phone.
+- Commands the phone may start on the laptop. There are none until you write one down in "Athena: Phone"; the phone only hears its name. Not yet tried with a real phone.
+- iPhone and iPad: the laptop gives them a small page, opened by scanning a code, without an app. Throws land there, and photos, files, links and text come back. Needs Linux. Not yet tried on a real iPhone or iPad. [How it works](docs/iphone.md)
+- The phone as the laptop's webcam and microphone: tap "Use as webcam" there, or throw its camera app. Needs the newest phone app and Linux. Not yet tried with a real phone or in a real meeting. [What it needs](docs/webcam.md)
+- More programs tell where you are: the page, slide, sheet or line in office and code files, picked files in more file managers, and marked words in any browser. What can't open at that place on the phone says where you were. Not yet tried in the real programs. [Program by program](docs/programs.md)
+- The page of a thick PDF is found from the words on the phone's screen. Needs the newest phone app; not yet tried on a real one.
+- Links from the phone open in your own standard browser, no longer always in Chrome.
 - Teach hand control your own signs. They are kept only on the laptop, as numbers.
 - A receiving screen for Android TV: videos, pictures, PDFs and web pages. Not yet tried on a real TV.
 - A frame made with both hands, or Super+Shift+M, shows the phone's screen on the laptop. Needs scrcpy and Wireless debugging.
@@ -97,7 +116,9 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
-- The laptop finds a fist sooner and follows the hand that is held up, not one that hangs down or rests. Measured on photos of people it had not seen, at desk distance: right for 118 of 118.
+- A quick throw no longer gets stuck in the hand: a hand that jumps between two pictures of the camera is still the same one, and one that has just arrived may wait before it opens.
+- The phone follows the hand that is held up, not one that rests in its picture. Needs the phone app 3.22.
+- The laptop finds a fist sooner and follows the hand that is held up, not one that hangs down or rests. Measured on photos of people it had not seen, at desk distance: right within half a second for 739 of 744, and none of the five misses took a fist for an open hand or the other way round.
 - Opening your hand counts at the right screen: a hand or a thing that keeps still in the laptop's picture no longer takes over what the phone holds.
 - A call waits up to 18 seconds for the phone's Bluetooth and then comes over by itself, instead of giving up at once. With the phone app 3.22 the phone offers to switch it on.
 - Videos and music on the phone no longer stop when something is thrown or the tests run. KDE Connect shows them on the laptop as players, and "pause the music" reached them too.

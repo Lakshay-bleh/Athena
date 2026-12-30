@@ -29,7 +29,7 @@ def sent(item, going):
     """What it takes to open it here again, or None when there is nothing to take back."""
     ctx, how, tab = going.ctx, getattr(going, "closing", None), item.get("tab")
     if item["send"] in ("none", "text"): return None
-    d = {"way": "sent"}
+    d = {"way": "sent", **({"to": item["to"], "throw": item.get("throw")} if item.get("to") else {})}
     if how in ("window", "tab", "keys"):
         if item["send"] == "link" and str(item.get("address") or item["value"]).startswith("http"):
             d.update(link=item.get("address") or item["value"], fox=pick.is_fox((ctx.get("wm_class") or "").lower()), app=pick.web_app(ctx.get("wm_class")))
@@ -55,6 +55,12 @@ def came(w, since, closing):
     offer({"way": "received", "since": since, "again": {"app": w.get("app") or "", "copied": bool(w.get("copied") or w.get("paper")), "closed": closing == "closed", "url": w.get("url") if pick.web(w.get("url") or "") else ""}})
 
 
+@safely
+def from_mate(m, id, since, item):
+    """The same for what another computer threw here."""
+    if item.get("send") != "text": offer({"way": "received", "since": since, "to": m["id"], "throw": id})
+
+
 def desktop(app_id):
     """Where this program's own file lies, or None."""
     if not app_id or "/" in app_id: return None
@@ -75,14 +81,20 @@ def order(d):
 
 def back(d):
     """Undoes it. The laptop's window, if one opened, has been closed by the desktop already."""
-    if d["way"] == "received": return asone.ask({"ask": "again", **d["again"]}, 4)
+    if d["way"] == "received": return there(d) if d.get("to") else asone.ask({"ask": "again", **d["again"]}, 4)
     if not (d.get("sock") and pick.chrome_do(d["sock"], do="open", url=d["link"])):
         cmd = order(d)
         if cmd: subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     if d.get("music"):
         for p in pick.players():
             if p["title"] and pick.bare(p["title"]) in d["music"]: pick._bus(p["dest"], "org.mpris.MediaPlayer2.Player.Play")
-    return asone.ask({"ask": "away"}, 4)
+    return there(d) if d.get("to") else asone.ask({"ask": "away"}, 4)
+
+
+def there(d):
+    """The other computer closes it, or opens it again."""
+    import mates
+    return mates.undone(d["throw"], d["to"])
 
 
 def main():
@@ -91,9 +103,12 @@ def main():
     except OSError: return "nothing"
     d = json.loads(mine.read_text()); mine.unlink()
     import threading
-    threading.Thread(target=lambda: asone.ask({"ask": "offer", "seconds": SECONDS}, 0, 2), daemon=True).start()
+    on = pick.RUN / "undo-mate"
+    if d.get("to"): on.write_text(json.dumps({"id": d["throw"]}))   # so that the other side can only undo this very throw
+    else: threading.Thread(target=lambda: asone.ask({"ask": "offer", "seconds": SECONDS}, 0, 2), daemon=True).start()
     s, a = door.tell("card.sock", SECONDS + 5, do="undo-offer", seconds=SECONDS, **({"opened": round(time.time() - d["since"], 2)} if d.get("since") else {}))
     if s: s.close()
+    if d.get("to"): on.unlink(missing_ok=True)
     if not a.get("ok"): return "not wanted"
     back(d); return "back"
 

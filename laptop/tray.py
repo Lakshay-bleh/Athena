@@ -8,9 +8,10 @@ import threading
 import time
 
 from laptop import fit
-from laptop import cards, commands, front, local, phones, setup, shortcut, win
+import later, locked, mates
+from laptop import cards, commands, front, local, mirror, phones, setup, shortcut, win
 
-WAYS = {"shortcut": [], "shortcut_send": ["send"], "shortcut_fetch": ["fetch"]}
+WAYS = {"shortcut": [], "shortcut_send": ["send"], "shortcut_fetch": ["fetch"], "shortcut_keys": ["keys"], "shortcut_mirror": ["mirror"]}
 
 
 class Throw:
@@ -33,8 +34,9 @@ class Tray:
         self.mine, self.front_is, self.front_at = None, None, time.monotonic()
         self.cards = cards.Cards(fit.RUN / "hidden.json", {
             "press": lambda m: {"ok": self.press(m.get("way") or [])}, "play": self.play, "notify": self.notify, "state": self.state,
-            "copy": self.copy, "again": lambda m: {"ok": bool(hasattr(self, "again") and self.later(self.again))}, "reload": lambda m: {"ok": bool(self.later(self.reload))}, "quit": lambda m: {"ok": bool(self.later(self.quit))}})
+            "copy": self.copy, "awake": lambda m: {"ok": not locked.now()}, "again": lambda m: {"ok": bool(hasattr(self, "again") and self.later(self.again))}, "reload": lambda m: {"ok": bool(self.later(self.reload))}, "quit": lambda m: {"ok": bool(self.later(self.quit))}})
         self.cards.waiting = self.waits
+        self.typing, self.mirror = None, mirror.Mirror(lambda text: self.notify({"text": text}))
 
     # ---- what others ask
 
@@ -89,12 +91,16 @@ class Tray:
 
     def press(self, way=()):
         """The shortcut. A second press stops a throw that runs."""
+        if list(way) == ["mirror"]: threading.Thread(target=self.mirror.toggle, daemon=True).start(); return True
         now = self.now
+        if list(way) == ["keys"]:
+            if not now and not (self.typing and self.typing.poll() is None): self.typing = subprocess.Popen(commands.athena("keys"), **({"creationflags": commands.NO_WINDOW} if commands.NO_WINDOW else {}))
+            return not now
         if now:
             now.say(cancel=True)
             threading.Thread(target=self.stop_it, args=(now, self.child), daemon=True).start()
             return True
-        if not phones.load(): self.open("panel", "pair"); return True
+        if not phones.load() and not mates.all_(): self.open("panel", "pair"); return True
         self.now = Throw(None)   # a third press while it starts does nothing
         threading.Thread(target=self.begin, args=(list(way),), daemon=True).start()
         return True
@@ -181,8 +187,7 @@ class Tray:
             try:
                 if phones.home(host) or host == "127.0.0.1":
                     at.host = host
-                    door.visit(c, bytes.fromhex(phones.door_note()["key"]), kept, there)
-                    phones.met(host=host)
+                    if door.visit(c, bytes.fromhex(phones.door_note()["key"]), kept, there) != "computer": phones.met(host=host)
             except Exception as e: print("visitor left", type(e).__name__, flush=True)
             finally: c.close(); busy.release()
         while True:
@@ -208,7 +213,7 @@ class Tray:
         threading.Thread(target=self.cards.serve, args=(listener,), daemon=True).start()
         self.shortcuts()
         if self.taken: self.notify({"text": f"Another program uses {self.keys()}. Choose another shortcut in the settings."})
-        for name, job in (("door", self.door), ("browsers", setup.browsers), ("warm", self.warm_up), ("watch", self.watch)): threading.Thread(target=self.safely, args=(name, job), daemon=True).start()
+        for name, job in (("door", self.door), ("browsers", setup.browsers), ("warm", self.warm_up), ("watch", self.watch), ("later", lambda: later.FILE.exists() and later.start())): threading.Thread(target=self.safely, args=(name, job), daemon=True).start()
         threading.Thread(target=self.safely, args=("welcome", self.welcome), daemon=True).start() if not quiet else None
 
     def welcome(self):
@@ -225,6 +230,8 @@ class Tray:
 
     def end_all(self):
         self.going = False
+        self.mirror.end()
+        if self.typing and self.typing.poll() is None: self.typing.kill()
         self.cards.ask(self.cards.owner, {"do": "gone"})
         if self.child and self.child.poll() is None: self.child.kill()
         os._exit(0)

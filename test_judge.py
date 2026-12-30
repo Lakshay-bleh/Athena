@@ -435,13 +435,13 @@ class T(unittest.TestCase):
         self.assertEqual(pick.moment("/home/a/b.mp4", p, "totem"), 61.5); self.assertEqual(pick.moment("/home/a/My film.mp4", p, "vlc"), 9); self.assertEqual(pick.moment("/home/a/c.pdf", p, "evince"), 0)
     def test_phone_has_the_same_rules(self):
         """Hand.java on the phone and hand.py here must judge the same hands alike, or the two cameras fight over them."""
-        import hand, json, math, shutil, subprocess, tempfile, throw
+        import eyes, hand, json, math, shutil, subprocess, tempfile, throw
         from pathlib import Path
         if not shutil.which("javac"): self.skipTest("needs Java")
         here = Path(__file__).parent; ex = json.loads((here / "hands-test/hands.json").read_text()); ask, mine = [], []
         for h in ex["hands"]:
             p = h["image"]; x, y = throw.palm(p); x = 1 - x; size = math.hypot((p[0][0] - p[9][0]) * 640, (p[0][1] - p[9][1]) * 480) / 640
-            ask.append(["hand", *sum(h["world"], []), *sum(p, []), h["face"]]); mine.append([*({"between": 1, "fist": 2, "open": 3}[throw.classify(h["world"], pinch)] for pinch in (False, True)), x, y, size, hand.score(size, x, y, hand.facing(h["world"]), h["face"])])
+            ask.append(["hand", *sum(h["world"], []), *sum(p, []), h["face"]]); mine.append([*({"between": 1, "fist": 2, "open": 3}[throw.classify(h["world"], pinch)] for pinch in (False, True)), x, y, size, hand.score(size, x, y, hand.facing(h["world"]), h["face"]), eyes.shown(p, h["world"])])
         for f in ex["faces"]: ask.append(["face", *f]); mine.append([hand.face(f[:2], f[2:4], f[4:])])
         smooth, follow, real = hand.Smooth(), hand.Follow(.5), hand.Real()
         for ms, x, y in ex["path"]: ask.append(["path", ms, x, y]); mine.append([int(real(x, y, ms / 1000)), follow(smooth(x, ms / 1000, .045))])

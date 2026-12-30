@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Athena">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#FFF6F1">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<title>Athena</title>
+<style>
+:root { --paper: #FFF6F1; --card: #fff; --ink: #3B1F33; --soft: #7A5D70; --pink: #FF9DB5; --butter: #FFE9B0; }
+@media (prefers-color-scheme: dark) { :root { --paper: #2A1824; --card: #3B2433; --ink: #FFF1EA; --soft: #CDB2C2; --pink: #C2557A; --butter: #5E4A20; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: calc(20px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom)); background: var(--paper); color: var(--ink); font: -apple-system-body; font-family: ui-rounded, system-ui, sans-serif; }
+main { max-width: 560px; margin: 0 auto; }
+h1 { font-size: 1.8em; margin: 0 0 4px; } h2 { font-size: 1.25em; margin: 28px 0 10px; } h3 { font-size: 1.05em; margin: 0; overflow-wrap: anywhere; }
+p { margin: 8px 0; } .small, #say, #said { color: var(--soft); }
+article, .panel, details { background: var(--card); border-radius: 18px; padding: 16px; margin: 0 0 12px; }
+.panel { background: var(--butter); }
+img { display: block; max-width: 100%; max-height: 50vh; border-radius: 12px; margin: 10px 0; }
+progress { width: 100%; }
+button, .button, .choose { display: inline-block; min-height: 46px; padding: 11px 20px; border: 0; border-radius: 14px; background: var(--pink); color: var(--ink); font: inherit; font-weight: 600; text-decoration: none; text-align: center; }
+button:disabled { opacity: .5; } .soft { background: transparent; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; -webkit-user-select: text; user-select: text; }
+.choose { display: block; background: var(--card); overflow-wrap: anywhere; } .choose input { position: absolute; opacity: 0; width: 1px; height: 1px; } .choose:focus-within, button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); }
+textarea, #code { width: 100%; margin: 10px 0; padding: 12px; border: 0; border-radius: 14px; background: var(--card); color: inherit; font: inherit; font-size: max(16px, 1em); }
+#throw { width: 100%; font-size: 1.15em; }
+summary { font-weight: 600; min-height: 32px; } code { overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+</style>
+</head>
+<body>
+<main id="meet" hidden>
+  <h1>Hi, I'm Athena!</h1>
+  <p id="why" role="status">On the laptop, open “Athena: iPhone or iPad” and scan the code, or type it here.</p>
+  <input id="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="The code on the laptop">
+  <button id="go">Connect</button>
+</main>
+<main id="home" hidden>
+  <h1>Athena</h1>
+  <p id="say" role="status">Looking for your laptop</p>
+  <h2>From the laptop</h2>
+  <p id="none" class="small">Keep this page open and throw something. It lands here.</p>
+  <section id="came" aria-live="polite"></section>
+  <h2>To the laptop</h2>
+  <div class="panel">
+    <label class="choose"><span id="chosen">Choose photos or files</span><input id="files" type="file" multiple></label>
+    <textarea id="words" rows="3" placeholder="Or paste a link or text" aria-label="A link or text"></textarea>
+    <button id="throw">Throw</button>
+    <p id="said" role="status"></p>
+  </div>
+  <h2>More</h2>
+  <details><summary>Athena on the Home Screen</summary>
+    <p>It gets an icon there, and Safari no longer forgets it.</p>
+    <button id="move">Get it ready</button>
+    <p id="moving" role="status"></p>
+  </details>
+  <details><summary>Send from any app with Share</summary>
+    <p>Build a shortcut once; docs/iphone.md on the laptop has the steps. It needs these three lines. Show them to nobody: with them, others on your Wi-Fi could send to your laptop.</p>
+    <button id="shortcut">Show them</button>
+    <div id="recipe" hidden><p>Address<br><code id="address"></code></p><p>Name<br><code id="id"></code></p><p>Key<br><code id="key"></code></p></div>
+  </details>
+</main>
+<script src="/seal.js"></script><script src="/line.js"></script><script src="/page.js"></script>
+</body>
+</html>

@@ -12,7 +12,7 @@ class Check {
             case "hand" -> {
                 List<Landmark> world = new ArrayList<>(); List<NormalizedLandmark> image = new ArrayList<>();
                 for (int i = 0; i < 21; i++) world.add(new Landmark(f(), f(), f())); for (int i = 0; i < 21; i++) image.add(new NormalizedLandmark(f(), f()));
-                Hand h = Hand.of(List.of(world), List.of(image), 640, 480, false), z = Hand.of(List.of(world), List.of(image), 640, 480, true); System.out.printf(Locale.ROOT, "%d %d %.5f %.5f %.5f %.5f%n", h.shape, z.shape, h.x, h.y, h.size, h.score(f()));
+                Hand h = Hand.of(List.of(world), List.of(image), 640, 480, false), z = Hand.of(List.of(world), List.of(image), 640, 480, true); System.out.printf(Locale.ROOT, "%d %d %.5f %.5f %.5f %.5f %.5f%n", h.shape, z.shape, h.x, h.y, h.size, h.score(f()), h.show);
             }
             case "face" -> System.out.printf(Locale.ROOT, "%.5f%n", Hand.face(f(), f(), f(), f(), f(), f()));
             case "path" -> { long ms = in.nextLong(); float x = f(), y = f(); System.out.printf(Locale.ROOT, "%d %.5f%n", real.is(new Hand(Hand.OPEN, x, y, 1, 1), ms) ? 1 : 0, fx.to(sx.add(x, ms, .045f))); }

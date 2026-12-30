@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import pick
-from windows import win
+from windows import ask, win
 
 EDIT, DOCUMENT, TAB = 50004, 50030, 50019
 NAME, CONTROL, VALUE = 30005, 30003, 30045
@@ -81,6 +81,20 @@ def inside(ctx, how=""):
     return patient(_inside, h, (ctx.get("wm_class") or "").lower(), wait=2.5, other={}) if h else {}
 
 
+def asked(cls, title):
+    com()
+    return ask.about(cls, title)
+
+
+def marked(page, U):
+    """The words that are picked on the page."""
+    try:
+        p = page and page.GetCurrentPattern(10014)
+        some = p.QueryInterface(U.IUIAutomationTextPattern).GetSelection() if p else None
+        return some.GetElement(0).GetText(2000).strip() if some and some.Length else ""
+    except Exception: return ""   # this browser doesn't tell it
+
+
 def _inside(h, cls):
     com()
     import comtypes.client
@@ -103,9 +117,13 @@ def _inside(h, cls):
         if not (pick.web(page) or page.startswith("file://")):
             bar = value(find(EDIT)).strip()
             page = bar if pick.web(bar) or bar.startswith("file:///") else "https://" + bar if re.match(r"[\w-]+(\.[\w-]+)+(:\d+)?(/\S*)?$", bar) else ""
-        return {**out, "url": page}
+        said = marked(find(DOCUMENT), U)
+        return {**out, "url": page, **({"marked": said} if said else {})}
     if cls in TERMINALS: out["terminal"] = True
     if cls in TOOLS: return {**out, "tool": True}
+    out.update(patient(asked, cls, out["name"], wait=1.2, other={}))
+    entry = pick.phone_app(cls) or {}
+    if entry.get("web") and entry.get("sites") and pick.web(page := value(find(DOCUMENT))): out["url"] = page   # Slack, Discord and Teams are made of a website
     for e in (uia.GetFocusedElement(), find(DOCUMENT), find(EDIT)):
         try:
             if not e or e.CurrentIsPassword or e.CurrentProcessId != top.CurrentProcessId: continue
@@ -162,9 +180,9 @@ def command_line(pid):
     except ValueError: return []
 
 
-OFFICE = {"winword": ("Word.Application", "ActiveDocument"), "excel": ("Excel.Application", "ActiveWorkbook"), "powerpnt": ("PowerPoint.Application", "ActivePresentation")}
+OFFICE = {"winword": ("Word.Application", "ActiveDocument"), "excel": ("Excel.Application", "ActiveWorkbook"), "powerpnt": ("PowerPoint.Application", "ActivePresentation"), "photoshop": ("Photoshop.Application", "ActiveDocument")}
 def office(cls):
-    """Word, Excel and PowerPoint say themselves which file is open."""
+    """Word, Excel, PowerPoint and Photoshop say themselves which file is open."""
     com()
     import comtypes.client
     name, what = OFFICE[cls]
@@ -193,7 +211,7 @@ def document(ctx, sure=False, by_name=None):
     cls, title = (ctx.get("wm_class") or "").lower(), ctx.get("title") or ""
     if cls in OFFICE and (got := patient(office, cls, wait=2)):
         path, saved = got
-        if os.path.isfile(path): return dict(pick.file_item("open file", [path]), **({} if saved else {"old": True, "stay": True}))
+        if os.path.isfile(path) and ask.same(path, title): return dict(pick.file_item("open file", [path]), **({} if saved else {"old": True, "stay": True}))
     if sure: return None
     parts = pick.spans(title)
     fits = lambda p: os.path.basename(p) in parts or len(Path(p).stem) > 1 and Path(p).stem in parts
