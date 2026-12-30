@@ -79,7 +79,7 @@ final class Headset {
 
     private static final String SILENT = "Your laptop didn't answer. Wake it and join the same Wi-Fi";
     private static boolean pair(Context c) throws Exception {
-        if (!Door.known(c)) { step("you", "Press Super + G on your laptop once, so that it knows this phone"); return false; }
+        if (!Door.known(c)) { step("you", "Scan your laptop's code in the Athena app first, so that it knows this phone"); return false; }
         String[] at = {address(c)};
         String[] why = {null};
         boolean[] good = {false}, stuck = {false};
