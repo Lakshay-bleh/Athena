@@ -104,7 +104,7 @@ def watch(say=lambda m: print(json.dumps(m), flush=True)):
         os.environ["OPENCV_LOG_LEVEL"] = "OFF"
         import cv2
         if wrong := camera.start(cv2): return say({"t": "no", "why": wrong})
-        look = control.finder(cv2); say({"t": "ready"}); learn(look, camera.read, say, load())
+        look = control.finder(cv2).look; say({"t": "ready"}); learn(look, camera.read, say, load())
     except Exception as e: print("not learned", repr(e), file=sys.stderr); say({"t": "no", "why": "That didn't work. Try again."})
     finally: camera.stop(); lock.truncate(0)
 

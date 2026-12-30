@@ -18,7 +18,11 @@ What lands is the real thing: the same web page at the same place, the same seco
 
 **Hand control.** Press **Super+J**, then point: right and left turn the slides, up and down change the volume. Two fingers up or down scroll, two fingers to the side take a screenshot, a thumb up plays or pauses. A small card shows what was understood. It ends with **Super+J**, after 45 seconds without a hand, or after four minutes, and the camera with it. Teach it a sign of your own with "Athena: My hand signs": show it for two seconds and choose what it does. Only numbers of its shape are kept, on your laptop.
 
+**The phone's screen.** In hand control, make a frame with both hands, thumb and finger out like two corners. The phone's screen opens in a window, where you can click and type; the same sign closes it. **Super+Shift+M** does it without a hand. It needs `scrcpy`, "Athena: Connect phone" done once, and Wireless debugging on: Athena doesn't switch that on for this, and leaves the phone's sound alone.
+
 **Type on the phone.** On GNOME, **Super+K** gives this keyboard and mouse to the phone: click to tap, turn the wheel to scroll, and type into the box you tapped. Both screens show it. Esc is "back" there; hold Esc, or press **Super+K** again, to have the keyboard back. It works only while the phone is unlocked, never in password fields or banking apps, ends after three minutes without use, and nothing you type is kept.
+
+**A TV.** The same app has a small receiving screen for Android TV. Open Athena there, scan its code from the phone app (Phone to phone, then Scan), and choose the TV when you throw. Videos, pictures, PDFs and web pages open on it, without a hand, while Athena is open there; **Super+Shift+G** reaches it from the laptop. The arrows turn pages, OK brings a PDF closer. Most TVs are 32-bit and need an app built with `gradle assembleRelease -Ptv`.
 
 > [!NOTE]
 > This is an early version, built around one desk: one laptop, one Galaxy S26 and an old Redmi phone as the laptop's camera. Ordinary webcams are newly supported and little tested. Expect rough edges, and please [say what broke](https://github.com/Lakshay-bleh/Athena/issues/new/choose).
@@ -105,6 +109,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `eyes.py`, `hand.py` | Find the hand and turn its path into smooth movement |
 | `mine.py` | Your own hand signs for hand control |
 | `keys.py` | This keyboard and mouse on the phone |
+| `mirror.py` | The phone's screen in a window here, on and off |
 | `control.py`, `signs.py` | Hand control: what one finger, two fingers or a thumb mean |
 | `carry.py` | Holds the window, talks to the phone, decides which screen the hand is facing |
 | `pick.py`, `front.py`, `selected.py` | Work out what is in front on the laptop |

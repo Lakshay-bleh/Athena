@@ -131,6 +131,16 @@ Icon=$here/docs/athena.svg
 Categories=Utility;
 J
 
+cat > "$apps/in.grabthrow.Mirror.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: Phone's screen
+Comment=The phone's screen in a window here. Open it again to end it
+Exec=/usr/bin/python3 "$here/mirror.py"
+Icon=$here/docs/athena.svg
+Categories=Utility;
+J
+
 if [ "$desk" = gnome ]; then
 cat > "$apps/in.grabthrow.Keys.desktop" <<J
 [Desktop Entry]

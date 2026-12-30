@@ -50,7 +50,7 @@ export default class GrabThrow {
       const w = global.display.focus_window; if (w && w !== this._front_) { this._front_ = w; this._frontAt = now(); }
     });
     // the name must be unique: Ubuntu's dock also has one called 'shortcut'
-    this._keys = Object.entries({'grab-throw-start': null, 'grab-throw-all': 'all', 'grab-throw-send': 'send', 'grab-throw-fetch': 'fetch', 'grab-throw-hands': 'hands', 'grab-throw-keys': 'keys'}).filter(([k]) => this._settings.settings_schema.has_key(k));   // GNOME stops altogether on a key it doesn't know
+    this._keys = Object.entries({'grab-throw-start': null, 'grab-throw-all': 'all', 'grab-throw-send': 'send', 'grab-throw-fetch': 'fetch', 'grab-throw-hands': 'hands', 'grab-throw-keys': 'keys', 'grab-throw-mirror': 'mirror'}).filter(([k]) => this._settings.settings_schema.has_key(k));   // GNOME stops altogether on a key it doesn't know
     for (const [k, way] of this._keys) Main.wm.addKeybinding(k, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
       Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | (way === 'keys' ? Shell.ActionMode.POPUP : 0), () => this._press(way).catch((e) => logError(e, 'grab-throw')));
   }
@@ -83,6 +83,7 @@ export default class GrabThrow {
     try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed before the folder was noted */ }
     const p = Gio.Subprocess.new([...this._first, `${home}/.venv/bin/python`, `${home}/${file}`, ...args],
       flags);
+    if (file === 'mirror.py') return p;   // it stays as long as its window, and has no camera
     this._running = (this._running ?? 0) + 1; p.wait_async(null, () => { if (--this._running === 0) this._card?.sign(''); });   // no program, no camera, no sign
     return p;
   }
@@ -103,6 +104,7 @@ export default class GrabThrow {
       if (x < f.x || y < f.y || x >= f.x + f.width || y >= f.y + f.height) this._wheel.notify_absolute_motion(time, f.x + f.width / 2, f.y + f.height / 2);   // the wheel turns whatever is under the pointer
       this._wheel.notify_discrete_scroll(time + 1000, act === 'scroll up' ? Clutter.ScrollDirection.UP : Clutter.ScrollDirection.DOWN, Clutter.ScrollSource.WHEEL); return true;
     }
+    if (act === 'mirror') { this._run('mirror.py'); return true; }
     if (act === 'screenshot') { this._photo().catch((e) => logError(e, 'grab-throw')); return true; }
     return false;
   }
@@ -117,6 +119,7 @@ export default class GrabThrow {
   /** way: send or fetch without a hand; else the camera watches for one. */
   async _press(way) {
     if (way === 'keys') { this._typing?.toggle(); return; }
+    if (way === 'mirror') { this._run('mirror.py'); return; }
     this._typing?.end();   // a throw needs the screen
     if (way === 'hands') { this._run('control.py'); return; }   // it needs neither the window nor the clipboard
     const win = this._cards.front(); this._card?.target(win);

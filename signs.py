@@ -1,5 +1,5 @@
 """Reads what a hand says in hand mode, see control.py. Only shapes with one or two fingers or the thumb out mean something.
-An open hand and a fist never do: those belong to the grab."""
+An open hand and a fist never do: those belong to the grab. Both hands together can make one more: a frame."""
 import collections, math
 
 FINGERS = ((8, 6, 5), (12, 10, 9), (16, 14, 13), (20, 18, 17))   # tip, middle joint, knuckle
@@ -31,8 +31,20 @@ def read(p, w, W=640, H=480):
     if is_ == "thumb" and far(4, 2) > .4 * flat and way(p[2], p[4], 42) == "up": return "thumb up"
     return ""
 
+def corner(p, w):
+    """The two ways a hand points that has its finger and thumb out like the corner of a frame, else None. p: in the picture's own dots."""
+    if shape(w) != "point" or math.dist(w[4], w[5]) < .6 * (math.dist(w[0], w[9]) or 1): return None
+    a, b = way(p[5], p[8], 35), way(p[2], p[4], 35); return {a, b} if a and b and (a in ("up", "down")) != (b in ("up", "down")) else None
+
+def pair(hands, W=640, H=480):
+    """hands: every one in the picture. "frame", or "" when two corners are there that don't make one yet, or None when it is not about two hands."""
+    l = [(q, c) for p, w in hands if (c := corner(q := [(x * W, y * H) for x, y, *_ in p], w))]
+    if len(l) < 2: return None
+    (a, one), (b, two) = sorted(sorted(l, key=lambda h: -math.dist(h[0][0], h[0][9]))[:2], key=lambda h: h[0][5][0]); size = [math.dist(q[0], q[9]) or 1 for q in (a, b)]
+    return "frame" if max(size) < 1.8 * min(size) and b[5][0] - a[5][0] > 1.2 * max(size) and "left" in one and "right" in two else ""   # each points at the other; the picture's left is the person's right
+
 DOES = {"point right": "next", "point left": "previous", "point up": "louder", "point down": "quieter", "two up": "scroll up", "two down": "scroll down",
-        "two left": "screenshot", "two right": "screenshot", "thumb up": "play"}
+        "two left": "screenshot", "two right": "screenshot", "thumb up": "play", "frame": "mirror"}
 AGAIN = {"louder": .4, "quieter": .4, "scroll up": .12, "scroll down": .12}   # seconds until it goes on while the hand stays; the others happen once
 
 class Signs:
