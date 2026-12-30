@@ -95,11 +95,11 @@ public class Catch extends ComponentActivity {
                 if (peer && item == null && j.getString("t").matches("file|endfile|all|open")) continue;   // nothing was let in, so nothing belongs to it
                 switch (j.getString("t")) {
                     case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null || peer && promised != null && getIntent().getBooleanExtra("keys", false) && !promised.equals(Let.what(it))) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; if (!peer && it.has("folder")) folder = Several.room(it.optString("folder")); want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
-                    case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; if (whose && warm != null) warm.pair(this); buzz(18); card.enter(right); card.hold(hx, hy); }); break;
+                    case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": if (peer && !getIntent().getBooleanExtra("keys", false) && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
                     case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); whose = !peer && j.optBoolean("whose"); teach = !peer && j.optBoolean("teach"); judged = true; if (!peer) { Door.learn(this, j, host); Newer.learn(this, j); apps(); } break;
-                    case "whose": if (peer) break; if (j.has("x")) { mainX = (float) j.optDouble("x", .5); mainY = (float) j.optDouble("y", .5); } boolean gave = "gave".equals(j.optString("say")); show(j.optString("text"), gave ? 60 : 25); if (gave) ui.postDelayed(() -> buzz(60), 160); break;   // it changed hands, or this wasn't the right one
+                    case "whose": if (peer) break; if (j.has("x")) { mainX = (float) j.optDouble("x", .5); mainY = (float) j.optDouble("y", .5); mainAt = SystemClock.uptimeMillis(); } boolean gave = "gave".equals(j.optString("say")); show(j.optString("text"), gave ? 60 : 25); if (gave) ui.postDelayed(() -> buzz(60), 160); break;   // it changed hands, or this wasn't the right one
                     case "words": if (teach) show(j.optString("text"), 20); break;
                     case "hand": if (!teach) break; getSharedPreferences("hand", 0).edit().putFloat("up", (float) j.optDouble("up", 0)).putFloat("down", (float) j.optDouble("down", 0)).commit(); limits(j.optDouble("up", 0), j.optDouble("down", 0)); break;
                     case "sure": if (peer) break; ui.post(() -> { if (done) return; if (sure != null) sure.stop(); sure = new Sure(this, (ok, why) -> { sure = null; tell("{\"t\":\"sure\",\"ok\":" + ok + ",\"why\":" + JSONObject.quote(why) + "}"); }); sure.ask(); }); break;
@@ -175,9 +175,7 @@ public class Catch extends ComponentActivity {
             Bitmap raw = i.toBitmap(); if (light && !lit && shots++ > 12 && shots % 6 == 0 && dark(raw)) { lit = true; ui.post(this::glow); gloom(); } Matrix m = new Matrix(); m.postRotate(i.getImageInfo().getRotationDegrees()); m.postScale(-1, 1);   // upright, and mirrored so right is right
             clock = Math.max(clock + 1, SystemClock.uptimeMillis());
             var pic = new BitmapImageBuilder(Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), m, true)).build(); int W = pic.getWidth(), H = pic.getHeight();
-            HandLandmarkerResult r = model.detectForVideo(pic, clock);
-            HandLandmarker pair = whose && have && !pinch && warm != null ? warm.both() : null;
-            if (pair == null) two = false; else if (two || looks % 4 == 2) { HandLandmarkerResult q = pair.detectForVideo(pic, clock); two = q.landmarks().size() > 1; if (two) r = q; }
+            HandLandmarkerResult r = find(pic);
             if (looks++ % 4 == 0) {   // a face turns slowly, so now and then is enough
                 float best = 0, now = 0;
                 for (var d : faces.detectForVideo(pic, clock).detections()) { var k = d.keypoints().orElse(null); if (k == null || k.size() < 3 || d.boundingBox().width() <= best) continue;
@@ -189,9 +187,20 @@ public class Catch extends ComponentActivity {
     }
     // Whose hand it is. The laptop decides; this phone tells which side it is and where its knuckles are, never a picture.
 
-    private volatile boolean whose, teach; private boolean two; private Warm warm; private volatile float mainX = .5f, mainY = .5f; private volatile Sure sure;
+    private volatile boolean whose, teach; private Warm warm; private volatile float mainX = .5f, mainY = .5f; private volatile long mainAt; private int count; private float cost; private volatile Sure sure;
     private static String name(int shape) { return shape == Hand.FIST ? "fist" : shape == Hand.OPEN ? "open" : "between"; }
-    /** All hands of this picture, the one that is followed first. */
+    private static final int DEAR = 32;   // ms for finding two hands; above this a whole look, with the face, takes more than about 40
+    /** Two hands are looked for in every picture. On a slow phone only in every third, unless there are two or the one is lost; in between its own hand is followed. */
+    private HandLandmarkerResult find(com.google.mediapipe.framework.image.MPImage pic) {
+        HandLandmarker one = cost > DEAR ? warm.one() : null;
+        if (one != null && count == 1 && looks % 3 != 0) {
+            HandLandmarkerResult r = one.detectForVideo(pic, clock);
+            if (!r.landmarks().isEmpty()) { var p = r.landmarks().get(0); float x = 0, y = 0; for (int i : new int[]{0, 5, 9, 13, 17}) { x += p.get(i).x() / 5; y += p.get(i).y() / 5; } if (Math.hypot(x - mainX, y - mainY) < .15) return r; }   // else it follows another one
+        }
+        long began = SystemClock.uptimeMillis(); HandLandmarkerResult r = model.detectForVideo(pic, clock); long took = SystemClock.uptimeMillis() - began;
+        cost += (took - cost) * (cost == 0 ? 1 : .15f); count = r.landmarks().size(); if (cost > DEAR) warm.quick(this); return r;
+    }
+    /** All hands of this picture, the one that is followed first. None when none of them can be it. */
     private List<Hand> hands(HandLandmarkerResult r, int W, int H) {
         List<Hand> all = new ArrayList<>();
         for (int n = 0; n < r.landmarks().size(); n++) {
@@ -199,9 +208,8 @@ public class Catch extends ComponentActivity {
             if (said != null && !said.isEmpty()) h.side = said.get(0).score() * ("Right".equals(said.get(0).categoryName()) ? 1 : -1);   // this picture is a mirror's already, as the finder expects
             all.add(h);
         }
-        if (all.size() > 1) all.sort(Comparator.comparingDouble(h -> Math.hypot(h.x - mainX, h.y - mainY)));
-        if (!all.isEmpty()) { mainX = all.get(0).x; mainY = all.get(0).y; }
-        return all;
+        long t = SystemClock.uptimeMillis(); int n = Hand.pick(all, mainX, mainY, t - mainAt < 1500, have); if (n < 0) return List.of();
+        Collections.swap(all, 0, n); mainX = all.get(0).x; mainY = all.get(0).y; mainAt = t; return all;
     }
     private JSONObject also(List<Hand> all, int W, int H) throws JSONException {
         JSONObject o = new JSONObject(); Hand h = all.get(0);
@@ -270,7 +278,7 @@ public class Catch extends ComponentActivity {
         if (w != null) Grabber.guard(this, w);
         if (w != null && w.shot == null && Grabber.on != null && w.said.has("app")) { var m = card.getWidth() > 0 ? new android.util.Size(card.getWidth(), card.getHeight()) : new android.util.Size(1080, 2340); w.plain(this, m.getWidth() / 2, m.getHeight() / 2); }
         if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : Grabber.asleep() ? "asleep" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
-        w.lifted = have = true; if (whose && warm != null) warm.pair(this); stays = false; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); Grabber g = Grabber.on; Runnable off = () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); boolean more = more(w); half = null; reads = more ? new CountDownLatch(1) : null; card.lift(w.shot, more ? () -> read(w, g, off) : off); card.hold(hx, hy);
+        w.lifted = have = true; stays = false; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); Grabber g = Grabber.on; Runnable off = () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); boolean more = more(w); half = null; reads = more ? new CountDownLatch(1) : null; card.lift(w.shot, more ? () -> read(w, g, off) : off); card.hold(hx, hy);
         talk.execute(() -> { try {
             if (wire == null) return; Grabber.again(this, w); boolean late = w.search != null && w.search.isAlive(); if (!late) what(w);   // the picture needn't wait for the file
             var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); int wide = w.paper ? 2400 : 1080; float k = Math.min(1, wide / (float) soft.getWidth());
