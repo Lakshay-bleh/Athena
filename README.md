@@ -138,6 +138,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `apps.json` | The apps Athena knows by name; [how to add yours](docs/apps.md) |
 | `post.py` | Files, links and words both ways, which go on where they stopped |
 | `old_way.py` | Only for a phone app from before that |
+| `remote.py` | The phone's battery and music here; the phone as mouse, keyboard and music remote, and the commands it may start |
 | `where.py` | Finds the phone again after the network has changed |
 | `update.py` | Looks for a new release once a day and puts it in place when you tap |
 | `redmi.py`, `redmi-wake/`, `ready.py` | Only for using an old phone as the laptop's camera |

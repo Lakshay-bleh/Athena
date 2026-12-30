@@ -249,7 +249,12 @@ def linked(w):
     return {"ok": True, "post": 1, "linked": old_way.linked()}
 
 
-DOES = {"linked": linked, "ring": ring, "hush": hush, "undo": undo, "switches": switched, "clip": pasted, "news": told, "newsgone": told}
+def from_afar(w):
+    import remote
+    return remote.DOES[w["t"]](w)
+
+
+DOES = {"commands": from_afar, "run": from_afar, "media": from_afar, "linked": linked, "ring": ring, "hush": hush, "undo": undo, "switches": switched, "clip": pasted, "news": told, "newsgone": told}
 
 
 def visit(w):
@@ -266,6 +271,7 @@ if __name__ == "__main__":
     elif what == "sound": sound()
     elif what == "clip": clip(sys.stdin.read(LONGEST + 1))
     elif what == "away": sys.exit(away())
+    elif what == "dismiss" and sys.argv[2:]: ask({"ask": "dismiss", "id": sys.argv[2]}, 4)
     elif what == "switch" and sys.argv[2:3] and sys.argv[2] in SWITCHES and sys.argv[3:] in (["on"], ["off"]):
         now = switch(**{sys.argv[2]: sys.argv[3] == "on"}); print(now); ask({"ask": "switches", **now}, 4)
     elif what == "reply": print((ask({"ask": "reply", **json.loads(sys.stdin.read())}, 8, 8) or {}).get("t"))

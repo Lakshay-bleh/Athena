@@ -227,6 +227,17 @@ def visit(c, key, add, there=None):
                     for say in notes(w):
                         a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode() if isinstance(say, dict) else b"\1" + say, None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return
+                if w.get("t") == "touch":   # the phone as mouse and keyboard
+                    import remote
+                    def hear():
+                        nonlocal got
+                        n, = struct.unpack(">I", exact(c, 4))
+                        if not 17 <= n <= 1 << 16: raise OSError("bad size")
+                        m = json.loads(box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None)[1:]); got += 1; return m if isinstance(m, dict) else {}
+                    def say(m):
+                        nonlocal sent
+                        a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(m).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
+                    remote.touch(hear, say); return
                 if w.get("t") == "headset":   # calls on the laptop: set up, tried, or undone
                     import headset
                     steps = headset.pair(bool(w.get("bonded"))) if w.get("do") == "pair" else headset.test() if w.get("do") == "test" else []

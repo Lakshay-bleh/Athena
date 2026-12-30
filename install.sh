@@ -164,6 +164,17 @@ Categories=Utility;
 Keywords=ring;lost;where;
 J
 
+cat > "$apps/in.grabthrow.Phone.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: Phone
+Comment=Its battery, its music, files for it, and what it may start here
+Exec=/usr/bin/python3 "$here/remote.py"
+Icon=$here/docs/athena.svg
+Categories=Utility;
+Keywords=battery;music;send;files;commands;
+J
+
 conf="$settings/config.json"
 if [ ! -e "$conf" ]; then
   mkdir -p "$(dirname "$conf")"
