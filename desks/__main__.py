@@ -132,6 +132,7 @@ class Athena:
 
     def waiting(self):
         """What still waits for a device goes on waiting after a restart."""
+        if not (Path(ENV.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "athena/waiting.json").exists(): return
         home = Path((SETTINGS / "folder").read_text().strip()) if (SETTINGS / "folder").exists() else HERE
         if (home / ".venv/bin/python").exists(): subprocess.Popen([str(home / ".venv/bin/python"), str(home / "later.py")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
