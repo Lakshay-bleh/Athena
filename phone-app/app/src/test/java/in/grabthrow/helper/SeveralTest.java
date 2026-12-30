@@ -78,6 +78,12 @@ public class SeveralTest {
         assertFalse(Several.beside(bit(604, 253, 696, 290), bit(63, 250, 203, 290)) && Several.beside(bit(64, 760, 528, 1360), bit(196, 250, 268, 295)));
     }
 
+    @Test public void datesAreTickedToo() {
+        List<Set<String>> loose = List.of(Set.of("sea.jpg"), Set.of("8:45 AM"), Set.of("sun.jpg"), Set.of("2 B"));
+        assertEquals(2, Several.find("2 selected", loose, 2, List.of("sea.jpg", "sun.jpg"), root, Long.MAX_VALUE).all.size());
+        assertNull(Several.find("My Files", loose, 0, List.of("sea.jpg", "sun.jpg"), root, Long.MAX_VALUE));
+    }
+
     @Test public void howMany() {
         assertEquals(12, Several.count("12 selected"));
         assertEquals(3, Several.count("Ausgewählt: 3"));

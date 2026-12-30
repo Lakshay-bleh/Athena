@@ -161,7 +161,7 @@ public class News extends Activity {
         Map<String, App> found = new HashMap<>();
         for (var a : m.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
             String name = a.activityInfo.packageName;
-            if (!name.equals(getPackageName()) && !found.containsKey(name) && !hidden(this, name)) found.put(name, new App(name, label(this, name), a.loadIcon(m)));
+            if (!name.equals(getPackageName()) && !name.equals("org.kde.kdeconnect_tp") && !found.containsKey(name) && !hidden(this, name)) found.put(name, new App(name, label(this, name), a.loadIcon(m)));
         }
         List<App> l = new ArrayList<>(found.values());
         l.sort(Comparator.comparing((App a) -> !on(this, a.name)).thenComparing(a -> a.label.toLowerCase(Locale.ROOT)));

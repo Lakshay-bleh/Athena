@@ -92,7 +92,7 @@ final class Several {
             if (n == 0) continue;
             // the open folder's own name stands above its files. Never a whole Download or DCIM: nobody means that
             boolean open = (d.getName().equals(title) || names.contains(d.getName())) && !d.equals(root) && !root.equals(d.getParentFile());
-            if (ticked.isEmpty() ? !open : ticked.stream().anyMatch(t -> Collections.disjoint(t, has))) continue;
+            if (ticked.isEmpty() ? !open : meant(ticked, count, has).isEmpty()) continue;
             if (n > best) fit.clear();
             if (n >= best) fit.add(d);
             best = Math.max(best, n);
@@ -100,9 +100,19 @@ final class Several {
         if (fit.size() != 1 || !line.isEmpty()) return null;
         File d = fit.get(0);
         if (ticked.isEmpty()) return of(List.of(d));
-        Set<File> some = new LinkedHashSet<>();
-        for (Set<String> t : ticked) for (String s : t) if (new File(d, s).exists()) some.add(new File(d, s));
-        return count > some.size() ? null : of(new ArrayList<>(some));   // more are ticked further down, and a part would look like everything
+        return of(meant(ticked, count, new HashSet<>(Arrays.asList(Objects.requireNonNullElse(d.list(), new String[0])))).stream().map(s -> new File(d, s)).toList());
+    }
+
+    /** The ticked names that are in this folder; none unless they are all there. Dates and sizes are ticked too, so the bar's number decides. More may be ticked further down, and a part would look like everything. */
+    private static List<String> meant(List<Set<String>> ticked, int count, Set<String> has) {
+        Set<String> all = new LinkedHashSet<>();
+        boolean each = true;
+        for (Set<String> t : ticked) {
+            each &= !Collections.disjoint(t, has);
+            all.addAll(t);
+        }
+        all.retainAll(has);
+        return count > 0 ? all.size() == count ? new ArrayList<>(all) : List.of() : each ? new ArrayList<>(all) : List.of();
     }
 
     /** Null when there is nothing in them, or far too much. */
