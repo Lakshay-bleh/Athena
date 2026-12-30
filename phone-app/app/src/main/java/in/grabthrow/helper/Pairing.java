@@ -126,14 +126,22 @@ public class Pairing extends ComponentActivity {
         }
         says.setText("On the other phone, open Athena, tap Phone to phone, then Scan, and point it here.");
         try {
-            BitMatrix m = new QRCodeWriter().encode(mine.text(), BarcodeFormat.QR_CODE, 640, 640);
-            int[] dots = new int[640 * 640];
-            for (int i = 0; i < dots.length; i++) dots[i] = m.get(i % 640, i / 640) ? 0xFF000000 : 0xFFFFFFFF;
-            picture.setImageBitmap(Bitmap.createBitmap(dots, 640, 640, Bitmap.Config.ARGB_8888));
+            picture.setImageBitmap(drawn(mine.text()));
             picture.setContentDescription("Code for the other phone");
             if (BuildConfig.DEBUG) Log.d("GrabPair", mine.text());
-        } catch (WriterException e) {
+        } catch (IllegalStateException e) {
             says.setText("The code couldn't be drawn. Use the other phone's code instead.");
+        }
+    }
+
+    static Bitmap drawn(String text) {
+        try {
+            BitMatrix m = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 640, 640);
+            int[] dots = new int[640 * 640];
+            for (int i = 0; i < dots.length; i++) dots[i] = m.get(i % 640, i / 640) ? 0xFF000000 : 0xFFFFFFFF;
+            return Bitmap.createBitmap(dots, 640, 640, Bitmap.Config.ARGB_8888);
+        } catch (WriterException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -233,7 +241,7 @@ public class Pairing extends ComponentActivity {
                 }
                 if (!said.optString("t").equals("paired")) continue;
                 if (said.has("door")) laptop(said, i.name, host);   // a computer shows the same kind of code
-                else keep(i.id, i.name, host, i.port, i.lasting(mine.id));
+                else keep(i.id, i.name, host, i.port, i.lasting(mine.id), said.optBoolean("tv"));
                 return;
             } catch (Exception e) {
                 Log.i(Catch.TAG, "pair " + e.getClass().getSimpleName());
@@ -254,7 +262,7 @@ public class Pairing extends ComponentActivity {
             mine.secret = Friends.fresh(32);   // this code is used up
         }
         w.send("{\"t\":\"paired\"}");
-        keep(id, Invite.name(asks.optString("name")), host, port, key);
+        keep(id, Invite.name(asks.optString("name")), host, port, key, false);
     }
 
     private void laptop(JSONObject said, String name, String host) {
@@ -269,16 +277,18 @@ public class Pairing extends ComponentActivity {
         });
     }
 
-    private void keep(String id, String name, String host, int port, byte[] key) {
+    private void keep(String id, String name, String host, int port, byte[] key, boolean tv) {
         Friends.One f = new Friends.One();
         f.id = id;
         f.name = name;
         f.host = host;
         f.port = port;
         f.key = Friends.hex(key);
+        f.tv = tv;
         Friends.keep(getApplicationContext(), f);
         ready(name);
         runOnUiThread(() -> {
+            if (tv) { title.setText("The TV is ready!"); says.setText("Open something, press both volume buttons and choose " + name + "."); }
             guest.setVisibility(android.view.View.VISIBLE);
             guest.setOnClickListener(v -> {
                 long now = System.currentTimeMillis();

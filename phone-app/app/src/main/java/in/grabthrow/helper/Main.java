@@ -199,7 +199,7 @@ public class Main extends Activity {
             });
             go.setCompoundDrawablesRelative(null, null, go.getCompoundDrawablesRelative()[2], null);
             row.addView(go, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView off = words(f.until > 0 ? "until " + Let.clock(f.until) : f.free ? "Always" : "Asks", 15, R.color.soft);
+            TextView off = words(f.until > 0 ? "until " + Let.clock(f.until) : f.tv ? "TV" : f.free ? "Always" : "Asks", 15, R.color.soft);
             off.setGravity(Gravity.CENTER);
             off.setBackground(ripple());
             off.setContentDescription("Change " + f.name);
