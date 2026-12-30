@@ -73,6 +73,7 @@ final class Recent {
             if (told.equals("no")) return null;
             String app = send.equals("app") ? Links.app(all, item.optString("app"), item.optString("name")) : "", title = item.optString("title").isEmpty() ? label : item.optString("title");
             JSONObject chat = item.optJSONObject("chat");
+            if (url.startsWith("athena:call")) return one(RECEIVED, "call", label.isEmpty() ? "Call" : label, "");   // its address holds the key of that one call
             if (url.startsWith("athena:notes/")) {
                 Shelf.Book b = Shelf.find(all, Uri.decode(url.split("/")[1]));
                 return one(RECEIVED, "notebook", b == null ? "A notebook" : b.name(), url);
