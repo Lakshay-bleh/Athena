@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Asks the app in front, whatever it is, what it shows: a page or file address, else its text. Prints JSON. Reads only; changes nothing.
+"""Asks the app in front, whatever it is, what it shows: a page or file address, else its text. Prints JSON: also the page, slide, sheet or line somebody is at. Reads only; changes nothing.
 Usage: front.py PID TITLE WM_CLASS [name|wake [APP_ID]]. name: only what the window is called. wake: also ask apps made with Chromium, which answer a little later."""
 import json, os, re, sys, time
 import gi; gi.require_version("Atspi", "2.0")
@@ -40,6 +40,27 @@ def share(o, whole):
     try: a, b = o.get_extents(Atspi.CoordType.WINDOW), whole.get_extents(Atspi.CoordType.WINDOW); return a.width * a.height / (b.width * b.height)
     except Exception: return 0
 
+COUNT = re.compile(r"\D+(\d+)\b\D+(\d+)\b")   # "Page 3 of 10", in any language that counts in this order; "12 words, 80 characters" isn't it
+def counted(bar):
+    """LibreOffice writes where you are as the first thing in its status bar."""
+    t = next((t for c in kids(bar) for t in (c.get_name(), *(k.get_name() for k in kids(c)[:3])) if t), ""); m = COUNT.match(t)
+    return int(m[1]) if m and 0 < int(m[1]) <= int(m[2]) else None
+
+def marked(page):
+    """The words somebody has picked on a web page. Only a moment is spent on it."""
+    line, end = [page], min(END, time.time() + .4)
+    while line and time.time() < end:
+        o = line.pop(0)
+        try:
+            if not o.get_state_set().contains(S.SHOWING): continue
+            if Atspi.Text.get_n_selections(o):
+                a = Atspi.Text.get_selection(o, 0); t = Atspi.Text.get_text(o, a.start_offset, min(a.end_offset, a.start_offset + 2000))
+                if t.strip() and "\ufffc" not in t: return t   # that sign stands for a part inside, which is asked by itself
+        except Exception: pass   # this part has no text
+        line += kids(o)
+    return None
+
+OFFICE = False
 def look(top):
     """Breadth first, so the page itself comes before frames and adverts inside it."""
     line, url, texts, tabs = [(top, 0)], None, [], []
@@ -50,12 +71,13 @@ def look(top):
         if deep and not st.contains(S.SHOWING): continue
         if role.startswith("document"):
             SAID["document"] = True; u = address(o)
-            if u: url = u; break
+            if u: url = u; SAID["marked"] = marked(o); break
             try: u = o.get_document_attribute_value("DocURL") or ""
             except Exception: u = ""
             if u.startswith(MAIL): SAID.update(mail=True, text=words(o).strip()); break
         if role == "page tab": tabs.append(o)
         if role == "push button" and st.contains(S.SENSITIVE) and (o.get_name() or "").startswith("Undo"): SAID["undo"] = True   # changed since it was opened, though perhaps saved since
+        if OFFICE and role == "status bar" and not PAGE[0]: PAGE[0] = counted(o)
         if o.get_name() == "page-label-entry":   # Evince: "3", and beside it "of 5" or "(7 of 9)" when pages have other names
             try:
                 p = o.get_parent(); near = [Atspi.Text.get_text(p.get_child_at_index(i), 0, 30) for i in range(p.get_child_count())]
@@ -69,7 +91,8 @@ def look(top):
     if len(now) == 1:
         try:
             many = Atspi.Text.get_character_count(now[0][2]); SAID.update(terminal=now[0][0], cut=many > 200000)
-            SAID["text"] = Atspi.Text.get_text(now[0][2], 0, min(many, 200000)); picked = Atspi.Text.get_selection(now[0][2], 0) if Atspi.Text.get_n_selections(now[0][2]) else None
+            SAID["text"] = Atspi.Text.get_text(now[0][2], 0, min(many, 200000)); at = Atspi.Text.get_caret_offset(now[0][2]); SAID["line"] = None if now[0][0] or at < 0 or at > 200000 else SAID["text"].count("\n", 0, at) + 1
+            picked = Atspi.Text.get_selection(now[0][2], 0) if Atspi.Text.get_n_selections(now[0][2]) else None
             if picked and picked.end_offset - picked.start_offset > 1: SAID["selected"] = Atspi.Text.get_text(now[0][2], picked.start_offset, min(picked.end_offset, picked.start_offset + 200000))
         except Exception: pass
     return url
@@ -84,6 +107,7 @@ def app_name(cls, id=""):
     return ""
 
 def main(pid, title, cls, wake, id):
+    global OFFICE; OFFICE = bool(re.match("libreoffice|soffice", cls, re.I))
     desk, frames = Atspi.get_desktop(0), []
     for a in kids(desk):
         try: same = a.get_process_id() == pid

@@ -6,7 +6,8 @@ import time
 from urllib.parse import unquote, urlsplit
 
 import pick
-from mac import allow, browser, win
+import programs
+from mac import allow, ask, browser, fix, win
 
 MOST = 100_000
 TOOLS = {"activity monitor", "system settings", "system preferences", "disk utility", "console", "keychain access", "passwords"}
@@ -67,6 +68,33 @@ def address(e):
     return str(u.absoluteString()) if hasattr(u, "absoluteString") else str(u or "")
 
 
+def marked(whole):
+    """The words that are picked on the page. Not what stands in a field of it."""
+    e = win.attribute(whole, "AXFocusedUIElement")
+    if e is None or win.attribute(e, "AXRole") != "AXWebArea": return ""
+    some = win.attribute(e, "AXSelectedText")
+    return str(some)[:2000] if isinstance(some, str) and some.strip() else ""
+
+
+def website(top, pid, wait=1.0):
+    """The address inside a program that is made of a website, such as Slack or Discord. These only tell it once they are asked to, see Electron's page about accessibility."""
+    whole, end, url = win.of_app(pid), time.time() + wait, ""
+    win.ax.AXUIElementSetAttributeValue(whole, "AXManualAccessibility", True)
+    try:
+        while not url and time.time() < end:
+            page = find(top, "AXWebArea")
+            url = address(page) if page is not None else ""
+            if not url: time.sleep(.1)
+    finally: win.ax.AXUIElementSetAttributeValue(whole, "AXManualAccessibility", False)
+    return url if pick.web(url) else ""
+
+
+def page_of(title):
+    """Where Preview's window says which page it shows: "notes.pdf – Page 3 of 10"."""
+    m = re.search(r"\bpage (\d+) (?:of|/) (\d+)\)?$", title, re.I)
+    return int(m[1]) if m and 0 < int(m[1]) <= int(m[2]) else None
+
+
 def _inside(h, ctx):
     cls, app = (ctx.get("wm_class") or "").lower(), ctx.get("app_id") or ""
     out, top = {"name": ctx.get("title") or ""}, win.element(h, ctx.get("pid"))
@@ -82,13 +110,24 @@ def _inside(h, ctx):
                 url = address(page) if page is not None else ""
                 if not url: time.sleep(.1)
             if not pick.is_fox(cls): win.ax.AXUIElementSetAttributeValue(whole, "AXEnhancedUserInterface", False)   # or their windows would glide when they are moved
-        return {**out, "url": url or ""}
+        said = marked(win.of_app(ctx.get("pid") or 0))
+        return {**out, "url": url or "", **({"marked": said} if said else {})}
     if cls in TERMINALS: out["terminal"] = True
     if cls in TOOLS: return {**out, "tool": True}
     if top is None: return out
     doc = str(win.attribute(top, "AXDocument") or "")
     if doc.startswith("file://"): out["url"] = doc   # Preview, TextEdit, Pages, Word: they say which file it is
     if win.attribute(win.attribute(top, "AXCloseButton"), "AXEdited"): out["undo"] = True
+    if app == "com.apple.Preview" and (n := page_of(ctx.get("title") or "")): out["page"] = n
+    entry = pick.phone_app(cls) or {}
+    if not doc and entry.get("web") and entry.get("sites") and (url := website(top, ctx.get("pid") or 0)): out["url"] = url
+    if app in ask.CODE and doc.startswith("file://"):   # its title here says neither its name nor that something isn't saved
+        own, path = fix.SUPPORT / ask.CODE[app], unquote(urlsplit(doc).path)
+        if (n := programs.line(own, path)): out["line"] = n
+        if out.get("undo") and (text := pick.notes(own).get(path)): out["text"] = text[:MOST]
+        return out
+    out.update(ask.about(app, ctx.get("title") or ""))
+    if "subject" in out or "locked" in out: return out
     e = win.attribute(win.of_app(ctx.get("pid") or 0), "AXFocusedUIElement")
     if e is not None and win.attribute(e, "AXSubrole") != "AXSecureTextField" and win.attribute(e, "AXRole") in ("AXTextArea", "AXTextField", "AXWebArea"):
         some, text = win.attribute(e, "AXSelectedText"), win.attribute(e, "AXValue")

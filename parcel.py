@@ -77,6 +77,7 @@ def safe(name):
     return name
 
 
+READ = tuple(".txt .md .tex .log .ics .eml .vcf .xcf .kra .ora .psd .odg .vsdx .one .pages .numbers".split())   # only read by the program that opens them. No code: some systems would run it
 def opener(kind):
     """The program that opens this kind of file here."""
     try: return subprocess.run(["xdg-mime", "query", "default", kind], capture_output=True, text=True, timeout=2).stdout.lower()
@@ -86,12 +87,14 @@ def opener(kind):
 def order(path, page=0, at=0):
     """How to open it. What isn't a document, a picture or a film is only shown in its folder, never run."""
     if os.path.isdir(path): return ["xdg-open", path]
-    if not path.lower().endswith(pick.SHOWN): return ["xdg-open", os.path.dirname(path)]
+    if not path.lower().endswith(pick.SHOWN + READ): return ["xdg-open", os.path.dirname(path)]
     if page > 1 and path.lower().endswith(".pdf"):
         app = opener("application/pdf")
         for name in ("evince", "papers", "atril", "xreader"):
             if name in app and shutil.which(name): return [name, f"--page-index={page}", path]
         if "okular" in app and shutil.which("okular"): return ["okular", "-p", str(page), path]
+        for name in ("google-chrome", "firefox", "microsoft-edge", "brave", "chromium", "vivaldi"):   # browsers know the page from the address
+            if name in app and (command := shutil.which("brave-browser" if name == "brave" else name)): return [command, "--new-window", f"{Path(path).absolute().as_uri()}#page={page}"]
     if at > 5 and path.lower().endswith(pick.PLAYS):   # others are led there once they play, see spot.follow
         app = opener(subprocess.run(["xdg-mime", "query", "filetype", path], capture_output=True, text=True).stdout.strip())
         for name, how in (("mpv", "--start="), ("vlc", "--start-time=")):

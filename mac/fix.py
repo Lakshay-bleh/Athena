@@ -24,7 +24,9 @@ def bonjour():
 
 def last():
     import door
+    import parcel
     import pick
+    if ".key" not in parcel.READ: parcel.READ += (".key",)   # Keynote
     pick.SYSTEM = OUTSIDE
     pick.BROWSERS = re.compile(pick.BROWSERS.pattern + "|^safari$|^arc$")
     pick.code_file = functools.partial(pick.code_file, home=SUPPORT)

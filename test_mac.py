@@ -22,7 +22,7 @@ sys.modules["Foundation"].NSObject = object
 from laptop import fit   # noqa: puts everything in its place first
 import carry, door, pick
 from laptop import motion
-from mac import allow, browser, desk, fix, front, local, setup, shortcut, surface, win
+from mac import allow, ask, browser, desk, fix, front, local, setup, shortcut, surface, win
 
 
 class Desk:
@@ -154,6 +154,48 @@ class Front(WithDesk):
 
     def test_system_files_stay(self):
         self.assertTrue("/System/Library/x".startswith(pick.SYSTEM) and "/private/var/x".startswith(pick.SYSTEM)); self.assertFalse(f"{HOME}/x".startswith(tuple(p for p in pick.SYSTEM)))
+
+
+class Programs(WithDesk):
+    """The programs' answers are made up: this says what Athena asks and makes of them, not that they answer so."""
+    def inside(self, app, cls, title, said="", **more):
+        h = self.d.add(3, title, **more); asked = []
+        def script(text, *a, **k): asked.append(text); return said
+        ctx = {"window": h, "pid": 7, "app_id": app, "wm_class": cls, "title": title}
+        with mock.patch.object(browser, "script", script), mock.patch.object(allow, "may_ask", lambda a, ask=False: True): return front.inside(ctx), asked
+
+    def test_the_questions_are_whole(self):
+        for app in ask.QUESTIONS:
+            q = ask.question(app); self.assertIn(app, q)
+            self.assertEqual((q.count("("), q.count('"') % 2), (q.count(")"), 0), app)
+
+    def test_page_and_sheet(self):
+        f = Path(HOME) / "Plan.docx"; f.write_text("x")
+        got, _ = self.inside(ask.WORD, "microsoft word", "Plan.docx", "true\n12", doc=f.as_uri()); self.assertEqual((got["url"], got["page"], got["undo"]), (f.as_uri(), 12, True))
+        self.assertEqual(self.inside(ask.NUMBERS, "numbers", "Costs", "false\nMay")[0]["sheet"], "May")
+        self.assertEqual(self.inside(ask.PHOTOSHOP, "adobe photoshop 2026", "cat.psd @ 50%", "false\n/Users/me/cat.psd")[0]["file"], "/Users/me/cat.psd")
+        for said in ("false\nmissing value", "false\n", ""): self.assertNotIn("page", self.inside(ask.KEYNOTE, "keynote", "Talk", said)[0])
+
+    def test_preview(self):
+        for t, n in (("notes.pdf – Page 3 of 10", 3), ("notes.pdf (page 3 of 10)", 3), ("page 3 of my life.pdf", None), ("notes.pdf", None)): self.assertEqual(front.page_of(t), n, t)
+
+    def test_a_note(self):
+        got, _ = self.inside(ask.NOTES, "notes", "Notes", "Milk\nMilk\nand bread"); self.assertEqual((got["subject"], got["text"]), ("Milk", "Milk\nand bread"))
+        got, _ = self.inside(ask.NOTES, "notes", "Notes", "locked"); self.assertTrue(got["locked"])
+        with mock.patch.object(pick, "inside", lambda *_: got): self.assertEqual(pick.choices({"wm_class": "notes", "title": "Notes", "shot": __file__}, [], [])[0]["send"], "none")
+
+    def test_a_mail(self):
+        said = "Inbox – 3 messages\nLunch\nAt one?\nBye"
+        got, _ = self.inside(ask.MAIL, "mail", "Inbox – 3 messages", said); self.assertEqual((got["subject"], got["text"]), ("Lunch", "At one?\nBye"))
+        self.assertNotIn("subject", self.inside(ask.MAIL, "mail", "New Message", said)[0])   # another window than the one with the picked mail
+
+    def test_only_when_allowed(self):
+        with mock.patch.object(allow, "may_ask", lambda a, ask=False: None), mock.patch.object(browser, "script") as script: self.assertEqual(ask.about(ask.WORD), {}); script.assert_not_called()
+        self.assertEqual(self.inside("com.example.other", "other", "x", "true\n5")[1], [])
+
+    def test_unsaved_code(self):
+        own = fix.SUPPORT / "Code"; f = Path(HOME) / "a.py"; f.write_text("old"); (own / "Backups/1/file").mkdir(parents=True); (own / "Backups/1/file/x").write_text(f.as_uri() + ' {"mtime":1}\nnew')
+        got, _ = self.inside("com.microsoft.VSCode", "code", "a.py — proj", doc=f.as_uri(), edited=True); self.assertEqual((got["url"], got["text"]), (f.as_uri(), "new"))
 
 
 class Browsers(unittest.TestCase):
