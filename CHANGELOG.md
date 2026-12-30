@@ -6,6 +6,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- "Ask my laptop" on the phone's touchpad: a tap on "Allow" on the laptop switches it on. "Athena: Phone" on the laptop has the same switch, and both have a new look. Needs the phone app 3.23.
+- The phone app says when the laptop doesn't know it any more, and a tap there scans the code again. Needs the phone app 3.23.
 - Only the hand that grabbed can put it down. If Athena isn't sure, it stays in your hand and the screen says why. A camera can't prove whose hand it is, so this is a safeguard and not a lock. Needs the phone app 3.22.
 - Give it to someone else with a fist bump in front of either camera. It isn't recognised every time yet; then nothing changes.
 - "Ask for my fingerprint each time": the phone's own lock, or Enter on the laptop (GNOME). Off by default. Needs the phone app 3.22.
@@ -116,6 +118,9 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- The phone as webcam was slow: 2 pictures a second, each 1.6 seconds old. The laptop's part now gives up to 60 a second, 17 thousandths of a second old, and an app that asks for a missing size no longer ends the camera. With the phone app 3.23 the phone sends 60 a second where its camera can.
+- Running the tests can no longer replace the pairing with your phone.
+- The shortcut works again: it ended as soon as the camera was ready.
 - A quick throw no longer gets stuck in the hand: a hand that jumps between two pictures of the camera is still the same one, and one that has just arrived may wait before it opens.
 - The phone follows the hand that is held up, not one that rests in its picture. Needs the phone app 3.22.
 - The laptop finds a fist sooner and follows the hand that is held up, not one that hangs down or rests. Measured on photos of people it had not seen, at desk distance: right within half a second for 739 of 744, and none of the five misses took a fist for an open hand or the other way round.
