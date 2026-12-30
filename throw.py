@@ -323,7 +323,7 @@ def main():
                 if ok: break
                 time.sleep(.02); ok, f = cap.read()
             if not ok: return problem(own.words("{camera} stopped. Press Win+G again."))
-            ms = int((time.time() - T0) * 1000); seen = sight.look(f, ms)
+            ms = int((time.time() - T0) * 1000); sight.moving.elsewhere = bool(going and going.at == "phone"); seen = sight.look(f, ms)
             if seen and not true(*palm(seen[0]), time.time()): seen = None
             if seen and going and (sight.moving.thing() or going.at == "phone" and sight.moving.resting()): seen = None   # some object, or the other hand lying on the desk
             n += 1; H, W = f.shape[:2]
@@ -337,7 +337,7 @@ def main():
             if seen:
                 p, w = seen; at = palm(p)
                 points = hand.score(math.hypot((p[0][0] - p[9][0]) * W, (p[0][1] - p[9][1]) * H) / max(W, H), *at, hand.facing(w), you)
-                raw = at[0]
+                raw = at[0]; diary.finger(time.time(), seen_now, at, points, w)
                 if not going and seen_now != "fist": fx.low = fy.low = None   # the range starts where the hand closes
                 at = fx(sx(at[0], time.time(), .06)), fy(sy(at[1], time.time(), .06))
             steady = shape.feed(seen_now)
@@ -347,7 +347,7 @@ def main():
                 if how is None:
                     if going.opening and (cam or own.CAMERA): cap.release(); stop(); cam = None; dog.cancel(); how = wait_for(going)
                     else: continue
-                note("carried", fault=getattr(going, "fault", None), both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], closing=getattr(going, "closing", None), look=going.look, cost=round(sight.cost * 1000), saw=both, speed={"laptop": {"looks": round((looks[0] - 1) / max(.1, looks[2] - looks[1])), "card": card}, "phone": getattr(line, "pace", None) or None}, front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks, chat=chat_facts(held.get("chat")), chrome=ctx.get("chrome"))
+                diary.fingers(how); note("carried", fault=getattr(going, "fault", None), both=[(round(a - going.start, 1), *b) for a, *b in going.trace], motion=getattr(going.card, "stats", None), pictures=dict(count), at=going.at, kind=held["kind"], closing=getattr(going, "closing", None), look=going.look, cost=round(sight.cost * 1000), saw=both, speed={"laptop": {"looks": round((looks[0] - 1) / max(.1, looks[2] - looks[1])), "card": card}, "phone": getattr(line, "pace", None) or None}, front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), bad=ctx.get("bad"), tab=sorted(k for k in held.get("tab") or {} if k in ("id", "alone")), marks=marks, chat=chat_facts(held.get("chat")), chrome=ctx.get("chrome"))
                 going_was, going = going, None
                 if how == "back": remember(held, ctx)   # put back: the window was meant, so the next throw takes that
                 if how == "opened":
