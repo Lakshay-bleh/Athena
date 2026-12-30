@@ -1,7 +1,7 @@
 """Whole throws with made-up hands, through the real rules: classify, Moving, Judge, Held and Whose. No camera, no phone, no window.
 It counts what falls into the wrong hand, what the right hand is refused, and how much later it lands than without whose.py.
-The hands are the bones of hands.json, bent and turned. How much two cameras disagree, how often left is taken for right and how much people differ are guesses, written down in
-World below. So this finds mistakes in the rules; it can't say how often a real camera is wrong.
+The hands are the bones of hands.json, bent and turned. How often left is taken for right was measured on photos; noise, lost pictures and the ways hands go are guesses, written
+down in World below. So this finds mistakes in the rules; it can't say how often a real camera is wrong.
 Run: python hands-test/throws.py [throws of each kind] [how much worse than the guesses, 1 as they are]"""
 import collections, json, math, os, random, sys
 from pathlib import Path
@@ -9,6 +9,10 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT)); os.environ["ATHENA_CONFIG"] = "/nonexistent"
 import numpy as np
 import carry, eyes, hand, own, throw, whose
+
+FINGERS = ((5, 6, 7, 8), (9, 10, 11, 12), (13, 14, 15, 16), (17, 18, 19, 20))
+# Left or right on 3980 photos: how sure the finder is, how often it is that sure, and how often it is wrong then. For a fist and for an open hand
+SURE = {True: ((.6, .016, .5), (.8, .035, .30), (.93, .045, .22), (.98, .23, .04), (1., .674, .003)), False: ((.6, .04, .38), (.8, .155, .09), (.93, .245, .02), (.98, .48, .008), (1., .08, .013))}
 
 FLAT = np.array(json.loads((ROOT / "hands-test/hands.json").read_text())["hands"][0]["world"], float)
 NAMES = {0: "none", 1: "between", 2: "fist", 3: "open"}
@@ -22,37 +26,36 @@ class World:
     def __init__(self, seed, worse=1.):
         self.r = np.random.default_rng(seed); r = self.r; self.fps = {"laptop": r.uniform(10, 30), "phone": r.uniform(7, 30)}; self.noise = {c: r.uniform(.002, .006) * worse for c in self.fps}   # metres
         self.depth = {c: r.uniform(.7, 1) for c in self.fps}; self.miss = {c: r.uniform(0, .15) * worse for c in self.fps}   # how flat a hand looks; share of pictures without a find
-        self.flip = {c: r.uniform(.01, .1) * worse for c in self.fps}   # share of pictures in which left is taken for right
-        self.tint = {c: r.normal(0, .10 * worse, 2) for c in self.fps}; self.cloth = {c: np.append(r.normal(0, .10 * worse, 2), r.normal(0, .25 * worse)) for c in self.fps}   # each camera's own idea of the colours
-        self.view = {c: turn(r.normal(size=3), r.uniform(0, .9)) for c in self.fps}; self.dim = r.random() < .15   # too dark for colours
+        self.luck = {}; self.worse = worse   # whether a side is taken for the other mostly stays so through a throw
+        self.view = {c: turn(r.normal(size=3), r.uniform(0, .9)) for c in self.fps}
 class Person:
-    def __init__(self, r): self.bones, self.wide, self.skin, self.sleeve = r.normal(1, .05, 4), r.normal(1, .05), r.normal(0, .12, 2), np.append(r.normal(0, .35, 2), r.normal(0, .8))
+    def __init__(self, r): self.bones = r.normal(1, .05, 4)
 class Fake:
     """One hand. where: camera and time to (x, y, size) or None; bend: time to 0 open .. 1 fist."""
     def __init__(self, person, side, where, bend, points=0): self.person, self.side, self.where, self.bend, self.points = person, side, where, bend, points   # points: 1 its fist points to the right, -1 to the left; 0 any way
+    def told(self, w, camera, fist):
+        luck = w.luck.setdefault((id(self), camera, fist), w.r.random(2)); a, b = (luck if w.r.random() < .7 else w.r.random(2)); total = 0
+        for sure, often, wrong in SURE[fist]:
+            total += often
+            if a < total: break
+        return self.side * sure * (-1 if b < wrong * w.worse else 1)
     def seen(self, w, camera, t):
         at = self.where(camera, t); r = w.r
         if at is None or r.random() < w.miss[camera]: return None
         b = np.clip(self.bend(t) + r.normal(0, .04, 4), 0, 1); base = FLAT * [1, 1, 1]; across = base[17] - base[5]; out = base.copy()
-        for f, bend, long in zip(whose.FINGERS, b, self.person.bones):
+        for f, bend, long in zip(FINGERS, b, self.person.bones):
             total, prev = 0, base[f[0]]
             for a, c, most in zip(f, f[1:], (80, 100, 65)): total += math.radians(most) * bend; prev = prev + turn(across, total) @ (base[c] - base[a]) * long; out[c] = prev
         view = w.view[camera] if not self.points else turn(np.array([.3, 1, .2]), .3) @ turn(np.array([0, 0, 1.]), math.pi / 2 * (1 - self.points) - math.atan2(*(FLAT[9] - FLAT[0])[1::-1]))
         out = (out @ view.T) * [1, 1, w.depth[camera]] + r.normal(0, w.noise[camera], (21, 3)); x, y, size = at; mid = out[[0, 5, 9, 13, 17]].mean(0); k = size / (np.linalg.norm(FLAT[9] - FLAT[0]))
         p = [(1 - (x + (q[0] - mid[0]) * k), y + (q[1] - mid[1]) * k * 4 / 3) for q in out]   # upright and 4 to 3, like the pictures of the laptop's camera
-        f = eyes.Find((p, [tuple(q) for q in out])); f.side = self.side * (-1 if r.random() < w.flip[camera] else 1) * r.uniform(.6, .99)
-        f.paint = None if w.dim else (w.tint[camera] + self.person.skin, w.cloth[camera] + self.person.sleeve)
+        f = eyes.Find((p, [tuple(q) for q in out])); f.side = self.told(w, camera, self.bend(t) > .5)
         return f
 
-def paints(f, w):
-    """Colours that give back the numbers this person has in this camera."""
-    if f.paint is None: return None
-    n = w.r.normal(0, .05, 5); (a, b), (c, d, e) = f.paint[0] + n[:2], f.paint[1] + n[2:]; g = 110; skin = [(g + 8) * math.exp(a) - 8, g, (g + 8) * math.exp(b) - 8]
-    s = [math.exp(a + c), 1, math.exp(b + d)]; k = (sum(skin) + 24) * math.exp(e) / sum(s); return skin, [max(0, v * k - 8) for v in s], [g, g, g]
 def hands(found, main, w):
     out = []
     for f in ([main] if main else []) + [f for f in found if f is not main]:
-        seen = paints(f, w); got = throw.every_hand([], f, 640, 480)[0]; got["look"] = whose.look(f[1], got["shape"] == "open", *(seen or ())); got["still"] = bool(f.spot and (f.spot["rest"] or f.spot["parked"])); out.append(got)
+        got = throw.every_hand([], f, 640, 480)[0]; got["still"] = bool(f.spot and (f.spot["rest"] or f.spot["parked"])); out.append(got)
     return out
 
 class Card:
@@ -85,7 +88,7 @@ def play(seed, actors, grab, until, start="laptop", rules=True, worse=1., old=Fa
                 if steady == "none": continue
                 e = {"t": "see", "shape": steady, "score": hand.score(h["size"], h["raw"], .5, hand.facing(main[1]), .5), "x": h["raw"]}
                 if not old:
-                    flat = lambda o, s: {"shape": s, "x": o["raw"], "y": o["y"] * 4 / 3, "size": o["size"], "side": o["side"], "look": o["look"], "k": [v for a, b in o["knuckles"] for v in (a, b * 4 / 3)]}; e.update(flat(h, steady), tall=.75); e["more"] = [flat(o, o["shape"]) for o in all[1:]]
+                    flat = lambda o, s: {"shape": s, "x": o["raw"], "y": o["y"] * 4 / 3, "size": o["size"], "side": o["side"], "k": [v for a, b in o["knuckles"] for v in (a, b * 4 / 3)]}; e.update(flat(h, steady), tall=.75); e["more"] = [flat(o, o["shape"]) for o in all[1:]]
                 if going: line.queue.append(e)
                 else:
                     if who: who.feed("phone", carry.hands_of(e), now, old=old)

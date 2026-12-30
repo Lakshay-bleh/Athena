@@ -1,56 +1,19 @@
 """Whose hand it is. The hand that grabbed is the one that may let go, or the one it was given to with a fist bump.
-A camera can't prove who somebody is. This only tells apart what it can see: left or right, where a hand came from, the colours of hand and sleeve, how long its bones are.
-So a doubt never lets anything fall: it stays in the hand, and the person is asked. No picture is kept. The numbers live as long as one throw, see Whose.wipe.
-Whose.java on the phone makes the same numbers with the same rules."""
+A camera can't prove who somebody is. This only goes by where a hand came from, that it was a fist first, whether it is a left or a right one, and the time.
+The colours of hand and sleeve and the length of the bones were tried on 3980 photos of 1172 people, two of the same person against two of different people: they hardly tell them apart.
+A limit that refused one in ten of the right hands still let 86 of 100 strangers pass, so they are not used, and nothing like that is ever noted.
+A doubt never lets anything fall: it stays in the hand, and the person is asked. What is known lives as long as one throw, see Whose.wipe."""
 import math, statistics
 
-FINGERS = ((5, 6, 7, 8), (9, 10, 11, 12), (13, 14, 15, 16), (17, 18, 19, 20))
-# How much each number may differ between two cameras that look at the same hand: four fingers and the width of the palm; the hand's colour; the sleeve's colour and how light it is
-SPREAD = (.10, .10, .10, .12, .12, .16, .16, .20, .20, .45)
-BRIGHT = 22   # of 255: a darker patch has no colour worth comparing
-
-def look(w, is_open, hand=None, sleeve=None, room=None):
-    """Ten numbers, None for what can't be known from this picture. w: the hand's points in space. hand, sleeve, room: how red, green and blue each of them is, 0..255.
-    Lengths are only read from an open hand, and only against its own palm. Colours only against others in the same picture, or two cameras could never agree."""
-    out = [None] * 10; palm = math.dist(w[0], w[9])
-    if is_open and palm > 0:
-        for i, f in enumerate(FINGERS): out[i] = math.log(max(.05, sum(math.dist(w[a], w[b]) for a, b in zip(f, f[1:])) / palm))
-        out[4] = math.log(max(.05, math.dist(w[5], w[17]) / palm))
-    tint = lambda c: (math.log((c[0] + 8) / (c[1] + 8)), math.log((c[2] + 8) / (c[1] + 8)))
-    lit = lambda c: c is not None and max(c) >= BRIGHT
-    if lit(hand):
-        h = tint(hand)
-        if lit(room): r = tint(room); out[5], out[6] = h[0] - r[0], h[1] - r[1]
-        if sleeve is not None: s = tint(sleeve); out[7], out[8], out[9] = s[0] - h[0], s[1] - h[1], math.log((sum(sleeve) + 24) / (sum(hand) + 24))
-    return out
-
-def places(p):
-    """Where to look for the colours: the middle of the palm, and the sleeve, a little behind the wrist. p: the points in the picture, 0..1."""
-    m = [sum(p[i][k] for i in (0, 5, 9, 13, 17)) / 5 for k in (0, 1)]
-    return m, [p[0][k] + (p[0][k] - p[9][k]) * .7 for k in (0, 1)]
-
 class Known:
-    """What was seen of one hand by one camera."""
-    MOST = 60
-    def __init__(self): self.all, self.side, self.n, self.mid = [[] for _ in SPREAD], 0., 0, None
-    def add(self, side, looks):
-        if side: self.side += side; self.n += 1
-        for l, v in zip(self.all, looks or ()):
-            if v is not None: l.append(v); self.mid = None; len(l) > self.MOST and l.pop(0)
+    """Left or right, as one camera saw it. On the same photos the finder was wrong in 1 of 100 looks when it was sure (.96 and more), and in up to half of them when it wasn't."""
+    def __init__(self): self.side, self.n = 0., 0.
+    def add(self, side):
+        k = 1 if abs(side) >= .96 else .3 if abs(side) >= .9 else 0; self.side += k * (1 if side > 0 else -1); self.n += k
     def hand(self):
         """1 right, -1 left, 0 not clear."""
-        m = self.side / self.n if self.n >= 4 else 0; return 0 if abs(m) < .4 else 1 if m > 0 else -1
-    def middle(self):
-        if self.mid is None: self.mid = [statistics.median(l) if len(l) >= 3 else None for l in self.all]
-        return self.mid
-    def join(self, o):
-        self.side += o.side; self.n += o.n; self.mid = None
-        for a, b in zip(self.all, o.all): a[:] = (a + b)[-self.MOST:]
-
-def apart(a, b, same):
-    """How different two hands look, 1 is what one and the same hand usually gives, and from how many numbers. same: seen by the same camera, which agrees with itself better."""
-    z = [min(4, abs(x - y) / s / (.7 if same else 1)) for x, y, s in zip(a.middle(), b.middle(), SPREAD) if x is not None and y is not None]
-    return (math.sqrt(sum(v * v for v in z) / len(z)) if z else 0), len(z)
+        m = self.side / self.n if self.n >= 2.5 else 0; return 0 if abs(m) < .5 else 1 if m > 0 else -1
+    def join(self, o): self.side += o.side; self.n += o.n
 
 class Track:
     """One hand, followed by one camera without a jump."""
@@ -71,23 +34,22 @@ class Track:
             self.fists += 1; self.palms = 0; self.opened = 0; self.told = False
         elif s == "open":
             self.opened = self.opened + dt if self.shape == "open" else 0; self.palms += 1
-        self.shape = s; side = o.get("side") or 0; self.now += (side - self.now) * .3 if side else 0; self.known.add(side, o.get("look"))
+        self.shape = s; side = o.get("side") or 0; self.now += (side - self.now) * .3 if side else 0; self.known.add(side)
     def moved(self): return math.dist(self.low, self.high) > .5 * self.size
 
 class Whose:
     """Follows the hands in both cameras' pictures and knows which of them has the thing. Exactly one has it at any time."""
     GAP = .9   # seconds a hand may be out of sight in its place and still be the same one
     CROWD = .3   # the same, when another hand was there too
-    SOON = 6   # seconds the way to the other screen usually takes
+    SOON = 20   # seconds the way to the other screen takes at most, also to another room; later than that it is a doubt
     AT_ONCE = .35   # both cameras see a hand close at the same moment: that is one hand
-    NEAR, MIDDLE, FAR = 1.15, 1.45, 2.3   # see apart
     TOUCH, CLOSE, PART, HELD = .5, .75, .9, .2   # fist bump, in palms from knuckle to knuckle: so near at least once, so near all the time, apart again; and seconds
     def __init__(self, plain=False):
-        """plain: a pinch instead of a fist, or a glove. Then the hand's own numbers say nothing, and only its path, its side and the time count."""
+        """plain: a pinch instead of a fist, so there is no fist bump."""
         self.plain, self.old = plain, set(); self.wipe()   # old: cameras of an app that can't tell hands apart
     def wipe(self): self.tracks, self.main, self.known, self.former, self.shut, self.last, self.held, self.meet, self.gave = {"laptop": [], "phone": []}, {}, {}, None, None, None, False, {}, None
     def feed(self, camera, hands, t, old=False, first=True, choose=False):
-        """hands: what the camera sees now, the one it follows first: shape, x, y (both as a share of the picture's long side), size, side (1 right, -1 left, or in between), look, knuckles.
+        """hands: what the camera sees now, the one it follows first: shape, x, y (both as a share of the picture's long side), size, side (1 right, -1 left, in between when not sure), knuckles.
         first: whether it follows one at all; the others are only kept in mind.
         choose: whether another than the first may be gone by. Returns which of them it is, or None."""
         if old: self.old.add(camera)
@@ -101,7 +63,7 @@ class Whose:
             k = mine[i]
             if k is not None:
                 k.feed(o, t)
-                if t - k.weak < 1 and k.known.hand() * k.now < -.5: k.t = -9; k = None   # it was lost for a moment, and what came back is the other hand
+                if t - k.weak < 1 and k.known.hand() * k.now < -.6: k.t = -9; k = None   # it was lost for a moment, and what came back is the other hand
             if k is None:
                 k = Track(t, o); k.late = t - self.last if self.last else 0; k.feed(o, t); all.append(k)
             mine[i] = k
@@ -115,7 +77,7 @@ class Whose:
             if not self.plain: self.bumps(camera, hands, mine, t)
         if not hands or not first: return None
         i = next((i for i, k in enumerate(mine) if k.ok), 0) if choose else 0; k = self.main[camera] = mine[i]
-        if self.held and not k.ok and t - k.born > .5 and k.known.n >= 8 and self.says(camera, t) == "same" and not k.clash: self.take(camera, k, t)
+        if self.held and not k.ok and t - k.born > .5 and k.known.hand() and self.says(camera, t) == "same" and not k.clash: self.take(camera, k, t)
         return i
     def follows(self, k, o, t, all):
         gap = t - k.t; far = math.hypot(k.x - o["x"], k.y - o["y"])
@@ -157,11 +119,7 @@ class Whose:
         if side and here:
             if side != here: return None
             good += 1
-        if near and not self.plain:
-            far, n = apart(self.known[near], k.known, near == camera)
-            if n >= 4:
-                good += 1 if far < self.NEAR else -2 if far > self.FAR else -1 if far > self.MIDDLE else 0
-                if self.former and camera in self.former and apart(self.former[camera], k.known, True)[0] < .7 * far: good -= 1
+        if self.former and any(q.hand() in (0, here) for q in self.former.values()): good -= 1   # the hand that gave it away is of the same side: they can't be told apart on another screen
         if k.both: good += 2
         return good + (k.late <= self.SOON)
     def waits(self, camera):

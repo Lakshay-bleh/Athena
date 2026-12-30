@@ -307,9 +307,9 @@ def hands_of(e):
     """The hands in one message of the phone, the way whose.py takes them. Whatever isn't a number is left out."""
     num = lambda v, low=-9, high=9: min(high, max(low, float(v))) if isinstance(v, (int, float)) and v == v else 0.
     def one(o):
-        l, k = o.get("look"), o.get("k"); l = [num(v) if isinstance(v, (int, float)) else None for v in l] if isinstance(l, list) and len(l) == len(whose.SPREAD) else []; tall = num(e.get("tall") or 4 / 3, .4, 3)
+        k, tall = o.get("k"), num(e.get("tall") or 4 / 3, .4, 3)
         wide = min(1, 1 / tall); high = min(1, tall)   # both as a share of the longer side
-        return dict(shape=o.get("shape") if o.get("shape") in ("fist", "open") else "between", x=num(o.get("x")) * wide, y=num(o.get("y", .5)) * high, raw=num(o.get("x")), size=num(o.get("size") or .2, .001, 2), side=num(o.get("side"), -1, 1), look=l,
+        return dict(shape=o.get("shape") if o.get("shape") in ("fist", "open") else "between", x=num(o.get("x")) * wide, y=num(o.get("y", .5)) * high, raw=num(o.get("x")), size=num(o.get("size") or .2, .001, 2), side=num(o.get("side"), -1, 1),
                     knuckles=[(num(a) * wide, num(b) * high) for a, b in zip(k[::2], k[1::2])] if isinstance(k, list) and len(k) == 8 else None)
     return [one(e), *(one(o) for o in (e.get("more") or [])[:3] if isinstance(o, dict))]
 
@@ -405,7 +405,7 @@ class Held:
         """What the phone's camera saw. An older app only tells the shape, so there a fist must come first and nothing more is known."""
         shape, score, x = e["shape"], e["score"], e.get("x")
         if self.whose:
-            hands = hands_of(e); i = self.whose.feed("phone", hands, now, old="look" not in e, choose=True)
+            hands = hands_of(e); i = self.whose.feed("phone", hands, now, old="side" not in e, choose=True)
             if i: shape, x, score = hands[i]["shape"], hands[i]["raw"], score * hands[i]["size"] / (hands[0]["size"] or 1)   # the phone followed another hand than the one that has it
             self.changed(now)
             if not self.whose.lets("phone", now): return

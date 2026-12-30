@@ -51,26 +51,16 @@ def classify(pts, pinch=own.PINCH, up=own.UP, down=own.DOWN):
 
 def shape(f, up=1.15, down=1.15): return "open" if sum(v > up for v in f) >= 3 else "fist" if max(f) <= down else "between"
 
-def every_hand(all, main, W, H, paint=None):
-    """All hands of this picture as whose.py takes them, the followed one first. paint: gives the colour at a place, only used now and then."""
+def every_hand(all, main, W, H):
+    """All hands of this picture as whose.py takes them, the followed one first."""
     out, long = [], max(W, H)
     for f in ([main] if main else []) + [f for f in all if f is not main]:
         p, w = f; x, y = palm(p); size = math.hypot((p[0][0] - p[9][0]) * W, (p[0][1] - p[9][1]) * H) / long; x, y, raw = x * W / long, y * H / long, x
         if any(math.hypot(o["x"] - x, o["y"] - y) < .5 * max(size, o["size"]) for o in out): continue   # the same hand, found twice
-        shape, at, spot = classify(w), whose.places(p), getattr(f, "spot", None)
-        out.append(dict(shape=shape, x=x, y=y, raw=raw, size=size, side=getattr(f, "side", 0) * (-1 if own.MIRRORED else 1), look=whose.look(w, shape == "open", *(paint(*q) for q in at), paint()) if paint else whose.look(w, shape == "open"),
+        shape, spot = classify(w), getattr(f, "spot", None)
+        out.append(dict(shape=shape, x=x, y=y, raw=raw, size=size, side=getattr(f, "side", 0) * (-1 if own.MIRRORED else 1),
                         knuckles=[((1 - p[i][0]) * W / long, p[i][1] * H / long) for i in (5, 9, 13, 17)], still=bool(spot and (spot["rest"] or spot["parked"]))))
     return out
-
-def painter(f):
-    """The colour of a small patch of the picture as red, green, blue, or of the whole room. None past the edge."""
-    H, W = f.shape[:2]; n = max(2, W // 100)
-    def paint(x=None, y=None):
-        if x is None: q = f[::16, ::16]
-        elif not (0 <= x < 1 and 0 <= y < 1): return None
-        else: a, b = int(x * W), int(y * H); q = f[max(0, b - n):b + n + 1, max(0, a - n):a + n + 1]
-        return [float(v) for v in q.reshape(-1, 3).mean(0)[::-1]]
-    return paint
 
 SIGNS = {"wait": "Starting the camera", "on": "Show your open hand", "seen": "I see your hand", "off": ""}
 def sound(name):
@@ -376,7 +366,7 @@ def main():
                 at = fx(sx(at[0], time.time(), .06)), fy(sy(at[1], time.time(), .06))
             steady = shape.feed(seen_now)
             if who:
-                hands = every_hand(sight.all, seen, W, H, painter(f) if n % 2 else None)
+                hands = every_hand(sight.all, seen, W, H)
                 if going: going.saw(hands, time.time(), bool(seen))
                 else: who.feed("laptop", hands, time.time(), first=bool(seen))
             if going:

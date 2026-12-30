@@ -5,34 +5,30 @@ sys.path.insert(0, str(pathlib.Path(__file__).with_name("hands-test")))
 import carry, eyes, own, teach, throw, whose
 import throws
 
-SKIN, OTHER = [0, 0, 0, 0, 0, .3, -.2, .5, .4, -1], [0, 0, 0, 0, 0, .3, -.2, -.9, -.8, 1]   # the same skin, another sleeve
-def one(shape, x=.5, y=.4, side=.9, look=SKIN, size=.15, points=1, still=False):
+def one(shape, x=.5, y=.4, side=.98, size=.15, points=1, still=False):
     """A hand whose fist points to the right (1) or the left (-1): its knuckles are that way of the palm's middle."""
-    return dict(shape=shape, x=x, y=y, raw=x, size=size, side=side, look=look, still=still, knuckles=[(x + points * .03, y + d) for d in (-.045, -.015, .015, .045)])
+    return dict(shape=shape, x=x, y=y, raw=x, size=size, side=side, still=still, knuckles=[(x + points * .03, y + d) for d in (-.045, -.015, .015, .045)])
 
 class Rules(unittest.TestCase):
     def setUp(self): self.w = whose.Whose(); self.t = 100.
     def see(self, camera, seconds, *hands, fps=20, old=False):
         """hands: a hand, or a function of the share of the time that is over."""
         for i in range(round(seconds * fps)): self.t += 1 / fps; self.w.feed(camera, [h(i / (seconds * fps)) if callable(h) else h for h in hands], self.t, old=old, choose=camera == "phone")
-    def grab(self, side=.9): self.see("laptop", .4, one("open", side=side)); self.see("laptop", .4, one("fist", side=side)); self.w.begin("laptop", self.t)
+    def grab(self, side=.98): self.see("laptop", .4, one("open", side=side)); self.see("laptop", .4, one("fist", side=side)); self.w.begin("laptop", self.t)
     def says(self, camera="phone"): return self.w.says(camera, self.t)
     def holders(self): return [k for l in self.w.tracks.values() for k in l if k.ok and self.t - k.t < .1]
     def test_the_same_hand(self): self.grab(); self.see("phone", .4, one("fist")); self.assertEqual(self.says(), "same")
     def test_an_open_hand_that_shows_up_never_counts(self):
         self.grab(); self.see("phone", 5, one("open")); self.assertEqual(self.says(), "new"); self.assertFalse(self.w.lets("phone", self.t))
     def test_the_other_hand(self):
-        self.grab(); self.see("phone", .4, one("fist", side=-.9)); self.assertEqual(self.says(), "other"); self.assertFalse(self.w.lets("phone", self.t))
-    def test_another_sleeve_is_a_doubt(self): self.grab(); self.see("phone", .4, one("fist", look=OTHER)); self.assertEqual(self.says(), "unsure")
-    def test_bad_light_is_no_reason_to_refuse(self): self.grab(); self.see("phone", .4, one("fist", look=[None] * 10)); self.assertEqual(self.says(), "same")
-    def test_much_later_it_must_look_the_same(self):
-        self.grab(); self.t += 30; self.see("phone", .4, one("fist", look=[None] * 10)); self.assertEqual(self.says(), "unsure")
-        self.t += 2; self.see("phone", .4, one("fist")); self.assertEqual(self.says(), "same")
+        self.grab(); self.see("phone", .4, one("fist", side=-.98)); self.assertEqual(self.says(), "other"); self.assertFalse(self.w.lets("phone", self.t))
+    def test_when_left_or_right_is_not_clear(self): self.grab(); self.see("phone", .4, one("fist", side=-.8)); self.assertEqual(self.says(), "unsure")   # .8 is hardly better than a guess
+    def test_much_later_is_a_doubt(self): self.grab(); self.t += 30; self.see("phone", .4, one("fist")); self.assertEqual(self.says(), "unsure")
     def test_closed_at_the_same_moment(self):
-        """Both cameras saw it close, so even odd colours don't matter."""
+        """Both cameras saw it close, so it needn't be clear which side it is."""
         for shape in ("open", "fist"):
-            for _ in range(10): self.see("laptop", .05, one(shape)); self.see("phone", .05, one(shape, look=OTHER))
-        self.w.begin("laptop", self.t); self.see("phone", .1, one("fist", look=OTHER)); self.assertEqual(self.says(), "same")
+            for _ in range(10): self.see("laptop", .05, one(shape)); self.see("phone", .05, one(shape, side=.7))
+        self.w.begin("laptop", self.t); self.see("phone", .1, one("fist", side=.7)); self.assertEqual(self.says(), "same")
     def test_a_short_gap_is_the_same_hand(self):
         self.grab(); self.t += .7; self.see("laptop", .1, one("open", .55)); self.assertEqual(self.says("laptop"), "same")
     def test_a_long_gap_or_a_jump_is_not(self):
@@ -44,11 +40,11 @@ class Rules(unittest.TestCase):
         for _ in range(6): self.see("laptop", .05, one("fist")); self.see("phone", .05, one("open"))
         self.assertTrue(self.w.waits("phone"))
     def test_an_old_phone_app(self):
-        bare = lambda shape: dict(one(shape), side=0, look=[], knuckles=None)
+        bare = lambda shape: dict(one(shape), knuckles=None)
         self.grab(); self.see("phone", .4, bare("open"), old=True); self.assertEqual(self.says(), "new"); self.see("phone", .4, bare("fist"), old=True); self.assertEqual(self.says(), "same")
     def bump(self, near, held=.3, still=False, size=.15, back=1):
         """The thing is in the hand on the left; the other comes from the right, stays for a while and goes again."""
-        self.grab(); mine = one("fist", .3); self.see("phone", .8, mine); self.assertEqual(self.says(), "same"); at = lambda x: one("fist", x, side=-.9, look=OTHER, points=-1, still=still, size=size)
+        self.grab(); mine = one("fist", .3); self.see("phone", .8, mine); self.assertEqual(self.says(), "same"); at = lambda x: one("fist", x, side=-.98, points=-1, still=still, size=size)
         self.see("phone", .4, mine, lambda s: at(.8 - (.8 - near) * s)); self.see("phone", held, mine, at(near)); self.see("phone", .4, mine, lambda s: at(near + back * (.8 - near) * s)); self.assertEqual(len(self.holders()), 1); return self.w.gave
     def test_a_fist_bump_gives_it(self):
         self.assertEqual(self.bump(.42)[0], "phone"); k = self.holders()[0]; self.assertGreater(k.x, .5)
@@ -57,10 +53,10 @@ class Rules(unittest.TestCase):
         for how in (dict(near=.55), dict(near=.42, held=.05), dict(near=.42, still=True), dict(near=.42, size=.31)): self.setUp(); self.assertIsNone(self.bump(**how), how)
     def test_pinching_has_no_fist_bump(self):
         self.w = whose.Whose(True); self.assertIsNone(self.bump(.42))
-        self.w = whose.Whose(True); self.grab(); self.see("phone", .4, one("fist", look=OTHER)); self.assertEqual(self.says(), "same")   # its path, its side and the time
+        self.w = whose.Whose(True); self.grab(); self.see("phone", .4, one("fist")); self.assertEqual(self.says(), "same")   # its path, its side and the time
     def test_nothing_stays(self): self.grab(); self.w.wipe(); self.assertEqual((self.w.known, self.w.main, sum(map(len, self.w.tracks.values()))), ({}, {}, 0))
     def test_odd_messages(self):
-        for e in ({}, {"look": "x", "k": [1], "side": None, "more": [5, {"x": "a"}]}, {"look": [float("nan")] * 10, "k": [None] * 8, "tall": 0, "size": -3}): self.assertTrue(all(isinstance(h["x"], float) for h in carry.hands_of({"shape": "fist", "score": 1, **e})))
+        for e in ({}, {"k": [1], "side": None, "more": [5, {"x": "a"}]}, {"k": [None] * 8, "tall": 0, "size": -3}): self.assertTrue(all(isinstance(h["x"], float) for h in carry.hands_of({"shape": "fist", "score": 1, **e})))
 
 class Doubts(unittest.TestCase):
     """What carry.py does with an answer."""
@@ -72,11 +68,11 @@ class Doubts(unittest.TestCase):
                 c = carry.Carry({"kind": "file", "send": "text", "value": "x"}, {}, .5, .5, line, carry.Judge("laptop"), throws.Card()); c.back = lambda why=None: "back"; c.land_phone = lambda: "phone"; w = c.whose = whose.Whose()
                 line.queue.append({"t": "ready"}); how = None
                 for i in range(20): clock[0] += .05; w.feed("laptop", [one("open" if i < 10 else "fist")], clock[0])
-                w.begin("laptop", clock[0]); clock[0] += .5
+                w.begin("laptop", clock[0]); clock[0] += 25
                 for shape, n in (("fist", 12), ("open", 12), ("fist", 12), ("open", 12), ("fist", 800)):
                     for _ in range(n):
                         if how: break
-                        clock[0] += .05; line.queue.append({"t": "see", "shape": shape, "score": .3, "x": .5, "y": .5, "size": .15, "side": .9, "look": OTHER, "k": [.5] * 8, "tall": 1.33})
+                        clock[0] += .05; line.queue.append({"t": "see", "shape": shape, "score": .3, "x": .5, "y": .5, "size": .15, "side": .98, "k": [.5] * 8, "tall": 1.33})
                         if c.asking and answer is not None: line.queue.append({"t": "sure", "ok": answer})
                         how = c.hand("none", 9, .5, .5)
                 self.assertEqual(how, end); said = [m["t"] for m in line.said if m["t"] in ("whose", "sure", "open")]; self.assertEqual(said, ["whose", "sure"])
