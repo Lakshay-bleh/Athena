@@ -377,10 +377,11 @@ def from_app(ctx, players, cls, title, add):
     add(attempt(call_in, ctx, safe)); title = programs.drawing(title)
     code = attempt(code_file, ctx); said = inside(ctx, "" if re.search(EDITORS, title) else "wake"); url, term = said.get("url") or "", said.get("terminal")   # a code editor would ask whether you use a screen reader
     entry = phone_app(cls); known = entry or {}
+    if said.get("locked"): add({"kind": "private window", "send": "none", "value": ["private"], "label": "", "why": "This note is locked, so it stays on the laptop."}); return
     if there := in_title(known, title): add({"kind": "app", "send": "link", "value": there, "title": title.rsplit(" - ", 2)[0], "label": short(title.rsplit(" - ", 2)[0]), "name": known["name"]})
     if web(url) and real_site(url, entry) and lan(url): add(dict(link(lan(url), title), kind="page in app"))
     path = unquote(urlsplit(url).path) if url.startswith("file://") else ""
-    doc = code or said.get("file") and file_item("open file", [said["file"]]) or path and not path.startswith(SYSTEM) and not re.search(r"/\.|\.asar|/resources/", path) and file_item("open file", [path]) or attempt(open_document, ctx, bool(term))
+    doc = code or said.get("file") and file_item("open file", [said["file"]]) or path and not path.startswith(SYSTEM) and not re.search(r"/\.|\.asar|/resources/", path) and file_item("open file", [path]) or not said.get("subject") and attempt(open_document, ctx, bool(term))
     text = said.get("text") or ""
     if doc and doc["send"] == "files":
         newer = not code and not term and not said.get("cut") and differs(doc["value"][0], text)   # many editors don't say in the title that something is not saved

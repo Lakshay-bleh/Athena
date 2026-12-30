@@ -9,7 +9,7 @@ from Foundation import NSNetService, NSObject
 from PyObjCTools import AppHelper
 
 from laptop import commands, fit, phones, tray
-from mac import shortcut
+from mac import ask, shortcut
 
 
 def code(four): return struct.unpack(">I", four.encode())[0]
@@ -56,6 +56,7 @@ class Ear(NSObject):
     def settings_(self, _): self.tray.open("panel")
     def notes_(self, _): self.tray.open("notes")
     def check_(self, _): self.tray.open("panel", "check")
+    def programs_(self, _): self.tray.programs()
     def quit_(self, _): self.tray.quit()
 
     def applicationShouldHandleReopen_hasVisibleWindows_(self, app, seen):
@@ -73,6 +74,13 @@ class Tray(tray.Tray):
         self.line = subprocess.Popen(["/bin/sh", "-c", 'cat >/dev/null; exec "$@" </dev/null', "_", *commands.athena("quiet")], start_new_session=True, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                      stderr=subprocess.DEVNULL)   # its line breaks when this program is gone, and only then the new one starts
         self.quit()
+
+    def programs(self):
+        """Word, Notes and the like tell their page only when you allow it. The Mac asks once for each that is open."""
+        def go():
+            said = [ask.NAMES[a] for a in ask.ask_all()]
+            self.later(lambda: self.tell("Athena", "These tell Athena what is open: " + ", ".join(said) if said else "Open Word, Notes or another program first, then choose this again."))
+        threading.Thread(target=go, daemon=True).start()
 
     def wait_and_press(self):
         """Not before the menu is gone, or it would be in front."""
@@ -110,7 +118,7 @@ class Tray(tray.Tray):
         im.setTemplate_(True)   # black in a light bar, white in a dark one
         self.item.button().setImage_(im)
         self.menu = NSMenu.alloc().init()
-        for text, do in (("Throw", "throw:"), ("Settings", "settings:"), ("Notebooks", "notes:"), ("Check", "check:"), (None, None), ("Quit", "quit:")):
+        for text, do in (("Throw", "throw:"), ("Settings", "settings:"), ("Notebooks", "notes:"), ("Check", "check:"), ("Ask open programs", "programs:"), (None, None), ("Quit", "quit:")):
             i = NSMenuItem.separatorItem() if text is None else NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(text, do, "")
             if text: i.setTarget_(self.ear)
             self.menu.addItem_(i)
