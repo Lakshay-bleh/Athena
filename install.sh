@@ -121,6 +121,16 @@ Icon=$here/docs/athena.svg
 NoDisplay=true
 J
 
+cat > "$apps/in.grabthrow.Mine.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: My hand signs
+Comment=Teach hand control a sign of your own
+Exec=/usr/bin/python3 "$here/mine.py"
+Icon=$here/docs/athena.svg
+Categories=Utility;
+J
+
 if [ "$desk" = gnome ]; then
 cat > "$apps/in.grabthrow.Keys.desktop" <<J
 [Desktop Entry]

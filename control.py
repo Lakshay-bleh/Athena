@@ -2,7 +2,7 @@
 The camera runs only while the small card says so: until the shortcut is pressed again, until no hand was there for a while, or four minutes at most."""
 import json, os, signal, socket, subprocess, sys, threading, time
 from pathlib import Path
-import carry, eyes, own, pick, redmi, signs, throw
+import carry, eyes, mine, own, pick, redmi, signs, throw
 from diary import note
 
 IDLE, LONGEST = 45, throw.HARD_LIMIT - 20   # seconds without a hand; in all. The camera phone stops by itself after HARD_LIMIT
@@ -26,9 +26,9 @@ class Desk:
     def rest(self, t):
         if t > self.until: self.show(REST)
 
-def follow(look, read, desk, clock=time.time):
+def follow(look, read, desk, clock=time.time, hands=None):
     """Watches until it is time to stop and returns why. read: the next picture or None; look: finds the hand in it."""
-    judge, began = signs.Signs(), clock(); hand, bad, did = began, 0, {}
+    hands = hands or mine.Own(); judge, began = signs.Signs(hands.does), clock(); hand, bad, did = began, 0, {}
     while True:
         t = clock()
         if t - began > LONGEST: return "long enough", did
@@ -40,7 +40,7 @@ def follow(look, read, desk, clock=time.time):
             time.sleep(.02); continue
         bad, t = 0, clock(); seen = look(frame, int((t - began) * 1000))
         if seen: hand = t
-        what = judge.feed(signs.read(*seen, frame.shape[1], frame.shape[0]) if seen else "", t)
+        what = judge.feed(hands.read(*seen, frame.shape[1], frame.shape[0]) if seen else "", t)
         if what and desk.do(what, t): did[what] = did.get(what, 0) + 1
         desk.rest(t)
 

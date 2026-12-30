@@ -16,7 +16,7 @@ Athena lets you pick up what's on one screen with your bare hand and put it down
 
 What lands is the real thing: the same web page at the same place, the same second of the song or video, the route on the map, the file itself, or the matching app. A mail or message you were still writing goes along as a draft. It is never sent for you. A picture of the screen is only the last resort. Changed your mind? Open your hand where you started and it goes back. Pressing **Super+G** again cancels at any moment.
 
-**Hand control.** Press **Super+J**, then point: right and left turn the slides, up and down change the volume. Two fingers up or down scroll, two fingers to the side take a screenshot, a thumb up plays or pauses. A small card shows what was understood. It ends with **Super+J**, after 45 seconds without a hand, or after four minutes, and the camera with it.
+**Hand control.** Press **Super+J**, then point: right and left turn the slides, up and down change the volume. Two fingers up or down scroll, two fingers to the side take a screenshot, a thumb up plays or pauses. A small card shows what was understood. It ends with **Super+J**, after 45 seconds without a hand, or after four minutes, and the camera with it. Teach it a sign of your own with "Athena: My hand signs": show it for two seconds and choose what it does. Only numbers of its shape are kept, on your laptop.
 
 **Type on the phone.** On GNOME, **Super+K** gives this keyboard and mouse to the phone: click to tap, turn the wheel to scroll, and type into the box you tapped. Both screens show it. Esc is "back" there; hold Esc, or press **Super+K** again, to have the keyboard back. It works only while the phone is unlocked, never in password fields or banking apps, ends after three minutes without use, and nothing you type is kept.
 
@@ -103,6 +103,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 |---|---|
 | `throw.py` | One throw from start to end on the laptop |
 | `eyes.py`, `hand.py` | Find the hand and turn its path into smooth movement |
+| `mine.py` | Your own hand signs for hand control |
 | `keys.py` | This keyboard and mouse on the phone |
 | `control.py`, `signs.py` | Hand control: what one finger, two fingers or a thumb mean |
 | `carry.py` | Holds the window, talks to the phone, decides which screen the hand is facing |
