@@ -37,16 +37,22 @@ function spot(talks) {
   const code = document.querySelector("input#ASIN")?.value; if (code) out.code = code;
   if (out.at || out.song) return out;
 
+  const whole = one(document.body.innerText).toLowerCase(), once = (s) => { const l = s.toLowerCase(), first = whole.indexOf(l); return first >= 0 && whole.indexOf(l, first + 1) < 0 && l.split(" ").length > 3; };
+
+  // Words somebody has marked are the place that is meant, wherever the page is scrolled to.
+  const marked = one(String(getSelection())).split(" ");
+  for (let n = Math.min(18, marked.length); n > 3; n--) { const s = marked.slice(0, n).join(" "); if (once(s)) { out.words = s; return out; } }
+
   // The words in the middle, where a browser puts words it is sent to. Only when somebody has scrolled at all.
   let far = scrollY; for (let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); e; e = e.parentElement) far = Math.max(far, e.scrollTop);
   if (far < innerHeight * .5) return out;
-  const whole = one(document.body.innerText).toLowerCase(), mid = innerHeight / 2, off = (e) => { const r = at(e); return r.top <= mid && r.bottom >= mid ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid)); };
+  const mid = innerHeight / 2, off = (e) => { const r = at(e); return r.top <= mid && r.bottom >= mid ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid)); };
   const blocks = [...document.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,dd,dt,td,blockquote,pre,figcaption")].filter((e) => there(e) && off(e) < mid && !e.querySelector("p,li,td,pre,blockquote") && !e.closest("nav,header,footer,aside,[contenteditable=true]") && one(e.innerText).split(" ").length > 3).sort((a, b) => off(a) - off(b));
   for (const e of blocks.slice(0, 12)) {
     const r = at(e), all = one(e.innerText).split(" "), skip = r.height > innerHeight * .4 && r.top < mid ? Math.min(all.length - 6, Math.floor(all.length * (mid - r.top) / r.height)) : 0;   // a long paragraph: from the line in the middle
     for (let n = 6; n <= 18; n += 4) {   // as many words as it takes for them to stand on the page only once
-      const s = all.slice(Math.max(0, skip), Math.max(0, skip) + n).join(" "), l = s.toLowerCase(), first = whole.indexOf(l);
-      if (first >= 0 && whole.indexOf(l, first + 1) < 0 && l.split(" ").length > 3) { out.words = s; return out; }
+      const s = all.slice(Math.max(0, skip), Math.max(0, skip) + n).join(" ");
+      if (once(s)) { out.words = s; return out; }
     }
   }
   return out;
