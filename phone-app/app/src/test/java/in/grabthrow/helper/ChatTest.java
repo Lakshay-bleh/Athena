@@ -33,6 +33,23 @@ public class ChatTest {
         return p;
     }
 
+    @Test public void aButtonIsNoDraft() throws Exception {
+        Page p = chat("+1 555 010 0100");
+        Page.Bit line = p.bits.get(p.bits.size() - 1);
+        assertNull(Chat.draft(p, Chat.MESSAGES));
+        line.text = "see you at";
+        assertEquals("see you at", Chat.draft(p, Chat.MESSAGES));
+        line.hint = "see you at";
+        assertNull(Chat.draft(p, Chat.MESSAGES));
+        line.hint = "";
+        line.field = false;
+        line.spoken = true;
+        line.id = "ComposeRowIcon:Shortcuts";
+        line.text = "Show more options";
+        assertNotNull(Chat.of(p, Chat.MESSAGES));
+        assertNull(Chat.draft(p, Chat.MESSAGES));
+    }
+
     @Test public void aNumberOnTopSaysWhichChat() throws Exception {
         JSONObject c = Chat.of(chat("\u202a+1 (555) 010-0100\u202c"), Chat.MESSAGES);
         assertEquals("+15550100100", c.getString("id"));
