@@ -216,6 +216,7 @@ def clean(ctx, sent):
         if sent and f in sent["value"]: subprocess.Popen(["sh", "-c", 'sleep 180; rm -f -- "$1"', "_", f], start_new_session=True)
         else: p.unlink(missing_ok=True)
 
+import diary
 from diary import chat_facts, note
 
 class Cancelled(BaseException):
