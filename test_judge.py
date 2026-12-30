@@ -193,7 +193,7 @@ class T(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             bring.ASKED = pathlib.Path(d) / "offered.json"; sig = {"app": "org.thoughtcrime.securesms", "label": "Signal"}; shot = pathlib.Path(d) / "a.jpg"; shot.write_bytes(b"x")
             text, acts = bring.offer(None, sig, shot); self.assertIn("install", acts); self.assertIn("Signal", text); self.assertIsNone(bring.offer(None, sig, shot))
-            self.assertIsNone(bring.offer(("app", "x"), sig, shot)); self.assertEqual(list(bring.offer(("front", "https://instagram.com/"), {"app": "com.instagram.android", "label": "Instagram"}, shot)[1]), ["picture"])
+            self.assertEqual(bring.offer(("app", "x"), sig, shot)[1], {}); self.assertEqual(list(bring.offer(("front", "https://instagram.com/"), {"app": "com.instagram.android", "label": "Instagram"}, shot)[1]), ["picture"])
             self.assertIsNone(bring.offer(None, {"app": "com.sec.android.app.camera", "label": "Camera"}, None))
     def test_phone_apps_on_the_laptop(self):
         import bring

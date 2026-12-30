@@ -82,6 +82,19 @@ def route(r):
     return ("https://www.google.com/maps/dir/?api=1" + (f"&origin={e(r['from'])}" if r.get("from") else "") + f"&destination={e(r['to'])}"
             + (f"&waypoints={e('|'.join(r['over']))}" if r.get("over") else "") + (f"&travelmode={r['mode']}" if r.get("mode") in MODES else ""))
 
+# ---- a meeting
+
+def meeting(url):
+    """The invitation behind a meeting that runs in the browser. The page it runs in means nothing to the app on the phone. Every other page comes back as it is."""
+    u, h, q = urlsplit(url), host(url), parse_qs(urlsplit(url).query)
+    if h == "zoom.us" or h.endswith(".zoom.us"):
+        m = re.match(r"/wc/(?:join/(\d{9,11})|(\d{9,11})/(?:join|start))(?=/|$)", u.path)
+        if m: return f"https://{'zoom.us' if h == 'app.zoom.us' else u.hostname}/j/{m[1] or m[2]}" + (f"?pwd={quote(q['pwd'][0], safe='')}" if q.get("pwd") else "")
+    if h in ("teams.microsoft.com", "teams.live.com") and u.path == "/dl/launcher/launcher.html" and q.get("url"):   # the page that asks: in the browser or in the app?
+        to = re.sub(r"^/_#", "", q["url"][0])
+        if re.match(r"/(l/meetup-join|meet)/[^\s\\]+$", to) and pick.web(f"https://{h}{to}"): return f"https://{h}{to}"
+    return url
+
 # ---- a thing in a shop
 
 def product(url, code=""):
@@ -118,7 +131,7 @@ def fresh(item):
     if d := mail(seen.get("mail")): more["mail"] = d
     elif item.get("chat") and typed(seen.get("typed")): more["typed"] = typed(seen["typed"])
     if seen.get("words"): more["words"] = str(seen["words"])[:300]   # the phone adds them when a browser opens it; an app wouldn't know what they mean
-    return timed(product(way(url), seen.get("code")), now.get("at")), more
+    return timed(product(meeting(way(url)), seen.get("code")), now.get("at")), more
 
 # ---- after it has landed on the laptop
 

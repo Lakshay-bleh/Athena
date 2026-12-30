@@ -26,7 +26,13 @@ def crisp(im):
 class Moving:
     """Tells the hand that carries something from things that only look like one: a fold of cloth, a handle, or the other hand resting on the desk. Those keep still."""
     SMALL, STILL = .055, .8   # a find this small must have moved first; and after this many seconds in one place it is resting
-    def __init__(self): self.spots, self.mine = [], None
+    PARKED, TRAVEL = .8, .12   # while the phone holds something, a hand that stays in one place this long is not the one that carries; it is again once it has gone this far
+    def __init__(self): self.spots, self.mine, self.elsewhere = [], None, False   # elsewhere: the phone holds it, so whatever carries has yet to arrive here
+    def park(self, s, t):
+        away = math.dist(s["base"], (s["x"], s["y"]))
+        if away > (self.TRAVEL if s["parked"] else .05): s["base"], s["still"], s["parked"] = (s["x"], s["y"]), t, False
+        elif self.elsewhere and t - s["still"] > self.PARKED: s["parked"] = True
+        return s["parked"]
     def pick(self, finds, t):
         """finds: [(landmarks, world)]. Returns the one to follow, or None."""
         self.spots = [s for s in self.spots if t - s["t"] < (60 if s["rest"] else 3)]; good = []
@@ -34,7 +40,7 @@ class Moving:
             p = f[0]; x, y = sum(p[i][0] for i in (0, 5, 9, 13, 17)) / 5, sum(p[i][1] for i in (0, 5, 9, 13, 17)) / 5; size = math.hypot(p[0][0] - p[9][0], (p[0][1] - p[9][1]) * .75)
             near = [s for s in self.spots if math.hypot(s["x"] - x, s["y"] - y) < (.05 if s["rest"] or t - s["t"] > .6 else .2) and .5 < size / s["size"] < 2]
             s = min(near, key=lambda s: math.hypot(s["x"] - x, s["y"] - y), default=None)
-            if s is None: s = dict(x=x, y=y, size=size, t=t, t0=t, low=(x, y), high=(x, y), alive=False, rest=False, ours=False); self.spots.append(s)
+            if s is None: s = dict(x=x, y=y, size=size, t=t, t0=t, low=(x, y), high=(x, y), alive=False, rest=False, ours=False, base=(x, y), still=t, parked=False); self.spots.append(s)
             k = .5; s["x"] += (x - s["x"]) * k; s["y"] += (y - s["y"]) * k; s["size"] += (size - s["size"]) * .2; s["t"] = t
             s["low"] = min(s["low"][0], s["x"]), min(s["low"][1], s["y"]); s["high"] = max(s["high"][0], s["x"]), max(s["high"][1], s["y"])
             if math.dist(s["low"], s["high"]) > .06: s["alive"], s["rest"] = True, False
@@ -43,6 +49,9 @@ class Moving:
                 s["t0"], s["low"], s["high"] = t, (s["x"], s["y"]), (s["x"], s["y"])
             elif not s["alive"] and t - s["t0"] > self.STILL: s["rest"] = True
             s["ours"] |= s["alive"]
+            if self.park(s, t):
+                if self.mine is s: self.mine = None
+                continue
             if s["alive"] or size > self.SMALL: good.append((s["alive"], s is self.mine and not s["rest"], not s["rest"], s is self.mine, size, id(s), f, s))
         if not good: return None
         best = max(good, key=lambda g: g[:5]); self.mine = best[7]; return best[6]

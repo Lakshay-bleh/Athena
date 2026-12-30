@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 NOTE = Path(os.environ.get("ATHENA_HEADSET") or Path.home() / ".config/grab-throw/headset.json")
 GATE = "0000111f-0000-1000-8000-00805f9b34fb"   # the phone's side of hands-free
 ONCE = "Set calls up once: in Athena on {phone}, tap “Calls on the laptop”. This call goes on at {phone}."
+ASLEEP = "The laptop can't reach {phone} over Bluetooth. See that Bluetooth is on there."
 AGAIN = "{phone} has forgotten this laptop. In Athena there, tap “Calls on the laptop” once more. The call goes on at {phone}."
 
 # ---- Bluetooth, asked from BlueZ. No password is needed for any of this.
@@ -68,7 +69,7 @@ class Link:
         if ok or "AlreadyConnected" in why or "Already Connected" in why: return None
         print("not connected", why, file=sys.stderr, flush=True); self.down()
         if re.search(r"key.missing|auth|refused|not.available|unavailable", why, re.I): return AGAIN
-        return "The laptop can't reach {phone} over Bluetooth. See that Bluetooth is on there."
+        return ASLEEP
     def again(self):
         """Tries to open it once more after it broke. The guard is still there."""
         ok, why = bus(self.path, "org.bluez.Device1", "ConnectProfile", "s", GATE, wait=6); return ok or "AlreadyConnected" in why or "Already Connected" in why
@@ -201,7 +202,7 @@ def move(w, early=None, front=lambda: None):
 class Early:
     """Starts to connect while the hand is still on its way, because Bluetooth takes one to three seconds. Letting go of this object's line gives everything back."""
     def __init__(self, w): self.p = subprocess.Popen([sys.executable, str(HERE / "headset.py"), "keep", json.dumps({k: w.get(k) for k in ("app", "label", "title", "video")})], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
-    def go(self, wait=24):
+    def go(self, wait=34):
         import own
         late = threading.Timer(wait, self.p.terminate); late.start()
         try: self.p.stdin.write("go\n"); self.p.stdin.flush(); said = json.loads(self.p.stdout.readline() or "{}")
@@ -213,6 +214,11 @@ class Early:
         except OSError: pass
 
 OWN_WAY = {"com.whatsapp", "com.whatsapp.w4b"}
+WAKE = float(os.environ.get("ATHENA_WAKE", 18))   # seconds a call waits for the phone's Bluetooth
+def hint():
+    import own
+    try: subprocess.Popen(["notify-send", "-e", "-a", "Athena", "-t", "12000", "Athena", own.words("Bluetooth is off on {phone}. Switch it on there and the call comes over by itself.")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError: pass
 TRY, PAUSE = 25, 3   # seconds: how long a broken line is opened again by itself, and how long to wait in between
 
 def keep(w):
@@ -225,7 +231,7 @@ def keep(w):
             if l.strip() == "go": go.set()
         if not go.is_set(): off.set()
     threading.Thread(target=orders, daemon=True).start()
-    link, sound, ear, far, card = Link(noted()), Sound(noted()), Ear(), None, None; heard, face, group = {}, None, []; began, how = 0, None
+    link, sound, ear, far, card = Link(noted()), Sound(noted()), Ear(), None, None; heard, face, group = {}, None, []; began, how = 0, None; asked = hinted = False
     def listen():
         nonlocal heard, face
         while not far.heard.empty():
@@ -237,7 +243,11 @@ def keep(w):
             elif m.get("t") == "lost": card and card.tell({"t": "lost"})
     try:
         far = Far(phone.address(), w.get("app") or "", bool(w.get("video")))   # the phone says whose call it is while the hand is still on its way
-        why = link.up()
+        why = link.up(); end = time.time() + WAKE
+        while why == ASLEEP and time.time() < end and not off.is_set():   # Bluetooth is off there. The phone asks to switch it on, and the call comes as soon as that is done
+            asked = asked or far.say(do="radio")
+            if go.is_set() and not hinted: hinted = True; hint()
+            listen(); off.wait(1); why = link.up()
         while not go.wait(.05):
             if off.is_set(): return
             listen()

@@ -195,7 +195,7 @@ def exact(w, app, m, known, own):
     if known.get("route") and way.get("to"): return "page", spot.route({"from": way.get("from"), "to": way["to"], "over": [s for s in way.get("over") or () if s], "mode": way.get("mode")})
     if re.fullmatch(r"[a-z]{3}-[a-z]{4}-[a-z]{3}", w.get("meeting") or ""): return "page", "https://meet.google.com/" + w["meeting"]
     host = urlsplit(w.get("meeting") or "").hostname or ""   # an invitation others can join by too, only to the known makers of meetings
-    if str(w.get("meeting")).startswith("https://") and any(host == h or host.endswith("." + h) for h in ("zoom.us", "teams.microsoft.com", "teams.live.com", "webex.com", "meet.jit.si")) and pick.web(w["meeting"]): return "page", w["meeting"]
+    if str(w.get("meeting")).startswith("https://") and any(host == h or host.endswith("." + h) for h in ("zoom.us", "teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft", "webex.com", "meet.jit.si")) and pick.web(w["meeting"]): return "page", w["meeting"]
     if ours:
         for u in (m.get("uri"), m.get("id")):
             if isinstance(u, str) and on_site(u, known): return "page", spot.timed(u, at)
@@ -211,7 +211,7 @@ def exact(w, app, m, known, own):
 
 def there(u, w, song, at):
     """The same place on it: the variant in a shop, the second of its video, else the words that were in the middle of the screen."""
-    u = spot.product(u); now = song and at and spot.clean(song) in spot.clean(f"{w.get('title') or ''} {w.get('window') or ''}")   # what plays may be in another tab
+    u = spot.product(spot.meeting(u)); now = song and at and spot.clean(song) in spot.clean(f"{w.get('title') or ''} {w.get('window') or ''}")   # what plays may be in another tab
     return spot.timed(u, at) if now else spot.words(u, w.get("words"))
 
 def looked_up(w, app, m, known, own):
@@ -259,7 +259,9 @@ ASKED = Path.home() / ".cache/grab-throw/offered.json"
 def offer(found, w, shot):
     """After it landed: where to get the app for this laptop, or the picture and a web search when the very thing could not be opened. The app is offered once a month; nothing is installed without a click."""
     app, name = w.get("app") or "", w.get("label") or "this app"; kind = found[0] if found else None; known = KNOWN.get(app, {}); get = known.get("install", {})
-    title = thing(w.get("title") or (w.get("media") or {}).get("title"), names_of(w)) if not private(w) and (kind == "front" or not known and kind in (None, "app")) else ""
+    title = thing(w.get("title") or (w.get("media") or {}).get("title"), names_of(w)) if not private(w) and (kind == "front" or kind == "site" and known and not known.get("chat") or not known and kind in (None, "app")) else ""
+    if known.get("hides") and kind in ("app", "site", "front"): return f"{name} is open. It doesn't tell other apps which chat it was, so open the chat there yourself.", {}
+    if kind == "page" and (w.get("way") or {}).get("unsure"): return "The route is open from where you are now. The phone didn't show for certain where it starts.", {}
     if kind == "page" and w.get("lost"): return "Athena didn't find this file on the phone, so it searched your Drive for it. If it isn't there, download it on the phone and throw it again.", {}
     if kind in ("page", "address", "paper", "file") or kind == "app" and not title: return None
     if not kind and w.get("lost"): return "This file isn't saved on the phone, so it came as a picture. Download it there, then throw it again.", {"picture": ("Show the picture", None)}
@@ -268,14 +270,14 @@ def offer(found, w, shot):
     elif get.get("snap") and shutil.which("snap"): acts["install"] = ("Install", ["xdg-open", f"snap://{get['snap']}"])
     elif get.get("flatpak"): acts["install"] = ("Install", ["xdg-open", f"https://flathub.org/apps/{get['flatpak']}"])
     elif not kind and re.fullmatch(r"[\w.]+", app) and "." in app and not known.get("local") and clean(name) not in NOT_HERE: acts["about"] = ("What is it?", window(f"https://play.google.com/store/apps/details?id={app}"))
-    if title: acts["search"] = ("Search the web", window("https://www.google.com/search?q=" + quote(title, safe="")))
+    if title and kind != "site": acts["search"] = ("Search the web", window("https://www.google.com/search?q=" + quote(title, safe="")))
     if kind == "front" and not private(w) and shot and Path(shot).exists(): acts["picture"] = ("Show the picture", None)
     f = ASKED
     try: seen = json.loads(f.read_text())
     except (OSError, ValueError): seen = {}
     each = ("picture", "search")   # about what was thrown, so offered every time
     if time.time() - seen.get(app, 0) < 30 * 86400: acts = {k: v for k, v in acts.items() if k in each}
-    if not acts: return None
+    if not acts: return (f"{name} is open, but not at that place. The phone doesn't show its address.", {}) if kind == "site" and title else None
     if set(acts) - set(each): seen[app] = int(time.time()); f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(seen))
     text = f"{name} opened, but not at that place." if kind == "app" else f"{name} isn't on this laptop." if "install" in acts else f"There is no {name} for this laptop, so it came as a picture." if not kind else f"{name} opened at its front page. The exact place can't be read from the phone."
     return text, acts

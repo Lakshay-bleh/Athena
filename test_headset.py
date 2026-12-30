@@ -58,7 +58,7 @@ class Whole(unittest.TestCase):
         bus = lambda: subprocess.run(["dbus-daemon", "--session", "--fork", "--print-address=1", "--print-pid=1"], capture_output=True, text=True).stdout.split()
         (one, p1), (two, p2) = bus(), bus(); k.buses = p1, p2
         k.env = {**{n: v for n, v in os.environ.items() if n not in ("DISPLAY", "WAYLAND_DISPLAY", "PULSE_SERVER")}, "HOME": str(d), "XDG_RUNTIME_DIR": str(run), "PIPEWIRE_RUNTIME_DIR": str(run), "XDG_CONFIG_HOME": str(d / "cfg"), "XDG_STATE_HOME": str(d / "state"), "DBUS_SESSION_BUS_ADDRESS": one, "DBUS_SYSTEM_BUS_ADDRESS": two,
-                 "ATHENA_DOOR": str(d / "door.json"), "ATHENA_HEADSET": str(d / "headset.json"), "ATHENA_CALLCARD": str(d / "card.py"), "CARD_LOG": str(d / "card.log"), "PATH": f"{d}/bin:" + os.environ["PATH"]}
+                 "ATHENA_DOOR": str(d / "door.json"), "ATHENA_HEADSET": str(d / "headset.json"), "ATHENA_CALLCARD": str(d / "card.py"), "CARD_LOG": str(d / "card.log"), "ATHENA_WAKE": "3", "PATH": f"{d}/bin:" + os.environ["PATH"]}
         k.log = d / "bluez.log"; k.blue = k.start("/usr/bin/python3", str(HERE / "fake_bluez.py"), stdin=subprocess.PIPE, stdout=open(k.log, "w")); k.until(lambda: "READY" in k.log.read_text(), 5)
         k.start("pipewire"); k.until(lambda: (run / "pipewire-0").exists(), 5); k.start("wireplumber"); k.start("pipewire-pulse"); k.until(lambda: "RegisterProfile /Profile/HFPHF" in k.log.read_text(), 8); k.until(lambda: k.pactl("info"), 5)
         k.pactl("load-module", "module-null-sink", "sink_name=speaker"); k.pactl("load-module", "module-null-sink", "sink_name=room"); k.pactl("set-default-sink", "speaker"); k.pactl("set-default-source", "room.monitor")
@@ -151,6 +151,9 @@ class Whole(unittest.TestCase):
         p = self.call(); said = self.go(p); self.assertFalse(said["here"]); self.assertIn("sound menu", said["why"]); self.assertGreaterEqual([m.get("do") for m in self.app.asked].count("route"), 2); self.assertTrue(self.back()); p.wait(6)
     def test_not_in_reach(self):
         self.order("off"); p = self.call(); said = self.go(p); self.order("on"); self.assertFalse(said["here"]); self.assertIn("Bluetooth", said["why"]); p.wait(6)
+    def test_bluetooth_comes_on_late(self):
+        """It was off on the phone. The phone is asked for it, and the same throw still brings the call."""
+        self.order("off"); p = self.call(); self.assertTrue(self.until(lambda: any(m.get("do") == "radio" for m in self.app.asked), 4)); self.order("on"); self.talks(); self.assertEqual(self.go(p), {"here": True}); self.app.say(t="call", on=False); self.assertTrue(self.back()); p.wait(6)
     def test_forgotten(self):
         (self.d / "headset.json").write_text(json.dumps({"address": "00:11:22:33:44:99"})); p = self.call(); said = self.go(p); self.assertIn("once more", said["why"]); p.wait(6); self.assertNotIn("ConnectProfile", self.log.read_text())
     def test_no_call_any_more(self):

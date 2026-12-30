@@ -92,11 +92,18 @@ def seen(i, shot, said=None):
 
 def tabs_item(tab):
     """Several tabs that are picked in this window. Pages that only this laptop can show stay."""
-    go = [t for t in tab.get("picked") or () if web(t.get("url")) and web(lan(t["url"]))][:60]
+    go = [t for t in tab.get("picked") or () if web(t.get("url")) and not books(t["url"]) and web(lan(t["url"]))][:60]
     return {"tab": tab, "kind": "tabs", "send": "tabs", "value": [lan(t["url"]) for t in go], "tabs": go, "front": next((n for n, t in enumerate(go) if t["id"] == tab.get("id")), 0), "label": f"{len(go)} tabs", "title": f"{len(go)} tabs"} if len(go) > 1 else None
+
+STEPS = {"pay", "payment", "payments", "checkout", "book", "booking", "bookings", "review", "traveller", "travellers", "traveler", "travelers", "passenger", "passengers", "paxinfo", "psgninput"}
+def books(url):
+    """A step of booking or paying on a site for trips and tickets: names, seats and cards stand there, and another device couldn't go on with it anyway."""
+    u = urlsplit(url or ""); h = (u.hostname or "").lower(); on = lambda s: h == s or h.endswith("." + s)
+    return any(a.get("books") and any(on(s) for s in a.get("sites", ())) for a in KNOWN) and (h.split(".")[0] in ("pay", "payment", "payments", "secure") or bool(STEPS & set(u.path.lower().split("/"))))
 
 def page(tab, players=(), shot=None):
     """A tab is a link, or the file itself when Chrome shows one from this laptop."""
+    if books(tab["url"]): return {"kind": "private window", "send": "none", "value": ["private"], "label": "", "why": "This is a step of a booking or payment, so it stays on the laptop."}
     if several := tabs_item(tab): return several
     if tab["url"].startswith("file://"): i = file_item("open file", [unquote(urlsplit(tab["url"]).path)]); return i and dict(i, tab=tab, address=tab["url"], page=seen(i, shot))
     url = lan(tab["url"])
@@ -429,6 +436,7 @@ def choices(ctx, tabs, players, thrown_copy=None):
         ctx["chrome"] = {"tabs": len(tabs), "front": sum(bool(t.get("focused")) for t in tabs), "this": len(act), "title": any(shows(title, t) for t in act), "installed": any(installed(cls, t) for t in act)}   # for the diary
         hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if (page_name(title) == bare(t.get("title")) if t.get("fox") else shows(title, t) or installed(cls, t))] or [t for t in [from_window(ctx, said) or attempt(from_history, title, cls=cls)] if t] or [t for t in act if t.get("focused") and not t.get("fox")]
         if hit: add(attempt(call_in, ctx, next((a for a in KNOWN if a.get("chat") and urlsplit(a["chat"]).netloc == urlsplit(hit[0].get("url") or "").netloc), None), hit[0])); add(attempt(page, hit[0], players, ctx.get("shot")))
+        if out and out[-1]["kind"] == "private window": return out   # no picture of it either
         add(picture)   # what you see beats a song in some other tab
     elif cls or title: attempt(from_app, ctx, players, cls, title, add); add(picture)
     elif not (ctx.get("fresh") and ctx.get("windows") == []):   # the desktop could not say what is in front
