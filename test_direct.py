@@ -151,6 +151,7 @@ class Chats(unittest.TestCase):
         import json, pick
         may = json.loads((Path(pick.__file__).parent / "chrome-addon/manifest.json").read_text())["host_permissions"]; chats = [a for a in pick.PUBLIC if a.get("chat")]; have = {s for a in chats for s in (a["chat"], *(f"https://{h}/" for h in a["sites"]))}
         for c in (a["chat"] for a in chats if a["name"] not in ("Discord", "Slack", "Messenger")): self.assertTrue(any(c.startswith(m[:-1]) for m in may), c)
+        self.assertFalse([m for m in may if "//*/" in m], "every page only when somebody switches it on")
         for m in may: self.assertTrue(any(c.startswith(m[:-1]) for c in have), m)
 
 class YourChanges(unittest.TestCase):

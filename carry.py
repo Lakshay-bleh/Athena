@@ -2,7 +2,7 @@
 import base64, errno, json, math, os, queue, secrets, socket, struct, subprocess, threading, time
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-import bundle, chat, diary, door, own, parcel, pick, recent, undo
+import bundle, chat, diary, door, own, parcel, pick, recent, spot, undo
 
 SIDE = Path.home() / ".cache/grab-throw/s26-side"
 CARD_SOCK = pick.RUN / "card.sock"
@@ -138,16 +138,22 @@ class Phone(threading.Thread):
         return json.loads(p[1:]) if p[0] == JSON else {"t": "picture", "data": p[1:]}
     def give(self, item, picture):
         self.item, self.picture = item, picture; threading.Thread(target=self._upload, daemon=True).start()
+    typed = False   # something half written went along
+    def _fresh(self, i):
+        """Where exactly it is at this moment. Without an answer the thing itself still goes."""
+        try: address, more = spot.fresh(i)
+        except Exception as e: print("no place", type(e).__name__, flush=True); return i["value"], {}
+        self.typed = bool(more.get("mail") or more.get("typed")); return address or i["value"], more
     def _upload(self):
         """Starts at the grab, so the item is usually there before the hand is."""
         try:
             while not self.conn or not self.state:   # still connecting
                 if self.over or self.state == "gone": return
                 time.sleep(.01)
-            i = self.item; files = i["value"] if i["send"] == "files" else [i["shot"]] if i["send"] == "app" and i.get("shot") and os.path.isfile(i["shot"]) else []   # the picture, in case the S26 has no such app
+            i = self.item; address, more = self._fresh(i); files = i["value"] if i["send"] == "files" else [i["shot"]] if i["send"] == "app" and i.get("shot") and os.path.isfile(i["shot"]) else []   # the picture, in case the S26 has no such app
             folder, files = self.many and i["send"] == "files" and bundle.spread(files) or ("", [(pick.zipped(f) if os.path.isdir(f) else f, "") for f in files])   # here, so a big folder never keeps the window from lifting off
-            self._send(JSON, json.dumps({"t": "item", "judge": 1, "send": i["send"], "label": i.get("label") or "", "size": sum(os.path.getsize(f) for f, _ in files), **({"folder": folder} if folder else {}), "at": int(i.get("at") or 0), "page": int(i.get("page") or 0), "keep": i.get("keep") or "", **({"all": True} if i.get("all") else {}),
-                                         **({"url": i["value"], "title": i.get("title") or "", **({"chat": i["chat"]} if i.get("chat") else {})} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {"urls": i["value"], "front": i["front"], "title": i["title"]} if i["send"] == "tabs" else {})}).encode())
+            self._send(JSON, json.dumps({"t": "item", "judge": 1, "send": i["send"], "label": i.get("label") or "", "size": sum(os.path.getsize(f) for f, _ in files), **({"folder": folder} if folder else {}), "at": int(i.get("at") or 0), **more, "page": int(i.get("page") or 0), "keep": i.get("keep") or "", **({"all": True} if i.get("all") else {}),
+                                         **({"url": address, "title": i.get("title") or "", **({"chat": i["chat"]} if i.get("chat") else {})} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {"urls": i["value"], "front": i["front"], "title": i["title"]} if i["send"] == "tabs" else {})}).encode())
             pic = self.picture() if callable(self.picture) else self.picture
             if pic: self._send(CARD, pic)
             whole, sent, told = max(1, sum(os.path.getsize(f) for f, _ in files)), 0, 0.
@@ -419,7 +425,7 @@ class Carry(Held):
         if kind == "call":
             import talk
             self.card.ask(do="back"); time.sleep(.4); self.card.leave(); good, said = talk.move(self.item, self.ctx); diary.note("call to the phone", moved=good, why=said); return "opened" if good else said
-        if kind in ("screenshot", "text", "page in app") or self.item.get("stay"): self.card.ask(do="back"); time.sleep(.4)   # a laptop-only app: the phone got a picture, the app stays
+        if kind in ("screenshot", "text", "page in app") or self.item.get("stay") or getattr(self.phone, "typed", False): self.card.ask(do="back"); time.sleep(.4)   # a laptop-only app: the phone got a picture, the app stays. So does what is half written, until it is sent from one of the two
         elif kind == "tabs": self.closing = "tabs" if pick.close_tabs(tab, self.item["tabs"]) else "tabs failed"; self.card.ask(do="close", window=False)
         else:
             address, cls = self.item.get("address", self.item["value"]), self.ctx.get("wm_class") or ""
@@ -500,11 +506,14 @@ class Bring(Held):
         c = good and not picture and self.found and self.found[0] in ("site", "app") and chat.of(w); c = c if c and (c.get("unsaid") or self.found[0] == "site" or "/chrome-" in self.found[1]) else None   # a chat program of the laptop's own can't be asked
         diary.note("from the phone", app=w.get("app"), chat=diary.chat_facts(w.get("chat")), asked=bool(c), found=self.found and self.found[0], good=good)
         if c: chat.begin(c)
+        letter = good and self.found and self.found[1] == chat.COMPOSE and chat.letter(w); later = good and not picture and spot.after(w, self.found)
+        if letter: chat.begin(letter)
+        if later: spot.begin(later)
         self.item = {"kind": "from the phone" + (", chat" if c else ", picture" if picture else ", file" if w.get("file") else ", file not found" if w.get("lost") else "")}
         self.phone.say(t="landed" if good else "stay"); good or self.card.ask(do="gone"); good and bring.ask_later(self.found, self.what or {}, self.shot); time.sleep(.45); self.phone.stop(); self.card.leave()
         if good and w.get("more"): bring.tell("Only the first of the copied files came. Throw the others one by one.")
         good and recent.received(w, self.found, picture)
-        if good and not picture and not w.get("call") and not w.get("copied"): self.close_there(w.get("app"))
+        if good and not picture and not w.get("call") and not w.get("copied") and not letter and not w.get("typed"): self.close_there(w.get("app"))
         good and undo.came(w, since, getattr(self, "closing", None))
         return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
     def take_copy(self, w):

@@ -19,12 +19,14 @@
   "https://teams.live.com/*",
   "https://teams.cloud.microsoft/*"
  ],
+ "optional_host_permissions": ["https://*/*", "http://*/*"],
+ "options_ui": { "page": "options.html" },
  "action": {
   "default_title": "Throw all tabs"
  },
  "background": {
   "service_worker": "worker.js",
-  "scripts": ["chats.js", "whatsapp.js", "telegram.js", "instagram.js", "teams.js", "messages.js", "worker.js"]
+  "scripts": ["chats.js", "whatsapp.js", "telegram.js", "instagram.js", "teams.js", "messages.js", "spot.js", "worker.js"]
  },
  "browser_specific_settings": {
   "gecko": {

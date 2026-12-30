@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -IS
 """The browser keeps this open. It sleeps until the shortcut asks which tabs are in front or playing."""
-import os, select, socket, struct, sys, time
+import json, os, select, socket, struct, sys, time
 run = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "grab-throw"); os.makedirs(run, 0o700, exist_ok=True)
 path = os.path.join(run, f"chrome-{os.getpid()}{'-fox' if 'grab-throw@athena' in sys.argv else ''}.sock"); inp, out = sys.stdin.buffer.raw, sys.stdout.buffer   # Firefox says which add-on calls; the other browsers give an address
 def read(n):
@@ -41,6 +41,13 @@ try:
                 c.settimeout(0.05)   # an older caller sends nothing and just wants the tabs
                 try: ask = c.recv(65536)
                 except OSError: ask = b""
+                while len(ask) > 4096:   # a long draft comes in pieces
+                    try: json.loads(ask); break
+                    except ValueError: pass
+                    try: part = c.recv(65536)
+                    except OSError: part = b""
+                    if not part: ask = b"{}"; break
+                    ask += part
                 ask = ask.strip() or b'"tabs"'; c.settimeout(2)
                 m, end = b"", time.monotonic() + WAIT
                 while owed and m is not None and m is not False: m = answer(end); owed -= m is not False
