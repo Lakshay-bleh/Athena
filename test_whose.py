@@ -76,6 +76,14 @@ class Doubts(unittest.TestCase):
                         if c.asking and answer is not None: line.queue.append({"t": "sure", "ok": answer})
                         how = c.hand("none", 9, .5, .5)
                 self.assertEqual(how, end); said = [m["t"] for m in line.said if m["t"] in ("whose", "sure", "open")]; self.assertEqual(said, ["whose", "sure"])
+    def test_another_computer_is_not_home(self):
+        """Letting go on another computer's spot sends it there, so a doubt counts as much as it does on the phone."""
+        for on, unsure in ((None, True), ({"id": "0" * 16, "name": "Shelf"}, False)):
+            c = carry.Carry({"kind": "file", "send": "text", "value": "x"}, {}, .5, .5, throws.Line(), carry.Judge("laptop"), throws.Card()); c.row = mock.Mock(); c.row.chosen.return_value = on
+            c.whose = mock.Mock(); c.whose.waits.return_value = False; c.judge = mock.Mock(); c.judge.opened.return_value = True
+            c.whose.says.return_value = "unsure"; self.assertEqual(c.may_land("laptop", "phone", 1), unsure)
+            c.whose.says.return_value = "same"; self.assertTrue(c.may_land("laptop", "phone", 1))
+            with mock.patch.object(own, "SURE", True), mock.patch.object(c, "ask") as ask, mock.patch.object(c, "land_laptop", return_value="landed"): self.assertEqual((c.land("laptop", 1), ask.called), ("landed", False) if unsure else (None, True))
     def test_always_asking(self):
         with mock.patch.object(own, "SURE", True):
             for answer, end in ((True, "phone"), (False, "back")): self.assertEqual(throws.story("same hand", 4, sure=answer)[0][0], end)

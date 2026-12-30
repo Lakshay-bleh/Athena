@@ -26,11 +26,21 @@ None of these except GNOME 46 has carried a window to a real phone yet. If you t
 
 ## What is different from GNOME
 
-- The settings window is GNOME's. Elsewhere, write your phone's id into `~/.config/grab-throw/config.json`; `kdeconnect-cli -l` lists it.
+- The settings window is GNOME's. Elsewhere, the camera and the rest are set in `~/.config/grab-throw/config.json`. The phone needs nothing there: "Athena: Set up phone" does it.
 - Other shortcuts go into `~/.config/grab-throw/desk.json`: `{"throw": "<Super><Alt>g", "send": "<Super>F9", "fetch": ""}`. Log in again afterwards. Cinnamon keeps them in its own keyboard settings, under Custom.
 - A page sent by the phone's button simply opens. It doesn't fly in as a paper plane.
-- A file is taken by selecting it only in GNOME's Files. In another file manager, copy it first with Ctrl+C.
+- A picked file is taken from GNOME's Files, Nemo, Caja, Thunar, Dolphin and PCManFM. The last five were not tried with the real programs. In any other file manager, copy it first with Ctrl+C.
+- The phone can be the touchpad and keyboard only on GNOME.
 - Plasma's shortcut has Shift in it, because Super+G already shows its grid of desktops.
+
+## The phone's keyboard and screen
+
+"Athena: Type on the phone" and "Athena: Phone's screen" are among the apps. For shortcuts, write `"keys": "<Super>k"` and `"mirror": "<Super><Shift>m"` into `desk.json`. `python3 desks check` says what is missing for them.
+
+- On Plasma 6, Sway and Hyprland the keyboard is taken over the layer shell, so `gtk-layer-shell` is needed. Shortcuts of the desktop itself may still work meanwhile. On X11 everything is taken.
+- The phone's screen needs `scrcpy` and `adb`, and "Athena: Connect phone" once.
+- Both end when the computer locks. swaylock, hyprlock, waylock, gtklock, i3lock and xsecurelock are recognised by their program; another locker has to tell systemd-logind.
+- The typing window was tried on GTK's pretend display only, not on one of these desktops.
 
 ## Adding a desktop
 

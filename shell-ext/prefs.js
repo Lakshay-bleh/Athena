@@ -14,13 +14,8 @@ const save = (change) => {
   FILE.replace_contents(new TextEncoder().encode(`${JSON.stringify(all, null, 2)}\n`), null, false, Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null);
 };
 
-/** Phones KDE Connect knows, as [id, name]. */
-const phones = (done) => {
-  try {
-    const p = Gio.Subprocess.new(['kdeconnect-cli', '--list-devices', '--id-name-only'], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
-    p.communicate_utf8_async(null, null, (_p, r) => { let out = ''; try { out = p.communicate_utf8_finish(r)[1]; } catch { /* none */ } done(out.split('\n').map((l) => l.trim().match(/^(\S+) (.+)$/)).filter(Boolean).map((m) => [m[1], m[2]])); });
-  } catch { done(null); }   // KDE Connect isn't installed
-};
+/** Whether a phone was set up. Its key stays in that file. */
+const paired = () => { try { return /"phone": "[0-9a-f]/.test(new TextDecoder().decode(GLib.file_get_contents(GLib.build_filenamev([GLib.get_user_config_dir(), 'grab-throw', 'door.json']))[1])) || GLib.file_test(`${GLib.get_home_dir()}/.cache/grab-throw/phone-line`, GLib.FileTest.EXISTS); } catch { return false; } };
 
 /** Real webcams, as [path, name]. A camera has several entries; only its first gives pictures. */
 const webcams = () => {
@@ -44,19 +39,11 @@ export default class Settings extends ExtensionPreferences {
     const entry = (title, key) => { const r = new Adw.EntryRow({title, text: conf[key] ?? '', show_apply_button: true}); r.connect('apply', () => keep({[key]: r.text.trim() || undefined})); return r; };
 
     const phone = new Adw.PreferencesGroup({title: 'Phone'}); page.add(phone);
-    const which = new Adw.ComboRow({title: 'Throw to'}); phone.add(which); phone.add(entry('Its name in messages, like “the Pixel”', 'phone_name'));
+    phone.add(new Adw.ActionRow({title: 'Throw to', subtitle: paired() ? GLib.markup_escape_text(conf.phone_name ?? 'Your phone', -1) : 'No phone yet'})); phone.add(entry('Its name in messages, like “the Pixel”', 'phone_name'));
     const fill = (row, list, now, changed) => {   // the list first, then listen, so opening the window changes nothing
       row.model = Gtk.StringList.new(list.map((x) => x[1])); row.selected = Math.max(0, list.findIndex((x) => x[0] === now));
       if (row._id) row.disconnect(row._id); row._id = row.connect('notify::selected', () => list[row.selected] && changed(list[row.selected][0]));
     };
-    phones((found) => {
-      const list = [...found ?? []];
-      if (conf.phone && !list.some((x) => x[0] === conf.phone)) list.unshift([conf.phone, conf.phone_name ?? 'Your phone, away now']);
-      if (!conf.phone) list.unshift(['', found?.length ? 'Choose your phone' : 'No phone yet']);
-      which.subtitle = found === null ? 'Install KDE Connect first' : found.length ? '' : 'Pair it in KDE Connect, then open this window again';
-      fill(which, list, conf.phone ?? '', (id) => id && keep({phone: id}));
-    });
-
     let home = `${GLib.get_home_dir()}/code/grab-throw`; try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed long ago */ }
     const opens = (group, title, file, ...args) => { const r = new Adw.ActionRow({title, activatable: true}); r.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'})); r.connect('activated', () => { try { Gio.Subprocess.new(['/usr/bin/python3', `${home}/${file}`, ...args], Gio.SubprocessFlags.NONE); } catch (e) { window.add_toast(new Adw.Toast({title: e.message})); } }); group.add(r); };
     opens(phone, 'Set up a phone with a code', 'meet.py');
@@ -64,6 +51,9 @@ export default class Settings extends ExtensionPreferences {
       const r = new Adw.SwitchRow({title, active: conf[key] === true}); phone.add(r);
       r.connect('notify::active', () => { keep({[key]: r.active}); try { Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/asone.py`, 'switch', name, r.active ? 'on' : 'off'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE); } catch { /* the phone hears it later */ } });
     }
+
+    const finger = new Adw.SwitchRow({title: 'Phone as touchpad and keyboard', subtitle: 'A sign stays on the screen while it is in use', active: conf.phone_mouse === true});
+    finger.connect('notify::active', () => keep({phone_mouse: finger.active || undefined})); phone.add(finger);
 
     const camera = new Adw.PreferencesGroup({title: 'Camera'}); page.add(camera);
     const eye = new Adw.ComboRow({title: 'Watch with'}), other = [entry('The camera phone’s address', 'camera_ip'), entry('Its Wi-Fi MAC address', 'camera_mac'), entry('Its name in messages', 'camera_name')];

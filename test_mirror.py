@@ -54,7 +54,7 @@ class Window(unittest.TestCase):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.dir = Path(d.name)
         self.said = []; (self.dir / "known").touch()
         for p in (mock.patch.object(mirror.pick, "RUN", self.dir / "run"), mock.patch.object(mirror, "tell", lambda t: self.said.append(t) or t), mock.patch.object(mirror.direct, "KNOWN", self.dir / "known"),
-                  mock.patch.object(mirror.own, "SCRCPY", Path(sys.executable)), mock.patch.object(mirror.signal, "signal")): p.start(); self.addCleanup(p.stop)
+                  mock.patch.object(mirror.own, "SCRCPY", Path(sys.executable)), mock.patch.object(mirror.signal, "signal"), mock.patch.object(mirror.locked, "now", lambda: False)): p.start(); self.addCleanup(p.stop)
 
     def test_never_wakes_or_switches_on(self):
         with mock.patch.object(mirror.direct, "serial", return_value=None) as s, mock.patch.object(mirror.subprocess, "Popen") as p: mirror.main()

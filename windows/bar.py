@@ -74,12 +74,13 @@ class Tray(tray.Tray):
 
     def menu(self):
         m = make_menu()
-        for n, text in ((1, f"Throw\t{self.keys()}"), (2, "Settings"), (3, "Notebooks"), (4, "Check"), (0, None), (9, "Quit")): add_item(m, 0x800 if text is None else 0, n, text)
+        for n, text in ((1, f"Throw\t{self.keys()}"), (2, "Settings"), (3, "Notebooks"), (4, "Check"), (5, "Type on the phone"), (6, "Phone's screen"), (0, None), (9, "Quit")): add_item(m, 0x800 if text is None else 0, n, text)
         p = w.POINT()
         win.user.GetCursorPos(ctypes.byref(p))
         win.set_front(self.window)
         n = track(m, 0x0100 | 0x0020, p.x, p.y, 0, self.window, None)
         if n == 1: time.sleep(.2); self.press()
+        elif n in (5, 6): time.sleep(.2); self.press(["keys"] if n == 5 else ["mirror"])
         elif n in (2, 3, 4): self.open(*{2: ("panel",), 3: ("notes",), 4: ("panel", "check")}[n])
         elif n == 9: win.user.PostQuitMessage(0)
 

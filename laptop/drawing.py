@@ -109,6 +109,23 @@ def pill(text, share=None, k=1.0):
     return rounded(cv2.cvtColor(np.asarray(im), cv2.COLOR_RGBA2BGRA))
 
 
+def named(names, on, k=1.0):
+    """The row of devices a hand can choose from. The one it is on is pink."""
+    from PIL import Image, ImageDraw
+    font, one = letters(round(18 * k)), ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    names = [n if len(n) < 23 else n[:21] + "…" for n in names]
+    wides = [round(one.textlength(n, font) + 36 * k) for n in names]
+    high, gap = round(44 * k), round(8 * k)
+    im = Image.new("RGBA", (sum(wides) + gap * (len(names) + 1), high + 2 * gap), (0, 0, 0, 0))
+    d, x = ImageDraw.Draw(im), gap
+    d.rounded_rectangle((0, 0, im.width - 1, im.height - 1), im.height / 2, (28, 26, 23, 235))
+    for i, (n, wide) in enumerate(zip(names, wides)):
+        if i == on: d.rounded_rectangle((x, gap, x + wide, gap + high), high / 2, "#ff9db5")
+        d.text((x + wide / 2, im.height / 2), n, "#3b1f33" if i == on else "white", font, anchor="mm")
+        x += wide + gap
+    return rounded(cv2.cvtColor(np.asarray(im), cv2.COLOR_RGBA2BGRA))
+
+
 def words_in(text, k=1.0, most=64):
     """A message in a small box, in as many lines as it needs."""
     import textwrap

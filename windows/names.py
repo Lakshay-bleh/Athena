@@ -5,6 +5,7 @@ import sys
 THIS, SYSTEM, SHORTCUT_PLACE = "a Windows laptop", "Windows", "beside the clock"
 FONT, BOLD, DRAWN = "Segoe UI", "Segoe UI Semibold", ("segoeui.ttf",)
 FOLDERS, WHEEL = "explorer", 120   # what opens a folder; one step of the mouse wheel
+CTRL, NOT_TEXT, SWAPPED = 4, 0x20000, False   # what Tk calls Ctrl and Alt; whether it swaps the mouse's buttons
 CAMERA_HELP = "look under Settings > Privacy > Camera"
 PAIR_HELP = "If Windows asks, allow Athena on private networks."
 

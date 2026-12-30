@@ -30,6 +30,7 @@ export default class GrabThrow {
     this._card.press = (way) => this._press(way === 'keys' ? way : null).catch((e) => logError(e, 'grab-throw'));
     this._card.copy = (text) => { const set = () => St.Clipboard.get_default().set_text(CLIP, text); if (this._board) this._board.quietly(set, text); else set(); this._copiedAt = null; return true; };   // it came from the phone, so it is no copy of the laptop's to throw next
     this._card.hand = (act) => this._hand(act);
+    this._card.touch = (m) => this._touch(m);
     try { this._wait(); } catch (e) { logError(e, 'grab-throw'); }
     this._card.fill = (set) => { if (this._board) this._board.quietly(set, this._board._last); else set(); this._copiedAt = null; };
     this._board = this._boards ? new this._boards.Board() : null; this._away = this._aways ? new this._aways.Away(this._boards) : null;
@@ -64,7 +65,7 @@ export default class GrabThrow {
   }
 
   disable() {
-    this._typing?.destroy(); this._typing = null; this._undo?.destroy(); this._board?.destroy(); this._away?.destroy(); this._undo = this._board = this._away = null; this._card.destroy(); this._card = this._keyboard = this._wheel = null;
+    this._typing?.destroy(); this._typing = null; this._undo?.destroy(); this._board?.destroy(); this._away?.destroy(); this._undo = this._board = this._away = null; this._card.destroy(); this._card = this._keyboard = this._wheel = null; this._holds = null;
     this._keys.forEach(([k]) => Main.wm.removeKeybinding(k));
     this._selection.disconnect(this._ownerId); global.display.disconnect(this._focusId); this._front_ = null;
     this._selection = this._settings = null;
@@ -107,6 +108,28 @@ export default class GrabThrow {
     if (act === 'mirror') { this._run('mirror.py'); return true; }
     if (act === 'screenshot') { this._photo().catch((e) => logError(e, 'grab-throw')); return true; }
     return false;
+  }
+
+  /** The phone's finger and its keys, already looked through by remote.py. False when nothing could take it. */
+  _touch(m) {
+    const seat = Clutter.get_default_backend().get_default_seat(), time = GLib.get_monotonic_time(), {PRESSED, RELEASED} = Clutter.KeyState;
+    this._wheel ??= seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+    this._keyboard ??= seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    const button = (which, down) => { this._wheel.notify_button(time, which, down ? Clutter.ButtonState.PRESSED : Clutter.ButtonState.RELEASED); this._holds = down ? which : null; };
+    const key = (k) => { this._keyboard.notify_keyval(time, k, PRESSED); this._keyboard.notify_keyval(time + 1000, k, RELEASED); };
+    if (m.end) { if (this._holds) button(this._holds, false); }   // the phone went away while it dragged something
+    else if (m.move) this._wheel.notify_relative_motion(time, ...m.move);
+    else if (m.scroll) this._wheel.notify_scroll_continuous(time, ...m.scroll, Clutter.ScrollSource.FINGER, Clutter.ScrollFinishFlags.NONE);
+    else if (m.button) {
+      const which = {left: Clutter.BUTTON_PRIMARY, right: Clutter.BUTTON_SECONDARY, middle: Clutter.BUTTON_MIDDLE}[m.button];
+      if (m.is !== 'up') button(which, true);
+      if (m.is !== 'down') button(which, false);
+    } else if (m.key) key(Clutter[`KEY_${m.key}`]);
+    else if (m.text) {
+      if (Main.inputMethod?.currentFocus) Main.inputMethod.commit(m.text);   // also letters that this keyboard doesn't have
+      else for (const c of m.text) key(Clutter.unicode_to_keysym(c.codePointAt(0)));
+    }
+    return true;
   }
 
   /** The same screenshot the keyboard's key takes, without the small card in it. */

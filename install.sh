@@ -102,6 +102,16 @@ Icon=$here/docs/athena.svg
 Categories=Utility;
 J
 
+cat > "$apps/in.grabthrow.IPhone.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: iPhone or iPad
+Comment=A page for Safari there, without an app
+Exec=/usr/bin/python3 "$here/iphone.py"
+Icon=$here/docs/athena.svg
+Categories=Utility;
+J
+
 cat > "$apps/in.grabthrow.Pair.desktop" <<J
 [Desktop Entry]
 Type=Application
@@ -141,7 +151,6 @@ Icon=$here/docs/athena.svg
 Categories=Utility;
 J
 
-if [ "$desk" = gnome ]; then
 cat > "$apps/in.grabthrow.Keys.desktop" <<J
 [Desktop Entry]
 Type=Application
@@ -151,7 +160,6 @@ Exec=/usr/bin/python3 "$here/desks/ask.py" press keys
 Icon=$here/docs/athena.svg
 Categories=Utility;
 J
-fi
 
 cat > "$apps/in.grabthrow.Find.desktop" <<J
 [Desktop Entry]
@@ -164,11 +172,22 @@ Categories=Utility;
 Keywords=ring;lost;where;
 J
 
+cat > "$apps/in.grabthrow.Phone.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: Phone
+Comment=Its battery, its music, files for it, and what it may start here
+Exec=/usr/bin/python3 "$here/remote.py"
+Icon=$here/docs/athena.svg
+Categories=Utility;
+Keywords=battery;music;send;files;commands;
+J
+
 conf="$settings/config.json"
 if [ ! -e "$conf" ]; then
   mkdir -p "$(dirname "$conf")"
   cat > "$conf" <<'J'
-{"phone": "", "camera": "/dev/video0"}
+{"camera": "/dev/video0"}
 J
   chmod 600 "$conf"
 fi

@@ -1,12 +1,12 @@
 """The parts of the Windows version that need no Windows: they run on every computer."""
-import json, os, socket, sys, tempfile, threading, time, unittest
+import json, os, socket, sys, tempfile, threading, time, types, unittest
 from pathlib import Path
 
 HOME = tempfile.mkdtemp()
 os.environ.update(ATHENA_DOOR=HOME + "/door.json")
 import door
 from laptop import commands, motion, phones, pretend
-from windows import local, shortcut
+from windows import ask, local, shortcut
 
 class Local(unittest.TestCase):
     def test_only_with_the_password(self):
@@ -28,6 +28,27 @@ class Commands(unittest.TestCase):
                            (["C:\\chrome.exe", "--new-window", "https://x.org"], ("run", ["C:\\chrome.exe", "--new-window", "https://x.org"]))):
             self.assertEqual(commands.plan(args), want)
         self.assertEqual(commands.run(["systemctl", "--user", "-q", "is-active", "x"]).returncode, 1); self.assertEqual(commands.Popen(["sh", "-c", "x"]).wait(1), 0)
+
+class Programs(unittest.TestCase):
+    """Office and its like are stand-ins: this says that the right things are asked, not that Windows answers them."""
+    def ask(self, cls, title, app):
+        def get(name): self.assertEqual(name, ask.PROGRAMS[cls]); return app
+        return ask.about(cls, title, get)
+    def test_office(self):
+        N = types.SimpleNamespace; doc = N(FullName=r"C:\Users\me\Plan.docx")
+        word = N(ActiveDocument=doc, Selection=N(Information=lambda n: {3: 12}[n])); self.assertEqual(self.ask("winword", "Plan.docx - Word", word), {"page": 12}); self.assertEqual(self.ask("winword", "Other - Word", word), {})   # the other Word answered
+        doc.FullName = "https://firm.sharepoint.com/sites/a/My Plan.docx"; self.assertEqual(self.ask("winword", "My Plan - Word", word)["url"], "https://firm.sharepoint.com/sites/a/My%20Plan.docx")
+        doc.FullName = "https://d.docs.live.net/abc/Plan.docx"; self.assertNotIn("url", self.ask("winword", "Plan - Word", word))
+        self.assertEqual(self.ask("excel", "Costs.xlsx - Excel", N(ActiveWorkbook=N(FullName="C:\\Costs.xlsx"), ActiveSheet=N(Name="May"))), {"sheet": "May"})
+        show = N(ActivePresentation=N(FullName="C:\\Talk.pptx"), ActiveWindow=N(View=N(Slide=N(SlideIndex=4)))); self.assertEqual(self.ask("powerpnt", "Talk.pptx - PowerPoint", show), {"page": 4})
+        del show.ActiveWindow.View.Slide; self.assertEqual(self.ask("powerpnt", "Talk.pptx - PowerPoint", show), {})
+    def test_a_note(self):
+        N = types.SimpleNamespace; app = lambda url: N(Windows=N(CurrentWindow=N(CurrentPageId="{1}")), GetWebHyperlinkToObject=lambda page, part: url if (page, part) == ("{1}", "") else 1 / 0)
+        self.assertEqual(self.ask("onenote", "x", app("https://onedrive.live.com/view.aspx?x=1")), {"url": "https://onedrive.live.com/view.aspx?x=1"}); self.assertEqual(self.ask("onenote", "x", app(None)), {})
+    def test_a_mail(self):
+        N = types.SimpleNamespace; one = N(Subject="Lunch"); app = lambda **w: N(ActiveWindow=lambda: N(**w)); picked = lambda n: N(Count=n, Item=lambda i: one)
+        self.assertEqual(self.ask("outlook", "Inbox", app(Class=34, Selection=picked(1))), {"subject": "Lunch", "mail": True}); self.assertEqual(self.ask("outlook", "Inbox", app(Class=34, Selection=picked(3))), {}); self.assertEqual(self.ask("outlook", "Lunch", app(Class=35, CurrentItem=one))["subject"], "Lunch")
+    def test_others_are_not_asked(self): self.assertEqual(ask.about("notepad", "x", lambda n: 1 / 0), {})
 
 class Shortcuts(unittest.TestCase):
     def test_reads(self):

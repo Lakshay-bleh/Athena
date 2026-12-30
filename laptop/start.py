@@ -42,7 +42,7 @@ def main():
     if word == "check":
         from laptop import check
         return check.main(more)
-    if word in ("panel", "notes"):
+    if word in ("panel", "notes", "ask", "keys"):
         from importlib import import_module
         return import_module("laptop." + word).main(*more)
     from laptop import bar

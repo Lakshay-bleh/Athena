@@ -6,16 +6,42 @@ import java.util.*;
 final class Hand {
     static final int NONE = 0, BETWEEN = 1, FIST = 2, OPEN = 3;
     final int shape; final float x, y, size, facing;
+    /** For the laptop, which decides whose hand it is: 1 right, -1 left, less when not sure; and the four knuckles, x and y after each other. */
+    float side, show; float[] knuckles; List<Landmark> world;
+    /** A finger this far out is open, one no further out than the second is closed. Someone's own hand can have other limits, see teach.py. */
+    static volatile double up = 1.15, down = 1.15;
+    static double[] fingers(List<Landmark> w) { double[] f = new double[4]; int n = 0; for (int[] j : new int[][]{{8, 6}, {12, 10}, {16, 14}, {20, 18}}) f[n++] = far(w, j[0]) / Math.max(1e-6, far(w, j[1])); return f; }
     Hand(int shape, float x, float y, float size, float facing) { this.shape = shape; this.x = x; this.y = y; this.size = size; this.facing = facing; }
     static final Hand NOTHING = new Hand(NONE, .5f, .5f, 0, 0);
     static Hand of(List<List<Landmark>> world, List<List<NormalizedLandmark>> image, float wide, float tall, boolean pinch) {
-        if (world.isEmpty()) return NOTHING;
-        List<Landmark> w = world.get(0); List<NormalizedLandmark> p = image.get(0); int out = 0;
-        for (int[] f : new int[][]{{8, 6}, {12, 10}, {16, 14}, {20, 18}}) if (far(w, f[0]) > 1.15 * far(w, f[1])) out++;
+        return world.isEmpty() ? NOTHING : of(world, image, 0, wide, tall, pinch);
+    }
+    static Hand of(List<List<Landmark>> world, List<List<NormalizedLandmark>> image, int which, float wide, float tall, boolean pinch) {
+        List<Landmark> w = world.get(which); List<NormalizedLandmark> p = image.get(which); int out = 0; boolean shut = true;
+        for (double f : fingers(w)) { if (f > up) out++; if (f > down) shut = false; }
         float x = 0, y = 0; for (int i : new int[]{0, 5, 9, 13, 17}) { x += p.get(i).x() / 5; y += p.get(i).y() / 5; }
-        int shape = out >= 3 ? OPEN : out == 0 ? FIST : BETWEEN;
+        int shape = out >= 3 ? OPEN : shut ? FIST : BETWEEN;
         if (pinch) { double palm = far(w, 9), gap = apart(w, 4, 8) / (palm == 0 ? 1 : palm); shape = gap < .28 ? FIST : gap > .42 ? OPEN : BETWEEN; }   // thumb tip to finger tip, against the length of the palm
-        return new Hand(shape, x, y, (float) Math.hypot((p.get(0).x() - p.get(9).x()) * wide, (p.get(0).y() - p.get(9).y()) * tall) / Math.max(wide, tall), facing(w));
+        Hand h = new Hand(shape, x, y, (float) Math.hypot((p.get(0).x() - p.get(9).x()) * wide, (p.get(0).y() - p.get(9).y()) * tall) / Math.max(wide, tall), facing(w));
+        h.show = shown(w, p, tall / wide); h.world = w; h.knuckles = new float[8]; int n = 0; for (int i : new int[]{5, 9, 13, 17}) { h.knuckles[n++] = p.get(i).x(); h.knuckles[n++] = p.get(i).y(); }
+        return h;
+    }
+    /** 0 to 1: how much a hand is held up to the camera, fingers above the wrist and its flat side to us. The same rule as shown() in eyes.py. tall: how high the picture is for its width. */
+    static float shown(List<Landmark> w, List<NormalizedLandmark> p, float tall) {
+        double up = (p.get(0).y() - p.get(9).y()) * tall, side = p.get(0).x() - p.get(9).x(), far = Math.hypot(up, side), lift = up / (far == 0 ? 1 : far);
+        return (float) (Math.max(0, Math.min(1, (lift + .2) / .8)) * Math.max(0, Math.min(1, (facing(w) - .2) / .5)));
+    }
+    /** Which hand of a picture to follow, -1 for none of them. Before the grab the one that is held up best; once something is held the one it was, so another never takes over.
+     *  x, y: where the followed hand was; known: it was seen there a moment ago. */
+    static int pick(List<Hand> all, float x, float y, boolean known, boolean held) {
+        int best = -1; double top = -1;
+        for (int i = 0; i < all.size(); i++) {
+            Hand h = all.get(i); double far = Math.hypot(h.x - x, h.y - y), v;
+            if (held && known) v = far < .3 ? 10 - far : h.show > .5 ? h.show : -1;   // far from there only one that is clearly held up
+            else v = Math.round(h.show * 3) * 10 + (known && far < .15 ? 5 : 0) + h.size;
+            if (v > top) { top = v; best = i; }
+        }
+        return best;
     }
     /** 1: the palm or the back of the hand looks straight into the camera. 0: seen from the side. */
     private static float facing(List<Landmark> w) {

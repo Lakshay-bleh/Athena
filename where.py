@@ -81,7 +81,7 @@ def find(patience=2.5):
         elif a: keep(*a); print("phone found again", flush=True); return a[0]
 
 def phone(linked):
-    """linked: where KDE Connect has it. That link outlives a change of the network by minutes, so a short knock shows whether it is still true."""
+    """linked: where it was the last time. A short knock shows whether that is still true."""
     port = line()
     if linked and (not port or knock(linked, port)): keep(linked); return linked
     return find() or linked

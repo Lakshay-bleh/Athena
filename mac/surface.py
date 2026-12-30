@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from laptop import motion
-from laptop.drawing import MARGIN, pill, rounded, shadow, words_in
+from laptop.drawing import MARGIN, named, pill, rounded, shadow, words_in
 from mac import mainly, sheets, win
 
 DENSE = 2   # how many dots of a picture there are for one of a window: every Mac of the last years has two
@@ -26,7 +26,7 @@ class Surface:
     def start(self):
         self.next = time.perf_counter()
         self.area, self.n = (0, 0, 1, 1), 0
-        self.over, self.sign_, self.note = (mainly.now(lambda n=n: sheets.Over(n)) for n in ("Athena card", "Athena sign", "Athena says"))
+        self.over, self.sign_, self.note, self.names_ = (mainly.now(lambda n=n: sheets.Over(n)) for n in ("Athena card", "Athena sign", "Athena says", "Athena names"))
         self.trail = [mainly.now(self.over.sheet) for _ in motion.GHOSTS]
         self.soft, self.card = mainly.now(self.over.sheet), mainly.now(self.over.sheet)
 
@@ -46,6 +46,13 @@ class Surface:
         if not text: mainly.now(self.sign_.hide); return
         im = pill(text, share, DENSE)
         mainly.now(lambda: self._small(self.sign_, im, 40))
+
+    def names(self, all=(), on=0):
+        if not all: mainly.now(self.names_.hide); return
+        im = named(all, on, DENSE)
+        x, y, wide, high = self.area
+        w, h = im.shape[1] / DENSE, im.shape[0] / DENSE
+        mainly.now(lambda: self.names_.show_picture(im, (x + (wide - w) / 2, y + high * .93 - h, w, h)))
 
     def say(self, text):
         """A message under the sign, for as long as it takes to read it."""
