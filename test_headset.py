@@ -153,7 +153,7 @@ class Whole(unittest.TestCase):
         self.order("off"); p = self.call(); said = self.go(p); self.order("on"); self.assertFalse(said["here"]); self.assertIn("Bluetooth", said["why"]); p.wait(6)
     def test_bluetooth_comes_on_late(self):
         """It was off on the phone. The phone is asked for it, and the same throw still brings the call."""
-        self.order("off"); p = self.call(); self.assertTrue(self.until(lambda: any(m.get("do") == "radio" for m in self.app.asked), 4)); self.order("on"); self.talks(); self.assertEqual(self.go(p), {"here": True})
+        self.order("off"); p = self.call(); self.assertTrue(self.until(lambda: any(m.get("do") == "radio" for m in self.app.asked), 4)); self.order("on"); self.talks(); self.assertEqual(self.go(p), {"here": True}); self.app.say(t="call", on=False); self.assertTrue(self.back()); p.wait(6)
     def test_forgotten(self):
         (self.d / "headset.json").write_text(json.dumps({"address": "00:11:22:33:44:99"})); p = self.call(); said = self.go(p); self.assertIn("once more", said["why"]); p.wait(6); self.assertNotIn("ConnectProfile", self.log.read_text())
     def test_no_call_any_more(self):

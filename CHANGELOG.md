@@ -97,6 +97,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- Opening your hand counts at the right screen: a hand or a thing that keeps still in the laptop's picture no longer takes over what the phone holds.
+- A call waits up to 18 seconds for the phone's Bluetooth and then comes over by itself, instead of giving up at once. With the phone app 3.22 the phone offers to switch it on.
 - Videos and music on the phone no longer stop when something is thrown or the tests run. KDE Connect shows them on the laptop as players, and "pause the music" reached them too.
 - A moved call's window no longer vanishes when the phone's Bluetooth goes off. It says where the call is, and the call comes back by itself when Bluetooth does, or with one button.
 - The laptop no longer switches Wireless debugging on at the phone again and again while nothing is thrown. It could interrupt music and videos there.
