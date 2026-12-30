@@ -53,7 +53,7 @@ final class Line {
         if (!Invite.port(port) || !key.matches("[\\w=-]{43,44}")) return;
         if (Between.leads(c, f)) { w.send("{\"t\":\"mine\"}"); return; }
         if (Catch.busy() || Between.on != null) { w.send("{\"t\":\"busy\"}"); return; }
-        ring(c, w, "GT1 " + host + " " + port + " " + key + " P");
+        ring(c, w, "GT1 " + host + " " + port + " " + key + (asks.optBoolean("all") ? " A" : " P"));   // A: thrown to every device, so there is no hand at this one
     }
     private static void ring(Context c, Wire w, String say) throws Exception {
         w.send("{\"t\":\"heard\"}"); Opener.answer(c, say);

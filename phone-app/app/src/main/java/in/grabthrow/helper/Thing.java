@@ -172,6 +172,10 @@ final class Thing {
             case "text":
                 String t = j.optString("text");
                 return t.isEmpty() || t.length() > 400_000 ? null : s.put("text", t);
+            case "tabs":
+                JSONArray urls = j.optJSONArray("urls"), good = new JSONArray();
+                for (int i = 0; urls != null && i < urls.length() && i < Tabs.MOST; i++) if (web(urls.optString(i))) good.put(urls.getString(i));
+                return good.length() == 0 || good.length() != urls.length() ? null : s.put("urls", good).put("front", Math.max(0, j.optInt("front"))).put("title", brief(j.optString("title"), 80));
             case "files":
                 long size = j.optLong("size");
                 return size < 0 ? null : s.put("name", name(j.optString("name"))).put("size", size).put("page", Math.max(0, j.optInt("page")));

@@ -452,7 +452,7 @@ final class Between {
     }
 
     /** YouTube doesn't say which video is playing, so its own search is asked, as on the laptop. Not found: the results, never a wrong video. */
-    private static String video(String title, String who, long at, long lasts, boolean music) {
+    static String video(String title, String who, long at, long lasts, boolean music) {
         String look = "https://www.youtube.com/results?search_query=";
         try {
             look += URLEncoder.encode((title + " " + who).trim(), "UTF-8");

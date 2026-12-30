@@ -53,16 +53,22 @@ final class Later {
     private static boolean put(Context c, Grabber.What w) throws Exception {
         if (w.search != null) w.search.join(4500);
         if (w.secret || w.paper || w.said.optBoolean("private") || w.said.optBoolean("call")) return false;
-        File f = w.file == null ? null : w.file.file;
-        JSONObject what = new JSONObject(w.said.toString());
-        if (f != null) what.put("file", f.getName()).put("size", f.length()).put("page", w.file.page);
+        JSONObject what = what(w);
         String send = Thing.of(what, Between.known(c, what.optString("app")), (title, who, at, lasts, music) -> "https://www.youtube.com/").optString("send");
         if (!send.equals("link") && !send.equals("files")) return false;   // a whole app is something you do now
         JSONObject line = Recent.made(c, w, what);
-        if (line == null) return false;
+        return line != null && add(c, one(w, what, line));
+    }
+
+    /** What this screen shows, with its file. */
+    static JSONObject what(Grabber.What w) throws JSONException {
+        JSONObject what = new JSONObject(w.said.toString());
+        return w.file == null ? what : what.put("file", w.file.file.getName()).put("size", w.file.file.length()).put("page", w.file.page);
+    }
+
+    static JSONObject one(Grabber.What w, JSONObject what, JSONObject line) throws JSONException {
         JSONObject one = new JSONObject().put("id", UUID.randomUUID().toString()).put("at", System.currentTimeMillis()).put("what", what).put("line", line);
-        if (f != null) one.put("path", f.getPath());
-        return add(c, one);
+        return w.file == null ? one : one.put("path", w.file.file.getPath());
     }
 
     // the list, the newest first
@@ -163,32 +169,35 @@ final class Later {
             if (drop(c, id)) Start.say(c, name(o) + " has changed or is gone, so it didn't land.");
             return true;
         }
-        JSONObject[] end = {null};
-        boolean[] back = {false};
+        JSONObject said = deliver(c, o);
+        if (said == null || said.optBoolean("later")) return false;
+        drop(c, id);
+        if (said.optBoolean("ok")) {
+            Recent.landed(c, o.optJSONObject("line"));
+            leave(c, o.optJSONObject("what"));
+        } else Start.say(c, name(o) + " didn't open on your laptop. " + said.optString("why"));
+        return true;
+    }
+
+    /** Brings one thing to the laptop. Returns its answer, or null when it isn't there. The same number can be sent again: it never opens twice. */
+    static JSONObject deliver(Context c, JSONObject o) {
         try (Wire w = Door.open(c, 20_000)) {
-            if (w == null) return false;
-            w.send(new JSONObject().put("t", "later").put("id", id).put("what", o.getJSONObject("what")).toString());
+            if (w == null) return null;
+            w.send(new JSONObject().put("t", "later").put("id", o.getString("id")).put("what", o.getJSONObject("what")).toString());
             JSONObject said = w.hear();
-            if (said.optString("t").equals("send") && f != null) {
-                try (FileInputStream in = new FileInputStream(f)) {
+            if (said.optString("t").equals("send")) {
+                try (FileInputStream in = new FileInputStream(o.getString("path"))) {
                     byte[] part = new byte[1 << 18];
                     for (int n; (n = in.read(part)) > 0; ) w.send(Wire.DATA, n == part.length ? part : Arrays.copyOf(part, n));
                 }
                 w.send("{\"t\":\"endfile\"}");
                 said = w.hear();
             }
-            if (said.optBoolean("later")) return false;   // it is locked
-            end[0] = said;
+            return said;
         } catch (Exception e) {
-            Log.i(Catch.TAG, "waits on, " + e.getClass().getSimpleName());
-            return false;   // asked again with the same number, so it can't open twice
+            Log.i(Catch.TAG, "laptop " + e.getClass().getSimpleName());
+            return null;
         }
-        drop(c, id);
-        if (end[0].optBoolean("ok")) {
-            Recent.landed(c, o.optJSONObject("line"));
-            leave(c, o.optJSONObject("what"));
-        } else Start.say(c, name(o) + " didn't open on your laptop. " + end[0].optString("why"));
-        return true;
     }
 
     /** It is on the laptop now. If this phone still shows that very page, it goes home; anything else on the screen is left alone. */

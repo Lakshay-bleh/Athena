@@ -29,6 +29,7 @@ final class Choose {
         l.addView(words(g, "Throw with", 26));
         if (Door.known(g)) row(g, "The laptop", () -> Start.laptop(g.getApplicationContext()));
         for (Friends.One f : phones) row(g, f.name, () -> Between.start(g, f));
+        if (phones.size() + (Door.known(g) ? 1 : 0) > 1) row(g, "All of them", () -> Everyone.start(g));
         l.setOnTouchListener((v, e) -> {
             if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) hide(g);
             return false;

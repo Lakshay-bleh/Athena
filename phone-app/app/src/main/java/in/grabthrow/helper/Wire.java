@@ -53,6 +53,7 @@ final class Wire implements Closeable {
         }
         throw new IOException("a stranger");
     }
+    void patience(int ms) throws IOException { s.setSoTimeout(ms); }
     JSONObject hear() throws Exception { byte[] b = read(); return new JSONObject(new String(b, 1, b.length - 1, "UTF-8")); }
     @Override public void close() { try { s.close(); } catch (IOException e) { /* closed */ } }
 }

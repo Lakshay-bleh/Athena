@@ -47,7 +47,7 @@ public class Catch extends ComponentActivity {
     static void drop(String call) { Catch a = withPhone; if (a != null && call.equals(key)) a.ui.post(a::end); }
     static void start(Context c, String text) {
         String[] a = text.trim().split(" "); if (a.length < 4) return;
-        show(c, new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4 && a[4].equals("K")).putExtra("peer", a.length > 4 && a[4].equals("P")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        show(c, new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4 && a[4].matches("[KA]")).putExtra("peer", a.length > 4 && a[4].matches("[PA]")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
     /** Starts a screen without telling the app in front that its user is leaving, or a video or a call would shrink into a mini window. */
     static void show(Context c, Intent i) {
@@ -94,7 +94,7 @@ public class Catch extends ComponentActivity {
                     case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
-                    case "open": if (peer && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
+                    case "open": if (peer && (!have || handAt == 0 && !getIntent().getBooleanExtra("keys", false))) break; pace(); ui.post(this::openHand); break;
                     case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; if (!peer) { Door.learn(this, j, host); apps(); } break;
                     case "now": ui.post(() -> buzz(40)); break;   // both phones see: show your hand
                     case "grab": if (peer && SystemClock.uptimeMillis() - closedAt > 2500) { wire.send("{\"t\":\"failed\",\"why\":\"No hand was there.\"}"); break; } ui.post(this::lift); break;   // no other phone gets a look at this screen unless a fist is closed in front of it
@@ -292,6 +292,7 @@ public class Catch extends ComponentActivity {
     /** Tells the other side, which only then lets go of it, and leaves. */
     private void landed(String why, String how) {
         tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); if (why == null && how.equals("itself")) Recent.received(this, item, saved, peer); done = true; if (!how.equals("missing")) ui.postDelayed(this::end, 350);
+        if (!peer && why == null && item.optBoolean("all")) Everyone.pass(this, item, saved);
     }
 
     /** The app is not on this phone. Nothing is installed by itself: this only leads to the store. */

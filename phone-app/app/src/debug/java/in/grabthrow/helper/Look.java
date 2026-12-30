@@ -4,6 +4,7 @@ import android.content.*;
 public class Look extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) { if (i.hasExtra("copy")) { copy(c, i); return; } if (i.hasExtra("fold")) { fold(c, i); return; }
         if (i.hasExtra("hand")) { Catch.made = i.getStringExtra("hand"); if (i.hasExtra("go")) Start.go(c); return; }   // the next throw gets a made-up hand
+        if (i.hasExtra("all")) { Everyone.start(c); return; }
         if (i.hasExtra("start")) { Start.go(c); return; }
         if (i.hasExtra("scan")) { Pairing.scanned(i.getStringExtra("scan")); return; } String[] a = i.getStringExtra("call").split(" "); Context g = Grabber.on != null ? Grabber.on : c;
         Warm.up(g); Grabber.look(g, () -> Catch.show(g, new Intent(g, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4).putExtra("demo", i.getStringExtra("demo")).putExtras(i.hasExtra("dark") ? i : new Intent()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK))); }
