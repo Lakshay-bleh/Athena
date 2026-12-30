@@ -58,6 +58,8 @@ export default class Settings extends ExtensionPreferences {
     });
 
     let home = `${GLib.get_home_dir()}/code/grab-throw`; try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed long ago */ }
+    const opens = (group, title, file, ...args) => { const r = new Adw.ActionRow({title, activatable: true}); r.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'})); r.connect('activated', () => { try { Gio.Subprocess.new(['/usr/bin/python3', `${home}/${file}`, ...args], Gio.SubprocessFlags.NONE); } catch (e) { window.add_toast(new Adw.Toast({title: e.message})); } }); group.add(r); };
+    opens(phone, 'Set up a phone with a code', 'meet.py');
     for (const [title, key, name] of [['One clipboard', 'one_clipboard', 'clip'], ['Lock when my phone leaves', 'lock_when_away', 'leave']]) {
       const r = new Adw.SwitchRow({title, active: conf[key] === true}); phone.add(r);
       r.connect('notify::active', () => { keep({[key]: r.active}); try { Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/asone.py`, 'switch', name, r.active ? 'on' : 'off'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE); } catch { /* the phone hears it later */ } });

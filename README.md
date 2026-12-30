@@ -53,11 +53,11 @@ It installs what is missing with your system's own package manager and shows the
 
 Firefox tells the address of its page once this is switched on, and Firefox started again: `gsettings set org.gnome.desktop.interface toolkit-accessibility true`. For the exact chat in WhatsApp, Telegram, Instagram, Teams or Google Messages, and to close the thrown tab, it needs the add-on too. Open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on", pick `chrome-addon/manifest.json`, and say yes if Ubuntu asks whether it may talk to Athena. Firefox forgets it when it closes; to keep it, the add-on has to be [signed by Mozilla](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/).
 
-**3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. Open it once and allow the camera. To grab things from the phone too, turn on its accessibility service.
+**3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. The installer has opened a window with a picture code on the laptop; later it is "Athena: Set up phone" among the apps. In the phone app tap "Scan the laptop's code". The two know each other then, and the app lists the few switches Android wants from you, each with a button to its page. KDE Connect is found by itself once it is paired. You can scan again at any time; nothing that works is lost.
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 
-**4. Your devices.** On GNOME, run `gnome-extensions prefs grab-throw@local` and pick your phone and your camera from the lists. The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
+**4. Your camera.** On GNOME, run `gnome-extensions prefs grab-throw@local` and pick your camera from the list. A phone paired in KDE Connect long ago can be picked there too. The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
 
 ```json
 {"phone": "your phone's id", "camera": "/dev/video0"}
@@ -111,6 +111,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `shelf.py` | All booklets on one shelf |
 | `recent.py` | The list of recent throws, kept only on this laptop, and its window |
 | `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |
+| `meet.py` | One picture code that makes the laptop and the phone know each other |
 | `door.py` | Takes pages the phone sends without the shortcut |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
 | `desks/` | The same for every other Linux desktop: a small program that hears the shortcut and draws the window |

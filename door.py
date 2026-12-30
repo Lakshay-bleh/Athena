@@ -21,6 +21,22 @@ def setup():
     (UNITS / "athena-door.service").write_text(f'[Unit]\nDescription=Athena: pages from the phone\n[Service]\nExecStart="{sys.executable}" "{here}"\nKillMode=process\n')
     for c in (["daemon-reload"], ["enable", "-q", "athena-door.socket"], ["restart", "athena-door.socket"]): subprocess.run(["systemctl", "--user", *c], check=True)
 
+def note():
+    """What door.json says, or None when there is none yet."""
+    try: d = json.loads(NOTE.read_text()); bytes.fromhex(d["key"]), int(d["port"]); return d
+    except (OSError, ValueError, KeyError, TypeError): return None
+
+def keep(**more):
+    """Writes these beside the key. The file is whole at every moment and only you can read it."""
+    d = {**(note() or {}), **more}; new = NOTE.with_suffix(f".{os.getpid()}")
+    with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(d, f)
+    os.replace(new, NOTE)
+
+def renew():
+    """A new key on the same port, so that a phone that was replaced stays outside. setup() after this starts the door afresh."""
+    keep(key=secrets.token_hex(32), phone=""); LINE.unlink(missing_ok=True)
+    subprocess.run(["systemctl", "--user", "stop", "athena-door.service"], capture_output=True)   # it may still know the old one
+
 def exact(c, n):
     b = b""
     while len(b) < n:

@@ -155,16 +155,20 @@ def switches():
     return {k: c.get(name) is True for k, name in SWITCHES.items()}
 
 
-def switch(**change):
-    """Changes only these. A settings file with a mistake in it is left alone."""
+def settle(**change):
+    """Changes only these settings; None takes one out. A settings file with a mistake in it is left alone."""
+    if not change: return
     f = config()
     try: c = json.loads(f.read_text())
     except FileNotFoundError: c = {}
-    for k, on in change.items():
-        if k in SWITCHES: c[SWITCHES[k]] = bool(on)
+    c = {k: v for k, v in {**c, **change}.items() if v is not None}
     f.parent.mkdir(parents=True, exist_ok=True); new = f.with_suffix(f".{os.getpid()}")
     with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as o: json.dump(c, o, indent=2); o.write("\n")
-    os.replace(new, f); return switches()
+    os.replace(new, f)
+
+
+def switch(**change):
+    settle(**{SWITCHES[k]: bool(on) for k, on in change.items() if k in SWITCHES}); return switches()
 
 
 # one clipboard: plain text only
@@ -239,7 +243,13 @@ def told(w):
     return news.visit(w)
 
 
-DOES = {"ring": ring, "hush": hush, "undo": undo, "switches": switched, "clip": pasted, "news": told, "newsgone": told}
+def linked(w):
+    """For the phone's list of what is still to do."""
+    import meet
+    return {"ok": True, "linked": meet.linked()}
+
+
+DOES = {"linked": linked, "ring": ring, "hush": hush, "undo": undo, "switches": switched, "clip": pasted, "news": told, "newsgone": told}
 
 
 def visit(w):

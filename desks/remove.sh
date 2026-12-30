@@ -14,7 +14,7 @@ empty "$ext/schemas"; empty "$ext"
 
 for b in google-chrome chromium BraveSoftware/Brave-Browser microsoft-edge vivaldi; do gone "$HOME/.config/$b/NativeMessagingHosts/in.grabthrow.host.json"; done
 gone "$HOME/.mozilla/native-messaging-hosts/in.grabthrow.host.json" "$HOME/.librewolf/native-messaging-hosts/in.grabthrow.host.json"
-for n in Book Check Recent Pair; do gone "$data_home/applications/in.grabthrow.$n.desktop"; done
+for n in Book Check Recent Pair Meet Find News; do gone "$data_home/applications/in.grabthrow.$n.desktop"; done
 desktop=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
 gone "$desktop/Athena Notes.desktop" "$data_home/fonts/PatrickHand.ttf" "$conf_home/autostart/in.grabthrow.Desk.desktop" "$conf_home/grab-throw/folder"
 

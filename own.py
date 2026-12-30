@@ -6,8 +6,11 @@
 "reader": the Ollama model on this laptop that reads handwriting, such as "qwen3.5:4b". Left out, one that can read pictures is found by itself."""
 import json, os, re
 from pathlib import Path
-try: _all = json.loads(Path(os.environ.get("ATHENA_CONFIG") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "grab-throw/config.json").read_text())
-except (OSError, ValueError): _all = {}
+def _read():
+    try: return json.loads(Path(os.environ.get("ATHENA_CONFIG") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "grab-throw/config.json").read_text())
+    except (OSError, ValueError): return {}
+_all = _read()
+def fresh(k): return _read().get(k) or ""   # as it stands now, for a program that waits while it is being set up
 PHONE, CAMERA_IP, CAMERA_MAC, HOME = (_all.get(k, "") for k in ("phone", "camera_ip", "camera_mac", "home"))
 CAMERA = _all.get("camera", "")
 PINCH = _all.get("grab") == "pinch"   # thumb and finger together grab, apart lets go; for hands that can't make a fist

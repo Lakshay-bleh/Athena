@@ -92,6 +92,16 @@ Icon=$here/docs/athena.svg
 Categories=Utility;
 J
 
+cat > "$apps/in.grabthrow.Meet.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: Set up phone
+Comment=One picture code, and the phone and this laptop know each other
+Exec=/usr/bin/python3 "$here/meet.py"
+Icon=$here/docs/athena.svg
+Categories=Utility;
+J
+
 cat > "$apps/in.grabthrow.Pair.desktop" <<J
 [Desktop Entry]
 Type=Application
@@ -132,9 +142,14 @@ J
 fi
 .venv/bin/python door.py setup 2>/dev/null || echo "The button \"Send to laptop\" on the phone will not work: it needs systemd."   # throwing works without it
 
+# the first time, the code for the phone comes by itself; later it is "Athena: Set up phone" among the apps
+if ! grep -q '"phone": "[0-9a-f]' "$settings/door.json" 2>/dev/null && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+  setsid /usr/bin/python3 "$here/meet.py" >/dev/null 2>&1 </dev/null &
+fi
+
 if [ "$desk" = gnome ]; then
   echo "Done. Log out and in once, then run: gnome-extensions enable grab-throw@local"
-  echo "Pick your phone and camera with: gnome-extensions prefs grab-throw@local"
+  echo "The phone is set up with the code on the screen. Camera and shortcuts: gnome-extensions prefs grab-throw@local"
   exit
 fi
 
@@ -166,4 +181,4 @@ while [ ! -S "$sock" ] && [ $n -lt 50 ]; do sleep .1; n=$((n + 1)); done
 [ -S "$sock" ] || { echo "The helper doesn't start. This says why:"; echo "  $start"; exit 1; }
 keys=$(/usr/bin/python3 "$here/desks" keys)
 echo "Done. The shortcut is $keys. Another one: write {\"throw\": \"<Super><Alt>g\"} into $settings/desk.json and log in again."
-echo "Put your phone's id into $conf. This lists it once the phone is paired in KDE Connect: kdeconnect-cli -l"
+echo "The phone is set up with the code on the screen. Later it is \"Athena: Set up phone\" among the apps."
