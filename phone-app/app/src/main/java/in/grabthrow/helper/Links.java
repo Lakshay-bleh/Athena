@@ -57,6 +57,11 @@ final class Links {
         return known = l;
     }
 
+    /** Whether this app is the camera: one that takes a photo when it is asked to. */
+    static boolean camera(Context c, String app) {
+        if (app.isEmpty()) return false;
+        return !c.getPackageManager().queryIntentActivities(new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).setPackage(app), 0).isEmpty();
+    }
     /** An app that would open this page, when the page is no use without it and it is not installed: {name, package}. */
     static String[] missing(Context c, String url) {
         String[] first = null; Uri u = Uri.parse(url);
