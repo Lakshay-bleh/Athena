@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 /** Says what one thing a screen is about, in any app, from the pieces of text on it. When it isn't sure it says nothing. No Android in here, so screens can be tested on a computer. */
 final class Page {
     /** One piece of text on the screen. size: how tall its letters are, 0 when the app doesn't tell. */
-    static final class Bit { String text = "", id = "", hint = ""; int l, t, r, b; boolean heading, tap, field, spoken, picked, box, button, system, web; float size; Object from;
+    static final class Bit { String text = "", id = "", hint = "", says = ""; int l, t, r, b; boolean heading, tap, field, spoken, picked, box, button, system, web; float size; Object from;
         int high() { return b - t; } }
     interface Ruler { float size(Bit b); }
     final List<Bit> bits = new ArrayList<>(); int l, t, r, b; float dp = 1; String label = "", window = "", up = ""; boolean login, typing, picker, call;
@@ -52,7 +52,7 @@ final class Page {
     boolean dialog() { for (Bit x : bits) if (DIALOG.matcher(x.id).matches()) return true; return false; }
     /** The size of the letters when the app doesn't say: how many lines would this text fill in this place? */
     private float guess(Bit x) { for (int k = 1; k < 8; k++) { float z = x.high() / (1.28f * k); if (x.text.length() * .52f * z / k <= x.r - x.l) return z < 44 * dp ? z : 0; } return 0; }
-    private Bit back() {
+    Bit back() {
         for (Bit x : bits) if (at(x) < .2f && leads(x)) return x;
         return null;
     }
@@ -95,6 +95,6 @@ final class Page {
         if (best.web) for (Bit x : all) if (x.heading && x.text.trim().length() > 3 && best.text.trim().startsWith(x.text.trim())) { best = x; break; }   // without the website's own name behind it
         title = tidy(best.text);
     }
-    /** For the tests: one line for each piece. */
-    static String line(Bit x) { return String.join("\t", x.text.replaceAll("[\\t\\n]", " "), x.id, x.hint.replaceAll("[\\t\\n]", " "), x.l + "," + x.t + "," + x.r + "," + x.b, (x.heading ? "h" : "") + (x.tap ? "t" : "") + (x.field ? "f" : "") + (x.spoken ? "s" : "") + (x.picked ? "p" : "") + (x.box ? "x" : "") + (x.button ? "b" : "") + (x.system ? "a" : "") + (x.web ? "w" : "") + "-", String.valueOf(x.size)); }
+    /** For the tests: one line for each piece. What somebody is writing isn't in it. */
+    static String line(Bit x) { return String.join("\t", (x.field && !named(x) ? "" : x.text).replaceAll("[\\t\\n]", " "), x.id, x.hint.replaceAll("[\\t\\n]", " "), x.l + "," + x.t + "," + x.r + "," + x.b, (x.heading ? "h" : "") + (x.tap ? "t" : "") + (x.field ? "f" : "") + (x.spoken ? "s" : "") + (x.picked ? "p" : "") + (x.box ? "x" : "") + (x.button ? "b" : "") + (x.system ? "a" : "") + (x.web ? "w" : "") + "-", String.valueOf(x.size)); }
 }

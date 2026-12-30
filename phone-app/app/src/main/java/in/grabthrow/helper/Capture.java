@@ -20,21 +20,30 @@ public class Capture extends ComponentActivity {
     private static volatile Capture on;
     private final Handler ui = new Handler(Looper.getMainLooper()); private final ExecutorService work = Executors.newSingleThreadExecutor();
     private ProcessCameraProvider camera; private ImageCapture shutter; private androidx.camera.core.Camera now; private TextRecognizer reader; private boolean back = true, lamp, asText = true, reading;
-    private Bitmap page; private List<Paper.Part> parts = new ArrayList<>(); private Sheet sheet; private FrameLayout all; private TextView hint; private LinearLayout bar, small; private float d, sure; private int turn; private static final float SURE = .72f;   // the same as in bring.py on the laptop
+    private Bitmap page; private List<Paper.Part> parts = new ArrayList<>(); private Sheet sheet; private FrameLayout all; private TextView hint; private LinearLayout bar, small, kind; private float d, sure; private int turn; private static final float SURE = .72f;   // the same as in bring.py on the laptop
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); d = getResources().getDisplayMetrics().density; getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         all = new FrameLayout(this); all.setBackgroundColor(0xFF23211D); sheet = new Sheet(); all.addView(sheet, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout low = new LinearLayout(this); low.setOrientation(LinearLayout.VERTICAL); low.setGravity(Gravity.CENTER_HORIZONTAL); hint = new TextView(this); hint.setTextColor(Color.WHITE); hint.setTextSize(16); hint.setGravity(Gravity.CENTER); hint.setPadding((int) (28 * d), 0, (int) (28 * d), (int) (14 * d)); low.addView(hint);
-        small = new LinearLayout(this); small.setGravity(Gravity.CENTER); small.setPadding(0, 0, 0, (int) (10 * d)); low.addView(small); bar = new LinearLayout(this); bar.setGravity(Gravity.CENTER); low.addView(bar); all.addView(low, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-        all.setOnApplyWindowInsetsListener((v, i) -> { low.setPadding(0, 0, 0, i.getSystemWindowInsetBottom() + (int) (18 * d)); sheet.top = i.getSystemWindowInsetTop() + 8 * d; low.post(() -> { sheet.low = low.getHeight() + 14 * d; sheet.invalidate(); }); return i; });
-        low.addOnLayoutChangeListener((v, l, t, r, x, a, e, f, g) -> { sheet.low = v.getHeight() + 14 * d; sheet.invalidate(); });
-        setContentView(all); reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        kind = new LinearLayout(this); kind.setGravity(Gravity.CENTER); kind.setPadding(0, 0, 0, (int) (10 * d)); low.addView(kind);
+        small = new LinearLayout(this); small.setGravity(Gravity.CENTER); small.setPadding(0, 0, 0, (int) (10 * d)); low.addView(small); bar = new LinearLayout(this); bar.setGravity(Gravity.CENTER); low.addView(bar); all.addView(low, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)); this.low = low;
+        all.setOnApplyWindowInsetsListener((v, i) -> { boolean flat = Room.flat(this); low.setPadding(0, flat ? i.getSystemWindowInsetTop() : 0, flat ? i.getSystemWindowInsetRight() : 0, i.getSystemWindowInsetBottom() + (int) ((flat ? 0 : 18) * d)); sheet.top = i.getSystemWindowInsetTop() + 8 * d; low.post(this::fit); return i; });
+        low.addOnLayoutChangeListener((v, l, t, r, x, a, e, f, g) -> fit());
+        setContentView(all); place(); reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         var old = getPreferences(MODE_PRIVATE); book = old.getString("book", ""); next = old.getInt("next", 1); last = old.getLong("last", 0);
         if (BuildConfig.DEBUG) Plane.slow = getIntent().getFloatExtra("slow", 1);
         String file = BuildConfig.DEBUG ? getIntent().getStringExtra("file") : null;
         if (file != null) { Bitmap p = BitmapFactory.decodeFile(file); if (p != null) took(p); return; }
         if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) live(); else requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 1);
+    }
+    private LinearLayout low; private ImageAnalysis eye;
+    /** The buttons lie below the page, or beside it on a phone that is held on its side. */
+    private void place() { boolean flat = Room.flat(this); low.setGravity(flat ? Gravity.CENTER : Gravity.CENTER_HORIZONTAL); low.setLayoutParams(new FrameLayout.LayoutParams(flat ? (int) (240 * d) : -1, flat ? -1 : -2, flat ? Gravity.END : Gravity.BOTTOM)); bar.setOrientation(flat ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL); buttons(); }
+    private void fit() { boolean flat = Room.flat(this); sheet.low = flat ? 14 * d : low.getHeight() + 14 * d; sheet.side = flat ? low.getWidth() : 0; sheet.invalidate(); }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c); d = getResources().getDisplayMetrics().density; place(); all.requestApplyInsets();
+        int up = getWindowManager().getDefaultDisplay().getRotation(); if (eye != null) eye.setTargetRotation(up); if (shutter != null) shutter.setTargetRotation(up);   // else the page would lie on its side
     }
     @Override public void onRequestPermissionsResult(int n, String[] p, int[] got) { super.onRequestPermissionsResult(n, p, got); if (got.length > 0 && got[0] == 0) live(); else { hint.setText("Athena needs the camera to see the page."); buttons(); } }
     @Override protected void onResume() { super.onResume(); on = this; if (page == null && !reading && shutter != null && camera != null && !camera.isBound(shutter)) live(); }   // a throw took the camera for the hand
@@ -43,18 +52,18 @@ public class Capture extends ComponentActivity {
 
     /** The camera sees the page. */
     private void live() {
-        page = null; parts = new ArrayList<>(); asText = true; reading = false; turn++; since = SystemClock.uptimeMillis(); sheet.pic = null; hold(); buttons(); sheet.invalidate(); int mine = turn;
+        page = null; scanned = ""; parts = new ArrayList<>(); asText = true; reading = false; turn++; since = SystemClock.uptimeMillis(); sheet.pic = null; hold(); buttons(); sheet.invalidate(); int mine = turn;
         var ask = ProcessCameraProvider.getInstance(this);
         ask.addListener(() -> { try {
             if (isFinishing() || mine != turn) return; camera = ask.get(); camera.unbindAll();
             CameraSelector side = back ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA; if (!camera.hasCamera(side)) { back = !back; side = back ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA; }
             shutter = new ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build();
-            ImageAnalysis eye = new ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setResolutionSelector(new androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setResolutionStrategy(new androidx.camera.core.resolutionselector.ResolutionStrategy(new android.util.Size(1280, 960), androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()).build();
+            eye = new ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setResolutionSelector(new androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setResolutionStrategy(new androidx.camera.core.resolutionselector.ResolutionStrategy(new android.util.Size(1280, 960), androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()).build();
             eye.setAnalyzer(work, i -> { try (i) { Bitmap p = upright(i); ui.post(() -> { if (mine == turn && page == null) { if (told != mine) { told = mine; Log.i(Catch.TAG, "camera sees after " + (SystemClock.uptimeMillis() - since) + " ms, " + (SystemClock.uptimeMillis() - sent) + " since sending"); } sheet.pic = p; sheet.invalidate(); } }); } });
             now = camera.bindToLifecycle(this, side, shutter, eye); if (lamp && now.getCameraInfo().hasFlashUnit()) now.getCameraControl().enableTorch(true); buttons();
         } catch (Exception e) { Log.w(Catch.TAG, "camera", e); hint.setText("The camera didn't start. Close other camera apps and try again."); } }, getMainExecutor());
     }
-    private void hold() { hint.setText(booklet() ? "Page " + next + " of your booklet\nHold the phone over the page" : "Hold the phone over the page"); }
+    private void hold() { hint.setText(!scan.isEmpty() ? "Page " + (scan.size() + 1) + " for the laptop\nHold the phone over the page" : booklet() ? "Page " + next + " of your booklet\nHold the phone over the page" : "Hold the phone over the page"); }
     private static Bitmap upright(ImageProxy i) { Matrix m = new Matrix(); m.postRotate(i.getImageInfo().getRotationDegrees()); Bitmap b = i.toBitmap(); return Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true); }
     private void take() {
         if (shutter == null || reading) return; reading = true; hint.setText("Hold still"); buttons();
@@ -85,20 +94,34 @@ public class Capture extends ComponentActivity {
 
     private boolean print() { return sure >= SURE; }
     private void buttons() {
-        bar.removeAllViews(); small.removeAllViews(); if (sending) return;
+        bar.removeAllViews(); small.removeAllViews(); kind.removeAllViews(); if (sending) return;
         if (page == null) {
-            if (reading) return; if (booklet()) pill(small, "New booklet", false, () -> { book = ""; next = 1; keep(); live(); });
+            if (reading) return; if (!scan.isEmpty()) { pill(small, "Start over", false, () -> { scan.clear(); live(); }); pill(small, scan.size() == 1 ? "Send 1 page" : "Send " + scan.size() + " pages", false, this::toLaptop); } else if (booklet()) pill(small, "New booklet", false, () -> { book = ""; next = 1; keep(); live(); });
             pill(back ? "Front camera" : "Back camera", false, () -> { back = !back; live(); }); if (now != null) pill("Take it", true, this::take);
             if (now != null && now.getCameraInfo().hasFlashUnit()) pill(lamp ? "Light off" : "Light", false, () -> { lamp = !lamp; now.getCameraControl().enableTorch(lamp); buttons(); });
         } else if (!reading) {
-            if (!parts.isEmpty()) { pill(small, "Text", asText, () -> { asText = true; ready(); }); pill(small, "Picture", !asText, () -> { asText = false; ready(); }); }
-            pill("Again", false, this::live); pill("Send to laptop", true, this::send);
+            if (!parts.isEmpty() && scan.isEmpty()) { pill(kind, "Text", asText, () -> { asText = true; ready(); }); pill(kind, "Picture", !asText, () -> { asText = false; ready(); }); }
+            if (scan.size() + 1 < MOST) pill(small, "One more page", false, () -> { gather(); live(); }); if (scan.isEmpty()) pill(small, "To my notebook", false, this::send);
+            pill("Again", false, this::live); pill("To the laptop", true, this::toLaptop);
         }
     }
     private void pill(String t, boolean main, Runnable go) { pill(bar, t, main, go); }
     private void pill(LinearLayout bar, String t, boolean main, Runnable go) {
         TextView v = new TextView(this); v.setText(t); v.setTextSize(17); v.setTextColor(main ? Color.WHITE : 0xFF23211D); v.setPadding((int) (20 * d), (int) (13 * d), (int) (20 * d), (int) (13 * d)); var g = new android.graphics.drawable.GradientDrawable(); g.setCornerRadius(26 * d); g.setColor(main ? 0xFF2546E8 : 0xFFF7F5F0); v.setBackground(g); v.setClickable(true); v.setFocusable(true);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.setMargins((int) (6 * d), 0, (int) (6 * d), 0); bar.addView(v, p); v.setOnClickListener(x -> go.run());
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); int above = bar.getOrientation() == LinearLayout.VERTICAL ? (int) (10 * d) : 0; p.setMargins((int) (6 * d), above, (int) (6 * d), 0); bar.addView(v, p); v.setOnClickListener(x -> go.run());
+    }
+
+    /** Pages for the window in front on the laptop. They are gathered here first and go there together, see scan.py. */
+    private static final int MOST = 30; private final List<Future<byte[]>> scan = new ArrayList<>(); private String scanned = "";
+    private void gather() { Bitmap p = page; scan.add(work.submit(() -> { var out = new java.io.ByteArrayOutputStream(); p.compress(Bitmap.CompressFormat.JPEG, 90, out); return out.toByteArray(); })); }
+    private void toLaptop() {
+        if (sending || reading) return; if (!Door.known(this)) { hint.setText("Scan the laptop's code first, so that the two know each other."); return; }
+        boolean mine = page != null; if (mine) gather(); if (scan.isEmpty()) return;
+        if (scanned.isEmpty()) scanned = String.format("%016x", new java.security.SecureRandom().nextLong()); String id = scanned; List<Future<byte[]>> all = new ArrayList<>(scan); sending = true; buttons(); hint.setText(all.size() == 1 ? "Sending the page" : "Sending " + all.size() + " pages");
+        new Thread(() -> { JSONObject[] said = {null}; try { List<byte[]> pages = new ArrayList<>(); for (Future<byte[]> f : all) pages.add(f.get()); Door.bring(this, new JSONObject().put("t", "scan").put("id", id).put("pages", pages.size()), pages, (s, p) -> said[0] = s); } catch (Exception | OutOfMemoryError e) { Log.w(Catch.TAG, "scan", e); }
+            boolean ok = said[0] != null && said[0].optBoolean("ok"); String text = said[0] == null || !said[0].has("ok") ? Door.AWAY : said[0].optString(ok ? "how" : "why");
+            ui.post(() -> { sending = false; if (isFinishing()) return; if (ok) { scan.clear(); scanned = ""; Toast.makeText(this, text, Toast.LENGTH_LONG).show(); live(); } else { if (mine) scan.remove(scan.size() - 1); buttons(); hint.setText(text); } });   // nothing is lost: the pages stay here for another try
+        }, "scan").start();
     }
 
     /** Pages sent one after the other belong together: one booklet, until "New booklet" or a quarter of an hour without a page. */
@@ -108,8 +131,8 @@ public class Capture extends ComponentActivity {
     private void send() { send(0, 0); }
     /** The page becomes a paper plane and flies to the laptop. vx, vy: how it was flicked, in screen heights a second. Meanwhile the page is on its way, and the camera wakes up for the next one. */
     private void send(float vx, float vy) {
-        if (sending || plane != null || page == null || reading) return;
-        if (!Door.known(this)) { hint.setText("Press Super+G on the laptop once, so that the two know each other. Then send again."); return; }
+        if (sending || plane != null || page == null || reading) return; if (!scan.isEmpty()) { toLaptop(); return; }
+        if (!Door.known(this)) { hint.setText("Scan the laptop's code first, so that the two know each other. Then send again."); return; }
         booklet(); if (book.isEmpty()) { book = String.format("%016x", new java.security.SecureRandom().nextLong()); last = System.currentTimeMillis(); }
         JSONObject w; try { w = about(page).put("book", book).put("page", next); } catch (JSONException e) { hint.setText("This page could not be sent. Try again."); return; }
         Sent it = new Sent(page, parts, asText, sure, next); next++; last = System.currentTimeMillis(); keep();   // the number is taken now: a second page, even from a screen opened anew, never replaces this one
@@ -156,10 +179,10 @@ public class Capture extends ComponentActivity {
         return true;
     }
     private final class Sheet extends View {
-        Bitmap pic; float top, low, up; private VelocityTracker speed; private float x0, y0; private final Paint in = new Paint(Paint.FILTER_BITMAP_FLAG), box = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF at = new RectF();
+        Bitmap pic; float top, low, side, up; private VelocityTracker speed; private float x0, y0; private final Paint in = new Paint(Paint.FILTER_BITMAP_FLAG), box = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF at = new RectF();
         Sheet() { super(Capture.this); setContentDescription("The page"); }
         @Override protected void onDraw(Canvas c) {
-            if (pic == null) return; float w = getWidth(), h = Math.max(1, getHeight() - top - low), k = Math.min(w / pic.getWidth(), h / pic.getHeight()); at.set((w - pic.getWidth() * k) / 2, top + (h - pic.getHeight() * k) / 2, (w + pic.getWidth() * k) / 2, top + (h + pic.getHeight() * k) / 2); c.translate(0, up); c.drawBitmap(pic, null, at, in);
+            if (pic == null) return; float w = getWidth() - side, h = Math.max(1, getHeight() - top - low), k = Math.min(w / pic.getWidth(), h / pic.getHeight()); at.set((w - pic.getWidth() * k) / 2, top + (h - pic.getHeight() * k) / 2, (w + pic.getWidth() * k) / 2, top + (h + pic.getHeight() * k) / 2); c.translate(0, up); c.drawBitmap(pic, null, at, in);
             if (page == null || !asText || !print()) return;
             for (Paper.Part p : parts) { RectF r = new RectF(at.left + p.l * k - 4 * d, at.top + p.t * k - 4 * d, at.left + p.r * k + 4 * d, at.top + p.b * k + 4 * d); box.setStyle(Paint.Style.FILL); box.setColor(p.on ? 0x302546E8 : 0xB023211D); c.drawRoundRect(r, 6 * d, 6 * d, box); if (p.on) { box.setStyle(Paint.Style.STROKE); box.setStrokeWidth(1.5f * d); box.setColor(0xFF2546E8); c.drawRoundRect(r, 6 * d, 6 * d, box); } }
         }

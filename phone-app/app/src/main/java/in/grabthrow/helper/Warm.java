@@ -11,9 +11,19 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker;
 final class Warm {
     private static final long STAY = 5 * 60_000; private static Warm now; private static int users; private static final Handler ui = new Handler(Looper.getMainLooper());
     final HandLandmarker hand; final FaceDetector face;
+    /** hand looks for two hands, so the one that is held up can be told from one that rests. Where that takes long, this one follows a single hand in between, in less than half the time. */
+    private volatile HandLandmarker one; private boolean loading;
+    HandLandmarker one() { return one; }
+    synchronized void quick(Context c) {
+        if (one != null || loading) return; loading = true; Context a = c.getApplicationContext();
+        new Thread(() -> { try { HandLandmarker h = finder(a, 1); synchronized (Warm.class) { if (now == this) one = h; else h.close(); } } catch (Exception e) { android.util.Log.w(Catch.TAG, "one hand", e); } }, "one hand").start();
+    }
+    private static HandLandmarker finder(Context c, int hands) {
+        return HandLandmarker.createFromOptions(c, HandLandmarker.HandLandmarkerOptions.builder().setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
+            .setRunningMode(RunningMode.VIDEO).setNumHands(hands).setMinHandDetectionConfidence(.4f).setMinHandPresenceConfidence(.4f).setMinTrackingConfidence(.4f).build());
+    }
     private Warm(Context c) {
-        hand = HandLandmarker.createFromOptions(c, HandLandmarker.HandLandmarkerOptions.builder().setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
-            .setRunningMode(RunningMode.VIDEO).setNumHands(1).setMinHandDetectionConfidence(.4f).setMinHandPresenceConfidence(.4f).setMinTrackingConfidence(.4f).build());
+        hand = finder(c, 2);
         face = FaceDetector.createFromOptions(c, FaceDetector.FaceDetectorOptions.builder().setBaseOptions(BaseOptions.builder().setModelAssetPath("face.tflite").build()).setRunningMode(RunningMode.VIDEO).build());
     }
     /** Starts loading without waiting. */
@@ -22,5 +32,5 @@ final class Warm {
     static synchronized void rest() { users = Math.max(0, users - 1); later(); }
     private static synchronized Warm load(Context c) { if (now == null) now = new Warm(c); return now; }
     private static void later() { ui.removeCallbacksAndMessages(null); ui.postDelayed(() -> new Thread(Warm::free).start(), STAY); }
-    private static synchronized void free() { if (users > 0 || now == null) return; now.hand.close(); now.face.close(); now = null; }
+    private static synchronized void free() { if (users > 0 || now == null) return; now.hand.close(); if (now.one != null) now.one.close(); now.face.close(); now = null; }
 }
