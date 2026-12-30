@@ -8,7 +8,7 @@ from pathlib import Path
 import laptop
 
 HERE = Path(__file__).resolve().parent.parent
-OWN = ("book.py", "bring.py", "chat.py", "page.py", "throw.py")   # what may be started by itself
+OWN = ("book.py", "bring.py", "chat.py", "later.py", "page.py", "throw.py")   # what may be started by itself
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 FROZEN = getattr(sys, "frozen", False)
 

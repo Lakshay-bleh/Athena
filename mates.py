@@ -207,6 +207,20 @@ class No(Exception):
     """Why it didn't work, for a person."""
 
 
+def heard(c, keys, most=4096):
+    """The first message of somebody who has the code: (which of the keys, the line, what it says). A stranger's fits none."""
+    from cryptography.exceptions import InvalidTag
+    c.settimeout(5); mine = os.urandom(16); c.sendall(mine); theirs = door.exact(c, 16); n, = struct.unpack(">I", door.exact(c, 4))
+    if not 17 < n < most: raise OSError("bad size")
+    sealed = door.exact(c, n)
+    for i, key in enumerate(keys):
+        w = Wire(c, fresh(key, b"athena line", mine, theirs), 1)
+        try: p = w.box.decrypt(struct.pack(">IQ", 0, 0), sealed, None)
+        except InvalidTag: continue
+        w.got = 1; return i, w, json.loads(p[1:])
+    raise OSError("a stranger")
+
+
 def join(text):
     """This computer types the code of the other one."""
     got = read(text)

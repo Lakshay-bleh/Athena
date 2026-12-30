@@ -113,6 +113,7 @@ class Athena:
                     except ValueError: m = {}
                     do = m.get("do")
                     if do == "press": self.press(m.get("way")); said = True
+                    elif do == "awake": import locked; said = not locked.now()
                     elif do == "copy": said = isinstance(m.get("text"), str) and self.put(m["text"])
                     elif do == "move": self.draw(c, m, 0); continue
                     elif do == "hello" and not holds: holds = True; said = self.draw(c, m)
@@ -120,6 +121,11 @@ class Athena:
                     c.sendall((json.dumps({"ok": bool(said), "motion": self.cards.stats()}) + "\n").encode())
             except (OSError, ValueError): pass
         if holds: self.draw(c, {"do": "left"}, 0)
+
+    def waiting(self):
+        """What still waits for a device goes on waiting after a restart."""
+        home = Path((SETTINGS / "folder").read_text().strip()) if (SETTINGS / "folder").exists() else HERE
+        if (home / ".venv/bin/python").exists(): subprocess.Popen([str(home / ".venv/bin/python"), str(home / "later.py")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     def put(self, text):
         from gi.repository import GLib
@@ -241,6 +247,7 @@ def main():
     a = Athena(d)
     if not d.bind(shortcuts(), a.press): print("A shortcut is taken by something else; choose another in", SETTINGS / "desk.json", flush=True)
     print("ready on", d.name, flush=True)
+    a.waiting()
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): GLib.unix_signal_add(GLib.PRIORITY_HIGH, s, lambda: Gtk.main_quit() or False)
     Gtk.main()
     a.cards.finish()

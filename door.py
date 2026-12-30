@@ -224,7 +224,7 @@ def visit(c, key, add, there=None):
                 if got or not (who := mates.whose(mine, theirs, sealed)): raise
                 m, own_key, p = who; wire = mates.Wire(c, own_key, 0); wire.got = 1; c.settimeout(20)   # another computer: it may only throw
                 if c.family != socket.AF_UNIX: mates.alter(m["id"], host=c.getpeername()[0].removeprefix("::ffff:"))
-                mates.visit(m, wire, json.loads(p[1:])); return
+                mates.visit(m, wire, json.loads(p[1:])); return "computer"
             got += 1; c.settimeout(20)
             if got == 1 and c.family != socket.AF_UNIX: asone.here(c.getpeername()[0].removeprefix("::ffff:"))
             if p[0] == 0:

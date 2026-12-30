@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from laptop import fit
+import mates
 import own
 from laptop import commands, desk, names, phones, setup, shortcut, win
 
@@ -45,7 +46,7 @@ class Panel(tk.Tk):
         top = ttk.Frame(self)
         top.pack(fill="x", padx=18, pady=(14, 0))
         self.tabs = {}
-        for name, text in (("pair", "Phone"), ("settings", "Settings"), ("check", "Check"), *([("allow", "Permissions")] if page == "allow" else [])):
+        for name, text in (("pair", "Phone"), ("computers", "Computers"), ("settings", "Settings"), ("check", "Check"), *([("allow", "Permissions")] if page == "allow" else [])):
             self.tabs[name] = b = ttk.Button(top, text=text, style="Tab.TButton", command=lambda n=name: self.go(n))
             b.pack(side="left")
         self.body, self.pairing = None, None
@@ -83,6 +84,50 @@ class Panel(tk.Tk):
         self.code = photo(codes(self.pairing.text(), round(330 * self.k)))
         tk.Label(self.body, image=self.code, bg="white", bd=0, padx=12, pady=12).pack(pady=12)
         self.words(names.PAIR_HELP, 10, SOFT)
+
+    # ---- other computers
+
+    def computers(self):
+        for m in mates.all_():
+            row = ttk.Frame(self.body)
+            row.pack(fill="x", pady=4)
+            tk.Label(row, text=m["name"], bg=PAPER, fg=INK, font=(names.BOLD, 13)).pack(side="left")
+            ttk.Button(row, text="Forget", command=lambda i=m["id"]: (mates.forget(i), self.go("computers"))).pack(side="right")
+            ask = tk.BooleanVar(self, not m["free"])
+            tk.Checkbutton(row, text="Ask me", variable=ask, bg=PAPER, activebackground=PAPER, font=(names.FONT, 11), command=lambda i=m["id"], a=ask: mates.alter(i, free=not a.get())).pack(side="right", padx=8)
+        self.words("Pair a computer", 18, bold=True, pady=(16, 4))
+        if not phones.addresses(): self.words("Join your Wi-Fi first, the same one as the other computer.", color=HOT); return
+        self.pairing = phones.Pairing(lambda name: self.after(0, self.paired))
+        self.pairing.start()
+        self.words("Type this on the other computer:", color=SOFT)
+        code = tk.Entry(self.body, font=(names.BOLD, 14), justify="center", relief="flat", readonlybackground=CARD, fg=INK)
+        code.insert(0, self.pairing.typed)
+        code.configure(state="readonly")
+        code.pack(fill="x", ipady=8, pady=4)
+        self.words("Or type its code here:", color=SOFT)
+        there = ttk.Entry(self.body, font=(names.FONT, 13))
+        there.pack(fill="x", ipady=6, pady=4)
+        go = ttk.Button(self.body, text="Connect", style="Hot.TButton")
+        go.pack(anchor="w", pady=8)
+        said, body = self.words("", color=HOT), self.body
+
+        def join(_=None):
+            text = there.get()
+            if not text.strip() or go.instate(["disabled"]): return
+            go.state(["disabled"])
+
+            def work():
+                try: mates.join(text); why = ""
+                except mates.No as e: why = str(e)
+                self.after(0, lambda: body is self.body and (said.configure(text=why), go.state(["!disabled"])) if why else self.paired())
+            threading.Thread(target=work, daemon=True).start()
+        go.configure(command=join)
+        there.bind("<Return>", join)
+
+    def paired(self):
+        self.pairing = None
+        desk.ask(do="reload")
+        self.go("computers")
 
     def again(self, again=False): self.go("pair") if not again else (self.body.destroy(), self.fresh(), self.pair(True))
     def fresh(self): self.body = ttk.Frame(self); self.body.pack(fill="both", expand=True, padx=28, pady=14)

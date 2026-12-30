@@ -128,7 +128,7 @@ class Cards:
             if self.m and self.mode == "rest": self.mode, self.m.pull, self.m.heard = "carry", motion.PULL, None
             if self.m and self.mode == "carry": self.m.to(m.get("x", .5), m.get("y", .5), time.perf_counter())
             return True
-        way = {"rest": lambda: self.rest(m.get("side")), "busy": self.busy, "off": lambda: self.off(m.get("side")), "on": self.on, "back": self.back, "land": self.land, "gone": self.finish, "close": lambda: self.close(m)}.get(do)
+        way = {"rest": lambda: self.rest(m.get("side")), "busy": self.busy, "names": lambda: self.name(m), "off": lambda: self.off(m.get("side")), "on": self.on, "back": self.back, "land": self.land, "gone": self.finish, "close": lambda: self.close(m)}.get(do)
         return way() if way else False
 
     def stats(self):
@@ -275,6 +275,7 @@ class Cards:
 
     sheets = ()
     dots = waits = False
+    names, chosen = (), 0
     edge = None
 
     def draw(self, sheet, cr):
@@ -302,6 +303,7 @@ class Cards:
             cr.get_source().set_filter(cairo.FILTER_BILINEAR)
             cr.paint_with_alpha(seen)
             cr.restore()
+        if self.names and self.mode == "carry": self.draw_names(cr)
         if self.dots:   # the other side is slow
             x, y, _, high = self.sheets[-1][:4]
             for i in range(3):
@@ -309,12 +311,44 @@ class Cards:
                 cr.set_source_rgba(1, 1, 1, .59 + .41 * math.sin(self.dots * 6 - i * .9))
                 cr.fill()
 
+    def name(self, m):
+        """The devices without a camera, below the card, and the one the hand is on."""
+        if not self.m or self.mode != "carry" or not m.get("names"): return False
+        self.names, self.chosen = [str(n) if len(str(n)) < 23 else str(n)[:21] + "…" for n in m["names"]], m.get("on", 0)
+        if self.sheet: self.sheet.queue_draw()
+        return True
+
+    def draw_names(self, cr):
+        texts = []
+        for n in self.names:
+            t = PangoCairo.create_layout(cr)
+            t.set_text(n, -1)
+            t.set_font_description(Pango.FontDescription("Sans 13"))
+            texts.append((t, *t.get_pixel_size()))
+        high = max(h for _, _, h in texts) + 18
+        wide = sum(w + 44 for _, w, _ in texts) + 8
+        x, y = (self.m.area[2] - wide) / 2, self.m.area[3] * .93 - high - 16
+        rounded(cr, x, y, wide, high + 16, high / 2 + 8)
+        cr.set_source_rgba(.11, .10, .09, .92)
+        cr.fill()
+        x += 8
+        for i, (t, w, h) in enumerate(texts):
+            if i == self.chosen:
+                rounded(cr, x, y + 8, w + 36, high, high / 2)
+                cr.set_source_rgb(1, .616, .71)
+                cr.fill()
+            cr.set_source_rgb(*((.23, .12, .2) if i == self.chosen else (1, 1, 1)))
+            cr.move_to(x + 18, y + 8 + (high - h) / 2)
+            PangoCairo.show_layout(cr, t)
+            x += w + 44
+
     # ---- where it goes
 
     def rest(self, side):
         """The hand has left the picture. The next word of it brings the card back."""
         if not self.m or self.mode != "carry": return False
-        self.edge, self.mode = side, "rest"
+        self.edge, self.mode, self.names = side, "rest", ()
+        if self.sheet: self.sheet.queue_draw()
         self.m.rest(side)
         return True
 
@@ -330,7 +364,8 @@ class Cards:
         ax, _, aw, _ = self.m.area
         half = self.m.size[0] * self.m.small / 2 + 260
         self.m.aim(ax - half if side == "left" else ax + aw + half, self.m.goal[1], self.m.small)
-        self.mode = "off"
+        self.mode, self.names = "off", ()
+        if self.sheet: self.sheet.queue_draw()
         return True
 
     def on(self):
@@ -408,5 +443,5 @@ class Cards:
         self.appear()
         if self.sheet: self.sheet.destroy(); self.sheet = None
         self.m = self.real = None
-        self.mode, self.sheets, self.dark, self.waits = "", (), 0.0, False
+        self.mode, self.sheets, self.dark, self.waits, self.names = "", (), 0.0, False, ()
         return True

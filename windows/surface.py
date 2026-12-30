@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from laptop import motion
-from laptop.drawing import MARGIN, pill, rounded, shadow, smaller, warp
+from laptop.drawing import MARGIN, named, pill, rounded, shadow, smaller, warp
 from windows import win
 
 DENSE = 1   # how many dots of a picture there are for one of a window
@@ -64,7 +64,7 @@ class Surface:
 
     def start(self):
         win.sharp()
-        self.dark, self.card, self.sign_ = Layer("Athena dim"), Layer("Athena card"), Layer("Athena sign")
+        self.dark, self.card, self.sign_, self.names_ = Layer("Athena dim"), Layer("Athena card"), Layer("Athena sign"), Layer("Athena names")
         self.black = np.zeros((1, 1, 4), np.uint8)
         self.black[:, :, 3] = 255
         self.msg = w.MSG()
@@ -80,6 +80,12 @@ class Surface:
         (x, y, wide, high), _ = win.screen()
         im = pill(text, share, max(1, high / 1080))
         self.sign_.draw(im, x + (wide - im.shape[1]) // 2, y + 14)
+
+    def names(self, all=(), on=0):
+        if not all: self.names_.hide(); return
+        x, y, wide, high = self.area
+        im = named(all, on, max(1, high / 1080))
+        self.names_.draw(im, x + (wide - im.shape[1]) // 2, y + high - im.shape[0] - round(high * .07))
 
     def lift(self, im, size, area): self.sprites, self.soft, self.area = smaller(rounded(im)), shadow(*map(round, size)), area
 

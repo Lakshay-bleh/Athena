@@ -18,6 +18,7 @@ from urllib.parse import quote_plus
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 import door
+import mates
 
 PEER = door.NOTE.with_name("peer.json")
 
@@ -237,6 +238,7 @@ class Pairing(threading.Thread):
         self.done, self.secret, self.id = done, secrets.token_bytes(32), me()
         self.hosts = hosts or addresses()
         self.srv = socket.create_server(("", 0))
+        self.typed, self.key = mates.short(self.hosts[0], self.srv.getsockname()[1]) if self.hosts else ("", None)   # for another computer
 
     def text(self):
         return " ".join(("ATHENA1", ",".join(self.hosts), str(self.srv.getsockname()[1]), base64.urlsafe_b64encode(self.secret).decode().rstrip("="), self.id, quote_plus(socket.gethostname().split(".")[0][:40])))
@@ -251,11 +253,13 @@ class Pairing(threading.Thread):
                 except Exception as e: print("not paired", type(e).__name__, flush=True)
 
     def one(self, c, host):
-        c.settimeout(5)
-        mine = os.urandom(16)
-        c.sendall(mine)
-        wire = Wire(c, fresh(self.secret, mine, door.exact(c, 16)), 1)
-        m = wire.hear()
+        which, wire, m = mates.heard(c, [self.secret, *([self.key] if self.key else [])], 9999)
+        if m.get("mate") and (home(host) or host == "127.0.0.1"):
+            answer, event = mates.greet(m, (self.secret, self.key)[which], host)
+            wire.say(**answer)
+            self.done(event["name"])
+            return True
+        if which: return False
         id, line = m.get("pair"), m.get("line")
         if not re.fullmatch("[0-9a-f]{16}", str(id)) or not isinstance(line, int) or not 1023 < line < 65536 or not (home(host) or host == "127.0.0.1"): return False
         door_note()
