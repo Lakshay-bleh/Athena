@@ -16,7 +16,7 @@ import org.json.*;
 /** Knows what this phone is showing. It looks only when the laptop's shortcut was pressed; the picture stays in memory and is sent only if a hand grabs it. */
 public class Grabber extends AccessibilityService {
     static volatile Grabber on; static volatile What seen;
-    static final class What { Bitmap shot; int window = -1; boolean secret, read, mini, whole, paper; long copied; volatile boolean lifted; Rect at; volatile Shown file; volatile Thread search; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
+    static final class What { Bitmap shot; int window = -1; boolean secret, read, mini, whole, paper; long copied; volatile boolean lifted; Rect at; volatile Shown file; volatile Several many; volatile Thread search; JSONObject said = new JSONObject(); MediaController media; private boolean paused;
         /** Without a picture of the screen, the card shows only the app's icon. A private screen (a sign-in, a bank) sends nothing it says, just which app it is. */
         void plain(Context c, int wide, int tall) {
             String app = said.optString("app"), own = said.optString("label");
@@ -30,15 +30,15 @@ public class Grabber extends AccessibilityService {
         void pause() { try { if (own() && media.getPlaybackState() != null && media.getPlaybackState().getState() == PlaybackState.STATE_PLAYING) { paused = true; media.getTransportControls().pause(); } } catch (RuntimeException e) { /* it ended */ } }
         void play() { try { if (paused) media.getTransportControls().play(); paused = false; } catch (RuntimeException e) { /* it ended */ } }
     }
-    @Override protected void onServiceConnected() { on = this; Line.start(this); Later.go(this); new Thread(() -> Links.apps(this), "list").start(); }   // read once now, so no throw waits for it
+    @Override protected void onServiceConnected() { on = this; Board.listen(this); Ring.asBefore(this); Line.start(this); Later.go(this); new Thread(() -> Links.apps(this), "list").start(); }   // read once now, so no throw waits for it
     /** Whether this app is only a small window over the others now. */
     boolean small(String app) {
         try { for (var w : getWindows()) if (w.isInPictureInPictureMode()) { var r = w.getRoot(); if (r != null && app.contentEquals(r.getPackageName())) return true; } } catch (RuntimeException e) { Log.w(Catch.TAG, "small", e); }
         return false;
     }
-    @Override protected boolean onKeyEvent(android.view.KeyEvent e) { Start.key(this, e); return false; }   // every key goes on to where it was meant
-    @Override public boolean onUnbind(Intent i) { on = null; Line.stop(); return super.onUnbind(i); }
-    @Override public void onDestroy() { on = null; Line.stop(); super.onDestroy(); }
+    @Override protected boolean onKeyEvent(android.view.KeyEvent e) { if (Ring.on()) { Ring.stop(); return true; } Start.key(this, e); return false; }   // every key goes on to where it was meant
+    @Override public boolean onUnbind(Intent i) { Ring.stop(); on = null; Line.stop(); return super.onUnbind(i); }
+    @Override public void onDestroy() { Ring.stop(); on = null; Line.stop(); super.onDestroy(); }
     /** Only the name of the last app that came to the front. With a question of the system over it, Android no longer tells what is behind. */
     static volatile long pressed;   // when this throw was asked for, by the clock on the wall
     static volatile long since;   // when the app in front came there, by the clock on the wall
@@ -46,6 +46,7 @@ public class Grabber extends AccessibilityService {
     /** The home screen is never private, so if it seems to be, an app that hides itself is in front. Its name, or nothing when that isn't known: better no name than a wrong one. */
     static String[] hidden(String app) { Grabber g = on; if (g == null || !g.home(app)) return null; String s = g.shown; return s == null || g.home(s) ? new String[]{"", ""} : new String[]{s, g.label(s)}; }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (Board.heard(this, e)) return;
         CharSequence p = e.getPackageName(); if (p == null || over(p) || getPackageName().contentEquals(p)) return;
         String keys = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD); if (keys == null || !keys.startsWith(p + "/")) last = p.toString(); else return; if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { if (!last.equals(shown)) since = System.currentTimeMillis(); shown = last; }
         What w = seen; if (w == null || !w.read || w.lifted || w.said.has("app") || home(last)) return;   // it was still starting when the screen was read, so nothing was known
@@ -172,7 +173,7 @@ public class Grabber extends AccessibilityService {
             for (int i = 0; i < o.getChildCount(); i++) { AccessibilityNodeInfo k = o.getChild(i); if (k != null && k.isVisibleToUser()) line.add(k); }
         }
         String to = said.has("url") ? null : page.address(); if (to != null && browser(app)) said.put("url", to);
-        page.judge(this::size); if (page.dialog()) said.remove("name"); if (page.link != null && !said.has("url")) said.put("link", page.link);
+        Several.saw(app, title, page); page.judge(this::size); if (page.dialog()) said.remove("name"); if (page.link != null && !said.has("url")) said.put("link", page.link);
         if (!said.optBoolean("call")) { if (page.search != null && !said.has("url")) said.put("search", page.search); if (page.title != null && !said.has("title") && !settings(app)) said.put("title", page.title); } else said.remove("title");
         if (!said.optBoolean("call") && !said.optBoolean("private") && Links.chats(this, app)) { JSONObject chat = Chat.of(page, app); if (chat != null) said.put("chat", chat); }
         if (!said.has("url") && !said.optBoolean("private")) { String s = browser(app) ? Links.page(this, title) : Links.site(this, app); if (s != null) said.put("site", s); }
@@ -185,6 +186,11 @@ public class Grabber extends AccessibilityService {
         for (String k : new String[]{"title", "name"}) if (name.isEmpty() && Shown.named(w.said.optString(k))) name = w.said.optString(k);
         boolean viewer = Shown.viewer(c, app);
         if (name.isEmpty() && viewer) name = w.said.optString("title", w.said.optString("name"));
+        if (!w.secret && Several.manager(app)) {   // the ticked files, or the folder that is open
+            w.search = new Thread(() -> w.many = Several.find(app), "search");
+            w.search.start();
+            return;
+        }
         if (w.secret || app.isEmpty() || w.said.has("url") || w.said.optBoolean("home") || !viewer && !Shown.named(name)) return;
         String called = name;
         w.search = new Thread(() -> {

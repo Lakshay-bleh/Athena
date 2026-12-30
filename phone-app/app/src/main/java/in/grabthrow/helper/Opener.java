@@ -52,8 +52,9 @@ public class Opener extends NotificationListenerService {
             Grabber.look(a, go); new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { if (!Catch.up(call)) go.run(); }, 1300);
         });
     }
+    @Override public void onNotificationRemoved(StatusBarNotification n) { News.gone(this, n); }
     @Override public void onNotificationPosted(StatusBarNotification n) {
-        if (!"org.kde.kdeconnect_tp".equals(n.getPackageName())) return;
+        if (!"org.kde.kdeconnect_tp".equals(n.getPackageName())) { News.posted(this, n); return; }
         CharSequence said = n.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT);
         if (said != null && is(said.toString())) {   // the laptop has grabbed something
             cancelNotification(n.getKey()); answer(this, said.toString()); return;

@@ -38,6 +38,7 @@ final class Line {
         if (asks.optString("ask").equals("health")) { w.send(new JSONObject().put("t", "health").put("steps", Care.look(c)).toString()); return false; }
         if (asks.optString("ask").equals("awake")) { w.send(new JSONObject().put("t", "awake").put("ok", awake(c)).toString()); return false; }
         if (asks.optString("ask").equals("call")) { s.setSoTimeout(0); new Thread(() -> Headset.serve(c, w, asks.optString("app")), "call").start(); return true; }
+        JSONObject more = Together.hear(c, asks); if (more != null) { w.send(more.toString()); return false; }
         if (Opener.is(say)) ring(c, w, say);
         return false;
     }

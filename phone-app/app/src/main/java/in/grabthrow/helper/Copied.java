@@ -12,6 +12,8 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.webkit.MimeTypeMap;
 import java.io.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import org.json.JSONException;
 
@@ -68,10 +70,20 @@ final class Copied {
             if (from != null && "content".equals(from.getScheme())) {
                 w.said.put("copied", "file");
                 if (clip.getItemCount() > 1) w.said.put("more", clip.getItemCount() - 1);
+                List<File> real = new ArrayList<>();
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    File f = clip.getItemAt(i).getUri() == null ? null : Several.real(clip.getItemAt(i).getUri());
+                    if (f != null) real.add(f);
+                }
+                boolean folder = real.size() == 1 && real.get(0).isDirectory();
                 String type = String.valueOf(c.getContentResolver().getType(from)), name = name(c, from, type);
                 w.shot = type.startsWith("image/") ? picture(c, from, wide, tall) : null;
                 if (w.shot == null) w.shot = words(name, wide, tall);
-                w.search = new Thread(() -> w.file = keep(c, from, name), "copy");
+                w.search = new Thread(() -> {
+                    if (real.size() == clip.getItemCount() && (folder || real.size() > 1)) w.many = Several.of(real);
+                    else if (clip.getItemCount() > 1) w.many = keep(c, clip);
+                    if (w.many == null && !folder) w.file = keep(c, from, name);
+                }, "copy");
                 w.search.start();
                 return w;
             }
@@ -98,23 +110,47 @@ final class Copied {
         return name.contains(".") && name.lastIndexOf('.') > name.length() - 7 && name.indexOf(' ', name.lastIndexOf('.')) < 0 || end == null ? name : name + "." + end;
     }
 
-    /** The other app lends it only for a moment, so it is kept here until the next one. */
-    private static Shown keep(Context c, Uri from, String name) {
+    /** All of them, or none when one can't be read: a part would look like everything. */
+    private static Several keep(Context c, ClipData clip) {
+        File box = box(c);
+        List<File> all = new ArrayList<>();
+        for (int i = 0; i < clip.getItemCount() && all.size() < Several.MOST; i++) {
+            Uri u = clip.getItemAt(i).getUri();
+            if (u == null) return null;
+            String name = name(c, u, String.valueOf(c.getContentResolver().getType(u)));
+            File to = new File(box, name);
+            for (int n = 2; to.exists(); n++) to = new File(box, n + " " + name);
+            if (!keep(c, u, to)) return null;
+            all.add(to);
+        }
+        return all.size() == clip.getItemCount() ? Several.of(all) : null;
+    }
+
+    private static File box(Context c) {
         File box = new File(c.getCacheDir(), "copied");
         box.mkdirs();
         File[] old = box.listFiles();
         if (old != null) for (File f : old) f.delete();
-        File to = new File(box, name);
+        return box;
+    }
+
+    /** The other app lends it only for a moment, so it is kept here until the next one. */
+    private static Shown keep(Context c, Uri from, String name) {
+        File to = new File(box(c), name);
+        return keep(c, from, to) ? Shown.of(to) : null;
+    }
+
+    private static boolean keep(Context c, Uri from, File to) {
         try (InputStream in = c.getContentResolver().openInputStream(from); OutputStream out = new FileOutputStream(to)) {
-            if (in == null) return null;
+            if (in == null) return false;
             byte[] part = new byte[1 << 16];
             for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
         } catch (IOException | RuntimeException e) {
             Log.w(Catch.TAG, "copied file", e);
             to.delete();
-            return null;
+            return false;
         }
-        return to.length() > 0 ? Shown.of(to) : null;
+        return to.length() > 0;
     }
 
     private static Bitmap paper(int wide, int tall) {

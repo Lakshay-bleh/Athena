@@ -9,6 +9,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <!-- Calls on the laptop: it is paired as a hands-free headset. The microphone is only used when you try that out. -->
   <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
   <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
@@ -38,6 +39,7 @@
     <activity android:name=".Catch" android:exported="false" android:theme="@style/Clear" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity="" android:screenOrientation="locked"/>
     <activity android:name=".Pairing" android:exported="false" android:label="Pair a phone" android:theme="@style/Home" android:screenOrientation="locked"/>
     <activity android:name=".Notes" android:exported="false" android:label="Athena notes" android:theme="@style/Home"/>
+    <activity android:name=".News" android:exported="false" android:label="Notifications" android:theme="@style/Home"/>
     <activity android:name=".Throws" android:exported="false" android:label="Recent throws" android:theme="@style/Home"/>
     <!-- Only for a PDF you share yourself, and only from the folder it is made in. -->
     <provider android:name="androidx.core.content.FileProvider" android:authorities="in.grabthrow.helper.share" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share"/></provider>
