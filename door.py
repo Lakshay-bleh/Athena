@@ -4,7 +4,8 @@ import base64, hashlib, hmac, json, os, secrets, socket, struct, subprocess, sys
 from pathlib import Path
 
 def tested(): return "unittest" in (sys.argv[0] or "") or Path(sys.argv[0] or "").name.startswith("test_")
-if tested() and not os.environ.get("ATHENA_DOOR"):   # a test must never change the pairing of the person who runs it, nor may a program it starts
+if tested() and not os.environ.get("ATHENA_DOOR") and not os.environ.get("ATHENA_ALONE"):   # ATHENA_ALONE: it has a home of its own already
+    # a test must never change the pairing of the person who runs it, nor may a program it starts
     import atexit, shutil, tempfile
     _away = tempfile.mkdtemp(prefix="athena-test-"); os.environ["ATHENA_DOOR"] = _away + "/door.json"; atexit.register(shutil.rmtree, _away, True)
 NOTE = Path(os.environ.get("ATHENA_DOOR") or Path.home() / ".config/grab-throw/door.json"); UNITS = Path.home() / ".config/systemd/user"

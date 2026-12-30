@@ -255,7 +255,7 @@ def arrive(w, hear, say, every=10):
     stop()   # the same phone again, after its app was closed in the middle
     camera = open_camera(kind, dev)
     if not camera: return say({"t": "begun", "ok": False, "why": "The laptop could not start its camera. Check & fix says more."})
-    over, lock, why = threading.Event(), threading.Lock(), ["The laptop ended it."]; mic = card = feed = None
+    over, lock, why = threading.Event(), threading.Lock(), ["The laptop ended it."]; mic = card = feed = slow = None; n, gaps, began, last = 0, deque(maxlen=20000), 0, 0
     def answer(m):
         try:
             with lock: say(m)
@@ -280,15 +280,18 @@ def arrive(w, hear, say, every=10):
         answer({"t": "begun", "ok": True, "name": name, "mic": bool(mic and mic.good()), **({"driver": False} if kind == "pipewire" else {})})
         threading.Thread(target=watch, daemon=True).start()
         card = tell(f"{{phone}} is the webcam now. Choose “{name}” as the camera" + (f" and “{NAME}” as the microphone." if mic and mic.good() else "."), end)
+        began = last = time.monotonic()
         while not over.is_set():
             p = hear()
             if p[0] == SOUND: mic and mic.put(p[1:])
-            elif p[0] == PICTURE and len(p) > 2: answer({"t": "ok"}); feed.put(p)
+            elif p[0] == PICTURE and len(p) > 2: answer({"t": "ok"}); feed.put(p); now = time.monotonic(); n and gaps.append(now - last); last = now; n += 1
             elif p[0] == JSON:
                 m = json.loads(p[1:])
                 if m.get("t") == "over": break
-                if m.get("t") == "turn": feed.put(p); answer({"t": "here"})   # once a second, so both know that the other is there
+                if m.get("t") == "turn": feed.put(p); answer({"t": "here"}); slow = [m.get(k) for k in ("made", "way")]   # once a second, so both know that the other is there
     finally:
+        import diary
+        gaps = sorted(gaps); diary.note("webcam", kind=kind, a_second=round(n / max(.1, last - began), 1) if n else 0, gap=[round(1000 * gaps[int(len(gaps) * k)]) for k in (.5, .95, .999)] if gaps else None, phone=slow)   # numbers only: how quick it was
         over.set(); feed and feed.end(); mic and mic.end()
         if camera.poll() is None: camera.terminate()
         if card and card.poll() is None: card.terminate()

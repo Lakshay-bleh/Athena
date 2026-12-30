@@ -102,6 +102,23 @@ class Touch(Base):
         self.assertEqual(self.visit({"t": "touch"})["why"], remote.NEVER); self.on(); self.assertEqual(self.visit({"t": "touch"})["why"], remote.NEVER)
 
 
+class Wish(Base):
+    def setUp(self):
+        super().setUp(); self.asked = Path(tempfile.mkdtemp()) / "asked"; self.addCleanup(lambda: (self.asked.unlink(missing_ok=True), self.asked.parent.rmdir()))
+        for p in (mock.patch.object(remote, "ASKED", self.asked), mock.patch.object(remote, "off", lambda: None if remote.allowed() else remote.OFF)): p.start(); self.addCleanup(p.stop)
+    def test_the_phone_alone_changes_nothing(self):
+        self.conf.write_text("{}")
+        with mock.patch.object(remote.subprocess, "Popen") as p:
+            for _ in range(3): self.assertEqual(remote.wish({"yes": True, "phone_mouse": True}), {"ok": True, "on": False, "asked": True})
+            p.assert_called_once()   # one question, however often it asks
+        self.assertFalse(remote.allowed())
+    def test_the_answer(self):
+        for said, is_ in (("no", False), ("", False), ("yes", True)):
+            self.conf.write_text("{}")
+            with mock.patch.object(remote.subprocess, "run", return_value=mock.Mock(stdout=said + "\n")): self.assertEqual(remote.allow(), is_)
+            self.assertEqual(remote.allowed(), is_)
+        self.assertTrue(remote.wish({})["on"])
+
 class There(Base):
     def test_words(self):
         self.assertEqual(remote.percent({"percent": 81, "charging": True}), "81%, charging"); self.assertEqual(remote.percent({"percent": 7}), "7%"); self.assertEqual(remote.percent({"percent": "x"}), ""); self.assertIsNone(remote.percent(None))

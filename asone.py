@@ -254,7 +254,7 @@ def from_afar(w):
     return remote.DOES[w["t"]](w)
 
 
-DOES = {"commands": from_afar, "run": from_afar, "media": from_afar, "linked": linked, "ring": ring, "hush": hush, "undo": undo, "switches": switched, "clip": pasted, "news": told, "newsgone": told}
+DOES = {"commands": from_afar, "run": from_afar, "media": from_afar, "pointer": from_afar, "linked": linked, "ring": ring, "hush": hush, "undo": undo, "switches": switched, "clip": pasted, "news": told, "newsgone": told}
 
 
 def visit(w):
