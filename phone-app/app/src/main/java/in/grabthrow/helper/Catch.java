@@ -79,7 +79,7 @@ public class Catch extends ComponentActivity {
             if (done || wire == null) return; wire.send(new JSONObject().put("t", "apps").put("list", l).toString()); p.edit().putLong("day", day).apply();
         } catch (Exception e) { Log.w(TAG, "apps", e); } }, "apps"); t.setDaemon(true); t.start();
     }
-    private void tell(String json) { talk.execute(() -> { try { if (wire != null) wire.send(json); } catch (Exception e) { Log.w(TAG, "send", e); } }); }
+    private void tell(String json) { if (!talk.isShutdown()) talk.execute(() -> { try { if (wire != null) wire.send(json); } catch (Exception e) { Log.w(TAG, "send", e); } }); }
 
     private void listen(String host, int port, String key) {
         OutputStream out = null; Uri now = null; boolean drawn = false;
