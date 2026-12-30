@@ -14,7 +14,7 @@ The laptop needs Linux with systemd. A firewall must let the port in the page's 
 
 ## From the laptop
 
-Keep the page open. Throw as usual: carry the thing out of the laptop's camera picture and it appears on the page. With an Android phone linked as well, throws go to that one. `python3 iphone.py send FILE` (or a link, or a text) always goes to the page.
+Keep the page open. Throw as usual: carry the thing out of the laptop's camera picture and it appears on the page. With an Android phone linked as well, throws go to that one. [Another computer](computers.md) still gets it when you choose its name below the card. `python3 iphone.py send FILE` (or a link, or a text) always goes to the page.
 
 Links have an Open button. They are the ordinary web addresses, so an app that is installed for them may open. Photos, PDFs and other files can be opened or saved, up to 300 MB each. What you haven't tapped away waits for a day.
 
@@ -51,3 +51,4 @@ Browsers give a page the camera [only over https](https://developer.mozilla.org/
 - Only devices on the laptop's own network get an answer, and the laptop never tells which files it has.
 - The page itself comes without https. Someone who controls your Wi-Fi could give you a changed page. Use it only on a network you trust.
 - **Remove** in the laptop's window ends a device's access at once.
+- The port is open only while a device is paired, or while the window with the code is open. The program behind it starts when somebody knocks and ends after five quiet minutes.

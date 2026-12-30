@@ -18,6 +18,11 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - Typing on the phone and its screen here now also exist for Plasma 6, Sway, Hyprland, X11 desktops, Windows and Mac. Not yet tried on a real one of these. They end when the computer locks.
 - Two computers can throw to each other: links at their place, tabs, text, files and folders. Pair them by typing a short code; no camera is needed. The other one asks first, and a throw waits while it sleeps. Tried only with two copies on one computer.
 - With another computer paired, its name stands below the card: move the hand left or right to choose where it goes. The last choice is remembered.
+- iPhone and iPad: the laptop gives them a small page, opened by scanning a code, without an app. Throws land there, and photos, files, links and text come back. Needs Linux. Not yet tried on a real iPhone or iPad. [How it works](docs/iphone.md)
+- The phone as the laptop's webcam and microphone: tap "Use as webcam" there, or throw its camera app. Needs the newest phone app and Linux. Not yet tried with a real phone or in a real meeting. [What it needs](docs/webcam.md)
+- More programs tell where you are: the page, slide, sheet or line in office and code files, picked files in more file managers, and marked words in any browser. What can't open at that place on the phone says where you were. Not yet tried in the real programs. [Program by program](docs/programs.md)
+- The page of a thick PDF is found from the words on the phone's screen. Needs the newest phone app; not yet tried on a real one.
+- Links from the phone open in your own standard browser, no longer always in Chrome.
 - Teach hand control your own signs. They are kept only on the laptop, as numbers.
 - A receiving screen for Android TV: videos, pictures, PDFs and web pages. Not yet tried on a real TV.
 - A frame made with both hands, or Super+Shift+M, shows the phone's screen on the laptop. Needs scrcpy and Wireless debugging.
