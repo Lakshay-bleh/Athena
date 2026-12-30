@@ -14,6 +14,8 @@ final class Door {
         JSONObject d = hello.optJSONObject("door"); if (d == null || !d.optString("key").matches("[0-9a-f]{64}") || d.optInt("port") < 1) return;
         notes(c).edit().putString("key", d.optString("key")).putInt("port", d.optInt("port")).putString("name", d.optString("name")).putString("host", host).apply();
     }
+    /** The laptop has just spoken to this phone with its key, so this is where it is now. */
+    static void met(Context c, String host) { if (known(c) && Invite.address(host) && !host.equals(notes(c).getString("host", ""))) notes(c).edit().putString("host", host).apply(); }
     static String key(Context c) { return notes(c).getString("key", ""); }
     /** Shows a laptop that this phone has its key already, without telling the key. */
     static byte[] again(Context c, byte[] secret) { return Invite.mac(bytes(key(c)), "athena again", secret); }
@@ -23,10 +25,10 @@ final class Door {
     /** Brings one page. Returns null when the laptop has it, else what went wrong, for a person. plane: said first, so that the plane can come out on the laptop at the right moment; a laptop that doesn't know it skips it. */
     static String bring(Context c, Early plane, JSONObject about, Picture picture) throws Exception {
         SharedPreferences n = notes(c); Exception last = null; byte[] jpeg = null;
-        for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {   // the address may have changed since the last throw, the name has not
-            if (host.isEmpty()) continue;
-            try (Socket s = new Socket()) {
-                InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(25_000); s.setTcpNoDelay(true);
+        for (String host : Around.laptop(c)) {   // the address may have changed since the last throw
+            InetAddress a; try { a = InetAddress.getByName(host); } catch (IOException e) { last = last == null ? e : last; continue; }
+            try (Socket s = Around.socket(a)) {
+                s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(25_000); s.setTcpNoDelay(true);
                 DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream())); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
                 Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
                 s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); if (plane != null) w.send(plane.say().put("t", "plane").toString());
@@ -41,15 +43,14 @@ final class Door {
     /** A line to the laptop, or null when it isn't there. */
     static Wire open(Context c, int patience) {
         SharedPreferences n = notes(c);
-        for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {
-            if (host.isEmpty()) continue;
-            Socket s = new Socket();
+        for (String host : Around.laptop(c)) {
+            Socket s = null;
             try {
-                InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(patience); s.setTcpNoDelay(true);
+                InetAddress a = InetAddress.getByName(host); s = Around.socket(a); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(patience); s.setTcpNoDelay(true);
                 DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream())); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
                 Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
                 s.getOutputStream().write(mine); return new Wire(m.doFinal(), s, in);
-            } catch (Exception e) { try { s.close(); } catch (IOException x) { /* closed */ } }
+            } catch (Exception e) { try { if (s != null) s.close(); } catch (IOException x) { /* closed */ } }
         }
         return null;
     }
@@ -71,11 +72,10 @@ final class Door {
     static boolean fetch(Context c, JSONObject question, byte[] picture, Got got) { return bring(c, question, picture == null ? java.util.List.of() : java.util.List.of(picture), got); }
     static boolean bring(Context c, JSONObject question, java.util.List<byte[]> pictures, Got got) {
         SharedPreferences n = notes(c);
-        for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {
-            if (host.isEmpty()) continue;
-            boolean began = false;
-            try (Socket s = new Socket()) {
-                InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(15_000 + 2_000 * pictures.size()); s.setTcpNoDelay(true);
+        for (String host : Around.laptop(c)) {
+            boolean began = false; InetAddress a; try { a = InetAddress.getByName(host); } catch (IOException e) { continue; }
+            try (Socket s = Around.socket(a)) {
+                s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(15_000 + 2_000 * pictures.size()); s.setTcpNoDelay(true);
                 DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 1 << 16)); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
                 Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
                 s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); w.send(question.toString()); for (byte[] p : pictures) w.send(Wire.CARD, p);
@@ -95,10 +95,11 @@ final class Door {
     static boolean check(Context c, Heard heard) { return ask(c, "check", 100_000, heard); }   // a jammed camera takes its time
     private static boolean ask(Context c, String what, int patience, Heard heard) {
         SharedPreferences n = notes(c); boolean began = false;
-        for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {
-            if (host.isEmpty() || began) continue;
-            try (Socket s = new Socket()) {
-                InetAddress a = InetAddress.getByName(host); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(patience); s.setTcpNoDelay(true);
+        for (String host : Around.laptop(c)) {
+            if (began) break;
+            InetAddress a; try { a = InetAddress.getByName(host); } catch (IOException e) { continue; }
+            try (Socket s = Around.socket(a)) {
+                s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(patience); s.setTcpNoDelay(true);
                 DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream())); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
                 Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
                 s.getOutputStream().write(mine); Wire w = new Wire(m.doFinal(), s, in); w.send(new JSONObject().put("t", what).toString());

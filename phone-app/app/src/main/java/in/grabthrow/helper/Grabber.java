@@ -38,6 +38,7 @@ public class Grabber extends AccessibilityService {
         return false;
     }
     @Override protected boolean onKeyEvent(android.view.KeyEvent e) { if (Ring.on()) { Ring.stop(); return true; } Start.key(this, e); return false; }   // every key goes on to where it was meant
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); Choose.turned(this); }
     @Override public boolean onUnbind(Intent i) { Ring.stop(); Keys.stop(); on = null; Line.stop(); return super.onUnbind(i); }
     @Override public void onDestroy() { Ring.stop(); Keys.stop(); on = null; Line.stop(); super.onDestroy(); }
     /** Only the name of the last app that came to the front. With a question of the system over it, Android no longer tells what is behind. */

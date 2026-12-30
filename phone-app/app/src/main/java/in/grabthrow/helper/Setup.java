@@ -158,6 +158,7 @@ public class Setup extends Activity {
     private static final int CAMERA = 1;
     private Look l;
     private LinearLayout page;
+    private ScrollView whole;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String now = "", drawn = "", went = "";
     private boolean stuck;
@@ -174,13 +175,14 @@ public class Setup extends Activity {
         } else if (getIntent().hasExtra("step")) now = getIntent().getStringExtra("step");
         page = l.column();
         page.setClipChildren(false);
-        ScrollView all = new ScrollView(this);
+        ScrollView all = whole = new ScrollView(this);
         all.setFillViewport(true);
         all.setBackgroundColor(getColor(R.color.paper));
         all.setVerticalScrollBarEnabled(false);
         all.addView(page);
         all.setOnApplyWindowInsetsListener((v, i) -> {
-            v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), l.dp(20) + i.getSystemWindowInsetBottom());
+            int side = Room.side(this, Room.two(this) ? Room.BOTH : Room.LINE);
+            v.setPadding(Math.max(side, i.getSystemWindowInsetLeft()), i.getSystemWindowInsetTop(), Math.max(side, i.getSystemWindowInsetRight()), l.dp(20) + i.getSystemWindowInsetBottom());
             return i;
         });
         setContentView(all);
@@ -207,6 +209,14 @@ public class Setup extends Activity {
         ui.removeCallbacks(look);
     }
 
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        whole.requestApplyInsets();
+        List<Step> all = steps(this);
+        for (Step s : all) if (s.id.equals(now)) { draw(all, s); return; }
+        draw(all, null);
+    }
+
     /** Some switches need a moment until they work, so it keeps looking while this is open. */
     private final Runnable look = new Runnable() {
         @Override public void run() {
@@ -231,6 +241,8 @@ public class Setup extends Activity {
 
     private void draw(List<Step> all, Step next) {
         page.removeAllViews();
+        boolean two = Room.two(this);
+        LinearLayout left = two ? l.column() : page;   // where there is room, what is left stands next to the step
         int done = 0;
         for (Step s : all) if (s.done) done++;
 
@@ -244,7 +256,7 @@ public class Setup extends Activity {
         says.addView(l.words(next == null ? "All ready!" : done == 0 ? "Hi, I'm Athena!" : done == all.size() - 1 ? "Last one!" : "Nice!", 24, R.color.ink));
         if (next != null) says.addView(l.words(done + 1 + " of " + all.size(), 17, R.color.soft));
         top.addView(says, new LinearLayout.LayoutParams(0, -2, 1));
-        page.addView(top);
+        left.addView(top);
 
         LinearLayout card = l.column();
         card.setBackground(new Ink(this, Ink.Is.PANEL, next == null ? R.color.butter : R.color.blush));
@@ -281,7 +293,7 @@ public class Setup extends Activity {
         }
         LinearLayout.LayoutParams p = l.gap(10);
         p.leftMargin = p.rightMargin = l.dp(16);
-        page.addView(card, p);
+        left.addView(card, p);
 
         LinearLayout list = l.column();
         for (Step s : all) if (s != next) list.addView(l.row(s.name, s.done, v -> {
@@ -290,9 +302,16 @@ public class Setup extends Activity {
             ui.removeCallbacks(look);
             look.run();
         }));
-        p = l.gap(14);
+        p = l.gap(two ? 40 : 14);
         p.leftMargin = p.rightMargin = l.dp(28);
-        page.addView(list, p);
+        if (!two) { page.addView(list, p); return; }
+        LinearLayout both = new LinearLayout(this);
+        both.setBaselineAligned(false);
+        both.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+        p.width = 0;
+        p.weight = 1;
+        both.addView(list, p);
+        page.addView(both);
     }
 
     /** Android 13 and newer lock some switches for an app that came as a file, until you allow them on its own page. That entry appears only after you tried once. */

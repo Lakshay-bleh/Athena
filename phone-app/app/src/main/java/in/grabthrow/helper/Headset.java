@@ -2,11 +2,17 @@ package in.grabthrow.helper;
 
 import android.Manifest;
 import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -21,6 +27,7 @@ import android.view.accessibility.AccessibilityWindowInfo;
 import java.io.ByteArrayOutputStream;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import org.json.*;
@@ -216,6 +223,47 @@ final class Headset {
     }
     private static boolean talks(Context c) { int m = c.getSystemService(AudioManager.class).getMode(); return m == AudioManager.MODE_IN_COMMUNICATION || m == AudioManager.MODE_IN_CALL; }
 
+    /** Whether the notice is there. The laptop opens a broken line anew, so an old line that ends late must leave the notice of the new one alone. */
+    static final class Notice {
+        private Object of;
+
+        /** 1: put it there, -1: take it away, 0: it is right as it is. here: this line's call sounds on the laptop. */
+        synchronized int next(Object line, boolean here) {
+            if (here) { boolean fresh = of == null; of = line; return fresh ? 1 : 0; }
+            if (of != line) return 0;
+            of = null;
+            return -1;
+        }
+    }
+    private static final Notice NOTICE = new Notice();
+    private static final int ON_LAPTOP = 7;
+    /** "Bring it back" was pressed. The newest line listens. */
+    private static volatile Semaphore pressed = new Semaphore(0);
+
+    public static class Back extends BroadcastReceiver {
+        @Override public void onReceive(Context c, Intent i) { pressed.release(); }
+    }
+
+    private static void notice(Context c, Object line, boolean here) {
+        int next = NOTICE.next(line, here);
+        if (next < 0) clear(c);
+        if (next <= 0) return;
+        NotificationManager m = c.getSystemService(NotificationManager.class);
+        m.createNotificationChannel(new NotificationChannel("onlaptop", "A call on the laptop", NotificationManager.IMPORTANCE_LOW));   // low: no sound, nothing pops up
+        String how = "It runs over Bluetooth. Switching Bluetooth off brings it back to the phone.";
+        PendingIntent back = PendingIntent.getBroadcast(c, 0, new Intent(c, Back.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        m.notify(ON_LAPTOP, new Notification.Builder(c, "onlaptop").setSmallIcon(R.drawable.throwing).setContentTitle("This call is on your laptop").setContentText(how).setStyle(new Notification.BigTextStyle().bigText(how))
+            .setOngoing(true).setShowWhen(false).addAction(new Notification.Action.Builder(null, "Bring it back", back).build()).build());
+    }
+    /** Also when the app starts, in case Android ended it in the middle of a call. */
+    static void clear(Context c) { c.getSystemService(NotificationManager.class).cancel(ON_LAPTOP); }
+
+    /** The call's sound goes to the laptop right now, not only the line is open. */
+    private static boolean sounds(Context c, BluetoothHeadset h) {
+        try { return h != null && !address(c).isEmpty() && h.isAudioConnected(radio(c).getRemoteDevice(address(c))); }
+        catch (SecurityException | IllegalArgumentException e) { return false; }
+    }
+
     /** Tells the laptop each second how the call is, until it ends or the laptop goes away. */
     static void serve(Context c, Wire w, String app) {
         boolean[] over = {false}, look = {false};
@@ -226,17 +274,27 @@ final class Headset {
         ear.start();
         Thread eye = new Thread(() -> { while (!over[0]) { if (look[0]) shoot(app, w); SystemClock.sleep(look[0] ? 60 : 300); } }, "call eye");
         eye.start();
+        Semaphore back = pressed = new Semaphore(0);
+        BluetoothHeadset[] ears = {null};
+        if (may(c) && radio(c) != null) radio(c).getProfileProxy(c, new BluetoothProfile.ServiceListener() {
+            @Override public void onServiceConnected(int which, BluetoothProfile p) { ears[0] = (BluetoothHeadset) p; if (over[0]) radio(c).closeProfileProxy(which, p); }
+            @Override public void onServiceDisconnected(int which) { ears[0] = null; }
+        }, BluetoothProfile.HEADSET);
         try {
-            boolean face = false;
-            for (int gone = 0; !over[0]; SystemClock.sleep(1000)) {
+            boolean face = false, given = false;
+            for (int gone = 0; !over[0]; given = back.tryAcquire(1, TimeUnit.SECONDS)) {
                 StatusBarNotification n = note(app);
                 gone = n == null && !talks(c) ? gone + 1 : 0;
-                w.send(say(c, n, gone < 2).toString());
-                if (gone >= 2) break;
+                boolean on = gone < 2 && !given;   // given back: for the laptop the call is over, so it lets go of the sound, and here it goes on
+                w.send(say(c, n, on).toString());
+                if (!on) break;
+                notice(c, back, sounds(c, ears[0]));
                 if (!face && n != null) { byte[] p = face(c, n.getNotification()); if (p != null) { w.send(Wire.CARD, p); face = true; } }
             }
         } catch (Exception e) { Log.w(Catch.TAG, "call line " + e.getClass().getSimpleName()); }
         over[0] = true;
+        notice(c, back, false);
+        if (ears[0] != null) radio(c).closeProfileProxy(BluetoothProfile.HEADSET, ears[0]);
         w.close();
     }
     private static JSONObject say(Context c, StatusBarNotification n, boolean on) throws JSONException {

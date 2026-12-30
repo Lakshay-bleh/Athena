@@ -98,7 +98,7 @@ public class Catch extends ComponentActivity {
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": if (peer && !getIntent().getBooleanExtra("keys", false) && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
-                    case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; if (!peer) { Door.learn(this, j, host); apps(); } break;
+                    case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; if (!peer) { Door.learn(this, j, host); Newer.learn(this, j); apps(); } break;
                     case "now": ui.post(() -> buzz(40)); break;   // both phones see: show your hand
                     case "grab": if (peer && SystemClock.uptimeMillis() - closedAt > 2500) { wire.send("{\"t\":\"failed\",\"why\":\"No hand was there.\"}"); break; } ui.post(this::lift); break;   // no other phone gets a look at this screen unless a fist is closed in front of it
                     case "stay": giving = false; pace(); why(j); if (!j.optBoolean("fault") && j.optString("why").isEmpty()) declined(); ui.post(() -> { have = false; stays = true; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
@@ -146,7 +146,7 @@ public class Catch extends ComponentActivity {
         f.addListener(() -> { try {
             if (done) return; camera = f.get();
             ImageAnalysis a = new ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setTargetResolution(new Size(480, 640)).build();
-            a.setAnalyzer(eyes, this::see); var c = camera.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, a);
+            (sight = a).setAnalyzer(eyes, this::see); var c = camera.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, a);
             c.getCameraInfo().getCameraState().observe(this, n -> { if (n.getError() != null) lost(); });
             var z = c.getCameraInfo().getZoomState().getValue(); if (z != null) c.getCameraControl().setZoomRatio(z.getMinZoomRatio());   // as wide as it can see
         } catch (Exception e) { Log.e(TAG, "camera", e); tell("{\"t\":\"nocamera\"}"); } }, getMainExecutor());
@@ -340,15 +340,23 @@ public class Catch extends ComponentActivity {
     private void ask(String name, String app, String page) {
         float d = getResources().getDisplayMetrics().density; int pad = (int) (22 * d);
         var sheet = new android.widget.LinearLayout(this); sheet.setOrientation(android.widget.LinearLayout.VERTICAL); sheet.setPadding(pad, pad, pad, (int) (34 * d));
-        var paper = new android.graphics.drawable.GradientDrawable(); paper.setColor(0xFFF7F5F0); float R = 28 * d; paper.setCornerRadii(new float[]{R, R, R, R, 0, 0, 0, 0}); sheet.setBackground(paper); sheet.setElevation(24 * d);
+        var paper = new android.graphics.drawable.GradientDrawable(); paper.setColor(0xFFF7F5F0); float R = 28 * d; paper.setCornerRadii(new float[]{R, R, R, R, 0, 0, 0, 0});
         var t = new android.widget.TextView(this); t.setText(name + (getResources().getConfiguration().smallestScreenWidthDp >= 600 ? " isn't on this device" : " isn't on this phone")); t.setTextSize(20); t.setTextColor(0xFF23211D); t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); t.setPadding(0, 0, 0, (int) (14 * d)); sheet.addView(t);
         if (!app.isEmpty() || saved.isEmpty()) button(sheet, app.isEmpty() ? "Find it in the store" : "Install", true, () -> Links.store(this, app, name));
         if (page != null) button(sheet, "Open the website", false, () -> Links.open(this, page));
         if (!saved.isEmpty()) button(sheet, "See the picture", app.isEmpty(), this::view);
         if (app.isEmpty() && !saved.isEmpty()) button(sheet, "Find it in the store", false, () -> Links.store(this, app, name));   // most likely an app only laptops have
         button(sheet, "Not now", false, () -> {});
-        var at = new android.widget.FrameLayout.LayoutParams((int) Math.min(getResources().getDisplayMetrics().widthPixels, 520 * d), -2, android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL); addContentView(sheet, at); sheet.setTranslationY(400 * d); sheet.animate().translationY(0).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
+        var all = foot = new android.widget.ScrollView(this); all.addView(sheet); all.setBackground(paper); all.setElevation(24 * d);   // it scrolls on a phone that lies on its side
+        addContentView(all, new android.widget.FrameLayout.LayoutParams(wide(), -2, android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL)); all.setTranslationY(400 * d); all.animate().translationY(0).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
         ui.postDelayed(this::end, 120_000);
+    }
+    private android.widget.ScrollView foot; private ImageAnalysis sight;
+    private int wide() { return Room.px(this, Math.min(getResources().getConfiguration().screenWidthDp, 520)); }
+    /** Unfolded in the middle of a throw: the card, the line and the question stay, and the camera learns which way is up. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c); if (foot != null) { var p = foot.getLayoutParams(); p.width = wide(); foot.setLayoutParams(p); }
+        if (sight != null) sight.setTargetRotation(getWindowManager().getDefaultDisplay().getRotation());
     }
     private void button(android.widget.LinearLayout in, String text, boolean main, Runnable go) {
         float d = getResources().getDisplayMetrics().density; var b = new android.widget.TextView(this); b.setText(text); b.setTextSize(17); b.setGravity(android.view.Gravity.CENTER); b.setTextColor(main ? 0xFFFFFFFF : 0xFF23211D); b.setClickable(true); b.setFocusable(true);

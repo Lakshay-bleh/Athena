@@ -39,6 +39,8 @@ public class Pairing extends ComponentActivity {
     private ImageView picture;
     private TextView title, says, other, guest;
     private ProcessCameraProvider camera;
+    private LinearLayout page, words;
+    private ImageAnalysis eyes;
     private boolean scanning, laptop;
     private volatile boolean busy, done;
 
@@ -51,10 +53,11 @@ public class Pairing extends ComponentActivity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         laptop = scanning = getIntent().getBooleanExtra("laptop", false);
-        LinearLayout l = new LinearLayout(this);
+        page = new LinearLayout(this);
+        page.setGravity(Gravity.CENTER);
+        LinearLayout l = words = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setGravity(Gravity.CENTER_HORIZONTAL);
-        l.setPadding(dp(22), dp(22), dp(22), dp(22));
+        l.setGravity(Gravity.CENTER);
         title = words("Pair a phone", 30, R.color.ink);
         says = words("", 18, R.color.soft);
         picture = new ImageView(this);
@@ -65,26 +68,42 @@ public class Pairing extends ComponentActivity {
         other.setOnClickListener(v -> next());
         l.addView(title, across(0));
         l.addView(says, across(6));
-        l.addView(picture, new LinearLayout.LayoutParams(-1, 0));
+
         l.addView(other, across(18));
         guest = words("Only for an hour", 19, R.color.ink);
         guest.setPadding(dp(18), dp(14), dp(18), dp(14));
         guest.setVisibility(android.view.View.GONE);
         l.addView(guest, across(6));
-        int wide = getResources().getDisplayMetrics().widthPixels, tall = getResources().getDisplayMetrics().heightPixels;
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Math.min(wide - dp(60), tall / 2), Math.min(wide - dp(60), tall / 2));
-        p.topMargin = dp(18);
-        picture.setLayoutParams(p);
+        page.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
+        arrange();
         ScrollView all = new ScrollView(this);
         all.setBackgroundColor(getColor(R.color.paper));
         all.setFillViewport(true);
-        all.addView(l);
+        all.addView(page);
         all.setOnApplyWindowInsetsListener((v, i) -> {
             v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
             return i;
         });
         setContentView(all);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | android.view.WindowManager.LayoutParams.FLAG_SECURE);   // no picture of the code leaves this phone
+    }
+
+    /** The code, the camera and a friend just made stay when the phone turns or unfolds; only their places change. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        arrange();
+        if (eyes != null) eyes.setTargetRotation(getWindowManager().getDefaultDisplay().getRotation());
+    }
+
+    /** The picture sits below the words, or beside them on a phone that lies on its side. */
+    private void arrange() {
+        boolean flat = Room.flat(this);
+        int size = Room.square(this), side = Room.side(this, flat ? Room.BOTH : Room.LINE);
+        if (picture.getParent() instanceof LinearLayout old) old.removeView(picture);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(size, size);
+        if (flat) p.setMarginEnd(dp(22)); else p.topMargin = dp(18);
+        if (flat) page.addView(picture, 0, p); else words.addView(picture, 2, p);
+        page.setPadding(side + dp(22), dp(flat ? 8 : 22), side + dp(22), dp(flat ? 8 : 22));
     }
 
     @Override protected void onStart() {
@@ -169,7 +188,7 @@ public class Pairing extends ComponentActivity {
                 if (!scanning || isFinishing() || open != this) return;
                 camera.unbindAll();
                 ImageAnalysis a = new ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setTargetResolution(new Size(720, 960)).build();
-                a.setAnalyzer(eye, this::see);
+                (eyes = a).setAnalyzer(eye, this::see);
                 camera.bindToLifecycle(this, camera.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA, a);
             } catch (Exception e) {
                 Log.w(Catch.TAG, "scan", e);

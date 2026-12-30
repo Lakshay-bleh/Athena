@@ -28,7 +28,12 @@ public class Main extends Activity {
     private TextView laptop;
     private ImageView pc;
     private LinearLayout cloth;
+    private ScrollView all;
     private int top;
+
+    /** One box of the page: how far below the last one, and on which side when there are two. */
+    private record Piece(View view, int gap, boolean right) { }
+    private final java.util.List<Piece> pieces = new ArrayList<>();
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -36,14 +41,15 @@ public class Main extends Activity {
 
         page = column();
         page.setClipChildren(false);
-        ScrollView all = new ScrollView(this);
+        all = new ScrollView(this);
+        all.setId(1);   // with a number, it comes back to where you were
         all.setBackgroundColor(getColor(R.color.paper));
         all.setClipToPadding(false);
         all.setVerticalScrollBarEnabled(false);
         all.addView(page);
         all.setOnApplyWindowInsetsListener((v, i) -> {
             top = i.getSystemWindowInsetTop();
-            if (cloth != null) cloth.setPadding(dp(10), top + dp(6), dp(16), dp(34));
+            if (cloth != null) lay();
             v.setPadding(i.getSystemWindowInsetLeft(), 0, i.getSystemWindowInsetRight(), dp(26) + i.getSystemWindowInsetBottom());
             return i;
         });
@@ -64,24 +70,63 @@ public class Main extends Activity {
         if (b == null) Setup.first(this);
     }
 
-    @Override protected void onPause() { super.onPause(); Headset.watch(null); }
+    @Override protected void onPause() { super.onPause(); Headset.watch(null); Newer.watch(null); }
 
     @Override protected void onResume() {
         super.onResume();
+        pieces.clear();
+        put(Setup.card(this), 14, false);   // what this phone still needs. Once it is all there, never seen again
+        if (Newer.name(this) != null) put(newer(), 14, false);
+        put(moves(), 16, false);
+        put(phones(), 20, false);
+        if (Door.known(this)) put(new Side(this), 20, false);
+        put(snap(), 26, true);
+        put(notebooks(), 18, true);
+        put(recent(), 12, true);
+        put(sending(), 22, true);
+        put(calls(), 22, false);
+        put(care(), 24, false);
+        put(more(), 34, true);
+        arrange();
+    }
+
+    private void put(View v, int gap, boolean right) { if (v != null) pieces.add(new Piece(v, gap, right)); }
+
+    /** Turned, unfolded, or next to another app: the same boxes are laid out anew, so what stands on them stays. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        arrange();
+        all.requestApplyInsets();
+    }
+
+    private void arrange() {
         page.removeAllViews();
         page.addView(hello());
         lookForLaptop();
-        getReady();
-        page.addView(moves(), below(16));
-        page.addView(phones(), below(20));
-        if (Door.known(this)) page.addView(new Side(this), below(20));
-        page.addView(snap(), below(26));
-        page.addView(notebooks(), below(18));
-        page.addView(recent(), below(12));
-        page.addView(sending(), below(22));
-        page.addView(calls(), below(22));
-        page.addView(care(), below(24));
-        page.addView(more(), below(34));
+        boolean two = Room.two(this);
+        LinearLayout left = two ? column() : page, right = two ? column() : page;
+        for (Piece p : pieces) {
+            if (p.view.getParent() instanceof ViewGroup old) old.removeView(p.view);
+            (p.right ? right : left).addView(p.view, below(p.gap));
+        }
+        if (two) {
+            LinearLayout both = new LinearLayout(this);
+            both.setBaselineAligned(false);
+            for (LinearLayout l : new LinearLayout[]{left, right}) {
+                l.setClipChildren(false);
+                both.addView(l, third());
+            }
+            both.setClipChildren(false);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+            p.leftMargin = p.rightMargin = Room.side(this, Room.BOTH);
+            page.addView(both, p);
+        }
+    }
+
+    /** The cloth goes from edge to edge, and she sits in its middle. */
+    private void lay() {
+        int side = Room.side(this, Room.LINE);
+        cloth.setPadding(side + dp(10), top + dp(6), side + dp(16), dp(34));
     }
 
     /** Athena on her tablecloth, telling how the laptop is. */
@@ -90,7 +135,7 @@ public class Main extends Activity {
         cloth = tight ? column() : new LinearLayout(this);
         cloth.setGravity(tight ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
         cloth.setBackground(new Ink(this, Ink.Is.CLOTH, R.color.check));
-        cloth.setPadding(dp(10), top + dp(6), dp(16), dp(34));
+        lay();
         cloth.addView(new Face(this), size(164, 172));
 
         LinearLayout says = column();
@@ -115,11 +160,19 @@ public class Main extends Activity {
         return c.screenWidthDp / c.fontScale < 345;
     }
 
-    /** What this phone still needs, until it is all there. After that this card is never seen again. */
-    private void getReady() {
-        View card = Setup.card(this);
-        if (card != null) page.addView(card, below(14));
+    /** Only while the laptop has a newer app than this one. */
+    private View newer() {
+        LinearLayout all = panel(Ink.Is.NOTE, R.color.butter);
+        all.setPadding(dp(18), dp(26), dp(18), dp(16));
+        all.addView(words("Athena " + Newer.name(this) + " is on your laptop", 23, R.color.ink));
+        TextView says = words("", 17, R.color.ink);
+        all.addView(says);
+        Runnable draw = () -> says.setText(Newer.says == null ? "Tap to get it. Android asks before it installs anything." : Newer.says);
+        Newer.watch(draw);
+        draw.run();
+        return button(all, "Get Athena " + Newer.name(this) + " from your laptop", v -> Newer.tap(this));
     }
+
 
     private TextView step(String name, boolean done, View.OnClickListener go) {
         TextView t = words(name, 19, done ? R.color.soft : R.color.ink);
@@ -325,6 +378,7 @@ public class Main extends Activity {
         java.util.List<String> want = new ArrayList<>();
         if (!Headset.may(this)) want.add(Manifest.permission.BLUETOOTH_CONNECT);
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) want.add(Manifest.permission.RECORD_AUDIO);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) want.add(Manifest.permission.POST_NOTIFICATIONS);   // for "This call is on your laptop"
         if (ask && !want.isEmpty()) { requestPermissions(want.toArray(new String[0]), CALLS); return; }
         if (!Headset.may(this)) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); return; }   // refused before, so Android asks no more
         if (!Headset.lit(this)) { startActivityForResult(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE), CALLS); return; }
@@ -446,11 +500,12 @@ public class Main extends Activity {
         line.setText("Looking for your laptop…");
         new Thread(() -> {
             boolean found = false;
-            for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {
-                if (host.isEmpty() || found) continue;
-                try (Socket s = new Socket()) {
-                    s.connect(new InetSocketAddress(host, n.getInt("port", 0)), 1500);
+            for (String host : Around.laptop(this)) {
+                try {
+                    java.net.InetAddress a = java.net.InetAddress.getByName(host);
+                    try (Socket s = Around.socket(a)) { s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 1500); }
                     found = true;
+                    break;
                 } catch (Exception e) {
                     android.util.Log.i(Catch.TAG, "home: " + e.getClass().getSimpleName());
                 }
