@@ -326,10 +326,19 @@ final class Headset {
     private static void hear(Context c, String app, JSONObject m, boolean[] look) {
         switch (m.optString("do")) {
             case "hangup": hangUp(app); break;
+            case "radio": light(c); break;
             case "route": route(app, m.optString("name")); break;
             case "watch": look[0] = m.optBoolean("on"); if (look[0]) { SystemClock.sleep(900); open(app); } break;   // the throw has just put it away
             case "tap": tap(app, m.optDouble("x"), m.optDouble("y")); break;
         }
+    }
+
+    /** Bluetooth is off, and the call needs it: Android's own question, so one tap switches it on. */
+    private static void light(Context c) {
+        Context from = Grabber.on != null ? Grabber.on : c;
+        if (!may(c) || lit(c)) return;
+        try { from.startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (RuntimeException e) { Log.w(Catch.TAG, "light", e); }
     }
 
     private static boolean send(PendingIntent p) {
