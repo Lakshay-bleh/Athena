@@ -2,6 +2,9 @@ package in.grabthrow.helper;
 
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.accessibility.AccessibilityNodeInfo;
 import java.security.MessageDigest;
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -64,11 +67,17 @@ final class Chat {
 
     private static boolean says(String s) { return s.replaceAll("[^\\p{L}]", "").length() > 3; }
 
+    /** The box to write in, at the bottom. */
+    static Page.Bit box(Page p, String app) {
+        Page.Bit box = null;
+        for (Page.Bit x : p.bits) if ((x.field || app.equals(MESSAGES) && x.id.startsWith("Compose")) && x.b > p.t + (p.b - p.t) * (p.typing ? .35f : .7f) && (box == null || x.b > box.b)) box = x;
+        return box;
+    }
+
     /** What the laptop needs to open this chat, or null when the screen isn't a chat: one has a name on top and a box to write in at the bottom. */
     static JSONObject of(Page p, String app) throws JSONException {
-        Page.Bit box = null, name = null;
+        Page.Bit box = box(p, app), name = null;
         String number = null;
-        for (Page.Bit x : p.bits) if ((x.field || app.equals(MESSAGES) && x.id.startsWith("Compose")) && x.b > p.t + (p.b - p.t) * (p.typing ? .35f : .7f) && (box == null || x.b > box.b)) box = x;
         if (box == null) return null;   // Google Messages doesn't say that its line is one to write in, only what the buttons beside it are
         Page.Bit back = app.equals(MESSAGES) ? p.back() : null;
         if (back != null) for (Page.Bit x : p.bits) {   // somebody who isn't in the contacts: the number stands beside the way back, where the name would. A code in a message stands lower
@@ -90,5 +99,32 @@ final class Chat {
         if (number != null) chat.put("id", number);
         for (Page.Bit x : p.bits) if (x != name && x.t >= name.t + 8 * p.dp && x.b < name.b + 40 * p.dp && Math.abs(x.l - name.l) < 24 * p.dp && x.text.matches("(?!online$|typing)[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]")) chat.put("user", x.text);   // Instagram's own name of this person, under the one they gave themselves
         return chat;
+    }
+
+    /** Puts what was typed on the laptop into the box of this very chat. It is never sent, and never written over something. */
+    static void write(String app, String name, String text, Runnable failed) {
+        new Thread(() -> {
+            long end = SystemClock.uptimeMillis() + 15_000;
+            while (SystemClock.uptimeMillis() < end) {
+                SystemClock.sleep(250);
+                Grabber g = Grabber.eyes();
+                AccessibilityNodeInfo root = g == null ? null : g.getRootInActiveWindow();
+                if (root == null || !app.contentEquals(root.getPackageName() == null ? "" : root.getPackageName())) continue;
+                try {
+                    Page p = g.page(root);
+                    JSONObject here = of(p, app);
+                    if (here == null || !plain(here.getString("name")).equals(plain(name))) continue;
+                    Page.Bit box = box(p, app);
+                    if (box.text.equals(text)) return;   // the app had it already
+                    if (!box.text.trim().isEmpty() && !box.text.equals(box.hint)) break;
+                    Bundle b = new Bundle();
+                    b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+                    if (((AccessibilityNodeInfo) box.from).performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) return;
+                } catch (RuntimeException | JSONException e) {
+                    android.util.Log.w(Catch.TAG, "write " + e.getClass().getSimpleName());   // the screen changed while it was read
+                }
+            }
+            failed.run();
+        }, "write").start();
     }
 }

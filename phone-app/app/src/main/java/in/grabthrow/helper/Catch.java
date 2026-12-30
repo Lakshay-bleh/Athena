@@ -226,12 +226,23 @@ public class Catch extends ComponentActivity {
         if (w != null) Grabber.guard(this, w);
         if (w != null && w.shot == null && Grabber.on != null && w.said.has("app")) { var m = card.getWidth() > 0 ? new android.util.Size(card.getWidth(), card.getHeight()) : new android.util.Size(1080, 2340); w.plain(this, m.getWidth() / 2, m.getHeight() / 2); }
         if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : Grabber.asleep() ? "asleep" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
-        w.lifted = have = true; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); card.lift(w.shot, () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))); card.hold(hx, hy);
+        w.lifted = have = true; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); Grabber g = Grabber.on; Runnable off = () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); boolean more = more(w); half = null; reads = more ? new CountDownLatch(1) : null; card.lift(w.shot, more ? () -> read(w, g, off) : off); card.hold(hx, hy);
         talk.execute(() -> { try {
             if (wire == null) return; Grabber.again(this, w); boolean late = w.search != null && w.search.isAlive(); if (!late) what(w);   // the picture needn't wait for the file
             var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); int wide = w.paper ? 2400 : 1080; float k = Math.min(1, wide / (float) soft.getWidth());
             (k < 1 ? Bitmap.createScaledBitmap(soft, wide, Math.round(soft.getHeight() * k), true) : soft).compress(Bitmap.CompressFormat.JPEG, 88, out); wire.send(Wire.CARD, out.toByteArray()); if (late) what(w);
         } catch (Exception e) { Log.w(TAG, "what", e); } });
+    }
+    /** What is being written goes along to one's own laptop, never to another phone. */
+    private volatile JSONObject half; private volatile CountDownLatch reads;
+    private boolean more(Grabber.What w) { return Grabber.on != null && !w.secret && !w.paper && w.copied == 0 && (w.said.has("scrolled") || !peer && (w.said.has("chat") || w.said.has("writes"))); }
+    /** Android tells nothing about an app that is covered by something to touch. The card covers it now, so for this moment touches go through; behind the home screen it would be too late. */
+    private void read(Grabber.What w, Grabber g, Runnable then) {
+        CountDownLatch end = reads; getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); String app = w.said.optString("app"); boolean scrolled = w.said.has("scrolled");
+        new Thread(() -> {
+            try { half = g.half(app, scrolled, !peer); } catch (JSONException | RuntimeException e) { Log.w(TAG, "half " + e.getClass().getSimpleName()); }
+            end.countDown(); ui.post(() -> { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); if (!done) then.run(); });
+        }, "half").start();
     }
     private void what(Grabber.What w) throws Exception {
         if (w.search != null) { w.search.join(peer ? 9000 : w.copied > 0 ? 8000 : 4500); if (peer && w.search.isAlive()) w.said.put("lost", "slow"); }   // without this, only the app would open there
@@ -239,7 +250,8 @@ public class Catch extends ComponentActivity {
         if (f != null) w.said.put("file", f.getName()).put("size", f.length()).put("page", got.page);
         List<java.io.File> files = f == null ? List.of() : List.of(f); Several many = w.secret ? null : w.many;
         if (many != null && !peer) { many.tell(w.said); files = many.all.stream().map(Several.One::file).toList(); }
-        wire.send(w.said.put("t", "what").toString());
+        JSONObject says = new JSONObject(w.said.toString()), more = null; if (reads != null && reads.await(3, TimeUnit.SECONDS)) more = half; half = null; if (more != null) for (var k = more.keys(); k.hasNext(); ) { String n = k.next(); says.put(n, more.get(n)); if (n.equals("url")) w.said.put(n, more.get(n)); }   // only in this message: what the phone keeps doesn't have it
+        wire.send(says.put("t", "what").toString());
         if (files.isEmpty()) return;
         giving = true;
         List<java.io.File> go = files; Thread t = new Thread(() -> { for (java.io.File one : go) if (!give(one)) break; }, "give");
@@ -292,11 +304,14 @@ public class Catch extends ComponentActivity {
     private void openNow() { if (asks) { wanted(); return; } card.progress(-1); card.open(() -> {
         String kind = item.optString("send"), why = null, how = "itself";
         try {
-            String[] gone = kind.equals("link") && !item.getString("url").startsWith("athena:") ? Links.missing(this, item.getString("url")) : null;
-            if (kind.equals("link") && item.getString("url").startsWith("athena:notes/")) { String[] at = item.getString("url").split("/"); startActivity(Notes.at(this, Uri.decode(at[1]), Integer.parseInt(at[2]), at[3].equals("Cute"))); }
+            boolean writes = !peer && item.optJSONObject("mail") != null && Links.write(this, item.getJSONObject("mail"));
+            if (!writes && item.has("mail")) stays();
+            String[] gone = !writes && kind.equals("link") && !item.getString("url").startsWith("athena:") ? Links.missing(this, item.getString("url")) : null;
+            if (writes) { /* it is open */ }
+            else if (kind.equals("link") && item.getString("url").startsWith("athena:notes/")) { String[] at = item.getString("url").split("/"); startActivity(Notes.at(this, Uri.decode(at[1]), Integer.parseInt(at[2]), at[3].equals("Cute"))); }
             else if (kind.equals("link") && item.getString("url").startsWith("athena:call")) startActivity(new Intent(this, Talk.class).setData(Uri.parse(item.getString("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             else if (gone != null) { how = "missing"; ask(gone[0], gone[1], item.getString("url")); }
-            else if (kind.equals("link")) { String url = item.getString("url"), to = item.has("chat") || Links.tells(this, url) ? Links.chat(this, url) : null; JSONObject chat = item.has("chat") ? item.getJSONObject("chat") : new JSONObject(); String at = to != null && Chat.exact(to, chat.optString("id")) != null ? "" : Links.open(this, url, item.optString("title")); if (to != null && !"same place".equals(at)) chat(to, chat); }
+            else if (kind.equals("link")) { String url = item.getString("url"), to = item.has("chat") || Links.tells(this, url) ? Links.chat(this, url) : null; JSONObject chat = item.has("chat") ? item.getJSONObject("chat") : new JSONObject(); String at = to != null && Chat.exact(to, chat.optString("id")) != null ? "" : Links.open(this, url, item.optString("title"), item.optString("words")); if (to != null && !"same place".equals(at)) chat(to, chat); }
             else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name")));
                 if (app != null) { startActivity(app); talk.execute(this::forget); if (item.has("chat") && Links.chats(this, app.getComponent().getPackageName())) chat(app.getComponent().getPackageName(), item.getJSONObject("chat")); } else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }
             else if (kind.equals("text")) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Thrown", item.getString("text"))); Typed.into(this, item.getString("text")); }
@@ -307,17 +322,21 @@ public class Catch extends ComponentActivity {
     }); }
     /** Tells the other side, which only then lets go of it, and leaves. */
     private void landed(String why, String how) {
-        tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); if (why == null && how.equals("itself")) Recent.received(this, item, saved, peer); done = true; if (!how.equals("missing")) ui.postDelayed(this::end, 350);
+        tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); if (why == null && how.equals("itself")) { if (!item.optString("send").equals("files")) Tune.follow(getApplicationContext(), item); Recent.received(this, item, saved, peer); } done = true; if (!how.equals("missing")) ui.postDelayed(this::end, 350);
         if (!peer && why == null && item.optBoolean("all") && !item.optString("url").startsWith("athena:")) Everyone.pass(this, item, saved);
     }
 
     /** The app is not on this phone. Nothing is installed by itself: this only leads to the store. */
     /** The very chat in the app. Without its own number the app stays where it opened: several chats can have the same name, so nobody looks for one. */
     private void chat(String app, JSONObject what) {
+        Context all = getApplicationContext(); String typed = peer || item.optString("typed").trim().isEmpty() ? null : item.optString("typed");
         Intent exact = Chat.exact(app, what.optString("id"));
-        if (exact != null) try { startActivity(exact.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)); return; } catch (RuntimeException e) { Log.w(TAG, "no chat by number"); Intent home = getPackageManager().getLaunchIntentForPackage(app); if (home != null) startActivity(home); }
-        Toast.makeText(getApplicationContext(), "The app is open, but it couldn't be told exactly which chat it was.", Toast.LENGTH_LONG).show();
+        if (exact != null) try { startActivity(exact.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)); if (typed != null) Chat.write(app, what.optString("name").trim(), typed, () -> stays(all)); return; } catch (RuntimeException e) { Log.w(TAG, "no chat by number"); Intent home = getPackageManager().getLaunchIntentForPackage(app); if (home != null) startActivity(home); }
+        Toast.makeText(all, "The app is open, but it couldn't be told exactly which chat it was.", Toast.LENGTH_LONG).show();
+        if (typed != null) stays();
     }
+    private void stays() { stays(getApplicationContext()); }
+    private static void stays(Context c) { new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(c, "What you wrote couldn't be put in here. It is still on the laptop.", Toast.LENGTH_LONG).show()); }
     private void ask(String name, String app, String page) {
         float d = getResources().getDisplayMetrics().density; int pad = (int) (22 * d);
         var sheet = new android.widget.LinearLayout(this); sheet.setOrientation(android.widget.LinearLayout.VERTICAL); sheet.setPadding(pad, pad, pad, (int) (34 * d));

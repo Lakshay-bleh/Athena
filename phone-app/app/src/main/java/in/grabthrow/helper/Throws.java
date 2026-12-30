@@ -217,7 +217,7 @@ public class Throws extends Activity {
         try {
             if (to.startsWith("athena:notes/")) { String[] at = to.split("/"); startActivity(Notes.at(this, Uri.decode(at[1]), Integer.parseInt(at[2]), at[3].equals("Cute"))); return; }
             if (to.startsWith("content:")) { file(Uri.parse(to)); return; }
-            if (to.matches("https?://.*")) { Links.open(this, to, o.optString("title")); return; }
+            if (to.matches("https?://.*")) { Links.open(this, to, o.optString("title"), ""); return; }
             Intent i = app.isEmpty() ? null : getPackageManager().getLaunchIntentForPackage(app);
             if (i != null) { startActivity(i); return; }
         } catch (RuntimeException e) {

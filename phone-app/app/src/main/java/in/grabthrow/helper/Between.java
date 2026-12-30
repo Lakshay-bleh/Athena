@@ -475,11 +475,10 @@ final class Between {
         return all.toString("UTF-8");
     }
 
-    /** YouTube doesn't say which video is playing, so its own search is asked, as on the laptop. Not found: the results, never a wrong video. */
+    /** YouTube doesn't say which video is playing, so its own search is asked, as on the laptop. The very video, or null: a list of similar ones isn't it. */
     static String video(String title, String who, long at, long lasts, boolean music) {
-        String look = "https://www.youtube.com/results?search_query=";
         try {
-            look += URLEncoder.encode((title + " " + who).trim(), "UTF-8");
+            String look = "https://www.youtube.com/results?search_query=" + URLEncoder.encode((title + " " + who).trim(), "UTF-8");
             HttpURLConnection h = (HttpURLConnection) new URL(look).openConnection();
             h.setConnectTimeout(2500);
             h.setReadTimeout(3500);
@@ -493,6 +492,6 @@ final class Between {
         } catch (IOException | RuntimeException e) {
             Log.i(Catch.TAG, "video " + e.getClass().getSimpleName());
         }
-        return look;
+        return null;
     }
 }
