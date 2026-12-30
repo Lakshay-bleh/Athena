@@ -2,6 +2,7 @@ import json, os, threading, time, unittest
 from pathlib import Path
 from unittest import mock
 import call, direct
+direct.phone.address = lambda: None   # no test asks a real phone
 
 LIST = """RootTask id=940 bounds=[0,0][1080,2340] displayId=0 userId=0
  configuration={1.0 winConfig={ mBounds=Rect(0, 0 - 1080, 2340)}}

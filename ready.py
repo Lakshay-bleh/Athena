@@ -74,9 +74,11 @@ def camera_ok():
 def main():
     start, told, bad, cam, whole = time.time(), False, {"r": 0, "s": 0}, None, False
     clock = lambda: time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()   # grows only while the laptop sleeps
-    slept = clock()
+    slept, s = clock(), False
     while True:
-        if home():
+        there = home()
+        if not there: s = link_s26(False)   # on another Wi-Fi or a hotspot only the phone is there, not the camera
+        if there:
             r = True if own.CAMERA else link_redmi() if bad["r"] < 4 or bad["r"] % 4 == 0 else redmi_ok()   # when it is away, look less often
             s = link_s26(bad["s"] in (2, 8))
             if r != (bad["r"] == 0) or s != (bad["s"] == 0): print("Redmi", r, "S26", s, flush=True)
@@ -91,7 +93,7 @@ def main():
             import heal
             for w in heal.quick(): print(w, flush=True); heal.note(w + ".")
         # The straight way is not looked for here: every try switches Wireless debugging on at the phone and knocks on its ports, which can disturb what plays there
-        wait = EVERY if told and not bad["r"] and not bad["s"] else 5 if not told else 60
+        wait = 60 if not there else EVERY if told and not bad["r"] and not bad["s"] else 5 if not told else 60
         for _ in range(wait):
             time.sleep(1)
             if clock() - slept > 5: slept = clock(); bad = {"r": 0, "s": 0}; time.sleep(4); break   # just woke up: check now

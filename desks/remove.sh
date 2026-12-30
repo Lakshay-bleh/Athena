@@ -4,8 +4,8 @@ empty() { rmdir -- "$1" 2>/dev/null || true; }   # only if nothing is left in it
 
 command -v gnome-extensions >/dev/null 2>&1 && gnome-extensions disable grab-throw@local 2>/dev/null || true
 /usr/bin/python3 "$here/desks" quit 2>/dev/null || true
-systemctl --user disable -q --now athena-door.socket 2>/dev/null || true
-gone "$HOME/.config/systemd/user/athena-door.socket" "$HOME/.config/systemd/user/athena-door.service"
+systemctl --user disable -q --now athena-door.socket athena-update.timer 2>/dev/null || true
+for n in door.socket door.service update.timer update.service; do gone "$HOME/.config/systemd/user/athena-$n"; done
 systemctl --user daemon-reload 2>/dev/null || true
 
 ext="$HOME/.local/share/gnome-shell/extensions/grab-throw@local"

@@ -84,6 +84,18 @@ export default class Settings extends ExtensionPreferences {
     beep.connect('notify::active', () => keep({sounds: beep.active ? undefined : false})); more.add(beep);
     const light = new Adw.SwitchRow({title: 'Light in the dark', subtitle: 'The flash of the camera phone and the screen of the other phone', active: conf.light !== false});
     light.connect('notify::active', () => keep({light: light.active ? undefined : false})); more.add(light);
+
+    const fresh = new Adw.SwitchRow({title: 'Look for updates', subtitle: 'Asks GitHub once a day. Nothing about you is sent', active: conf.updates !== false});
+    fresh.connect('notify::active', () => keep({updates: fresh.active ? undefined : false})); more.add(fresh); this._ready(more, home);
+  }
+
+  /** A row with a button while a newer version waits, for whoever missed the notice. */
+  _ready(group, home) {
+    let v = ''; try { v = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(GLib.build_filenamev([GLib.get_home_dir(), '.cache', 'grab-throw', 'update.json']))[1])).new ?? ''; } catch { /* never looked */ }
+    if (!v) return;
+    const row = new Adw.ActionRow({title: `Athena ${v.slice(1)} is there`}), go = new Gtk.Button({label: 'Update', valign: Gtk.Align.CENTER, css_classes: ['suggested-action']});
+    go.connect('clicked', () => { go.sensitive = false; row.subtitle = 'A notice tells you when it is done'; Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/update.py`, 'now'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE); });
+    row.add_suffix(go); group.add(row);
   }
 
   _shortcut(window, settings, KEY, title, subtitle) {

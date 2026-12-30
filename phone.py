@@ -83,7 +83,12 @@ def cut_off(size=0, quiet=4, gap=1.5):
     return max(1, len(order)) if size > 5_000_000 and done < size * 0.8 else None  # small files can finish between two looks
 
 def address():
-    """The phone's address, from the link KDE Connect keeps open with it."""
+    """The phone's address, or None. KDE Connect knows it as a rule; else it is looked for."""
+    import where
+    return where.phone(link())
+
+def link():
+    """Where KDE Connect has a line open to it."""
     out = subprocess.run(["ss", "-tnpH"], capture_output=True, text=True).stdout
     m = re.search(r"(\d+\.\d+\.\d+\.\d+)\]?:\d+\s+users:\(\(\"kdeconnectd", out)
     return m and m[1]

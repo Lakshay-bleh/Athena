@@ -3,6 +3,7 @@
 "camera" is an ordinary webcam. Leave it out to use a second Android phone as the camera; only that needs camera_ip, camera_mac and scrcpy.
 "sounds": false shows a small sign on the screen instead of the beeps. "grab": "pinch" grabs with thumb and finger instead of a fist.
 "light": false never turns on a flash or a bright screen in a dark room.
+"updates": false never asks GitHub whether there is a newer Athena.
 "reader": the Ollama model on this laptop that reads handwriting, such as "qwen3.5:4b". Left out, one that can read pictures is found by itself."""
 import json, os, re
 from pathlib import Path
@@ -20,6 +21,6 @@ READER = _all.get("reader", "")   # the Ollama model that reads handwriting; fou
 SCRCPY = Path(_all.get("scrcpy") or "/usr/bin/scrcpy").expanduser()
 NAMES = {"phone": _all.get("phone_name") or "your phone", "camera": _all.get("camera_name") or ("the webcam" if CAMERA else "the camera phone")}
 
-def words(text):
-    """Puts the devices' own names into a message: "{phone} is locked." """
-    return "".join(p[:1].upper() + p[1:] for p in re.split(r"(?<=[.!?] )", text.format(**NAMES)))
+def words(text, **more):
+    """Puts the devices' own names, and whatever else belongs there, into a message: "{phone} is locked." """
+    return "".join(p[:1].upper() + p[1:] for p in re.split(r"(?<=[.!?] )", text.format(**NAMES, **more)))

@@ -21,7 +21,7 @@ if [ -n "$lack" ]; then
 fi
 
 [ -x .venv/bin/pip ] || /usr/bin/python3 -m venv .venv
-.venv/bin/pip install -q -r requirements.txt
+cmp -s requirements.txt .venv/requirements.txt || { .venv/bin/pip install -q -r requirements.txt && cp requirements.txt .venv/; }   # an update that needs nothing new asks nobody
 
 settings="$conf_home/grab-throw"
 ext="$HOME/.local/share/gnome-shell/extensions/grab-throw@local"
@@ -173,6 +173,7 @@ J
   chmod 600 "$conf"
 fi
 .venv/bin/python door.py setup 2>/dev/null || echo "The button \"Send to laptop\" on the phone will not work: it needs systemd."   # throwing works without it
+.venv/bin/python update.py setup 2>/dev/null || true   # the daily look for a newer version
 
 # the first time, the code for the phone comes by itself; later it is "Athena: Set up phone" among the apps
 if ! grep -qs '"phone": "[0-9a-f]' "$settings/door.json" "$settings/config.json" && [ ! -s "$HOME/.cache/grab-throw/phone-line" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
