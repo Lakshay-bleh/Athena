@@ -225,7 +225,7 @@ public class Catch extends ComponentActivity {
         if (w != null) Grabber.guard(this, w);
         if (w != null && w.shot == null && Grabber.on != null && w.said.has("app")) { var m = card.getWidth() > 0 ? new android.util.Size(card.getWidth(), card.getHeight()) : new android.util.Size(1080, 2340); w.plain(this, m.getWidth() / 2, m.getHeight() / 2); }
         if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : Grabber.asleep() ? "asleep" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
-        w.lifted = have = true; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); half(w); card.lift(w.shot, () -> away(SystemClock.uptimeMillis() + 800)); card.hold(hx, hy);
+        w.lifted = have = true; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); Grabber g = Grabber.on; Runnable off = () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); boolean more = more(w); half = null; reads = more ? new CountDownLatch(1) : null; card.lift(w.shot, more ? () -> read(w, g, off) : off); card.hold(hx, hy);
         talk.execute(() -> { try {
             if (wire == null) return; Grabber.again(this, w); boolean late = w.search != null && w.search.isAlive(); if (!late) what(w);   // the picture needn't wait for the file
             var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); int wide = w.paper ? 2400 : 1080; float k = Math.min(1, wide / (float) soft.getWidth());
@@ -233,18 +233,21 @@ public class Catch extends ComponentActivity {
         } catch (Exception e) { Log.w(TAG, "what", e); } });
     }
     /** What is being written goes along to one's own laptop, never to another phone. */
-    private volatile JSONObject half; private volatile Thread reads;
-    private void half(Grabber.What w) {
-        Grabber g = Grabber.on; if (peer || g == null || w.secret || w.copied > 0 || !w.said.has("chat") && !w.said.has("writes")) return; String app = w.said.optString("app");
-        (reads = new Thread(() -> { try { half = g.half(app); } catch (JSONException | RuntimeException e) { Log.w(TAG, "half " + e.getClass().getSimpleName()); } }, "half")).start();
+    private volatile JSONObject half; private volatile CountDownLatch reads;
+    private boolean more(Grabber.What w) { return Grabber.on != null && !w.secret && !w.paper && w.copied == 0 && (w.said.has("scrolled") || !peer && (w.said.has("chat") || w.said.has("writes"))); }
+    /** Android tells nothing about an app that is covered by something to touch. The card covers it now, so for this moment touches go through; behind the home screen it would be too late. */
+    private void read(Grabber.What w, Grabber g, Runnable then) {
+        CountDownLatch end = reads; getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); String app = w.said.optString("app"); boolean scrolled = w.said.has("scrolled");
+        new Thread(() -> {
+            try { half = g.half(app, scrolled, !peer); } catch (JSONException | RuntimeException e) { Log.w(TAG, "half " + e.getClass().getSimpleName()); }
+            end.countDown(); ui.post(() -> { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); if (!done) then.run(); });
+        }, "half").start();
     }
-    /** Behind the home screen nothing can be read any more, so a slow phone gets a moment. */
-    private void away(long until) { if (reads != null && reads.isAlive() && SystemClock.uptimeMillis() < until) ui.postDelayed(() -> away(until), 30); else under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); }
     private void what(Grabber.What w) throws Exception {
         if (w.search != null) { w.search.join(peer ? 9000 : w.copied > 0 ? 8000 : 4500); if (peer && w.search.isAlive()) w.said.put("lost", "slow"); }   // without this, only the app would open there
         Shown got = w.secret ? null : w.file; java.io.File f = got == null ? null : got.file;
         if (f != null) w.said.put("file", f.getName()).put("size", f.length()).put("page", got.page);
-        JSONObject says = new JSONObject(w.said.toString()); if (reads != null) { reads.join(1500); if (half != null) for (var k = half.keys(); k.hasNext(); ) { String n = k.next(); says.put(n, half.get(n)); } half = null; }   // only in this message: what the phone keeps doesn't have it
+        JSONObject says = new JSONObject(w.said.toString()), more = null; if (reads != null && reads.await(3, TimeUnit.SECONDS)) more = half; half = null; if (more != null) for (var k = more.keys(); k.hasNext(); ) { String n = k.next(); says.put(n, more.get(n)); if (n.equals("url")) w.said.put(n, more.get(n)); }   // only in this message: what the phone keeps doesn't have it
         wire.send(says.put("t", "what").toString());
         if (f == null) return;
         giving = true;

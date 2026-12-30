@@ -161,26 +161,41 @@ public class Grabber extends AccessibilityService {
             if (o.getWindowId() == main && (!x.text.isEmpty() || !x.id.isEmpty() || x.box || x.field)) page.bits.add(x);
             for (int i = 0; i < o.getChildCount(); i++) { AccessibilityNodeInfo k = o.getChild(i); if (k != null && k.isVisibleToUser()) line.add(k); }
         }
-        if (!said.has("url") && browser(app)) for (String k : ADDRESS) for (AccessibilityNodeInfo o : root.findAccessibilityNodeInfosByViewId(app + ":id/" + k)) {   // scrolled down, the bar with the address is out of sight, but still there
-            if (BuildConfig.DEBUG) Log.d("GrabPage", " hidden " + k + " " + o.getText() + " " + o.isVisibleToUser()); if (!said.has("url") && o.getText() != null && WEB.matcher(o.getText()).matches()) said.put("url", o.getText().toString()); }
         String to = said.has("url") ? null : page.address(); if (to != null && browser(app)) said.put("url", to);
         page.judge(this::size); if (page.dialog()) said.remove("name"); if (page.link != null && !said.has("url")) said.put("link", page.link);
         if (!said.optBoolean("call")) { if (page.search != null && !said.has("url")) said.put("search", page.search); if (page.title != null && !said.has("title") && !settings(app)) said.put("title", page.title); } else said.remove("title");
         if (Spot.subject(page) != null && app.equals(GMAIL)) { said.put("writes", true); said.remove("title"); said.remove("name"); }   // what stands in it is read only when the hand takes it
         if (app.equals("com.google.android.apps.maps")) { JSONObject way = Spot.way(page); if (way != null) said.put("way", way).put("route", true).put("title", way.getString("to")); }
-        if (down && said.has("url")) { String s = Spot.middle(page); if (s != null) said.put("words", s); }
+        if (down && browser(app)) { if (!said.has("url")) said.put("scrolled", true); String s = Spot.middle(page); if (s != null) said.put("words", s); }
         if (!said.optBoolean("call") && !said.optBoolean("private") && Links.chats(this, app)) { JSONObject chat = Chat.of(page); if (chat != null) said.put("chat", chat); }
         if (!said.has("url") && !said.optBoolean("private")) { String s = browser(app) ? Links.page(this, title) : Links.site(this, app); if (s != null) said.put("site", s); }
         if (BuildConfig.DEBUG) { Log.d("GrabPage", "SCREEN\t" + app + "\t" + own + "\t" + title + "\t" + page.l + "," + page.t + "," + page.r + "," + page.b + "\t" + page.dp + "\t" + page.login + "\t" + page.typing + "\tnodes " + n + " ms " + (SystemClock.uptimeMillis() - start)); for (Page.Bit x : page.bits) Log.d("GrabPage", Page.line(x)); Log.d("GrabPage", "SAID\t" + said); }
         return app;
     }
     static final String GMAIL = "com.google.android.gm";
-    /** What is half written in a mail or in the box of a chat, for the laptop. Read only now that the hand has it, and kept nowhere. */
-    JSONObject half(String app) throws JSONException {
-        AccessibilityNodeInfo root = null; for (AccessibilityWindowInfo i : getWindows()) { AccessibilityNodeInfo r = i.getType() == AccessibilityWindowInfo.TYPE_APPLICATION ? i.getRoot() : null; if (r != null && app.contentEquals(r.getPackageName())) { root = r; break; } }
-        JSONObject out = new JSONObject(); if (root == null) return out; Page p = page(root);
-        if (app.equals(GMAIL)) return out.put("mail", Spot.letter(p));
+    /** What can be read only now that the hand has it: what is half written in a mail or in the box of a chat, and the address of a page that is scrolled down. Drafts are kept nowhere. */
+    JSONObject half(String app, boolean scrolled, boolean writes) throws JSONException {
+        AccessibilityNodeInfo root = null; JSONObject out = new JSONObject();
+        for (long end = SystemClock.uptimeMillis() + 700; root == null && SystemClock.uptimeMillis() < end; ) {
+            for (AccessibilityWindowInfo i : getWindows()) { AccessibilityNodeInfo r = i.getType() == AccessibilityWindowInfo.TYPE_APPLICATION ? i.getRoot() : null; if (r != null && app.contentEquals(r.getPackageName())) { root = r; break; } }
+            if (root == null) SystemClock.sleep(30);
+        }
+        if (root == null) return out;
+        if (scrolled) return out.put("url", bar(root, app));
+        if (!writes) return out;
+        Page p = page(root); if (app.equals(GMAIL)) return out.put("mail", Spot.letter(p));
         Page.Bit box = Chat.of(p) == null ? null : Chat.box(p); return box == null || box.text.trim().isEmpty() || box.text.equals(box.hint) ? out : out.put("typed", Spot.most(box.text));
+    }
+    /** Browsers hide the bar with the address while you scroll down. A step up brings it back, and a step down puts the page where it was. */
+    private String bar(AccessibilityNodeInfo root, String app) {
+        AccessibilityNodeInfo web = null; ArrayDeque<AccessibilityNodeInfo> line = new ArrayDeque<>(); line.add(root);
+        for (int n = 0; web == null && !line.isEmpty() && n < 200; n++) { AccessibilityNodeInfo o = line.poll(); if (String.valueOf(o.getClassName()).endsWith("WebView")) web = o; for (int i = 0; i < o.getChildCount(); i++) { AccessibilityNodeInfo k = o.getChild(i); if (k != null) line.add(k); } }
+        if (web == null || !web.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return null;
+        try {
+            for (long end = SystemClock.uptimeMillis() + 900; SystemClock.uptimeMillis() < end; SystemClock.sleep(40))
+                for (String k : ADDRESS) for (AccessibilityNodeInfo o : root.findAccessibilityNodeInfosByViewId(app + ":id/" + k)) if (o.getText() != null && WEB.matcher(o.getText()).matches()) return o.getText().toString();
+            return null;
+        } finally { web.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); }
     }
     /** Looks for the file itself while the hand is still on its way. */
     private static void search(Context c, What w) {
