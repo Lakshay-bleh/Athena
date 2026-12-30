@@ -33,6 +33,7 @@ What lands is the real thing: the same web page at the same place, the same seco
 - Hands are found on your own devices. No picture of you or your hand is saved or sent.
 - "Capture a page" is the one exception, and only when you open it: you take a picture of a page, the phone reads it by itself, and only what you throw or send goes to your laptop, over the same encrypted line. "To my notebook" works without the shortcut: pages sent one after the other become a booklet you turn with the arrow keys. "To the laptop" puts the pages straight into the document, mail, chat or folder that is in front there, as pictures or as a file; if it takes neither, they open, several as one PDF. A copy is always in Downloads/Athena. For both the laptop keeps one port open, which answers only the phone that has the key. Handwriting is read on the laptop itself, if [Ollama](https://ollama.com) runs there with a model that sees pictures (`ollama pull qwen3.5:4b`); without it, you get the picture.
 - The laptop and the phone talk directly over your Wi-Fi, encrypted with a new key for each throw. There is no server and no account.
+- Away from home it works the same: on another Wi-Fi, on the phone's hotspot or on the laptop's. They look for each other in the network they share, and nothing has to be paired again. Some guest networks, as in hotels, keep devices apart; then use a hotspot.
 - To open the same thing, the laptop may look it up: a video's title on YouTube, a song's title on JioSaavn, or the website of an app that isn't in our list. Everything else is asked only when the page opens in your browser.
 - The add-on reads only chat sites. Switch on "Go on at the same place on every page" in its options (right-click its button, Options) and it may read other pages too, but does so only for the page you grab: what plays, the words in the middle of the screen, and what you were writing in Gmail or a chat. A draft goes straight to your own other device. It is never stored, logged or put in an address, and never goes to somebody else's phone.
 - Banks, payments, sign-in codes and passwords: only the app's name is used, never its screen.
@@ -54,6 +55,8 @@ cd Athena && ./install.sh
 ```
 
 It installs what is missing with your system's own package manager and shows the order first. `./install.sh --check` only looks, `./install.sh --remove` takes Athena out again and leaves your notes, settings and files alone. Any folder works; run it again if you move it. On GNOME, log out and in once, then run `gnome-extensions enable grab-throw@local`.
+
+Once a day it asks GitHub whether there is a new release. If so, one quiet notice appears, and a tap on it updates: only forwards along the released history, and never when you changed something in the folder. If the new version doesn't start, the old one comes back by itself; `python3 update.py back` does that by hand. "Look for updates" in the settings switches it off (`"updates": false`). When a newer phone app belongs to your version, the phone says so after the next throw. Tap there, and the laptop fetches it from the release and hands it over; the phone takes it only if it is signed with the same key as the one you have.
 
 **2. Chrome.** Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `chrome-addon` folder. In Edge it is `edge://extensions`, in Brave `brave://extensions`; run `install.sh` again after installing one of them. As a Flatpak or snap, they can't run Athena's helper, and Athena reads the page's address from the window instead, which works without the add-on.
 
@@ -133,6 +136,8 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
 | `phone-app/` | The Android app: camera, floating window, opening and grabbing |
 | `apps.json` | The apps Athena knows by name; [how to add yours](docs/apps.md) |
+| `where.py` | Finds the phone again after the network has changed |
+| `update.py` | Looks for a new release once a day and puts it in place when you tap |
 | `redmi.py`, `redmi-wake/`, `ready.py` | Only for using an old phone as the laptop's camera |
 
 ## Where it's going

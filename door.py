@@ -62,10 +62,10 @@ def ring(ip, call, heard, patience=1.2):
                 else: return said
     except Exception as e: print("line", type(e).__name__, flush=True)   # KDE Connect calls then
 
-def ask(ip, what, patience=8, most=9999):
+def ask(ip, what, patience=8, most=9999, port=None):
     """One question to the Athena app on the phone, over its own line."""
-    key, port = bytes.fromhex(json.loads(NOTE.read_text())["key"]), int(LINE.read_text())
-    with socket.create_connection((ip, port), 3) as s:
+    key, port = bytes.fromhex(json.loads(NOTE.read_text())["key"]), port or int(LINE.read_text())
+    with socket.create_connection((ip, port), min(3, patience)) as s:
         s.settimeout(patience); theirs, mine = exact(s, 16), os.urandom(16)
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         box = AESGCM(hmac.new(key, b"athena line" + theirs + mine, hashlib.sha256).digest()); c = box.encrypt(struct.pack(">IQ", 0, 0), b"\0" + json.dumps({"ask": what}).encode(), None); s.sendall(mine + struct.pack(">I", len(c)) + c)
@@ -234,6 +234,11 @@ def visit(c, key, add, there=None):
                     c.settimeout(20)
                     for say in steps: a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     a = box.encrypt(struct.pack(">IQ", 0, sent), b'\0{"t": "done"}', None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a); return
+                if w.get("t") == "app":   # the phone wants its newer app
+                    import update
+                    for say in update.bring():
+                        a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode() if isinstance(say, dict) else b"\2" + say, None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
+                    return
                 if w.get("t") in ("check", "throw"):
                     for say in look() if w["t"] == "check" else [press()]: a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return
