@@ -19,6 +19,15 @@ final class Links {
     /** Apps with chats that can go on at the other side: "chat" in apps.json. */
     private static final java.util.Set<String> chats = new java.util.HashSet<>();
     static synchronized boolean chats(Context c, String app) { apps(c); return chats.contains(app); }
+    /** "books" in apps.json: trips and tickets, whose steps of booking stay here. "hides": chat apps that tell no other app which chat is open. */
+    private static final java.util.Set<String> books = new java.util.HashSet<>(), hides = new java.util.HashSet<>();
+    static synchronized boolean books(Context c, String app) { apps(c); return books.contains(app); }
+    /** What to say when an app opened, but maybe not at the very place. how: what open() returned, or "app home " and the app. Null when nothing is missing. */
+    static String only(Context c, String how, String url) {
+        if (!how.startsWith("app home ")) return null; String app = how.substring(9), name; apps(c);
+        try { var m = c.getPackageManager(); name = m.getApplicationLabel(m.getApplicationInfo(app, 0)).toString(); } catch (Exception e) { name = "The app"; }
+        return hides.contains(app) ? name + " is open. It doesn't tell other apps which chat it was, so open the chat there yourself." : url == null || Thing.front(url) ? null : name + " is open, but it doesn't open this page from outside.";
+    }
     /** Whether this address is one chat, or another place the app has its own words for. */
     static boolean tells(Context c, String url) { apps(c); for (String[] a : inside) if (url.matches(a[0])) return true; return false; }
     /** The app on this phone for the chat website at this address, or null. */
@@ -52,6 +61,7 @@ final class Links {
             var all = new org.json.JSONArray(new String(android.os.Build.VERSION.SDK_INT >= 33 ? in.readAllBytes() : all(in), "UTF-8"));
             for (int i = 0; i < all.length(); i++) { var o = all.getJSONObject(i); if (o.has("chat")) for (int k = 0; k < o.getJSONArray("android").length(); k++) chats.add(o.getJSONArray("android").getString(k));
                 var same = o.optJSONArray("links"); for (int n = 0; same != null && n < same.length(); n++) for (int k = 0; k < o.getJSONArray("android").length(); k++) inside.add(new String[]{same.getJSONArray(n).getString(0), same.getJSONArray(n).getString(1), o.getJSONArray("android").getString(k), o.getString("name")}); var sites = o.optJSONArray("sites"); var ids = o.getJSONArray("android"); if (o.optBoolean("private")) for (int k = 0; k < ids.length(); k++) closed.add(ids.getString(k));
+                for (int k = 0; k < ids.length(); k++) { if (o.optBoolean("books")) books.add(ids.getString(k)); if (o.optBoolean("hides")) hides.add(ids.getString(k)); }
                 for (int s = 0; sites != null && s < sites.length(); s++) for (int k = 0; k < ids.length(); k++) l.add(new String[]{sites.getString(s), ids.getString(k), o.optString("open"), o.optString("web"), o.getString("name")}); }
         } catch (Exception e) { android.util.Log.e(Catch.TAG, "apps", e); }
         return known = l;
@@ -106,12 +116,13 @@ final class Links {
         if (Build.VERSION.SDK_INT >= 30 && go(c, view(u).addFlags(Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER))) return "some app";
         c.startActivity(view(Uri.parse(Spot.words(url, words)))); return "browser";
     }
-    /** A new mail with what was written on the laptop. It stays open; sending is up to you. */
-    static boolean write(Context c, org.json.JSONObject d) {
+    /** A new mail with what was written on the laptop, in the app of the website it was written on. It stays open; sending is up to you. */
+    static boolean write(Context c, org.json.JSONObject d, String url) {
         Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         String[] row = {"to", "cc", "bcc"}, name = {Intent.EXTRA_EMAIL, Intent.EXTRA_CC, Intent.EXTRA_BCC};
         for (int k = 0; k < row.length; k++) { var a = d.optJSONArray(row[k]); if (a == null) continue; String[] to = new String[a.length()]; for (int n = 0; n < to.length; n++) to[n] = a.optString(n); i.putExtra(name[k], to); }
         i.putExtra(Intent.EXTRA_SUBJECT, d.optString("subject")).putExtra(Intent.EXTRA_TEXT, d.optString("text"));
+        Uri u = Uri.parse(url); if (!"mail.google.com".equals(u.getHost())) { for (String[] a : apps(c)) if (matches(a[0], u) && go(c, new Intent(i).setPackage(a[1]))) return true; return false; }   // another app would send it from another address
         return go(c, new Intent(i).setPackage(Grabber.GMAIL)) || go(c, i);
     }
     private static Intent view(Uri u) { return new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }

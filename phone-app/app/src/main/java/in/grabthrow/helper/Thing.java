@@ -22,7 +22,7 @@ final class Thing {
 
     private static final Set<String> TUBES = Set.of("com.google.android.youtube", "com.google.android.apps.youtube.music");
     private static final Pattern MEET = Pattern.compile("[a-z]{3}-[a-z]{4}-[a-z]{3}");
-    private static final Pattern CALLS = Pattern.compile("(.+\\.)?(zoom\\.us|teams\\.microsoft\\.com|teams\\.live\\.com|webex\\.com|meet\\.jit\\.si)");
+    private static final Pattern CALLS = Pattern.compile("(.+\\.)?(zoom\\.us|teams\\.microsoft\\.com|teams\\.live\\.com|teams\\.cloud\\.microsoft|webex\\.com|meet\\.jit\\.si)");
 
     /** known: this app in apps.json, or an empty object. */
     static JSONObject of(JSONObject what, JSONObject known, Videos videos) throws Stays, JSONException {
@@ -153,6 +153,17 @@ final class Thing {
         try {
             String h = URI.create(url).getHost();
             return h != null && !h.isEmpty() && URI.create(url).getUserInfo() == null;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /** The first page of a website or its inbox. An app that only opens is at the same place then. */
+    static boolean front(String url) {
+        try {
+            URI u = URI.create(url);
+            String path = u.getPath() == null ? "" : u.getPath(), part = u.getFragment() == null ? "" : u.getFragment();
+            return u.getQuery() == null && path.matches("(/(u|mail|\\d|inbox|home|feed|app|files|zm|v2|web|))*") && part.matches("[!/]*(inbox|home)?/?");
         } catch (IllegalArgumentException e) {
             return false;
         }

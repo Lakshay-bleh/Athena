@@ -304,16 +304,16 @@ public class Catch extends ComponentActivity {
     private void openNow() { if (asks) { wanted(); return; } card.progress(-1); card.open(() -> {
         String kind = item.optString("send"), why = null, how = "itself";
         try {
-            boolean writes = !peer && item.optJSONObject("mail") != null && Links.write(this, item.getJSONObject("mail"));
+            boolean writes = !peer && item.optJSONObject("mail") != null && Links.write(this, item.getJSONObject("mail"), item.optString("url"));
             if (!writes && item.has("mail")) stays();
             String[] gone = !writes && kind.equals("link") && !item.getString("url").startsWith("athena:") ? Links.missing(this, item.getString("url")) : null;
             if (writes) { /* it is open */ }
             else if (kind.equals("link") && item.getString("url").startsWith("athena:notes/")) { String[] at = item.getString("url").split("/"); startActivity(Notes.at(this, Uri.decode(at[1]), Integer.parseInt(at[2]), at[3].equals("Cute"))); }
             else if (kind.equals("link") && item.getString("url").startsWith("athena:call")) startActivity(new Intent(this, Talk.class).setData(Uri.parse(item.getString("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             else if (gone != null) { how = "missing"; ask(gone[0], gone[1], item.getString("url")); }
-            else if (kind.equals("link")) { String url = item.getString("url"), to = item.has("chat") || Links.tells(this, url) ? Links.chat(this, url) : null; JSONObject chat = item.has("chat") ? item.getJSONObject("chat") : new JSONObject(); String at = to != null && Chat.exact(to, chat.optString("id")) != null ? "" : Links.open(this, url, item.optString("title"), item.optString("words")); if (to != null && !"same place".equals(at)) chat(to, chat); }
+            else if (kind.equals("link")) { String url = item.getString("url"), to = item.has("chat") || Links.tells(this, url) ? Links.chat(this, url) : null; JSONObject chat = item.has("chat") ? item.getJSONObject("chat") : new JSONObject(); String at = to != null && Chat.exact(to, chat.optString("id")) != null ? "" : Links.open(this, url, item.optString("title"), item.optString("words")); if (to != null && !"same place".equals(at)) chat(to, chat); else said(Links.only(this, at, url)); }
             else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name")));
-                if (app != null) { startActivity(app); talk.execute(this::forget); if (item.has("chat") && Links.chats(this, app.getComponent().getPackageName())) chat(app.getComponent().getPackageName(), item.getJSONObject("chat")); } else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }
+                if (app != null) { startActivity(app); talk.execute(this::forget); if (item.has("chat") && Links.chats(this, app.getComponent().getPackageName())) chat(app.getComponent().getPackageName(), item.getJSONObject("chat")); else said(Links.only(this, "app home " + app.getComponent().getPackageName(), null)); } else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }
             else if (kind.equals("text")) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Thrown", item.getString("text"))); Typed.into(this, item.getString("text")); }
             else if (kind.equals("tabs")) { Tabs.open(this, item.optJSONArray("urls"), item.optInt("front"), ok -> landed(ok ? null : "Not every tab opened there.", "itself")); return; }
             else view();
@@ -336,6 +336,7 @@ public class Catch extends ComponentActivity {
         if (typed != null) stays();
     }
     private void stays() { stays(getApplicationContext()); }
+    private void said(String what) { if (what != null) Toast.makeText(getApplicationContext(), what, Toast.LENGTH_LONG).show(); }
     private static void stays(Context c) { new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(c, "What you wrote couldn't be put in here. It is still on the laptop.", Toast.LENGTH_LONG).show()); }
     private void ask(String name, String app, String page) {
         float d = getResources().getDisplayMetrics().density; int pad = (int) (22 * d);
