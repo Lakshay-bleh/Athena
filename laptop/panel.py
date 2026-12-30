@@ -157,7 +157,7 @@ class Panel(tk.Tk):
 
         def save(**new): setup.change(**new); desk.ask(do="reload")
 
-        for key, name in (("shortcut", "Shortcut"), ("shortcut_send", "Send without a hand"), ("shortcut_fetch", "Fetch without a hand")):
+        for key, name in (("shortcut", "Shortcut"), ("shortcut_send", "Send without a hand"), ("shortcut_fetch", "Fetch without a hand"), ("shortcut_keys", "Type on the phone"), ("shortcut_mirror", "Phone's screen")):
             e = row(name, ttk.Entry(rows, justify="center"))
             e.insert(0, s.get(key) or (shortcut.FIRST if key == "shortcut" else "None"))
             e.configure(state="readonly")

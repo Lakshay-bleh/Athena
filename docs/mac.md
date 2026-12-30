@@ -33,6 +33,16 @@ To remove it: turn off starting at login, Quit in the menu bar, then drag Athena
 - Music and video only go on at the same second from Spotify, Music and the browser with the add-on.
 - Calls can't move.
 
+## Type on the phone, and its screen here
+
+Both are in the menu, and can have a shortcut under Settings.
+
+- **Type on the phone** covers the screen and passes keys and mouse on. Hold Esc to leave. Cmd+Tab and other keys of the Mac stay with the system, and when they bring something else to the front, it ends. It never types into passwords.
+- **Phone's screen** needs [scrcpy](https://github.com/Genymobile/scrcpy) and `adb`. Allow this computer once with `adb pair`, as [Android describes it](https://developer.android.com/tools/adb#wireless-android11-command-line), and switch Wireless debugging on when you want to use it.
+- Both end when the computer locks or its screen sleeps.
+
+Neither has been tried on a real Mac yet.
+
 ## From the source
 
     pip install -r requirements-mac.txt

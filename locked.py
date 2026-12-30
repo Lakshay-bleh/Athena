@@ -33,7 +33,7 @@ def windows():
 def mac():
     from Quartz import CGDisplayIsAsleep, CGMainDisplayID, CGSessionCopyCurrentDictionary, kCGSessionOnConsoleKey
     d = CGSessionCopyCurrentDictionary() or {}
-    return not d.get(kCGSessionOnConsoleKey, True) or bool(d.get("CGSSessionScreenIsLocked")) or bool(CGDisplayIsAsleep(CGMainDisplayID()))   # the one in the middle isn't documented by Apple, so it never decides alone that all is well
+    return not d.get(kCGSessionOnConsoleKey, True) or bool(d.get("CGSSessionScreenIsLocked")) or bool(CGDisplayIsAsleep(CGMainDisplayID()))   # Apple doesn't document the one in the middle, so the other two stand beside it
 
 
 def now():

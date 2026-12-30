@@ -44,8 +44,8 @@ def desk():
 
 
 def shortcuts():
-    """~/.config/grab-throw/desk.json, for example {"throw": "<Super><Shift>g", "send": "", "fetch": ""}. In Plasma Meta+G is taken by its own grid of desktops."""
-    all = {"throw": "<Super><Shift>g" if "kde" in ENV.get("XDG_CURRENT_DESKTOP", "").lower() else "<Super>g", "send": "", "fetch": ""}
+    """~/.config/grab-throw/desk.json, for example {"throw": "<Super><Shift>g", "send": "", "fetch": "", "keys": "", "mirror": ""}. In Plasma Meta+G is taken by its own grid of desktops."""
+    all = {"throw": "<Super><Shift>g" if "kde" in ENV.get("XDG_CURRENT_DESKTOP", "").lower() else "<Super>g", "send": "", "fetch": "", "keys": "", "mirror": ""}
     try: mine = json.loads((SETTINGS / "desk.json").read_text())
     except (OSError, ValueError): mine = {}
     return {k: str(mine.get(k, v)) for k, v in all.items()}
@@ -61,6 +61,14 @@ def missing(d):
     if d.name in ("Sway", "Hyprland") and not shutil.which("grim"): out.append("grim")
     if d.name == "Plasma" and not shutil.which("spectacle"): out.append("spectacle")
     return out
+
+
+def more():
+    """What the two smaller things need here. Without them everything else works."""
+    import shutil
+    from desks import keys
+    why, scrcpy = keys.lack(), shutil.which("scrcpy")
+    return [f"Type on the phone: {'ready' if not why else 'not here, ' + why}", f"Phone's screen: {'ready, once the phone is connected' if scrcpy and shutil.which('adb') else 'not yet, it needs ' + ('adb' if scrcpy else 'scrcpy')}"]
 
 
 class Athena:
@@ -139,6 +147,11 @@ class Athena:
     def press(self, way=None): threading.Thread(target=self.start, args=(None if way == "throw" else way,), daemon=True).start()
 
     def start(self, way):
+        if way in ("keys", "mirror"):   # each is a program of its own that a second press ends
+            if way == "keys" and self.running: return
+            try: subprocess.Popen([sys.executable, str(HERE / ("desks/keys.py" if way == "keys" else "mirror.py"))], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            except OSError as e: print(way, "doesn't start", e, flush=True)
+            return
         with self.lock:   # two presses close together both count, one after the other: the second one cancels
             win = self.desk.front()
             stamp = time.time_ns()
@@ -216,7 +229,7 @@ def leave():
     if "cinnamon" in ENV.get("XDG_CURRENT_DESKTOP", "").lower():
         ENV["GDK_BACKEND"] = "x11"
         from desks.x11 import X11
-        X11.in_cinnamon({"throw": "", "send": "", "fetch": ""})
+        X11.in_cinnamon({"throw": "", "send": "", "fetch": "", "keys": "", "mirror": ""})
 
 
 def main():
@@ -233,6 +246,7 @@ def main():
         lack = missing(d)
         print(f"{d.name}: " + ("everything is there" if not lack else "still missing: " + ", ".join(lack)))
         d.stop()
+        for text in more(): print(text)
         sys.exit(bool(lack))
     RUN.mkdir(parents=True, exist_ok=True)
     only = open(RUN / "desk.lock", "a+")

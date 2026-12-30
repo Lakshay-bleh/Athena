@@ -9,9 +9,9 @@ import time
 
 from laptop import fit
 import later, locked, mates
-from laptop import cards, commands, front, local, phones, setup, shortcut, win
+from laptop import cards, commands, front, local, mirror, phones, setup, shortcut, win
 
-WAYS = {"shortcut": [], "shortcut_send": ["send"], "shortcut_fetch": ["fetch"]}
+WAYS = {"shortcut": [], "shortcut_send": ["send"], "shortcut_fetch": ["fetch"], "shortcut_keys": ["keys"], "shortcut_mirror": ["mirror"]}
 
 
 class Throw:
@@ -36,6 +36,7 @@ class Tray:
             "press": lambda m: {"ok": self.press(m.get("way") or [])}, "play": self.play, "notify": self.notify, "state": self.state,
             "copy": self.copy, "awake": lambda m: {"ok": not locked.now()}, "again": lambda m: {"ok": bool(hasattr(self, "again") and self.later(self.again))}, "reload": lambda m: {"ok": bool(self.later(self.reload))}, "quit": lambda m: {"ok": bool(self.later(self.quit))}})
         self.cards.waiting = self.waits
+        self.typing, self.mirror = None, mirror.Mirror(lambda text: self.notify({"text": text}))
 
     # ---- what others ask
 
@@ -90,7 +91,11 @@ class Tray:
 
     def press(self, way=()):
         """The shortcut. A second press stops a throw that runs."""
+        if list(way) == ["mirror"]: threading.Thread(target=self.mirror.toggle, daemon=True).start(); return True
         now = self.now
+        if list(way) == ["keys"]:
+            if not now and not (self.typing and self.typing.poll() is None): self.typing = subprocess.Popen(commands.athena("keys"), **({"creationflags": commands.NO_WINDOW} if commands.NO_WINDOW else {}))
+            return not now
         if now:
             now.say(cancel=True)
             threading.Thread(target=self.stop_it, args=(now, self.child), daemon=True).start()
@@ -225,6 +230,8 @@ class Tray:
 
     def end_all(self):
         self.going = False
+        self.mirror.end()
+        if self.typing and self.typing.poll() is None: self.typing.kill()
         self.cards.ask(self.cards.owner, {"do": "gone"})
         if self.child and self.child.poll() is None: self.child.kill()
         os._exit(0)

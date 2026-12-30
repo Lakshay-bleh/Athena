@@ -87,8 +87,11 @@ def pass_on(far, lines, say, quiet=QUIET):
         except OSError: return "{phone} went away"
 
 
+def ready(): return bool(door.known()) and door.LINE.exists()
+
+
 def main(say=lambda m: print(json.dumps(m), flush=True), lines=sys.stdin):
-    if not door.known() or not door.LINE.exists(): return say({"t": "over", "text": "Set up your phone first, with “Athena: Set up phone”"})
+    if not ready(): return say({"t": "over", "text": "Set up your phone first, with “Athena: Set up phone”"})
     far = call()
     if not far: return say({"t": "over", "text": own.words("{phone} didn't answer. It is off, or on another Wi-Fi.")})
     try:

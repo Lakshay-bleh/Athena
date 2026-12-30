@@ -30,7 +30,7 @@ for (const [name, words, keys] of %s) registerShortcut("athena-" + name, words, 
 say("start");
 """
 ONE = """for (const w of workspace.stackingOrder) if (String(w.internalId) === %s) { %s }"""
-WORDS = {"throw": "Athena", "send": "Athena: throw without a hand", "fetch": "Athena: fetch without a hand"}
+WORDS = {"throw": "Athena", "send": "Athena: throw without a hand", "fetch": "Athena: fetch without a hand", "keys": "Athena: type on the phone", "mirror": "Athena: phone's screen"}
 
 
 def load(con, text, name, stay=False):
