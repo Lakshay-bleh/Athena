@@ -13,6 +13,11 @@ final class Together {
             case "hush":
                 Ring.stop();
                 return said("quiet");
+            case "offer":
+                if (Grabber.on != null) Undo.offer(Grabber.on, asks.optInt("seconds", 10));
+                return said("offered");
+            case "away": return said(Grabber.on != null && Undo.away(Grabber.on) ? "away" : "stays");
+            case "again": return said(Undo.again(c, asks) ? "again" : "failed");
             default: return null;
         }
     }

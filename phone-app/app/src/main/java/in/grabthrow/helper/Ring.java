@@ -110,6 +110,7 @@ final class Ring {
         TextView t = new TextView(g);
         t.setText("Here I am!");
         t.setTextSize(40);
+        t.setGravity(Gravity.CENTER);
         t.setTextColor(g.getColor(R.color.ink));
         t.setTypeface(g.getResources().getFont(R.font.patrick_hand));
         l.addView(t);
