@@ -5,6 +5,13 @@ import java.nio.ByteBuffer;
 import org.junit.Test;
 
 public class PaceTest {
+    @Test public void theQuickestTheCameraCan() {
+        int[][] can = {{15, 15}, {15, 30}, {30, 30}, {7, 60}, {30, 60}, {60, 60}, {120, 120}};
+        assertArrayEquals(new int[]{30, 60}, Pace.speed(can, 16_666_666));
+        assertArrayEquals(new int[]{30, 30}, Pace.speed(can, 33_333_333));   // this size is slower
+        assertNull(Pace.speed(new int[0][], 0));
+    }
+
     @Test public void beginsWithAWholePicture() {
         Pace p = new Pace();
         assertFalse(p.may(false));
@@ -23,7 +30,7 @@ public class PaceTest {
         assertFalse(p.may(false));
         assertFalse("not even a whole one while so many are on their way", p.may(true));
         assertFalse("no room yet", p.wants());
-        assertEquals(4_000_000, p.change());
+        assertEquals(Pace.BEST * 2 / 3, p.change());
         assertEquals(0, p.change());
         while (p.waiting() > 0) p.arrived();
         assertFalse(p.may(false));

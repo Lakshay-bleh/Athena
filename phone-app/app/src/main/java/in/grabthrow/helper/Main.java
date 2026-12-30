@@ -520,9 +520,11 @@ public class Main extends Activity {
                     android.util.Log.i(Catch.TAG, "home: " + e.getClass().getSimpleName());
                 }
             }
-            boolean here = found;
+            boolean here = found, stranger = found && Door.stranger(this);
             runOnUiThread(() -> {
-                line.setText(here ? "Your laptop is here" : "Your laptop is away or asleep");
+                line.setText(stranger ? "Your laptop doesn't know this phone any more.\nTap here to scan its code again" : here ? "Your laptop is here" : "Your laptop is away or asleep");
+                line.setOnClickListener(stranger ? v -> startActivity(Pairing.laptop(this)) : null);
+                line.setClickable(stranger);
                 picture.setImageResource(here ? R.drawable.laptop : R.drawable.laptop_asleep);
             });
         }).start();

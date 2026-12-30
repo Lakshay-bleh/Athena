@@ -57,6 +57,17 @@ final class Door {
         }
         return null;
     }
+    /** Whether the laptop hangs up on this phone's key: it was set up anew. Asked twice, because a line may also break. */
+    static boolean stranger(Context c) {
+        for (int n = 0; n < 2; n++) {
+            Wire w = open(c, 3000); if (w == null) return false;
+            try { w.send("{\"t\":\"switches\"}"); w.hear(); return false; }
+            catch (EOFException | java.net.SocketException e) { /* it hung up */ }
+            catch (Exception e) { return false; }
+            finally { w.close(); }
+        }
+        return true;
+    }
     static final String AWAY = "The laptop didn't answer. It must be on and on the same Wi-Fi.";
     /** Asks for a throw. Returns null when it began, else what went wrong, for a person. */
     static String begin(Context c) {

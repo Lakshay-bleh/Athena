@@ -2,8 +2,8 @@ package in.grabthrow.helper;
 
 import android.app.Activity;
 import android.content.Context;
-import android.content.res.ColorStateList;
-import android.graphics.Typeface;
+import android.graphics.*;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.text.InputType;
@@ -19,8 +19,11 @@ import org.json.JSONObject;
 public class Remote extends Activity {
     private static final long QUIET = 180_000;
     private Typeface hand;
-    private LinearLayout page, commands;
-    private TextView says, song;
+    private LinearLayout page, commands, off;
+    private TextView says, song, why;
+    private Button wish;
+    private View play;
+    private boolean playing;
     private Keyboard pad;
     private volatile Mouse mouse;
     private final ExecutorService one = Executors.newSingleThreadExecutor();   // presses arrive in their order
@@ -35,52 +38,131 @@ public class Remote extends Activity {
             v.setPadding(side + dp(18) + i.getSystemWindowInsetLeft(), dp(14) + i.getSystemWindowInsetTop(), side + dp(18) + i.getSystemWindowInsetRight(), dp(14) + i.getSystemWindowInsetBottom());
             return i;
         });
-        TextView title = words(Door.name(this), 28);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView laptop = new ImageView(this);
+        laptop.setImageResource(R.drawable.laptop);
+        laptop.setRotation(-5);
+        top.addView(laptop, new LinearLayout.LayoutParams(dp(58), dp(54)));
+        LinearLayout bubble = column();
+        bubble.setBackground(new Ink(this, Ink.Is.BUBBLE, R.color.card));
+        bubble.setPadding(dp(24), dp(9), dp(16), dp(13));
+        TextView title = words(Door.name(this), 23);
         title.setAccessibilityHeading(true);
-        page.addView(title);
-        says = words("One finger moves, a tap clicks. Two fingers scroll or right-click.", 17);
+        title.setSingleLine();
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bubble.addView(title);
+        says = words(HOW, 16);
+        says.setTextColor(getColor(R.color.soft));
         says.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        page.addView(says);
+        bubble.addView(says);
+        top.addView(bubble, new LinearLayout.LayoutParams(0, -2, 1));
+        page.addView(top);
+
+        FrameLayout desk = new FrameLayout(this);
         pad = new Keyboard(this);
         pad.setBackground(new Ink(this, Ink.Is.PANEL, R.color.lilac));
         pad.setContentDescription("Touchpad for the laptop");
+        desk.addView(pad);
+        desk.addView(off = off(), new FrameLayout.LayoutParams(-1, -1));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, 0, 1);
         p.topMargin = p.bottomMargin = dp(10);
-        page.addView(pad, p);
+        page.addView(desk, p);
 
-        LinearLayout keys = row();
+        LinearLayout keys = row(page);
         press(keys, "Click", v -> tell("{\"button\":\"left\",\"is\":\"tap\"}"));
-        press(keys, "Right", v -> tell("{\"button\":\"right\",\"is\":\"tap\"}"));
+        press(keys, "Right", "Right click", v -> tell("{\"button\":\"right\",\"is\":\"tap\"}"));
         press(keys, "Type", v -> pad.type());
         press(keys, "Esc", v -> tell("{\"key\":\"Escape\"}"));
-        song = words("", 17);
+
+        LinearLayout box = column();
+        box.setBackground(new Ink(this, Ink.Is.PANEL, R.color.butter));
+        box.setPadding(dp(16), dp(12), dp(16), dp(15));
+        song = words("", 19);
         song.setSingleLine();
-        page.addView(song);
-        LinearLayout music = row();
-        press(music, "Back", v -> music("previous"));
-        press(music, "Play", v -> music("play"));
-        press(music, "Next", v -> music("next"));
-        press(music, "−", "Quieter", v -> music("quieter"));
-        press(music, "+", "Louder", v -> music("louder"));
+        song.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        box.addView(song);
+        LinearLayout music = row(box);
+        music.setGravity(Gravity.CENTER_VERTICAL);
+        sign(music, Sign.Is.QUIETER, "Quieter", 46, v -> music("quieter"));
+        sign(music, Sign.Is.BACK, "Previous song", 46, v -> music("previous"));
+        play = sign(music, Sign.Is.PLAY, "Play or pause", 62, v -> music("play"));
+        sign(music, Sign.Is.NEXT, "Next song", 46, v -> music("next"));
+        sign(music, Sign.Is.LOUDER, "Louder", 46, v -> music("louder"));
+        LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(-1, -2);
+        under.topMargin = dp(8);
+        page.addView(box, under);
         commands = column();
         ScrollView all = new ScrollView(this) {
-            @Override protected void onMeasure(int w, int h) { super.onMeasure(w, MeasureSpec.makeMeasureSpec(dp(180), MeasureSpec.AT_MOST)); }
+            @Override protected void onMeasure(int w, int h) { super.onMeasure(w, MeasureSpec.makeMeasureSpec(dp(150), MeasureSpec.AT_MOST)); }
         };
         all.addView(commands);
         page.addView(all, new LinearLayout.LayoutParams(-1, -2));
         setContentView(page);
     }
 
+    private static final String HOW = "One finger moves, a tap clicks. Two fingers scroll or right-click.";
+
+    /** What lies over the pad as long as the laptop hasn't allowed it. */
+    private LinearLayout off() {
+        LinearLayout l = column();
+        l.setGravity(Gravity.CENTER);
+        l.setPadding(dp(22), dp(14), dp(22), dp(18));
+        l.setBackground(new Ink(this, Ink.Is.PANEL, R.color.lilac));
+        l.setClickable(true);   // no touch gets through to the pad
+        ImageView m = new ImageView(this);
+        m.setImageResource(R.drawable.mouse);
+        l.addView(m, new LinearLayout.LayoutParams(dp(104), dp(96)));
+        why = words("", 19);
+        why.setGravity(Gravity.CENTER);
+        why.setPadding(0, dp(8), 0, dp(12));
+        why.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        l.addView(why);
+        wish = button("Ask my laptop", R.color.icon);
+        wish.setOnClickListener(v -> wish());
+        l.addView(wish, new LinearLayout.LayoutParams(-2, -2));
+        l.setVisibility(View.GONE);
+        return l;
+    }
+
+    /** words: why the pad doesn't work, or empty when it does. */
+    private void shut(String words) {
+        off.setVisibility(words.isEmpty() ? View.GONE : View.VISIBLE);
+        says.setText(words.isEmpty() ? HOW : "Mouse, music & more");
+        if (words.isEmpty()) return;
+        boolean can = words.contains("Allow");   // else the laptop can't do it at all, and asking doesn't help
+        why.setText(can ? "The touchpad is off" : words);
+        wish.setVisibility(can ? View.VISIBLE : View.GONE);
+        wish.setEnabled(true);
+    }
+
+    private void wish() {
+        wish.setEnabled(false);
+        why.setText("Now tap “Allow” on your laptop");
+        ask(Side.question("pointer"), a -> { if (a.optBoolean("on")) shut(""); else wait(17); });
+    }
+
+    private void wait(int more) {
+        page.postDelayed(() -> {
+            if (isDestroyed() || one.isShutdown() || off.getVisibility() != View.VISIBLE) return;
+            ask(Side.question("commands"), a -> {
+                String now = a.optString("off");
+                if (now.isEmpty()) { shut(""); page.performHapticFeedback(HapticFeedbackConstants.CONFIRM); }
+                else if (more > 0) wait(more - 1);
+                else shut(now);
+            });
+        }, 2000);
+    }
+
     @Override protected void onStart() {
         super.onStart();
         ask(Side.question("commands"), a -> {
             commands.removeAllViews();
-            String off = a.optString("off");   // the laptop has the switch for the pointer, and it is off until somebody there wants it
-            if (!off.isEmpty()) says.setText(off);
+            shut(a.optString("off"));   // the laptop has the switch for the pointer, and it is off until somebody there wants it
             JSONArray l = a.optJSONArray("commands");
             for (int i = 0; l != null && i < l.length(); i++) {
                 JSONObject c = l.optJSONObject(i);
-                Button b = button(c.optString("name"));
+                Button b = button(c.optString("name"), R.color.blush);
                 b.setOnClickListener(v -> ask(with("run", "id", c.optString("id")), r -> { if (r.optBoolean("ok")) says.setText("Started: " + c.optString("name")); }));
                 commands.addView(b, new LinearLayout.LayoutParams(-1, -2));
             }
@@ -110,7 +192,7 @@ public class Remote extends Activity {
             JSONObject a = Together.ask(c, q);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
-                if (a == null) says.setText("Your laptop didn't answer. It must be on, on the same Wi-Fi, and have the newest Athena.");
+                if (a == null) { wish.setEnabled(true); says.setText("Your laptop didn't answer. It must be on, on the same Wi-Fi, and have the newest Athena."); }
                 else if (a.has("why") && !a.optString("why").isEmpty()) says.setText(a.optString("why"));
                 else then.is(a);
             });
@@ -128,6 +210,8 @@ public class Remote extends Activity {
         ask(with("media", "do", "look"), a -> {
             JSONArray l = a.optJSONArray("players");
             JSONObject first = l == null ? null : l.optJSONObject(0);
+            boolean now = first != null && first.optBoolean("playing");
+            if (now != playing) { playing = now; play.setBackground(new Sign(now ? Sign.Is.PAUSE : Sign.Is.PLAY)); }
             song.setText(first == null ? "Nothing plays there" : (first.optString("title").isEmpty() ? first.optString("name") : first.optString("title")) + (first.optBoolean("playing") ? "" : " (paused)"));
         });
     }
@@ -274,31 +358,92 @@ public class Remote extends Activity {
         return l;
     }
 
-    private LinearLayout row() {
+    private LinearLayout row(LinearLayout in) {
         LinearLayout l = new LinearLayout(this);
-        page.addView(l, new LinearLayout.LayoutParams(-1, -2));
+        in.addView(l, new LinearLayout.LayoutParams(-1, -2));
         return l;
     }
 
     private void press(LinearLayout in, String name, View.OnClickListener go) { press(in, name, name, go); }
     private void press(LinearLayout in, String name, String called, View.OnClickListener go) {
-        Button b = button(name);
+        Button b = button(name, R.color.card);
         b.setContentDescription(called);
         b.setOnClickListener(go);
-        in.addView(b, new LinearLayout.LayoutParams(0, -2, name.length() == 1 ? .6f : 1));
+        in.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
     }
 
-    private Button button(String name) {
+    private View sign(LinearLayout in, Sign.Is is, String called, int size, View.OnClickListener go) {
+        FrameLayout room = new FrameLayout(this);
+        Button b = new Button(this);
+        b.setBackground(new Sign(is));
+        b.setStateListAnimator(null);
+        b.setContentDescription(called);
+        b.setOnClickListener(v -> { sink(v); go.onClick(v); });
+        room.addView(b, new FrameLayout.LayoutParams(dp(Math.max(48, size)), dp(Math.max(48, size)), Gravity.CENTER));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+        p.topMargin = dp(6);
+        in.addView(room, p);
+        return b;
+    }
+
+    private Button button(String name, int color) {
         Button b = new Button(this);
         b.setText(name);
         b.setAllCaps(false);
         b.setTextSize(19);
         b.setTypeface(hand);
-        b.setTextColor(0xFF3B1F33);
-        b.setMinHeight(dp(50));
-        b.setPadding(dp(6), 0, dp(6), 0);
-        b.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.icon)));
+        b.setTextColor(getColor(R.color.ink));
+        b.setMinHeight(dp(54));
+        b.setMinimumWidth(0);
+        b.setMinWidth(0);
+        b.setStateListAnimator(null);
+        b.setBackground(new Ink(this, Ink.Is.PANEL, color));
+        b.setPadding(dp(20), dp(4), dp(20), dp(8));
+        b.setOnTouchListener((v, e) -> { if (e.getActionMasked() == MotionEvent.ACTION_DOWN) sink(v); return false; });
         return b;
+    }
+
+    /** A little press, like a rubber stamp. */
+    private void sink(View v) { v.animate().scaleX(.93f).scaleY(.93f).setDuration(60).withEndAction(() -> v.animate().scaleX(1).scaleY(1).setDuration(120)); }
+
+    /** The buttons for the music, drawn with the same pen as everything else. */
+    private final class Sign extends Drawable {
+        enum Is {BACK, PLAY, PAUSE, NEXT, QUIETER, LOUDER}
+        private final Is is;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Sign(Is is) { this.is = is; p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND); }
+
+        @Override public void draw(Canvas c) {
+            Rect b = getBounds();
+            float x = b.exactCenterX(), y = b.exactCenterY(), r = Math.min(b.width(), b.height()) / 2f - dp(3), u = r / 10;
+            int ink = getColor(R.color.line);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(getColor(is == Is.PLAY || is == Is.PAUSE ? R.color.icon : R.color.card));
+            c.drawOval(x - r, y - r * .97f, x + r, y + r * .97f, p);
+            p.setColor(ink);
+            p.setStrokeWidth(dp(2.4f));
+            p.setStyle(Paint.Style.STROKE);
+            c.drawOval(x - r, y - r * .97f, x + r, y + r * .97f, p);
+            Path h = new Path();
+            switch (is) {
+                case PLAY -> triangle(h, x - 3 * u, x + 5 * u, y, 5 * u);
+                case PAUSE -> { h.addRoundRect(x - 4.2f * u, y - 4.6f * u, x - 1.2f * u, y + 4.6f * u, u, u, Path.Direction.CW); h.addRoundRect(x + 1.2f * u, y - 4.6f * u, x + 4.2f * u, y + 4.6f * u, u, u, Path.Direction.CW); }
+                case NEXT -> { triangle(h, x - 4 * u, x + 2.4f * u, y, 4.2f * u); c.drawLine(x + 4.4f * u, y - 4 * u, x + 4.4f * u, y + 4 * u, p); }
+                case BACK -> { triangle(h, x + 4 * u, x - 2.4f * u, y, 4.2f * u); c.drawLine(x - 4.4f * u, y - 4 * u, x - 4.4f * u, y + 4 * u, p); }
+                default -> {
+                    c.drawLine(x - 4.4f * u, y, x + 4.4f * u, y, p);
+                    if (is == Is.LOUDER) c.drawLine(x, y - 4.4f * u, x, y + 4.4f * u, p);
+                }
+            }
+            p.setStyle(Paint.Style.FILL_AND_STROKE);
+            p.setStrokeWidth(dp(1.5f));
+            c.drawPath(h, p);
+        }
+
+        private void triangle(Path h, float from, float to, float y, float tall) { h.moveTo(from, y - tall); h.lineTo(to, y); h.lineTo(from, y + tall); h.close(); }
+        @Override public void setAlpha(int a) { p.setAlpha(a); }
+        @Override public void setColorFilter(ColorFilter f) { p.setColorFilter(f); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     private TextView words(String s, int size) {

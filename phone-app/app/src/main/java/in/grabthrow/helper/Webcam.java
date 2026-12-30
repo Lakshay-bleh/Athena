@@ -49,6 +49,8 @@ public class Webcam extends Service {
     private OrientationEventListener level;
     private PowerManager.WakeLock awake;
     private WifiManager.WifiLock quick;
+    private final java.util.Queue<Long> sent = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private volatile float made, way;   // milliseconds from the lens until a picture is encoded, and there and back over the Wi-Fi
 
     static boolean running() { return on != null; }
     static void show(Face f) { face = f; if (f != null) f.now(words, running()); }
@@ -134,7 +136,7 @@ public class Webcam extends Service {
         while (!over) {
             JSONObject m = w.hear();
             switch (m.optString("t")) {
-                case "ok": pace.arrived(); break;
+                case "ok": pace.arrived(); Long at = sent.poll(); if (at != null) way += (SystemClock.uptimeMillis() - at - way) * .1f; break;
                 case "whole": pace.lost(); whole(); break;
                 case "over": end(m.optString("why", "The laptop ended it.")); return;
                 default: break;
@@ -153,7 +155,7 @@ public class Webcam extends Service {
     private void turned() {
         Wire w = wire;
         int by = Pace.upright(sensor, held, front);
-        if (w != null && camera != null) camera.post(() -> tell(w, "{\"t\":\"turn\",\"by\":" + by + "}"));
+        if (w != null && camera != null) camera.post(() -> tell(w, "{\"t\":\"turn\",\"by\":" + by + ",\"made\":" + Math.round(made) + ",\"way\":" + Math.round(way) + "}"));
     }
 
     private void tell(Wire w, String m) {
@@ -196,6 +198,12 @@ public class Webcam extends Service {
                 Integer side = all.getCameraCharacteristics(c).get(CameraCharacteristics.LENS_FACING);
                 if (side != null && side == (front ? CameraCharacteristics.LENS_FACING_FRONT : CameraCharacteristics.LENS_FACING_BACK)) { id = c; break; }
             }
+            if (id == null && all.getCameraIdList().length > 0) {   // a tablet or an old phone may have only one
+                id = all.getCameraIdList()[0];
+                Integer side = all.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING);
+                front = side != null && side == CameraCharacteristics.LENS_FACING_FRONT;
+                note();
+            }
             if (id == null) { end("This phone has no such camera."); return; }
             CameraCharacteristics about = all.getCameraCharacteristics(id);
             Integer by = about.get(CameraCharacteristics.SENSOR_ORIENTATION);
@@ -229,23 +237,22 @@ public class Webcam extends Service {
             MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, size.getWidth(), size.getHeight());
             f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
             f.setInteger(MediaFormat.KEY_BIT_RATE, pace.rate());
-            f.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
+            Range<Integer> speed = speed(about, size);
+            f.setInteger(MediaFormat.KEY_FRAME_RATE, speed == null ? 30 : speed.getUpper());
             f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 4);   // the laptop asks for a whole picture when it needs one
             f.setInteger(MediaFormat.KEY_PRIORITY, 0);
             f.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0);   // one that builds on a later picture would have to wait for it
-            coder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
-            coder.setCallback(new Coded(), camera);
-            coder.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            coder = encoder(f);
             into = coder.createInputSurface();
             coder.start();
             pace.lost();
             CaptureRequest.Builder ask = d.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
             ask.addTarget(into);
-            Range<Integer> speed = null;
-            Range<Integer>[] speeds = about.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
-            if (speeds != null) for (Range<Integer> r : speeds) if (r.getUpper() == 30 && (speed == null || r.getLower() > speed.getLower())) speed = r;
             if (speed != null) ask.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, speed);
             ask.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+            ask.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);   // it keeps pictures back to compare them
+            ask.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_FAST);
+            ask.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_FAST);
             d.createCaptureSession(new SessionConfiguration(SessionConfiguration.SESSION_REGULAR, List.of(new OutputConfiguration(into)), camera::post, new CameraCaptureSession.StateCallback() {
                 @Override public void onConfigured(CameraCaptureSession s) {
                     if (turn != turnOfCamera || over) return;
@@ -254,6 +261,30 @@ public class Webcam extends Service {
                 @Override public void onConfigureFailed(CameraCaptureSession s) { again(turn); }
             }));
         } catch (Exception e) { Log.w("Webcam", "film", e); again(turn); }
+    }
+
+    /** 60 pictures a second where the camera can, because each is on its way sooner then; else 30. In a dark room it may take its time. */
+    private static Range<Integer> speed(CameraCharacteristics about, Size size) {
+        Range<Integer>[] all = about.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+        if (all == null) return null;
+        long least = about.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP).getOutputMinFrameDuration(SurfaceTexture.class, size);
+        int[][] can = new int[all.length][];
+        for (int i = 0; i < can.length; i++) can[i] = new int[]{all[i].getLower(), all[i].getUpper()};
+        int[] best = Pace.speed(can, least);
+        return best == null ? null : new Range<>(best[0], best[1]);
+    }
+
+    /** Asked to hold no picture back. An encoder that refuses that is asked the plain way. */
+    private MediaCodec encoder(MediaFormat f) throws java.io.IOException {
+        for (boolean quickly : new boolean[]{true, false}) {
+            MediaCodec c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+            if (quickly) { f.setInteger(MediaFormat.KEY_LATENCY, 1); f.setInteger(MediaFormat.KEY_OPERATING_RATE, 120); }
+            else { f.removeKey(MediaFormat.KEY_LATENCY); f.removeKey(MediaFormat.KEY_OPERATING_RATE); }
+            c.setCallback(new Coded(), camera);
+            try { c.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); return c; }
+            catch (IllegalStateException | IllegalArgumentException e) { c.release(); if (!quickly) throw e; Log.i("Webcam", "plain encoder"); }
+        }
+        throw new IllegalStateException();
     }
 
     /** What the encoder made goes out at once. While the laptop is behind, pictures are left out instead of waiting in a line. */
@@ -280,7 +311,7 @@ public class Webcam extends Service {
             if (pace.wants()) change.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
             if (!change.isEmpty()) c.setParameters(change);
             Wire w = wire;
-            if (p != null && w != null && !over) try { w.send(PICTURE, p); } catch (Exception e) { gone(e); }
+            if (p != null && w != null && !over) try { float old = (System.nanoTime() / 1000 - b.presentationTimeUs) / 1e3f; if (old > 0 && old < 5000) made += (old - made) * .1f; sent.add(SystemClock.uptimeMillis()); w.send(PICTURE, p); } catch (Exception e) { gone(e); }
         }
     }
 
