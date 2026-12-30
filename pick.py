@@ -498,12 +498,13 @@ def chrome_tabs():
     return tabs
 
 def _bus(dest, method, *args):
+    if "mpris" in dest and "Properties" not in method and "unittest" in sys.argv[0]: return ""   # a test must never stop what somebody is listening to
     return subprocess.run(["gdbus", "call", "--session", "--timeout", "2", "--dest", dest, "--object-path", "/org/mpris/MediaPlayer2" if "mpris" in dest else "/",
                            "--method", method, *args], capture_output=True, text=True).stdout
 
 def players():
     out = []
-    for d in set(re.findall(r"org\.mpris\.MediaPlayer2\.[\w.-]+", _bus("org.freedesktop.DBus", "org.freedesktop.DBus.ListNames"))):
+    for d in set(re.findall(r"org\.mpris\.MediaPlayer2\.(?!kdeconnect)[\w.-]+", _bus("org.freedesktop.DBus", "org.freedesktop.DBus.ListNames"))):   # KDE Connect lists the phone's own videos here too; they are not this laptop's
         get = lambda k: _bus(d, "org.freedesktop.DBus.Properties.Get", "org.mpris.MediaPlayer2.Player", k)
         meta = get("Metadata"); f = lambda k: (re.search(rf"'{k}': <'([^']*)'>", meta) or [None, ""])[1]
         at = re.search(r"(\d+)[^\d]*$", get("Position"))
@@ -512,5 +513,5 @@ def players():
     return out
 
 def pause_music():
-    for d in set(re.findall(r"org\.mpris\.MediaPlayer2\.[\w.-]+", _bus("org.freedesktop.DBus", "org.freedesktop.DBus.ListNames"))):
+    for d in set(re.findall(r"org\.mpris\.MediaPlayer2\.(?!kdeconnect)[\w.-]+", _bus("org.freedesktop.DBus", "org.freedesktop.DBus.ListNames"))):   # KDE Connect lists the phone's own videos here too; they are not this laptop's
         _bus(d, "org.mpris.MediaPlayer2.Player.Pause")

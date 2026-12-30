@@ -70,4 +70,18 @@ class Recent(unittest.TestCase):
     def test_days(self):
         now = time.mktime((2026, 1, 2, 0, 5, 0, 0, 0, -1)); self.assertEqual([recent.when(now - s, now) for s in (0, 600, 86400 * 3, 86400 * 30)], ["Today", "Yesterday", "Tuesday", "3 December 2025"])
 
+class Players(unittest.TestCase):
+    """KDE Connect shows what the phone plays as if it were a player of this laptop. Pausing that would stop the video on the phone."""
+    NAMES = "(['org.mpris.MediaPlayer2.vlc', 'org.mpris.MediaPlayer2.kdeconnect.mpris_ab12', 'org.freedesktop.DBus'],)"
+    def test_the_phone_is_left_alone(self):
+        import pick
+        from unittest import mock
+        asked = []
+        with mock.patch.object(pick, "_bus", lambda dest, method, *a: asked.append((dest, method)) or (self.NAMES if method.endswith("ListNames") else "")): pick.pause_music(); found = pick.players()
+        self.assertEqual([p["dest"] for p in found], ["org.mpris.MediaPlayer2.vlc"]); self.assertEqual([d for d, m in asked if m.endswith("Pause")], ["org.mpris.MediaPlayer2.vlc"]); self.assertNotIn("kdeconnect", str(asked))
+    def test_tests_pause_nothing(self):
+        import pick
+        from unittest import mock
+        with mock.patch.object(pick.subprocess, "run") as run: pick._bus("org.mpris.MediaPlayer2.vlc", "org.mpris.MediaPlayer2.Player.Pause"); run.assert_not_called()
+
 if __name__ == "__main__": unittest.main()
