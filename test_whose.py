@@ -90,9 +90,9 @@ class Doubts(unittest.TestCase):
 
 class Eyes(unittest.TestCase):
     def test_left_and_right(self):
-        """The finder takes every picture for a mirror's; the laptop's camera gives a plain one."""
+        """The laptop's camera gives a plain picture, and there the finder names the hand rightly."""
         from types import SimpleNamespace as N
-        pts = [N(x=.5, y=.5, z=0)] * 21; f, = eyes.Eyes.read(N(hand_landmarks=[pts], hand_world_landmarks=[pts], handedness=[[N(category_name="Left", score=.9)]]), 0, 0, 1, 1, 1, 1); self.assertEqual(f.side, .9); p, w = f; self.assertEqual(len(p), 21)
+        pts = [N(x=.5, y=.5, z=0)] * 21; f, = eyes.Eyes.read(N(hand_landmarks=[pts], hand_world_landmarks=[pts], handedness=[[N(category_name="Right", score=.9)]]), 0, 0, 1, 1, 1, 1); self.assertEqual(f.side, .9); p, w = f; self.assertEqual(len(p), 21)
     def test_it_follows_the_hand_that_got_it(self):
         from test_hold import hand_at
         m = eyes.Moving(); a = b = None
