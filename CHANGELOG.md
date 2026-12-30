@@ -6,6 +6,12 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Set up a phone with one picture code; the app then lists what Android still needs.
+- Scan pages with the phone straight into the window that is open on the laptop.
+- Super+K: the laptop's keyboard and mouse on the phone, never in passwords. Hold Esc to leave. GNOME only.
+- Teach hand control your own signs. They are kept only on the laptop, as numbers.
+- A receiving screen for Android TV: videos, pictures, PDFs and web pages. Not yet tried on a real TV.
+- A frame made with both hands, or Super+Shift+M, shows the phone's screen on the laptop. Needs scrcpy and Wireless debugging.
 - Windows and Mac: the same throws with a tray or menu bar icon, the card and pairing by code. Tried only on a stand-in for these systems so far, not on a real one: see docs/windows.md and docs/mac.md.
 - Songs and videos go on at the same second in more apps, long pages at the words you were reading or had marked, Google Maps with start, stops and way of travel, and shops with the chosen size and colour. A half-written mail or message comes along as a draft and is never sent for you. On websites other than chats this needs one switch in the add-on's options.
 - Several files or a whole folder go in one throw, both ways.
