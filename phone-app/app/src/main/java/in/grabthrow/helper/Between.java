@@ -31,7 +31,7 @@ final class Between {
 
     private static final int HERE = 0, THERE = 1;
     /** Seconds: until both are there, without a hand before and after the grab, altogether, and to open once everything has arrived. */
-    private static final double COME = 9, SHOW = 20, WALK = 90, WHOLE = 200, OPENS = 8, SILENT = 30;
+    private static final double COME = 9, SOLO = 2.5, SHOW = 20, WALK = 90, WHOLE = 200, OPENS = 8, SILENT = 30;
     /** To fly off one screen before it comes in at the other. */
     private static final double GAP = .1;
 
@@ -57,6 +57,9 @@ final class Between {
     /** Who else gets it once it has landed, and what that is. */
     private List<Friends.One> also = new ArrayList<>();
     private final Send.What whole = new Send.What();
+    /** The devices without a camera in this throw. alone: the other phone isn't in it, so only one of these can get the thing. */
+    private final Aim aim = new Aim();
+    private volatile boolean alone;
     private volatile double asked;   // when the other phone last said that its person is being asked
 
     private static final class Event {
@@ -75,7 +78,15 @@ final class Between {
         friend = f;
         names = new String[]{Friends.name(c), f.name};
         if (names[0].equals(names[1])) names[0] = "this phone";
+        String last = last(c);
+        if (Door.known(c)) aim.add(Aim.LAPTOP, "Laptop", last);
+        for (Friends.One o : Friends.all(c)) if (!o.id.equals(f.id)) aim.add(o.id, o.name, last);
     }
+
+    /** What was chosen last: the number of a phone or TV, {@link Aim#LAPTOP}, or nothing yet. */
+    static String last(Context c) { return c.getSharedPreferences("aim", Context.MODE_PRIVATE).getString("last", ""); }
+
+    static void last(Context c, String id) { c.getSharedPreferences("aim", Context.MODE_PRIVATE).edit().putString("last", id).apply(); }
 
     static void start(Context c, Friends.One f) { start(c, f, new ArrayList<>()); }
 
@@ -214,7 +225,7 @@ final class Between {
         }
         int side = w.which;
         synchronized (this) {
-            if (wires[side] != null || over) {
+            if (wires[side] != null || over || alone && side == THERE) {
                 w.close();
                 return;
             }
@@ -237,7 +248,7 @@ final class Between {
             if (side != from || !file || over) return;
             left -= m.length - 1;
             if (left < 0) throw new IOException("more than it said");
-            wires[1 - side].send(Wire.DATA, java.util.Arrays.copyOfRange(m, 1, m.length));
+            send(1 - side, Wire.DATA, java.util.Arrays.copyOfRange(m, 1, m.length));
             moved = now();
             return;
         }
@@ -254,6 +265,30 @@ final class Between {
             say(1 - side, "endfile");
             all();
         } else put(side, j, null);
+    }
+
+    /** Nothing is sent to a phone that isn't in the throw. */
+    private void send(int side, int kind, byte[] b) throws Exception {
+        Wire w = wires[side];
+        if (w != null) w.send(kind, b);
+        else if (!alone) throw new IOException("nobody there");
+    }
+
+    private void send(int side, JSONObject j) throws Exception {
+        Wire w = wires[side];
+        if (w != null) w.send(j.toString());
+        else if (!alone) throw new IOException("nobody there");
+    }
+
+    /** The other phone can't have it. The throw goes on when there is another device to choose. False: it ends. */
+    private synchronized boolean without() {
+        if (aim.empty() || from == THERE || at == THERE) return false;
+        alone = true;
+        ready[THERE] = false;
+        Wire w = wires[THERE];
+        wires[THERE] = null;
+        if (w != null) w.close();
+        return true;
     }
 
     private void say(int side, String t) { say(side, t, "", ""); }
@@ -298,17 +333,16 @@ final class Between {
             page();
             return;
         }
-        Wire to = wires[1 - from];
         whole.item = item;
         Grabber.What seen = Grabber.seen;
         if (from == HERE && seen != null && seen.file != null) whole.file = seen.file.file;
-        to.send(item.toString());
+        send(1 - from, item);
         if (!item.optString("send").equals("files")) {
             all();
             return;
         }
         left = item.optLong("size");
-        to.send(new JSONObject().put("t", "file").put("name", item.getString("name")).toString());
+        send(1 - from, new JSONObject().put("t", "file").put("name", item.getString("name")));
         moved = now();
         file = true;
     }
@@ -323,10 +357,9 @@ final class Between {
         }
         whole.item = item;
         whole.bytes = shot;
-        Wire to = wires[1 - from];
-        to.send(item.put("size", shot.length).toString());
-        to.send(new JSONObject().put("t", "file").put("name", item.getString("name")).toString());
-        for (int i = 0; i < shot.length; i += 1 << 18) to.send(Wire.DATA, java.util.Arrays.copyOfRange(shot, i, Math.min(shot.length, i + (1 << 18))));
+        send(1 - from, item.put("size", shot.length));
+        send(1 - from, new JSONObject().put("t", "file").put("name", item.getString("name")));
+        for (int i = 0; i < shot.length; i += 1 << 18) send(1 - from, Wire.DATA, java.util.Arrays.copyOfRange(shot, i, Math.min(shot.length, i + (1 << 18))));
         say(1 - from, "endfile");
         all();
     }
@@ -349,15 +382,16 @@ final class Between {
                 continue;
             }
             if (from < 0) {
-                boolean both = ready[0] && ready[1];
+                boolean both = ready[HERE] && (ready[THERE] || alone);
+                if (ready[HERE] && !both && t - (asked == 0 ? start + SOLO : asked + COME) > 0 && without()) continue;   // the others don't wait for a phone that sleeps
                 if (!both && t - Math.max(start, asked) > COME) throw new Ends(names[ready[HERE] ? THERE : HERE] + " didn't answer. Unlock it and check its Wi-Fi.");
                 if (!both) continue;
-                if (!told && (looks[0] && looks[1] || t - start > 4)) {
+                if (!told && (looks[0] && (looks[1] || alone) || t - start > 4)) {
                     told = true;
                     hand = t;
                     say(HERE, "now");
                     say(THERE, "now");
-                    Start.say(c, "Grab here or on " + friend.name);
+                    Start.say(c, alone ? "Grab here" : "Grab here or on " + friend.name);
                 }
                 if (hand > 0 && t - hand > SHOW) throw new Ends("No hand came, so nothing moved.");
                 for (int i = 0; i < 2; i++) if (armed[i] && judge.shape(i, t) == Judge.Shape.FIST && from < 0) {
@@ -373,19 +407,66 @@ final class Between {
             }
             if (t - hand > WALK || t - grabbed > WHOLE) throw new Ends("Nobody let go of it, so it is back on " + names[from] + ".");
             int who = judge.owner(t);
+            if (from == HERE && at == HERE && who == HERE && enter == 0 && judge.shape(HERE, t) != Judge.Shape.OPEN && aim.hand(judge.x(HERE), t)) names();
             if (who < 0 || enter > 0) continue;
             if (who == at && (judge.opened(at, t) || judge.opened(1 - at, t) && judge.shape(at, t) != Judge.Shape.FIST)) {
-                if (at == from) throw new Ends("");
+                if (at == from) {
+                    String to = from == HERE ? aim.chosen() : null;
+                    if (to != null) last(c, to.isEmpty() ? "" : to);
+                    if (to == null || to.isEmpty()) throw new Ends("");
+                    to(to);
+                    return;
+                }
                 let = t;
                 say(at, "open");
-            } else if (who != at && pictured && (judge.holds(who, t) || judge.opened(who, t))) {
+            } else if (who != at && !alone && pictured && (judge.holds(who, t) || judge.opened(who, t))) {
                 rightwards = judge.x(at) >= .5;
                 say(at, "drop", "side", rightwards ? "left" : "right");
                 at = who;
+                aim.fresh();
                 Log.i(Catch.TAG, at == from ? "comes back" : "goes over");
                 enter = t + GAP;
             }
         }
+    }
+
+    private void names() {
+        Wire w = wires[HERE];
+        try {
+            if (w != null) w.send(new JSONObject().put("t", "names").put("names", new JSONArray(aim.names())).put("on", aim.on()).toString());
+        } catch (Exception e) {
+            Log.i(Catch.TAG, "names " + e.getClass().getSimpleName());
+        }
+    }
+
+    /** The hand opened on a name: it goes there without a camera, and leaves this phone only when it has opened. */
+    private void to(String id) throws Exception {
+        without();
+        double end = now() + SILENT;
+        while (!sent) {   // it is still being found out what is on this screen
+            Event e = events.poll(50, TimeUnit.MILLISECONDS);
+            if (e != null && e.side == HERE) heard(e);
+            if (now() > Math.max(end, moved + SILENT)) throw new Ends("Athena couldn't tell what is open here, so it stays.");
+        }
+        whole.picture = shot;
+        say(HERE, "drop", "side", "left");
+        if (!id.equals(Aim.LAPTOP)) {
+            Friends.One f = Friends.all(c).stream().filter(o -> o.id.equals(id)).findFirst().orElse(null);
+            String wrong = f == null ? "This phone doesn't know it any more." : Send.one(c, f, whole);
+            if (wrong != null) throw new Ends(wrong + " It stays here.");
+            return;
+        }
+        Grabber.What w = Grabber.seen;
+        if (w == null || w.secret || w.paper) throw new Ends("This screen stays on this phone.");
+        JSONObject what = Later.what(w), said = Later.deliver(c, Later.one(w, what, Recent.made(c, w, what)));
+        if (said != null && said.optBoolean("ok")) return;
+        if (said == null || said.optBoolean("later")) {
+            boolean waits = false;
+            try { waits = Later.put(c, w); } catch (Thing.Stays e) { /* it can't wait */ }
+            if (waits) Later.go(c);
+            throw new Ends(waits ? "Waiting for your laptop" : Door.AWAY);
+        }
+        throw new Ends("It didn't open on your laptop. " + Thing.brief(said.optString("why"), 200));
     }
 
     /** True when it has arrived. */
@@ -406,20 +487,20 @@ final class Between {
                 break;
             case "asking": moved = now() + Let.PATIENCE - OPENS + 4; break;   // the same here, about what has just arrived
             case "looking": looks[e.side] = true; break;
-            case "locked": throw new Ends(name + " is locked. Unlock it, then grab again.");
-            case "nocamera": throw new Ends("Allow the camera in the Athena app on " + name + ".");
-            case "blindfold": throw new Ends("Another app is using the camera of " + name + ", so it can't see your hand.");
-            case "away": if (!ready[THERE]) throw new Ends(e.said.optString("why")); break;
+            case "locked": if (e.side == THERE && without()) break; throw new Ends(name + " is locked. Unlock it, then grab again.");
+            case "nocamera": if (e.side == THERE && without()) break; throw new Ends("Allow the camera in the Athena app on " + name + ".");
+            case "blindfold": if (e.side == THERE && without()) break; throw new Ends("Another app is using the camera of " + name + ", so it can't see your hand.");
+            case "away": if (!ready[THERE] && !alone && !without()) throw new Ends(e.said.optString("why")); break;
             case "quit": throw new Ends("");
-            case "left": throw new Ends(e.said.optBoolean("quit") || from < 0 ? "" : name + " let go of it, so it is back on " + names[from] + ".");
-            case "gone": throw new Ends("The line to " + name + " broke, so it stays " + (from < 0 ? "where it is." : "on " + names[from] + "."));
+            case "left": if (e.side == THERE && (alone || without())) break; throw new Ends(e.said.optBoolean("quit") || from < 0 ? "" : name + " let go of it, so it is back on " + names[from] + ".");
+            case "gone": if (e.side == THERE && (alone || without())) break; throw new Ends("The line to " + name + " broke, so it stays " + (from < 0 ? "where it is." : "on " + names[from] + "."));
             case "stays": throw new Ends(e.said.optString("why"));
             case "nofile": throw new Ends("The file couldn't be read, so it stays on " + name + ".");
             case "blind": throw new Ends("Switch Athena on under Accessibility on " + name + ".");
             case "asleep": throw new Ends(name + " can't see its screen. Turn Athena's accessibility off and on.");
             case "picture":
                 shot = e.picture;
-                wires[1 - from].send(Wire.CARD, e.picture);
+                send(1 - from, Wire.CARD, e.picture);
                 pictured = true;
                 page();
                 break;
