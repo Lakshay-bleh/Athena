@@ -175,7 +175,7 @@ fi
 .venv/bin/python door.py setup 2>/dev/null || echo "The button \"Send to laptop\" on the phone will not work: it needs systemd."   # throwing works without it
 
 # the first time, the code for the phone comes by itself; later it is "Athena: Set up phone" among the apps
-if ! grep -q '"phone": "[0-9a-f]' "$settings/door.json" 2>/dev/null && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+if ! grep -qs '"phone": "[0-9a-f]' "$settings/door.json" "$settings/config.json" && [ ! -s "$HOME/.cache/grab-throw/phone-line" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
   setsid /usr/bin/python3 "$here/meet.py" >/dev/null 2>&1 </dev/null &
 fi
 

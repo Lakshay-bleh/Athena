@@ -121,4 +121,21 @@ class Whole(Meeting):
         self.assertEqual(last["t"], "paired")
 
 
+class First(unittest.TestCase):
+    def test_the_code_comes_by_itself_only_without_a_phone(self):
+        """An update must not open the window for somebody whose phone is paired already, whichever way that was noted."""
+        import subprocess, tempfile, time
+        from pathlib import Path
+        text = (Path(__file__).resolve().parent / "install.sh").read_text(); i = text.index("# the first time, the code"); part = text[i:text.index("\nfi\n", i) + 4]
+        def opens(where=None, what=""):
+            with tempfile.TemporaryDirectory() as d:
+                d = Path(d); (d / "meet.py").write_text("import pathlib; pathlib.Path(__file__).with_name('came').write_text('x')")
+                if where: (d / where).parent.mkdir(parents=True, exist_ok=True); (d / where).write_text(what)
+                subprocess.run(["sh", "-c", f"here={d}; settings={d}/set\n" + part], env={"HOME": str(d), "PATH": "/usr/bin:/bin", "DISPLAY": ":none"}, check=True)
+                end = time.time() + (.6 if where else 5)
+                while time.time() < end and not (d / "came").exists(): time.sleep(.02)
+                return (d / "came").exists()
+        self.assertTrue(opens())
+        for w in (("set/door.json", '{"phone": "ab12"}'), ("set/config.json", '{\n "phone": "ab12"\n}'), (".cache/grab-throw/phone-line", "40123")): self.assertFalse(opens(*w), w[0])
+
 if __name__ == "__main__": unittest.main()
