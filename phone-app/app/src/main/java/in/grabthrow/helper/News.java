@@ -53,8 +53,10 @@ public class News extends Activity {
         if (app.equals(from.getPackageName()) && !BuildConfig.DEBUG || !on(from, app) || !Door.known(from)) return;
         Notification m = n.getNotification();
         String kind = String.valueOf(m.category);
-        if (n.isOngoing() || (m.flags & (Notification.FLAG_GROUP_SUMMARY | Notification.FLAG_FOREGROUND_SERVICE | Notification.FLAG_LOCAL_ONLY)) != 0 || m.visibility == Notification.VISIBILITY_SECRET
-            || m.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) || kind.matches("call|transport|service|progress|navigation")) return;
+        boolean rings = kind.equals("call") && from.getSystemService(android.media.AudioManager.class).getMode() == android.media.AudioManager.MODE_RINGTONE;
+        if (kind.equals("call") && !rings) { gone(from, n); return; }   // taken, so it needn't ring there any more
+        if (!rings && (n.isOngoing() || (m.flags & (Notification.FLAG_GROUP_SUMMARY | Notification.FLAG_FOREGROUND_SERVICE | Notification.FLAG_LOCAL_ONLY)) != 0 || m.visibility == Notification.VISIBILITY_SECRET
+            || m.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) || kind.matches("transport|service|progress|navigation"))) return;
         String title = words(m, Notification.EXTRA_TITLE), text = words(m, Notification.EXTRA_TEXT);
         if (title.isEmpty() && text.isEmpty()) return;
         String key = n.getKey(), id;
@@ -67,8 +69,8 @@ public class News extends Activity {
         if (SystemClock.elapsedRealtime() - away < REST) return;
         Context c = from.getApplicationContext();
         String name = label(c, app), say = id;
-        boolean reply = answer(m) != null;
-        line.execute(() -> tell(c, Map.of("t", "news", "id", say, "app", name, "title", title, "text", text, "reply", reply)));
+        boolean reply = !rings && answer(m) != null;
+        line.execute(() -> tell(c, Map.of("t", "news", "id", say, "app", name, "title", title, "text", text, "reply", reply, "call", rings)));
     }
 
     private static String first(Map<String, String> all) {
@@ -101,6 +103,18 @@ public class News extends Activity {
     private static Notification.Action answer(Notification m) {
         if (m.actions != null) for (Notification.Action a : m.actions) if (a.getRemoteInputs() != null) for (RemoteInput r : a.getRemoteInputs()) if (r.getAllowFreeFormInput()) return a;
         return null;
+    }
+
+    /** Swiped away on the laptop. */
+    static boolean dismiss(String id) {
+        String key = null;
+        synchronized (known) {
+            for (Map.Entry<String, String> e : known.entrySet()) if (e.getValue().equals(id)) key = e.getKey();
+        }
+        Opener o = Opener.on;
+        if (key == null || o == null) return false;
+        o.cancelNotification(key);
+        return true;
     }
 
     /** Sent on the laptop by a tap of its own. The app here sends it, as if it were written in its notification. */
@@ -172,7 +186,7 @@ public class News extends Activity {
         Map<String, App> found = new HashMap<>();
         for (var a : m.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
             String name = a.activityInfo.packageName;
-            if (!name.equals(getPackageName()) && !name.equals("org.kde.kdeconnect_tp") && !found.containsKey(name) && !hidden(this, name)) found.put(name, new App(name, label(this, name), a.loadIcon(m)));
+            if (!name.equals(getPackageName()) && !OldWay.its(name) && !found.containsKey(name) && !hidden(this, name)) found.put(name, new App(name, label(this, name), a.loadIcon(m)));
         }
         List<App> l = new ArrayList<>(found.values());
         l.sort(Comparator.comparing((App a) -> !on(this, a.name)).thenComparing(a -> a.label.toLowerCase(Locale.ROOT)));

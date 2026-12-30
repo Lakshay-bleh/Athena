@@ -18,6 +18,9 @@ final class Together {
                 return said("offered");
             case "away": return said(Grabber.on != null && Undo.away(Grabber.on) ? "away" : "stays");
             case "again": return said(Undo.again(c, asks) ? "again" : "failed");
+            case "battery": return Playing.battery(c);
+            case "media": return Playing.media(c, asks.optString("do", "look"));
+            case "dismiss": return said(News.dismiss(asks.optString("id")) ? "dismissed" : "gone");
             case "reply": return News.reply(c, asks);
             case "switches":
                 Board.set(c, asks.optBoolean("clip"));

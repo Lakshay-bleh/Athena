@@ -5,13 +5,8 @@ import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
-/** Starts the catch screen, or opens a web link, the moment KDE Connect announces it. Every other notification is ignored. */
+/** Hears this phone's notifications, for {@link News} and to know when a call is on, and starts the catch screen when the laptop calls. */
 public class Opener extends NotificationListenerService {
-    static String link(String pkg, CharSequence title) {
-        if (!"org.kde.kdeconnect_tp".equals(pkg) || title == null) return null;
-        String t = title.toString().trim();
-        return t.length() < 1000 && t.matches("(?i)https?://\\S+") ? t : null;
-    }
     static volatile Opener on;
     @Override public void onListenerConnected() { on = this; }
     @Override public void onListenerDisconnected() { on = null; }
@@ -42,7 +37,7 @@ public class Opener extends NotificationListenerService {
     }
     static boolean is(String said) { return said.matches("GT1 \\d+\\.\\d+\\.\\d+\\.\\d+ \\d{4,5} [\\w=-]{43,44}( K)?"); }
     private static String heard = "";
-    /** The laptop calls. The same call may come twice, by the direct line and by KDE Connect. Android can take "appear on top" away for a while, for example during a call; the accessibility service may start a screen all the same. */
+    /** The laptop calls. The same call may come twice, when the first answer got lost. Android can take "appear on top" away for a while, for example during a call; the accessibility service may start a screen all the same. */
     static void answer(android.content.Context c, String call) {
         synchronized (Opener.class) { if (call.equals(heard)) return; heard = call; }
         android.content.Context a = Grabber.on != null ? Grabber.on : c; if (Grabber.on == null && !Settings.canDrawOverlays(c)) return;
@@ -53,17 +48,5 @@ public class Opener extends NotificationListenerService {
         });
     }
     @Override public void onNotificationRemoved(StatusBarNotification n) { News.gone(this, n); }
-    @Override public void onNotificationPosted(StatusBarNotification n) {
-        if (!"org.kde.kdeconnect_tp".equals(n.getPackageName())) { News.posted(this, n); return; }
-        CharSequence said = n.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT);
-        if (said != null && is(said.toString())) {   // the laptop has grabbed something
-            cancelNotification(n.getKey()); answer(this, said.toString()); return;
-        }
-        String url = link(n.getPackageName(), n.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE));
-        if (url == null || !Settings.canDrawOverlays(this)) return;
-        try {
-            Links.open(this, url);
-            cancelNotification(n.getKey());
-        } catch (RuntimeException e) { /* the notification stays, so it can still be tapped */ }
-    }
+    @Override public void onNotificationPosted(StatusBarNotification n) { if (!OldWay.its(n.getPackageName())) News.posted(this, n); }
 }

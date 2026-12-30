@@ -10,4 +10,4 @@ body:
     validations: {required: true}
   - type: textarea
     id: how
-    attributes: {label: Any thoughts on how?}
+    attributes: {label: "Any thoughts on how?"}

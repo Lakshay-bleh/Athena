@@ -74,6 +74,7 @@ public class Main extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        Share.offer(getApplicationContext());
         pieces.clear();
         put(Setup.card(this), 14, false);   // what this phone still needs. Once it is all there, never seen again
         if (Newer.name(this) != null) put(newer(), 14, false);
@@ -449,8 +450,7 @@ public class Main extends Activity {
     }
 
     private View more() {
-        boolean here = Kde.here(this);
-        String name = here ? "Mouse, music & more" : "Get KDE Connect";
+        String name = "Mouse, music & more";
         LinearLayout all = panel(Ink.Is.TICKET, R.color.lilac), side = column();
         all.setOrientation(LinearLayout.HORIZONTAL);
         all.setGravity(LEFT);
@@ -458,18 +458,19 @@ public class Main extends Activity {
         all.setClipChildren(false);
         all.setPadding(dp(26), dp(8), dp(18), dp(10));
         side.addView(words(name, 21, R.color.ink));
-        side.addView(words(here ? "Opens KDE Connect" : "It carries your files", 16, R.color.ink));
+        side.addView(words("Your laptop from here", 16, R.color.ink));
         all.addView(side, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams p = size(96, 104);
         p.topMargin = -dp(22);
         p.bottomMargin = -dp(6);
         all.addView(sticker(R.drawable.mouse, 9), p);
-        return button(all, name, v -> tryTo(() -> Kde.open(this)));
+        return button(all, name, v -> startActivity(new Intent(this, Remote.class)));
     }
 
     private void pick(boolean photos) {
-        if (!Kde.here(this)) {
-            tryTo(() -> Kde.open(this));
+        if (!Door.known(this)) {
+            say("Scan the code of your laptop first");
+            startActivity(Pairing.laptop(this));
             return;
         }
         Intent i;
@@ -485,15 +486,15 @@ public class Main extends Activity {
         ClipData many = got.getClipData();
         if (many != null) for (int i = 0; i < many.getItemCount(); i++) files.add(many.getItemAt(i).getUri());
         else if (got.getData() != null) files.add(got.getData());
-        if (!files.isEmpty()) tryTo(() -> Kde.send(this, files));
+        if (!files.isEmpty()) Posting.files(this, files);
     }
 
     private void copied() {
         ClipData c = getSystemService(ClipboardManager.class).getPrimaryClip();
         CharSequence t = c == null || c.getItemCount() == 0 ? null : c.getItemAt(0).coerceToText(this);
         if (t == null || t.toString().isBlank()) say("Nothing copied yet");
-        else if (!Kde.here(this)) tryTo(() -> Kde.open(this));
-        else tryTo(() -> Kde.send(this, t.toString()));
+        else if (!Door.known(this)) startActivity(Pairing.laptop(this));
+        else Posting.words(getApplicationContext(), t.toString());
     }
 
     /** A knock on the laptop's door. It says nothing and hangs up. */

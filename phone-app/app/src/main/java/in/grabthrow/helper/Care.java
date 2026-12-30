@@ -20,12 +20,12 @@ final class Care {
         JSONArray all = new JSONArray();
         ComponentName ears = new ComponentName(c, Opener.class);
         if (!c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(ears)) {
-            add(all, "you", "In Athena on your phone, switch on \"Hear the laptop calling\"");
+            add(all, "you", "In Athena on your phone, switch on \"Hear your notifications\"");
         } else if (Opener.on == null) {
             NotificationListenerService.requestRebind(ears);
             for (int n = 0; n < 30 && Opener.on == null; n++) SystemClock.sleep(100);
             if (Opener.on != null) add(all, "fixed", "Your phone hears the laptop again");
-            else add(all, "you", "Switch \"Hear the laptop calling\" off and on again in Athena on your phone");
+            else add(all, "you", "Switch \"Hear your notifications\" off and on again in Athena on your phone");
         }
 
         String on = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
@@ -40,7 +40,6 @@ final class Care {
         if (c.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) add(all, "you", "Let Athena on your phone use the camera");
         if (!Settings.canDrawOverlays(c)) add(all, "you", "In Athena on your phone, switch on \"Float on top\"");
         if (Build.VERSION.SDK_INT >= 30 && !Shown.may()) add(all, "you", "In Athena on your phone, switch on \"Find the PDF you're reading\"");
-        if (!Kde.here(c)) add(all, "you", "Install KDE Connect on your phone");
         String wish = Headset.wish(c);
         if (wish != null) add(all, "you", wish);
         Setup.check(c, all);

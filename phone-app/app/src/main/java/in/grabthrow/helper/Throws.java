@@ -249,15 +249,15 @@ public class Throws extends Activity {
             return;
         }
         String to = o.optString("open");
-        boolean can = Kde.here(this) && (to.matches("https?://.*") || to.startsWith("content:"));
+        boolean can = Door.known(this) && (to.matches("https?://.*") || to.startsWith("content:"));
         for (String s : can ? new String[]{"Open", "Throw to laptop", "Remove"} : new String[]{"Open", "Remove"}) m.getMenu().add(s);
         m.setOnMenuItemClickListener(i -> {
             switch (i.getTitle().toString()) {
                 case "Open" -> open(o);
                 case "Remove" -> { Recent.remove(this, o); read(); }
                 default -> {
-                    try { if (to.startsWith("content:")) Kde.send(this, new ArrayList<>(List.of(Uri.parse(to)))); else Kde.send(this, to); }
-                    catch (RuntimeException e) { say("This phone has nothing to open that with"); }
+                    if (to.startsWith("content:")) Posting.files(this, List.of(Uri.parse(to)));
+                    else Posting.words(getApplicationContext(), to);
                 }
             }
             return true;
