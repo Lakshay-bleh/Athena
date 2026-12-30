@@ -46,18 +46,26 @@ def ring(ip, call, heard, patience=1.2):
                 else: return said
     except Exception as e: print("line", type(e).__name__, flush=True)   # KDE Connect calls then
 
+def ask(ip, what, patience=8, most=9999):
+    """One question to the Athena app on the phone, over its own line."""
+    key, port = bytes.fromhex(json.loads(NOTE.read_text())["key"]), int(LINE.read_text())
+    with socket.create_connection((ip, port), 3) as s:
+        s.settimeout(patience); theirs, mine = exact(s, 16), os.urandom(16)
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        box = AESGCM(hmac.new(key, b"athena line" + theirs + mine, hashlib.sha256).digest()); c = box.encrypt(struct.pack(">IQ", 0, 0), b"\0" + json.dumps({"ask": what}).encode(), None); s.sendall(mine + struct.pack(">I", len(c)) + c)
+        size = struct.unpack(">I", exact(s, 4))[0]
+        if not 17 < size < most: raise OSError("bad size")
+        return json.loads(box.decrypt(struct.pack(">IQ", 1, 0), exact(s, size), None)[1:])
+
 def health(ip):
     """What the Athena app on the phone found when it looked after itself: [(state, words)]. None when it doesn't answer."""
-    try:
-        key, port = bytes.fromhex(json.loads(NOTE.read_text())["key"]), int(LINE.read_text())
-        with socket.create_connection((ip, port), 3) as s:
-            s.settimeout(8); theirs, mine = exact(s, 16), os.urandom(16)
-            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-            box = AESGCM(hmac.new(key, b"athena line" + theirs + mine, hashlib.sha256).digest()); c = box.encrypt(struct.pack(">IQ", 0, 0), b"\0" + json.dumps({"ask": "health"}).encode(), None); s.sendall(mine + struct.pack(">I", len(c)) + c)
-            size = struct.unpack(">I", exact(s, 4))[0]
-            if not 17 < size < 9999: return None
-            return [(x["state"], str(x["text"])[:200]) for x in json.loads(box.decrypt(struct.pack(">IQ", 1, 0), exact(s, size), None)[1:])["steps"] if x.get("state") in ("ok", "fixed", "you", "tip")]
+    try: return [(x["state"], str(x["text"])[:200]) for x in ask(ip, "health")["steps"] if x.get("state") in ("ok", "fixed", "you", "tip")]
     except Exception as e: print("health", type(e).__name__, file=sys.stderr, flush=True)
+
+def awake(ip):
+    """Whether somebody is using the phone right now: it is on, unlocked, and in no throw or call."""
+    try: return ask(ip, "awake", 3).get("ok") is True
+    except Exception: return False
 
 def edit(w, jpeg=None):
     """What you did to a notebook on the phone. ok: also when there is nothing left to do."""
@@ -202,6 +210,17 @@ def visit(c, key, add, there=None):
                 if w.get("t") in ("check", "throw"):
                     for say in look() if w["t"] == "check" else [press()]: a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return
+                if w.get("t") == "later":   # it waited on the phone until this laptop was back
+                    import later
+                    def say(m):
+                        nonlocal sent
+                        a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(m).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
+                    def hear():
+                        nonlocal got
+                        n, = struct.unpack(">I", exact(c, 4))
+                        if not 17 <= n <= 1 << 21: raise OSError("bad size")
+                        p = box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None); got += 1; return p
+                    later.arrive(w, hear, say); return
                 if w.get("t") == "plane": plane = plane or Plane(w)   # said before the page, which takes longer
                 continue
             if w and w.get("t") == "edit":

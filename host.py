@@ -12,17 +12,29 @@ def read(n):
     return b
 def message():
     h = read(4); return h and read(struct.unpack("=I", h)[0])
+def pressed(m):
+    """The add-on's own button, the only thing Chrome says without being asked. It is the shortcut, nothing more."""
+    if m != b'{"press":true}': return False
+    try:
+        with socket.socket(socket.AF_UNIX) as c: c.settimeout(1); c.connect(os.path.join(run, "card.sock")); c.sendall(b'{"do":"press"}\n'); c.recv(4096)
+    except OSError: pass
+    return True
 def answer(end):
     """Chrome's next message, or False when it isn't here in time."""
-    return message() if select.select([inp], [], [], max(0, end - time.monotonic()))[0] else False
+    while select.select([inp], [], [], max(0, end - time.monotonic()))[0]:
+        m = message()
+        if not pressed(m): return m
+    return False
 WAIT = 2.5; owed = 0   # answers that were too late for who asked; each comes before the answer to anything asked after it
 srv = socket.socket(socket.AF_UNIX); os.umask(0o177); srv.bind(path); srv.listen(2)
 try:
     while True:
         ready, _, _ = select.select([srv, inp], [], [])
         if inp in ready:
-            if message() is None: break
-            owed = max(0, owed - 1); continue
+            m = message()
+            if m is None: break
+            if not pressed(m): owed = max(0, owed - 1)
+            continue
         if srv in ready:
             c, _ = srv.accept()
             with c:

@@ -145,8 +145,8 @@ class Phone(threading.Thread):
                 time.sleep(.01)
             i = self.item; files = i["value"] if i["send"] == "files" else [i["shot"]] if i["send"] == "app" and i.get("shot") and os.path.isfile(i["shot"]) else []   # the picture, in case the S26 has no such app
             files = [pick.zipped(f) if os.path.isdir(f) else f for f in files]   # here, so a big folder never keeps the window from lifting off
-            self._send(JSON, json.dumps({"t": "item", "judge": 1, "send": i["send"], "label": i.get("label") or "", "size": sum(os.path.getsize(f) for f in files), "at": int(i.get("at") or 0), "page": int(i.get("page") or 0), "keep": i.get("keep") or "",
-                                         **({"url": i["value"], "title": i.get("title") or "", **({"chat": i["chat"]} if i.get("chat") else {})} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {})}).encode())
+            self._send(JSON, json.dumps({"t": "item", "judge": 1, "send": i["send"], "label": i.get("label") or "", "size": sum(os.path.getsize(f) for f in files), "at": int(i.get("at") or 0), "page": int(i.get("page") or 0), "keep": i.get("keep") or "", **({"all": True} if i.get("all") else {}),
+                                         **({"url": i["value"], "title": i.get("title") or "", **({"chat": i["chat"]} if i.get("chat") else {})} if i["send"] == "link" else {"app": i["value"], "name": i["name"], "store": i.get("store", True)} if i["send"] == "app" else {"text": i["value"]} if i["send"] == "text" else {"urls": i["value"], "front": i["front"], "title": i["title"]} if i["send"] == "tabs" else {})}).encode())
             pic = self.picture() if callable(self.picture) else self.picture
             if pic: self._send(CARD, pic)
             whole, sent, told = max(1, sum(os.path.getsize(f) for f in files)), 0, 0.
@@ -294,7 +294,7 @@ def learn(side, judge):
 class Held:
     """A window in the hand, between the two screens. It is in one place only: the other screen shows it after it has left this one."""
     WAIT, WHOLE, GAP = {"laptop": 12, "phone": 90}, 200, .1   # seconds without any hand (time to walk to another room); at all; and to fly off one screen
-    opening = sends = False; goes = None; resting = False; here = 0   # here: when this camera last saw the hand
+    opening = sends = away = resting = False; goes = None; here = 0   # away: the phone was asleep or not there, so it can land later. here: when this camera last saw the hand
     def begin(self, at, x, phone, judge):
         self.at, self.x, self.phone, self.judge, self.side, self.soon = at, x, phone, judge, "right", []; self.places = {"laptop": None, "phone": None}; self.raw = self.far = None
         try: self.where = float(SIDE.read_text())
@@ -319,10 +319,10 @@ class Held:
             t = e.get("t")
             if t == "see": self.judge.feed("phone", e["shape"], e["score"], now, e.get("x")); self.far = e.get("x")
             elif t == "ready": self.answered = True
-            elif t == "locked": return self.back(own.words("{phone} is locked. Unlock it, then grab again."))
+            elif t == "locked": self.away = True; return self.back(own.words("{phone} is locked. Unlock it, then grab again."))
             elif t == "nocamera": return self.back(own.words("Allow the camera in the Athena app on {phone}."))
             elif t == "covered" and not self.answered: return self.back(own.words("{phone} is showing something that lets nothing else in front. Go to its home screen, then grab again."))
-            elif t == "gone" and not self.answered: return self.back(own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))   # nothing will come any more
+            elif t == "gone" and not self.answered: self.away = True; return self.back(own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))   # nothing will come any more
             elif t in ("left", "gone") and self.answered: return self.back(own.words("{phone} let go of it, so it is back here."))
             elif (how := self.heard(e)): return how
         while self.soon and now >= self.soon[0][0]: self.soon.pop(0)[1]()
@@ -350,7 +350,7 @@ class Held:
             self.card.ask(do="off", side=self.side); self.soon = [(now + self.GAP, lambda: self.phone.say(t="hold", side=self.side))]
         if getattr(self.phone, "blind", False) and self.sends and self.answered: self.unseen(now)
         if self.goes and now >= self.goes: self.goes = None; return self.land_phone()
-        if now - self.since > self.WAIT[self.at]: return self.back(None if self.answered else own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))
+        if now - self.since > self.WAIT[self.at]: self.away = not self.answered; return self.back(None if self.answered else own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))
         return self.back() if now - self.start > self.WHOLE else None
     def unseen(self, now):
         """The phone's camera is busy, so only this one sees the hand. When it carries the window out of the picture, it goes to the phone and opens there."""
@@ -406,7 +406,7 @@ class Carry(Held):
         if getattr(self.phone, "tell", None) is wrapped: self.phone.tell = None; wrapped(None)
     def stuck(self, now):
         """A big file may take many minutes, as long as it keeps moving."""
-        if self.phone.uploaded: return now - max(self.phone.uploaded, self.let_go) > self.ANSWER
+        if self.phone.uploaded: return now - max(self.phone.uploaded, self.let_go) > (40 if self.item["send"] == "tabs" else self.ANSWER)   # a browser that is only starting takes its time
         moved = getattr(self.phone, "moved", None); return now - max(moved or 0, self.let_go) > (60 if moved else 380)
     def back(self, why=None):
         if self.at == "phone" and not self.opening and self.phone.state == "ready": self.phone.say(t="drop", side=self.side); time.sleep(.2)   # it flies off there before it is back here
@@ -419,6 +419,7 @@ class Carry(Held):
             import talk
             self.card.ask(do="back"); time.sleep(.4); self.card.leave(); good, said = talk.move(self.item, self.ctx); diary.note("call to the phone", moved=good, why=said); return "opened" if good else said
         if kind in ("screenshot", "text", "page in app") or self.item.get("stay"): self.card.ask(do="back"); time.sleep(.4)   # a laptop-only app: the phone got a picture, the app stays
+        elif kind == "tabs": self.closing = "tabs" if pick.close_tabs(tab, self.item["tabs"]) else "tabs failed"; self.card.ask(do="close", window=False)
         else:
             address, cls = self.item.get("address", self.item["value"]), self.ctx.get("wm_class") or ""
             if tab and "id" not in tab and not pick.is_fox(cls.lower()): tab = pick.tab_again(tab, address, self.ctx.get("pid"))
@@ -463,7 +464,9 @@ class Bring(Held):
         elif e.get("t") == "blind": return self.back(own.words("Turn on step 4 in the Athena app on {phone}, so it can see its own screen."))
     def _find(self):
         import bring
-        try: self.found = bring.find(self.what)
+        try:
+            if self.what.get("copied") == "text" and not pick.web(self.what.get("text")): import box; self.typing = box.Typing(str(self.what.get("text") or ""))
+            self.found = bring.find(self.what)
         except Exception: self.found = None
         self.ready.set()
     def can_leave(self):
@@ -511,14 +514,15 @@ class Bring(Held):
         if not good: return self.back(own.words("The laptop could not take what you copied, so it is still on {phone}."))
         recent.received(w, self.found)
         self.item = {"kind": "from the phone, copy"}; self.phone.say(t="landed"); time.sleep(.45); self.phone.stop(); self.card.ask(do="gone"); self.card.leave()
-        if not page: bring.tell("Copied. It was very long, so only the first part came." if w.get("cut") else "Copied. Paste it anywhere.")
+        typed = not page and bool(self.typing) and self.typing.into(); diary.note("typed", typed=typed) if self.typing else None
+        if not page and not typed: bring.tell("Copied. It was very long, so only the first part came." if w.get("cut") else "Copied. Paste it anywhere.")
         return "opened"
     def close_there(self, app):
         """It is here now, so it doesn't stay open there. Only with the straight way into the phone; else it is just put away."""
         import direct
         try: self.closing = "closed" if direct.close(app) else "put away"
         except Exception as e: print("not closed", repr(e), flush=True)
-    early = None
+    early = typing = None
     def begin_call(self):
         """The hand is here with a call in it: its Bluetooth line starts now, so that it is there when the hand lets go."""
         w = self.what or {}

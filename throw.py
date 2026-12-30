@@ -72,6 +72,14 @@ def problem(text, check=True):
     sound("problem")
     subprocess.run(["notify-send", "-a", "Athena", "Athena", text]); return text
 
+def or_later(text, item, ctx, away=True):
+    """The phone is asleep or away: the throw waits for it. What can't wait stays, and this says why."""
+    try:
+        import later
+        if not away or not later.put(item, ctx): return problem(text)
+    except Exception as e: note("not kept for later", why=repr(e)); return problem(text)
+    used(item, ctx); note("waits", kind=item["kind"]); subprocess.run(["notify-send", "-e", "-a", "Athena", "Athena", own.words("Waiting for {phone}")]); return "waits"
+
 def open_camera(cv2):
     """The webcam from config.json, or the camera phone's picture on /dev/video10."""
     if not own.CAMERA: return cv2.VideoCapture(10, cv2.CAP_V4L2)
@@ -110,18 +118,28 @@ def deliver(item):
         if not phone.send(S26, item["value"]): return False
         subprocess.Popen(["/usr/bin/python3", str(HERE / "phone.py"), S26, *item["value"]], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
-    if item["send"] == "app": return False
+    if item["send"] in ("app", "tabs"): return False
     base = ["kdeconnect-cli", "-d", S26]
     jobs = {"link": lambda v: [["--share", v]], "text": lambda v: [["--share-text", v]]}[item["send"]](item["value"])
     return all(subprocess.run(base + j, capture_output=True, timeout=10).returncode == 0 for j in jobs)
 
-def remember(item, ctx):
+def used(item, ctx):
+    """A copy is thrown once; the next throw takes what is in front again."""
     try: item["kind"].startswith("copied") and (pick.RUN / "thrown-copy").write_text(str(ctx.get("copy_id")))
     except OSError: pass
+
+def remember(item, ctx):
+    used(item, ctx)
     recent.sent(item, ctx)
+
+def landed(item):
+    """The same thing may still wait from an earlier try."""
+    try: import later; later.done(item)
+    except Exception as e: note("still waits", why=repr(e))
 
 def tell(item, going):
     """What the person should know after a throw that worked."""
+    landed(item)
     if item.get("say"): text = "Not all of it moved", own.words(item["say"])
     elif going.item["kind"] == "screenshot" and not getattr(going, "missing", False): text = "Sent as a picture", own.words("{phone} has no app for this window.")
     else: return
@@ -143,14 +161,14 @@ def by_key(way, ctx, items, note):
         if held["send"] == "none": return problem(held["why"], False), None
         if held["send"] == "app": held["shot"] = ctx.get("shot")
     try: line = carry.Phone(S26, phone.address(), keys=True)
-    except OSError: return problem(own.words("The laptop has no connection to {phone}. Check that both are on the same Wi-Fi.")), None
+    except OSError: return or_later(own.words("The laptop has no connection to {phone}. Check that both are on the same Wi-Fi."), held, ctx, way == "send"), None
     line.start(); judge = carry.Judge()
     try: going = carry.Carry(held, ctx, .5, .45, line, judge) if way == "send" else carry.Bring(line, judge)
     except OSError: line.stop(cancel=True); return problem("The window could not be lifted, so it stays here. Try again."), None
     how = going.by_itself(); note("by key", way=way, kind=going.item["kind"], look=going.look, end=how if how in ("back", "opened") else "problem")
     if how in ("opened", "back") and way == "send": remember(held, ctx)
     if how == "opened" and way == "send": tell(held, going)
-    return (how if how in ("back", "opened") else problem(how)), held
+    return (how if how in ("back", "opened") else or_later(how, held, ctx, way == "send" and going.away)), held
 
 def clean(ctx, sent):
     """Temporary pictures live in memory only; a sent one stays 3 minutes so it can be sent again if the Wi-Fi drops."""
@@ -332,7 +350,7 @@ def main():
                 if how == "back": remember(held, ctx)   # put back: the window was meant, so the next throw takes that
                 if how == "opened":
                     sent = dict(held, value=[held.get("shot")]) if held["send"] == "app" else held; remember(held, ctx); tell(held, going_was)
-                print(marks, how, "%.2f" % (time.time() - T0), held["kind"]); return how if how in ("back", "opened") else problem(how)
+                print(marks, how, "%.2f" % (time.time() - T0), held["kind"]); return how if how in ("back", "opened") else or_later(how, held, ctx, going_was.sends and going_was.away)
             else:
                 now = g.feed(seen_now); t = time.time()
                 if judge and seen and not (sight.moving.resting() and g.stage == "show"): judge.feed("laptop", steady, points, t, raw)
@@ -360,7 +378,7 @@ def main():
             if now in ("grabbed", "thrown") and not held:
                 brain.join(5); items = box.get("items") or [i for i in [brain.is_alive() and pick.unasked(ctx)] if i]   # an app that doesn't answer in time: its picture
                 if not items: note("nothing to throw", why=box.get("error"), heard=heard.is_set(), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), chrome=len(pick.chrome_tabs())); return problem("Nothing to throw", False)
-                held = items[0]
+                held = dict(items[0], all=True) if "all" in sys.argv[1:] and items[0]["kind"] != "call" else items[0]
                 if now == "grabbed" and carry and carry.CARD_SOCK.exists() and held["send"] != "none":
                     if held["send"] == "app": held["shot"] = ctx.get("shot")
                     try:
@@ -373,8 +391,8 @@ def main():
                 try: good = deliver(held)
                 except subprocess.TimeoutExpired: good = False
                 except (OSError, ValueError) as e: return problem(str(e), False)
-                if not good: return problem(own.words("{phone} didn't take it. Check it is unlocked and on the same Wi-Fi."))
-                sent = held; print(marks, "sent by %.2f" % (time.time() - T0), held["kind"])
+                if not good: return or_later(own.words("{phone} didn't take it. Check it is unlocked and on the same Wi-Fi."), held, ctx)
+                landed(held); sent = held; print(marks, "sent by %.2f" % (time.time() - T0), held["kind"])
                 remember(held, ctx)
                 if held["kind"] == "song": pick.pause_music()
                 return "thrown"
