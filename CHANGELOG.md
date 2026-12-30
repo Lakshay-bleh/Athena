@@ -6,6 +6,9 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Text lands in the box you are typing in, never in a password box, and nothing is sent. Several picked tabs go together, and the add-on's button throws all of a window. Todoist and Obsidian open at the exact place.
+- A throw to a phone that is asleep or away waits and lands when it is back. It can be taken back in Recent throws. Needs the phone app 3.21.
+- Super+Shift+G throws to every paired device. Each phone asks its owner first, unless they chose "Always". Needs the phone app 3.21.
 - Hand control with Super+J: point right or left for the next or last slide, up or down for the volume, two fingers to scroll or take a screenshot, a thumb up to play or pause. It ends by itself after 45 seconds without a hand.
 - The laptop side runs on GNOME 46 to 51, Plasma 6, Cinnamon, XFCE, Sway and Hyprland. `install.sh --check` says what is missing, `install.sh --remove` takes it out again. [What works where](docs/desktops.md).
 - When the hand leaves the picture, the card drifts to that edge and waits there, half out of sight, until the hand is back. When nobody holds it any more it flies home. Three dots show that the other side is slow. On the phone from version 3.20.

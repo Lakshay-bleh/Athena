@@ -75,7 +75,7 @@ class FromThePhone(unittest.TestCase):
         with mock.patch.object(door, "tell", return_value=(None, {"ok": awake})), mock.patch.object(bring, "show", return_value=show) as shown, mock.patch.object(parcel, "BOX", self.d / "box"), mock.patch.object(later, "HOME", self.d), mock.patch.object(recent, "received") as kept:
             later.arrive(w, lambda: parts.pop(0), said.append)
         return said, shown.call_args and shown.call_args[0][0], kept.called
-    def setUp(self): d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.d = Path(d.name)
+    def setUp(self): d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.d = Path(d.name); p = mock.patch.object(later, "FILE", self.d / "waiting.json"); p.start(); self.addCleanup(p.stop)
     def test_page(self):
         w = {"id": "1", "what": {"app": "com.android.chrome", "url": "https://a.example/x"}}
         self.assertEqual(self.go(w, awake=False), ([{"t": "begun", "ok": False, "later": True}], None, False))
