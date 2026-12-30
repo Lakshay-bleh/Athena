@@ -1,8 +1,8 @@
 #!/usr/bin/python3 -IS
-"""Chrome keeps this open. It sleeps until the shortcut asks which tabs are in front or playing."""
+"""The browser keeps this open. It sleeps until the shortcut asks which tabs are in front or playing."""
 import os, select, socket, struct, sys, time
 run = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "grab-throw"); os.makedirs(run, 0o700, exist_ok=True)
-path = os.path.join(run, f"chrome-{os.getpid()}.sock"); inp, out = sys.stdin.buffer.raw, sys.stdout.buffer
+path = os.path.join(run, f"chrome-{os.getpid()}{'-fox' if 'grab-throw@athena' in sys.argv else ''}.sock"); inp, out = sys.stdin.buffer.raw, sys.stdout.buffer   # Firefox says which add-on calls; the other browsers give an address
 def read(n):
     b = b""
     while len(b) < n:

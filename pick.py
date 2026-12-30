@@ -39,6 +39,15 @@ def page_name(title):
     """The page title inside a browser's window title."""
     return bare(re.sub(rf" [-\u2013\u2014] {BRAND}( [-\u2013\u2014] .*)?$", "", title or ""))
 
+def names_in(title, home=Path.home()):
+    """What the page may be called. Edge writes the other tabs and the profile behind it: "Page and 2 more pages - Personal - Microsoft Edge". Only a profile it really has is taken off, else it could be another page."""
+    n = page_name(title); out = [n] if n else []
+    if re.search("Microsoft\u200b? Edge$", title or ""):
+        try: mine = {p.get("name") for p in json.loads((home / ".config/microsoft-edge/Local State").read_text())["profile"]["info_cache"].values()}
+        except (OSError, ValueError, KeyError, AttributeError): mine = set()
+        out += [re.sub(r" and \d+ more pages?$", "", n.removesuffix(f" - {p}")) for p in mine if p and n.endswith(f" - {p}")]
+    return out
+
 FOX = r"firefox|librewolf|waterfox|floorp|^zen(-|$)|tor.browser"   # these say their address by themselves; browsers made with Chromium only when asked
 BROWSERS = re.compile(rf"chrome|chromium|^crx_|brave|msedge|microsoft-edge|vivaldi|^opera|epiphany|{FOX}")
 BRAND = "(?:Google Chrome(?: Beta| Dev| Canary)?|Chromium|Mozilla Firefox|Firefox Nightly|Firefox Developer Edition|LibreWolf|Waterfox|Floorp|Zen Browser|Brave|Vivaldi|Opera|Microsoft\u200b? Edge)"
@@ -60,11 +69,12 @@ PLACES = {"google-chrome|^chrome": "google-chrome", "chromium": "chromium", "bra
 def from_history(title, home=Path.home(), cls=""):
     """The address of the page in front when the add-on is silent: the newest visit with exactly this title. Read on this laptop only.
     A private window is not in the history, so it is never found."""
-    name, best = page_name(title), None
-    if not name: return None
-    like = "%" + re.sub(r"([%_\\])", r"\\\1", name)
+    return next((t for n in names_in(title, home) if (t := visited(n, home, cls))), None)
+
+def visited(name, home, cls):
+    like, best = "%" + re.sub(r"([%_\\])", r"\\\1", name), None
     mine = [d for k, d in PLACES.items() if re.search(k, cls)] or ([] if is_fox(cls) else list(PLACES.values()))   # only this browser's own, never what another one showed
-    stores = [(h, "urls", "last_visit_time/1000000-11644473600") for d in mine for top in (".config", "snap/chromium/common", ".var/app/*/config") for h in home.glob(f"{top}/{d}/*/History")]
+    stores = [(h, "urls", "last_visit_time/1000000-11644473600") for d in mine for top in (".config", "snap/chromium/common", "snap/*/current/.config", ".var/app/*/config") for h in home.glob(f"{top}/{d}/*/History")]
     if not cls or is_fox(cls): stores += [(h, "moz_places", "last_visit_date/1000000") for d in (".mozilla/firefox", "snap/firefox/common/.mozilla/firefox", ".var/app/org.mozilla.firefox/.mozilla/firefox") for h in (home / d).glob("*/places.sqlite")]
     for h, table, when in stores:
         try:
@@ -79,7 +89,7 @@ def page(tab, players=()):
     """A tab is a link, or the file itself when Chrome shows one from this laptop."""
     if tab["url"].startswith("file://"): i = file_item("open file", [unquote(urlsplit(tab["url"]).path)]); return i and dict(i, tab=tab, address=tab["url"])
     url = lan(tab["url"])
-    return url and dict(link(at_moment(url, tab.get("title") or "", players), tab.get("title"), tab=tab), title=bare(tab.get("title")), address=tab["url"], **({"chat": tab["chat"]} if (tab.get("chat") or {}).get("name") else {}))
+    return url and dict(link(at_moment(url, tab.get("title") or "", players), tab.get("title"), tab=tab), title=bare(tab.get("title")), address=tab["url"], **({"chat": tab["chat"]} if any((tab.get("chat") or {}).get(k) for k in ("name", "id")) else {}))
 
 # One list for the laptop and the phone, in the phone app's folder: docs/apps.md says how to add one.
 PUBLIC = json.loads((Path(__file__).resolve().parent / "phone-app/app/src/main/assets/apps.json").read_text())
@@ -323,6 +333,7 @@ def differs(path, text):
     return "\0" not in disk and even(disk) != even(text)
 
 def phone_app(cls): return next((a for a in KNOWN if any(re.search(rf"(^|[^a-z]){re.escape(k)}", cls) for k in a.get("laptop", ()))), None)
+TALKS_THERE = {"Discord", "Slack", "Teams"}   # their calls go on by the meeting's own address, or stay
 SECRETS = r"seahorse|keepass|1password|bitwarden|proton-?pass|enpass|authenticator"
 def attempt(f, *a, **k):
     """One source that fails, such as a full disk or an odd answer, must not hide the others."""
@@ -372,7 +383,7 @@ def picture_of(ctx): return {"kind": "screenshot", "send": "files", "value": [ct
 def call_in(ctx, app, tab=None):
     """The call that runs in the program in front. It goes to the phone as it is, see talk.py."""
     import talk
-    if not app or not app.get("chat") or not talk.running(ctx.get("pid")): return None
+    if not app or not app.get("chat") or app["name"] in TALKS_THERE or not talk.running(ctx.get("pid")): return None
     return {"kind": "call", "tab": tab, "send": "link", "value": talk.door_for(app["name"]), "title": app["name"], "label": f"{app['name']} call", "stay": True}
 
 def choices(ctx, tabs, players, thrown_copy=None):
@@ -394,11 +405,11 @@ def choices(ctx, tabs, players, thrown_copy=None):
         if at.get("open") and at.get("folder"): name = os.path.basename(at["folder"]); add({"kind": "notebook", "send": "link", "value": f"athena:notes/{quote(name, safe='')}/{next((n for n in at.get('shown') or () if n), 1)}/{at.get('kind') or 'Photo'}", "title": "Notes", "label": "Notes"})
     if is_browser(cls):
         ok = lambda u: web(u) or (u or "").startswith("file://")
-        act = [t for t in tabs if t.get("active") and ok(t.get("url")) and not is_fox(cls) and (not t.get("browser") or not ctx.get("pid") or ctx["pid"] in t["browser"])]   # another browser's tabs say nothing about this one
-        said = inside(ctx, "name" if act else "wake")
+        act = [t for t in tabs if t.get("active") and ok(t.get("url")) and is_fox(cls) == bool(t.get("fox")) and (t.get("fox") or not t.get("browser") or not ctx.get("pid") or ctx["pid"] in t["browser"])]   # another browser's tabs say nothing about this one. Who started Firefox's can't always be seen, so there only the title counts
+        said = inside(ctx, "name" if act and not is_fox(cls) else "wake")
         if private(ctx, said): add({"kind": "private window", "send": "none", "value": ["private"], "label": "", "why": "This is a private window, so it stays on the laptop."}); return out
         ctx["chrome"] = {"tabs": len(tabs), "front": sum(bool(t.get("focused")) for t in tabs), "this": len(act), "title": any(shows(title, t) for t in act), "installed": any(installed(cls, t) for t in act)}   # for the diary
-        hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if shows(title, t) or installed(cls, t)] or [t for t in [from_window(ctx, said) or attempt(from_history, title, cls=cls)] if t] or [t for t in act if t.get("focused")]
+        hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if (page_name(title) == bare(t.get("title")) if t.get("fox") else shows(title, t) or installed(cls, t))] or [t for t in [from_window(ctx, said) or attempt(from_history, title, cls=cls)] if t] or [t for t in act if t.get("focused") and not t.get("fox")]
         if hit: add(attempt(call_in, ctx, next((a for a in KNOWN if a.get("chat") and urlsplit(a["chat"]).netloc == urlsplit(hit[0].get("url") or "").netloc), None), hit[0])); add(attempt(page, hit[0], players))
         add(picture)   # what you see beats a song in some other tab
     elif cls or title: attempt(from_app, ctx, players, cls, title, add); add(picture)
@@ -436,7 +447,7 @@ def installed(cls, tab):
 
 def tab_again(tab, url, pid=None):
     """Chrome was too busy to answer when the page was grabbed. By now the phone has it, so ask once more which tab it was. Only a sure answer counts: one single tab in front with this address."""
-    hit = [t for t in chrome_tabs() if t.get("active") and "id" in t and t.get("url") == url and (not pid or not t.get("browser") or pid in t["browser"])]; return hit[0] if len(hit) == 1 else tab
+    hit = [t for t in chrome_tabs() if t.get("active") and "id" in t and t.get("url") == url and (not pid or not t.get("browser") or t.get("fox") or pid in t["browser"])]; return hit[0] if len(hit) == 1 else tab
 
 def parents(pid, most=4):
     """The programs that started this one; the browser is among them."""
@@ -453,7 +464,7 @@ def chrome_tabs():
             with socket.socket(socket.AF_UNIX) as c:
                 c.settimeout(3); c.connect(str(s)); c.sendall(b'"tabs"'); data = b""
                 while part := c.recv(65536): data += part
-            up = parents(int(s.stem.split("-")[1])); tabs += [dict(t, sock=str(s), browser=up) for t in json.loads(data or b"[]")]
+            up = parents(int(s.stem.split("-")[1])); tabs += [dict(t, sock=str(s), browser=up, **({"fox": True} if s.stem.endswith("-fox") else {})) for t in json.loads(data or b"[]")]
         except ConnectionRefusedError: s.unlink(missing_ok=True)
         except (OSError, ValueError): pass
     return tabs

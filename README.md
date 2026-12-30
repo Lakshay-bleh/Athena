@@ -48,7 +48,9 @@ cd Athena && ./install.sh
 
 It installs what is missing with your system's own package manager and shows the order first. `./install.sh --check` only looks, `./install.sh --remove` takes Athena out again and leaves your notes, settings and files alone. Any folder works; run it again if you move it. On GNOME, log out and in once, then run `gnome-extensions enable grab-throw@local`.
 
-**2. Chrome.** Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `chrome-addon` folder.
+**2. Chrome.** Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `chrome-addon` folder. In Edge it is `edge://extensions`, in Brave `brave://extensions`; run `install.sh` again after installing one of them. As a Flatpak or snap, they can't run Athena's helper, and Athena reads the page's address from the window instead, which works without the add-on.
+
+Firefox needs nothing for its pages: Athena reads the address from the window. Only for the exact chat in WhatsApp, Telegram, Instagram, Teams or Google Messages, and to close the thrown tab, does it need the add-on too. Open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on", pick `chrome-addon/manifest.json`, and say yes if Ubuntu asks whether it may talk to Athena. Firefox forgets it when it closes; to keep it, the add-on has to be [signed by Mozilla](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/).
 
 **3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. Open it once and allow the camera. To grab things from the phone too, turn on its accessibility service.
 
