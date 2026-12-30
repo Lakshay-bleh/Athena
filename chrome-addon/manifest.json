@@ -15,7 +15,9 @@
   "https://web.telegram.org/*",
   "https://www.instagram.com/direct/*",
   "https://www.messenger.com/*",
-  "https://messages.google.com/web/*"
+  "https://messages.google.com/web/*",
+  "https://*/*",
+  "http://*/*"
  ],
  "background": {
   "service_worker": "worker.js"

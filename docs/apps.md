@@ -13,6 +13,7 @@ Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../
 | `android` | Its Android package names, best first. It is the `id=` in the app's Play Store address. |
 | `sites` | Its websites, without `https://`. A path is allowed: `docs.google.com/document` |
 | `find` | The website's own search address, with `%s` where the words go. It is how a product, post, article, place or song opens on the laptop. Leave it out for chat apps: they open the app. |
+| `exact` | `true` for shops and music: only the very product or song opens. `find` is then used only for what was typed into the app's own search box, never for a title. When the thing's address isn't known, the front page opens. |
 | `route` | Like `find`, for the way to a place. Used while the phone is navigating. |
 | `laptop` | Part of its window class on Linux, in small letters |
 | `stays` | `true` when the phone's app of this kind shows something else, like a calculator or the settings. The laptop's window then stays open after a throw. |
@@ -55,9 +56,9 @@ The first of these it can do:
 
 1. The page's own address, from the browser or a link on the screen.
 2. The meeting with the same code.
-3. The exact thing in an app it knows well: YouTube, Spotify, a Gmail subject, a Google document's name.
-4. What is playing in that app, searched on the app's website.
-5. The title on the screen, searched with `find`.
+3. The exact thing in an app it knows well: YouTube, Spotify, JioSaavn, a route on Google Maps, a Gmail subject, a Google document's name.
+4. What is playing in that app, searched on the app's website. Not for apps with `exact`.
+5. The title on the screen, searched with `find`. Not for apps with `exact`.
 6. What you typed in the app's search box, searched with `find`.
 7. The app on the laptop, or the website that is the app. For an installed web page, the address it starts with.
 8. The website's front page, with the picture and a web search one click away.

@@ -249,6 +249,7 @@ def clip_item(ctx):
 
 SYSTEM = tuple(f"/{d}/" for d in "bin boot dev etc lib lib32 lib64 opt proc root sbin snap sys usr var".split())   # never something of the system; a USB stick or a network folder is fine
 SHOWN = tuple(".pdf .epub .djvu .cbz .doc .docx .odt .rtf .xls .xlsx .ods .csv .ppt .pptx .odp .jpg .jpeg .png .gif .webp .heic .tif .tiff .svg .mp4 .mkv .webm .avi .mov .m4v .mpg .mpeg .ts .mp3 .m4a .flac .ogg .opus .wav .aac".split())
+PLAYS = SHOWN[SHOWN.index(".mp4"):]   # films and songs
 def spans(title):
     """Every part of a title that could be a file's name: "a - b.txt (~/x) - Editor" holds "a - b.txt" and "b.txt"."""
     bits = re.split(r"( [-\u2013\u2014|:\u00b7] |: | \(|\) ?|\[|\]| ?\+ |\* ?|[\u201c\u201d\u25cf\u2022\"] ?)", title)[:41]
@@ -355,7 +356,7 @@ def from_app(ctx, players, cls, title, add):
     for p in players:
         if p.get("name") and p["name"] in cls:
             if (p.get("url") or "").startswith("file://"): i = file_item("open file", [unquote(urlsplit(p["url"]).path)]); add(i and dict(i, at=p.get("at") or 0, stay=True, pause=True))   # a music library stays open, silent
-            elif web(p.get("url")): add(link(p["url"], p.get("title"), "song"))
+            elif web(p.get("url")): add(dict(link(p["url"], p.get("title"), "song"), player=p.get("dest")))
     text = (said.get("selected") or text).strip(); name = next((n for n in (ctx.get("app"), said.get("app"), title.split(" - ")[-1]) if n and not re.search(r"[_.]\w*\d|\w\.\w+\.", n)), (ctx.get("wm_class") or "").split(".")[-1])
     words = len(text) > 1 and {"kind": "text", "send": "files", "value": [text_file(text, re.sub(r" [-\u2013\u2014] [^-\u2013\u2014]*$", "", title) if said.get("mail") else said.get("app") or title)], "label": short(title if said.get("mail") else said.get("app") or title), **({"say": "The text was too long, so {phone} got its beginning."} if said.get("cut") else {})} if not doc else None
     if words and (said.get("mail") or term or not entry): add(words)
@@ -409,17 +410,23 @@ def choices(ctx, tabs, players, thrown_copy=None):
     for t in tabs:
         if t.get("audible") and web(t.get("url")) and is_media(t["url"]): add(link(t["url"], t.get("title"), "song", t))
     for p in songs:
-        if p.get("playing"): add(link(p["url"], p.get("title"), "song"))
+        if p.get("playing"): add(dict(link(p["url"], p.get("title"), "song"), player=p.get("dest")))
     add(picture)
     if not fresh: add(clip)
     return out
 
-def chrome_do(sock, **order):
-    """Lift, put back or close one tab, in the Chrome that owns it."""
+def chrome_ask(sock, wait=6, **order):
+    """One order for the Chrome behind this socket, and its answer."""
     try:
         with socket.socket(socket.AF_UNIX) as c:
-            c.settimeout(6); c.connect(sock); c.sendall(json.dumps(order).encode()); return bool(json.loads(c.recv(65536) or b"{}").get("ok"))
-    except (OSError, ValueError, AttributeError): return False
+            c.settimeout(wait); c.connect(sock); c.sendall(json.dumps(order, ensure_ascii=False).encode()); data = b""
+            while part := c.recv(65536): data += part
+            said = json.loads(data or b"{}"); return said if isinstance(said, dict) else {}
+    except (OSError, ValueError): return {}
+
+def chrome_do(sock, **order):
+    """Lift, put back or close one tab, in the Chrome that owns it."""
+    return bool(chrome_ask(sock, **order).get("ok"))
 
 def close_tab(tab, url):
     """Closes the tab that was thrown. Some pages change their own address all the time, such as a map; the add-on only closes the address it is told, so then it is asked again."""
@@ -469,7 +476,7 @@ def players():
         meta = get("Metadata"); f = lambda k: (re.search(rf"'{k}': <'([^']*)'>", meta) or [None, ""])[1]
         at = re.search(r"(\d+)[^\d]*$", get("Position"))
         title = (re.search(r"'xesam:title': <(['\"])(.*?)\1>", meta) or [None, None, ""])[2]
-        out.append({"dest": d, "name": d.split(".")[3].lower(), "at": int(at[1]) / 1e6 if at else 0, "url": "" if "chrom" in d else f("xesam:url"), "title": title, "playing": "Playing" in get("PlaybackStatus")})
+        out.append({"dest": d, "name": d.split(".")[3].lower(), "at": int(at[1]) / 1e6 if at else 0, "long": int(long[1]) / 1e6 if (long := re.search(r"'mpris:length': <(?:u?int64 )?(\d+)>", meta)) else 0, "url": "" if "chrom" in d else f("xesam:url"), "title": title, "playing": "Playing" in get("PlaybackStatus")})
     return out
 
 def pause_music():
