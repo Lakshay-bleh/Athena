@@ -70,7 +70,7 @@ def move(m):
     if isinstance(m.get("text"), str) and 0 < len(m["text"]) <= 500: return {"text": m["text"]}
 
 
-OFF = "Your phone doesn't move the laptop's pointer yet. Switch it on there, in Athena's settings: “Phone as touchpad and keyboard”."
+OFF = "The touchpad is off. Ask your laptop, then tap “Allow” there. Or open “Athena: Phone” on the laptop and switch it on."
 NEVER = "This laptop's desktop doesn't let the phone be its mouse. After an update, log out and back in once."
 
 
@@ -82,6 +82,30 @@ def off():
     if allowed(): return None
     line, a = door.tell("card.sock", 2, do="touch", able=True); line and line.close()
     return OFF if a.get("ok") else NEVER
+
+
+ASKED = door.RUN / "pointer-asked"
+def wish(w):
+    """The phone would like to be the touchpad. Only a tap here allows it; what the phone says never does. One question at a time."""
+    why = off()
+    if why != OFF: return {"ok": True, "on": why is None, **({"why": why} if why else {})}
+    try: old = time.time() - ASKED.stat().st_mtime < 40
+    except OSError: old = False
+    if not old:
+        door.RUN.mkdir(mode=0o700, parents=True, exist_ok=True); ASKED.touch()
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "allow"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return {"ok": True, "on": False, "asked": True}
+
+
+def allow():
+    """The question on this screen."""
+    import own
+    try:
+        said = subprocess.run(["notify-send", "-a", "Athena", "-u", "critical", "-t", "35000", "--action=yes=Allow", "--action=no=Not now", "Athena", own.words("Let {phone} be the touchpad and keyboard for this laptop?")], capture_output=True, text=True, timeout=40).stdout.strip()
+        if said == "yes": asone.settle(phone_mouse=True)
+        return said == "yes"
+    except (OSError, ValueError, subprocess.TimeoutExpired): return False
+    finally: ASKED.unlink(missing_ok=True)
 
 
 def touch(hear, say):
@@ -107,7 +131,7 @@ def touch(hear, say):
             if not json.loads(said.readline() or "{}").get("ok"): return no("The laptop was locked.")
 
 
-DOES = {"commands": listed, "run": run, "media": media}
+DOES = {"commands": listed, "run": run, "media": media, "pointer": wish}
 
 
 # the phone from here
@@ -133,15 +157,18 @@ def keep(name, line):
 
 
 STYLE = """
-.remote { background: #FFF6F1; }
-.remote .big { font-family: "Patrick Hand", "Noto Sans"; font-size: 34px; color: #3B1F33; }
-.remote .head { font-family: "Patrick Hand", "Noto Sans"; font-size: 22px; color: #3B1F33; margin-top: 12px; }
-.remote .plain { font-size: 15px; color: #3B1F33; }
-.remote .wrong { font-size: 14px; color: #CF3826; }
-.remote button.go { background: #FF9DB5; color: #3B1F33; font-family: "Patrick Hand", "Noto Sans"; font-size: 19px; border-radius: 16px; padding: 3px 20px; }
-.remote.dark { background: #2A2028; }
-.remote.dark .big, .remote.dark .head, .remote.dark .plain { color: #FBEDE8; }
-.remote.dark .wrong { color: #FF9DB5; }
+.remote { background: #FFFAF1; font-family: "Patrick Hand", "Noto Sans"; color: #3B1F33; }
+.remote headerbar { background: #FFEFEE; box-shadow: none; }
+.remote .card { background: #FFFFFF; border: 2.5px solid #3B1F33; border-radius: 22px 18px 24px 17px; padding: 14px 18px; box-shadow: 3px 4px 0 rgba(59,31,51,.16); }
+.remote .pink { background: #FFC4D1; } .remote .butter { background: #FFE08A; } .remote .lilac { background: #DCCDFB; }
+.remote label.big { font-size: 32px; color: #3B1F33; } .remote label.head { font-size: 23px; color: #3B1F33; } .remote label.plain { font-size: 17px; color: #3B1F33; } .remote headerbar, .remote headerbar label, .remote headerbar button { color: #3B1F33; }
+.remote label.wrong { font-size: 17px; color: #A82A1D; }
+.remote button.go { background: #FFFFFF; background-image: none; color: #3B1F33; font-size: 19px; font-weight: normal; border: 2.5px solid #3B1F33; border-radius: 17px 14px 18px 13px; padding: 5px 18px; box-shadow: none; }
+.remote button.go:hover { background: #FFFAF1; } .remote button.go:active { background: #FFD0DA; } .remote button.go:focus-visible { outline: 3px solid #7B5BD6; outline-offset: 2px; }
+.remote button.small { font-size: 16px; padding: 1px 12px; border-width: 2px; }
+.remote entry { background: #FFFFFF; color: #3B1F33; font-size: 17px; border: 2px solid #3B1F33; border-radius: 13px; box-shadow: none; }
+.remote switch { background: #EADFE6; border: 2px solid #3B1F33; } .remote switch:checked { background: #FF9DB5; } .remote switch slider { background: #FFFFFF; border: 2px solid #3B1F33; }
+.remote progressbar trough { min-height: 14px; border: 2px solid #3B1F33; border-radius: 9px; background: #FFFFFF; } .remote progressbar progress { min-height: 14px; border-radius: 7px; background: #FF9DB5; }
 """
 
 
@@ -158,18 +185,39 @@ def window():
 
     class Window(Adw.ApplicationWindow):
         def __init__(self, app):
-            super().__init__(application=app, title="Athena: Phone", default_width=460, default_height=600)
-            self.page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=4, margin_bottom=24, margin_start=24, margin_end=24)
-            self.battery, self.wrong, self.song = self.words(own.words("{phone}")[:1].upper() + own.words("{phone}")[1:], "big"), self.words("", "wrong"), self.words("", "plain")
-            self.wrong.set_visible(False); self.name = self.battery.get_text()
-            row = self.row(("Ring it", self.ring), ("Send files", self.files))
-            for x in (self.battery, self.wrong, row, self.words("Playing on the phone", "head"), self.song, self.row(("Back", lambda: self.press("previous")), ("Play or pause", lambda: self.press("play")), ("Next", lambda: self.press("next"))), self.words("Commands for the phone", "head")): self.page.append(x)
-            self.list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); self.page.append(self.list)
-            self.what, self.line = Gtk.Entry(placeholder_text="Name"), Gtk.Entry(placeholder_text="Command", hexpand=True)
-            self.line.connect("activate", lambda _: self.add()); new = self.row(("Add", self.add)); new.prepend(self.line); new.prepend(self.what); self.page.append(new)
-            view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.page, hscrollbar_policy=Gtk.PolicyType.NEVER), css_classes=["remote", *(["dark"] if Adw.StyleManager.get_default().get_dark() else [])]); view.add_top_bar(Adw.HeaderBar()); self.set_content(view)
+            super().__init__(application=app, title="Athena: Phone", default_width=480, default_height=720)
+            self.page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin_top=16, margin_bottom=26, margin_start=20, margin_end=22)
+            self.name = own.words("{phone}")[:1].upper() + own.words("{phone}")[1:]
+            self.battery, self.wrong, self.song = self.words("", "plain"), self.words("", "wrong"), self.words("", "plain"); self.wrong.set_visible(False)
+            self.bar = Gtk.ProgressBar(visible=False)
+            self.card("pink", self.words(self.name, "big"), self.battery, self.bar, self.wrong, self.row(("Ring it", self.ring), ("Send files", self.files)), sticker="letter")
+            self.switch = Gtk.Switch(active=allowed(), valign=Gtk.Align.CENTER); self.switch.update_property([Gtk.AccessibleProperty.LABEL], ["Phone as touchpad and keyboard"])
+            head = Gtk.Box(spacing=12); t = self.words("Phone as touchpad & keyboard", "head"); t.set_hexpand(True); head.append(t); head.append(self.switch)
+            self.hint = self.words("", "plain"); self.switch.connect("notify::active", lambda *_: self.finger()); self.finger(False)
+            self.card("lilac", head, self.hint, sticker="mouse")
+            self.card("butter", self.words("Playing on the phone", "head"), self.song, self.row(("Back", lambda: self.press("previous")), ("Play or pause", lambda: self.press("play")), ("Next", lambda: self.press("next"))))
+            self.list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            self.what, self.line = Gtk.Entry(placeholder_text="Name", width_chars=9), Gtk.Entry(placeholder_text="Command", hexpand=True)
+            self.line.connect("activate", lambda _: self.add()); new = self.row(("Add", self.add)); new.prepend(self.line); new.prepend(self.what)
+            self.card("", self.words("Commands the phone may start here", "head"), self.list, new)
+            view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.page, hscrollbar_policy=Gtk.PolicyType.NEVER), css_classes=["remote"]); view.add_top_bar(Adw.HeaderBar()); self.set_content(view)
             keys = Gtk.EventControllerKey(); keys.connect("key-pressed", lambda _, k, *a: k == Gdk.KEY_Escape and (self.close() or True)); self.add_controller(keys)
             self.fill(); self.later(self.full, "battery"); self.later(self.plays, "media", "look")
+
+        def card(self, color, *inside, sticker=None):
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=["card", *([color] if color else [])], hexpand=True)
+            for x in inside: box.append(x)
+            if sticker:   # beside the first line
+                first = inside[0]; box.remove(first); p = Gtk.Image.new_from_file(str(asone.HERE / f"docs/stickers/{sticker}.png")); p.set_pixel_size(64)
+                line = Gtk.Box(spacing=14); line.append(p); first.set_hexpand(True); first.set_valign(Gtk.Align.CENTER); line.append(first); box.prepend(line)
+            self.page.append(box)
+
+        def finger(self, write=True):
+            on = self.switch.get_active()
+            if write:
+                try: asone.settle(phone_mouse=True if on else None)
+                except (OSError, ValueError): self.says({"wrong": "The settings file has a mistake in it, so nothing was changed."})
+            self.hint.set_text("On. Open “Mouse, music & more”\nin Athena on the phone." if on else "Switch it on, then the phone\ncan move this pointer and type.")
 
         def words(self, text, kind): return Gtk.Label(label=text, xalign=0, wrap=True, css_classes=[kind])
 
@@ -185,7 +233,7 @@ def window():
             self.wrong.set_text(a.get("wrong") or ""); self.wrong.set_visible(bool(a.get("wrong"))); return bool(a.get("wrong"))
 
         def full(self, a):
-            if not self.says(a) and percent(a): self.battery.set_text(f"{self.name}: {percent(a)}")
+            if not self.says(a) and percent(a): self.battery.set_text(f"Battery {percent(a)}"); self.bar.set_fraction(a["percent"] / 100); self.bar.set_visible(True)
 
         def plays(self, a):
             if a.get("wrong"): self.song.set_text(""); return
@@ -214,7 +262,7 @@ def window():
         def fill(self):
             while c := self.list.get_first_child(): self.list.remove(c)
             for name, line in commands().values():
-                row = self.row(("Remove", lambda name=name: self.kept(name, ""))); label = self.words(f"{name}: {line}", "plain"); label.set_hexpand(True); row.prepend(label); self.list.append(row)
+                row = self.row(("Remove", lambda name=name: self.kept(name, ""))); label = self.words(f"{name}: {line}", "plain"); label.set_hexpand(True); row.prepend(label); row.get_last_child().add_css_class("small"); self.list.append(row)
 
     app = Adw.Application(application_id="in.grabthrow.Phone")
     def open_(a):
@@ -226,5 +274,6 @@ def window():
 if __name__ == "__main__":
     if sys.argv[1:] == ["battery"]: print(json.dumps(phone("battery")))
     elif sys.argv[1:2] == ["media"] and sys.argv[2:] in (["look"], *([k] for k in PRESS)): print(json.dumps(phone("media", sys.argv[2])))
+    elif sys.argv[1:] == ["allow"]: allow()
     elif not sys.argv[1:]: sys.exit(window())
     else: print(__doc__); sys.exit(2)

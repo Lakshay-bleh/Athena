@@ -15,6 +15,7 @@ SYSTEM = "/usr/bin/python3"   # GStreamer belongs to the system's own Python
 NAME, SINK, SOURCE = "Athena", "athena_phone", "athena_phone_microphone"
 JSON, SOUND, PICTURE = 0, 3, 4   # the same numbers as in Webcam.java
 WIDE, TALL = 1280, 720
+RAW = f"video/x-raw,format=YUY2,width={WIDE},height={TALL},pixel-aspect-ratio=1/1,framerate=60/1"
 DECODERS = ("avdec_h264 max-threads=1", "h264parse ! openh264dec", "h264parse ! vah264dec")   # one thread: each further one would keep a picture back
 
 
@@ -80,16 +81,39 @@ def show(kind, dev):
     import gi
     gi.require_version("Gst", "1.0"); from gi.repository import Gst
     Gst.init(None); has = parts()
-    to = f'v4l2sink device="{dev}" sync=false' if kind == "v4l2" else f'pipewiresink name=out mode=provide sync=false client-name={NAME} stream-properties="properties,media.class=Video/Source,media.role=Camera,node.name={SINK}_camera,node.description={NAME}"'
-    pipe = Gst.parse_launch(f"appsrc name=in is-live=true do-timestamp=true format=time caps=video/x-h264,stream-format=byte-stream,alignment=au,framerate=30/1 ! {has['decoder']} ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0"
-                            f" ! videoconvert ! videoflip name=turn ! videoscale add-borders=true ! videoconvert ! video/x-raw,format=YUY2,width={WIDE},height={TALL},pixel-aspect-ratio=1/1 ! {to}")
+    props = f"media.class=Video/Source,media.role=Camera,node.name={SINK}_camera,node.description={NAME}"
+    to = f'v4l2sink device="{dev}" sync=false' if kind == "v4l2" else f'pipewiresink mode=provide sync=false async=false client-name={NAME} stream-properties="properties,{props}"'
+    pipe = Gst.parse_launch(f"appsrc name=in is-live=true do-timestamp=true format=time caps=video/x-h264,stream-format=byte-stream,alignment=au ! {has['decoder']} ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0"
+                            f" ! videoconvert ! videoflip name=turn ! videoscale add-borders=true ! videoconvert ! {RAW.rsplit(',', 1)[0]} ! appsink name=out sync=false max-buffers=1 drop=true")
+    lens = [None]
+    def open_():
+        """The camera itself, apart from the decoder: when an app asks for a size that isn't there PipeWire closes it, and then only this part begins again."""
+        # Without drop-allocation PipeWire lends its few buffers to the converter and gets them back late: 2 pictures a second, each 1.6 seconds old, instead of 60 of 17 ms
+        p = Gst.parse_launch(f"appsrc name=in is-live=true do-timestamp=true format=time max-buffers=1 leaky-type=downstream caps={RAW} ! identity drop-allocation=true ! {to}")
+        if p.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE: return False
+        lens[0] = p; return True
+    def pass_on():
+        out = pipe.get_by_name("out")
+        while True:
+            q = out.emit("pull-sample")
+            if not q: return
+            p = lens[0]
+            if p:
+                b = q.get_buffer().copy(); b.pts = b.dts = Gst.CLOCK_TIME_NONE; p.get_by_name("in").emit("push-buffer", b)
+    def mend():
+        tries = deque(maxlen=20)
+        while True:
+            p = lens[0]; m = p.get_bus().timed_pop_filtered(Gst.CLOCK_TIME_NONE, Gst.MessageType.ERROR); tries.append(time.monotonic())
+            if not m or kind == "v4l2" or len(tries) == 20 and tries[-1] - tries[0] < 10: print("trouble", m and m.parse_error()[0].message, file=sys.stderr, flush=True); os._exit(1)
+            lens[0] = None; p.set_state(Gst.State.NULL)
+            if not open_(): os._exit(1)
     into, turn, bus, f = pipe.get_by_name("in"), pipe.get_by_name("turn"), pipe.get_bus(), sys.stdin.buffer
-    if pipe.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE: print("failed", flush=True); return 1
+    if not open_() or pipe.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE: print("failed", flush=True); return 1
     print("ready", flush=True)
     def trouble():
         m = bus.timed_pop_filtered(Gst.CLOCK_TIME_NONE, Gst.MessageType.ERROR)
         if m: print("trouble", m.parse_error()[0].message, file=sys.stderr, flush=True); os._exit(1)
-    threading.Thread(target=trouble, daemon=True).start()
+    for work in (trouble, pass_on, mend): threading.Thread(target=work, daemon=True).start()
     while len(n := f.read(4)) == 4:
         p = f.read(struct.unpack(">I", n)[0])
         if p[0] == PICTURE: into.emit("push-buffer", Gst.Buffer.new_wrapped(p[2:]))
@@ -231,7 +255,7 @@ def arrive(w, hear, say, every=10):
     stop()   # the same phone again, after its app was closed in the middle
     camera = open_camera(kind, dev)
     if not camera: return say({"t": "begun", "ok": False, "why": "The laptop could not start its camera. Check & fix says more."})
-    over, lock, why = threading.Event(), threading.Lock(), ["The laptop ended it."]; mic = card = feed = None
+    over, lock, why = threading.Event(), threading.Lock(), ["The laptop ended it."]; mic = card = feed = slow = None; n, gaps, began, last = 0, deque(maxlen=20000), 0, 0
     def answer(m):
         try:
             with lock: say(m)
@@ -256,15 +280,18 @@ def arrive(w, hear, say, every=10):
         answer({"t": "begun", "ok": True, "name": name, "mic": bool(mic and mic.good()), **({"driver": False} if kind == "pipewire" else {})})
         threading.Thread(target=watch, daemon=True).start()
         card = tell(f"{{phone}} is the webcam now. Choose “{name}” as the camera" + (f" and “{NAME}” as the microphone." if mic and mic.good() else "."), end)
+        began = last = time.monotonic()
         while not over.is_set():
             p = hear()
             if p[0] == SOUND: mic and mic.put(p[1:])
-            elif p[0] == PICTURE and len(p) > 2: answer({"t": "ok"}); feed.put(p)
+            elif p[0] == PICTURE and len(p) > 2: answer({"t": "ok"}); feed.put(p); now = time.monotonic(); n and gaps.append(now - last); last = now; n += 1
             elif p[0] == JSON:
                 m = json.loads(p[1:])
                 if m.get("t") == "over": break
-                if m.get("t") == "turn": feed.put(p); answer({"t": "here"})   # once a second, so both know that the other is there
+                if m.get("t") == "turn": feed.put(p); answer({"t": "here"}); slow = [m.get(k) for k in ("made", "way")]   # once a second, so both know that the other is there
     finally:
+        import diary
+        gaps = sorted(gaps); diary.note("webcam", kind=kind, a_second=round(n / max(.1, last - began), 1) if n else 0, gap=[round(1000 * gaps[int(len(gaps) * k)]) for k in (.5, .95, .999)] if gaps else None, phone=slow)   # numbers only: how quick it was
         over.set(); feed and feed.end(); mic and mic.end()
         if camera.poll() is None: camera.terminate()
         if card and card.poll() is None: card.terminate()
