@@ -8,6 +8,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 - A throw between phones can also go to a device whose camera isn't in it, such as the laptop or a TV: carry the thing for a moment, and their names stand below the card. Move the hand left or right to choose, and open it. The last choice is marked the next time.
 - With more than one device, both volume buttons start at once with the device of the last time. The tile still asks which.
+- "Use as webcam": this phone's camera and microphone for the laptop, by the button or by throwing the camera app. A notification stays while the camera is on, with Stop on it. Not yet tried on a real phone.
+- A PDF whose page isn't known tells the laptop the printed words on the screen, so the page is found in a thick book too. Not yet tried on a real phone.
 - Capture a page: hold the app icon, or add the tile to the quick settings. The back camera takes a picture of a page on paper, the phone reads its printed text, and you throw it to the laptop like any other screen. Text arrives as a document in `Documents/Athena` with the page's drawings in their places; a drawing or a photo as a picture
 - "Send to laptop" next to "Again": a captured page goes to the laptop without the shortcut. The camera comes straight back for the next page.
 - Calls move too, with sound and picture: throw a WhatsApp, Telegram or Instagram call from the phone. The laptop finds the same person on the app's website, the phone hangs up and the laptop calls them back at once. Needs the small add-on in `call-addon`.
