@@ -6,6 +6,12 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Only the hand that grabbed can put it down. If Athena isn't sure, it stays in your hand and the screen says why. A camera can't prove whose hand it is, so this is a safeguard and not a lock. Needs the phone app 3.22.
+- Give it to someone else with a fist bump in front of either camera. It isn't recognised every time yet; then nothing changes.
+- "Ask for my fingerprint each time": the phone's own lock, or Enter on the laptop (GNOME). Off by default. Needs the phone app 3.22.
+- "Teach my hand": half a minute for each camera. Only numbers are kept, and you can delete them.
+- A throw between phones can also go to a device whose camera isn't in it, such as the laptop or a TV: carry the thing for a moment, and their names stand below the card. Move the hand left or right to choose, and open it. The last choice is marked the next time.
+- With more than one device, both volume buttons start at once with the device of the last time. The tile still asks which.
 - Athena tells you once when there is a new version and updates with one tap. If the new one doesn't start, the old one comes back. It can be switched off.
 - A newer phone app comes straight from your laptop; Android asks before installing. Needs the phone app 3.22.
 - Tablets and unfolded phones use the whole screen, and nothing is lost when you turn or unfold them. Needs the phone app 3.22; not yet tried on a real one.
@@ -110,7 +116,9 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
-- The laptop finds a fist sooner and follows the hand that is held up, not one that hangs down or rests. Measured on photos of people it had not seen, at desk distance: right for 118 of 118.
+- A quick throw no longer gets stuck in the hand: a hand that jumps between two pictures of the camera is still the same one, and one that has just arrived may wait before it opens.
+- The phone follows the hand that is held up, not one that rests in its picture. Needs the phone app 3.22.
+- The laptop finds a fist sooner and follows the hand that is held up, not one that hangs down or rests. Measured on photos of people it had not seen, at desk distance: right within half a second for 739 of 744, and none of the five misses took a fist for an open hand or the other way round.
 - Opening your hand counts at the right screen: a hand or a thing that keeps still in the laptop's picture no longer takes over what the phone holds.
 - A call waits up to 18 seconds for the phone's Bluetooth and then comes over by itself, instead of giving up at once. With the phone app 3.22 the phone offers to switch it on.
 - Videos and music on the phone no longer stop when something is thrown or the tests run. KDE Connect shows them on the laptop as players, and "pause the music" reached them too.
