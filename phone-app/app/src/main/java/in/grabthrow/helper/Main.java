@@ -183,6 +183,7 @@ public class Main extends Activity {
         Runnable pair = () -> startActivity(new Intent(this, Pairing.class));
         if (all.isEmpty()) {
             box.addView(words("Throw to another phone with Athena. Pair them once.", 16, R.color.ink));
+            blocked(box);
             return button(box, "Phone to phone. Pair with another phone.", v -> pair.run());
         }
         box.addView(words("Open what you want to throw, come back here and tap:", 16, R.color.ink));
@@ -197,22 +198,26 @@ public class Main extends Activity {
             });
             go.setCompoundDrawablesRelative(null, null, go.getCompoundDrawablesRelative()[2], null);
             row.addView(go, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView off = words("Forget", 15, R.color.soft);
+            TextView off = words(f.until > 0 ? "until " + Let.clock(f.until) : f.free ? "Always" : "Asks", 15, R.color.soft);
             off.setGravity(Gravity.CENTER);
             off.setBackground(ripple());
-            off.setContentDescription("Forget " + f.name);
-            off.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setMessage("Forget " + f.name + "? To throw again you would pair them again.")
-                .setNegativeButton("Keep", null).setPositiveButton("Forget", (d, w) -> {
-                    Friends.forget(this, f);
-                    recreate();
-                }).show());
-            row.addView(off, size(72, 48));
+            off.setContentDescription("Change " + f.name);
+            off.setOnClickListener(v -> Let.options(this, f, this::recreate));
+            row.addView(off, size(96, 48));
             box.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
         TextView add = step("Add another phone", false, v -> pair.run());
         add.setCompoundDrawablesRelative(null, null, add.getCompoundDrawablesRelative()[2], null);
         box.addView(add);
+        blocked(box);
         return box;
+    }
+
+    private void blocked(LinearLayout box) {
+        if (Friends.blocked(this).isEmpty()) return;
+        TextView no = step("Blocked", false, v -> Let.blocked(this, this::recreate));
+        no.setCompoundDrawablesRelative(null, null, no.getCompoundDrawablesRelative()[2], null);
+        box.addView(no);
     }
 
     private View snap() {

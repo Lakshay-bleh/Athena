@@ -37,7 +37,7 @@ public class Pairing extends ComponentActivity {
     private final ExecutorService eye = Executors.newSingleThreadExecutor();
     private Invite mine;
     private ImageView picture;
-    private TextView title, says, other;
+    private TextView title, says, other, guest;
     private ProcessCameraProvider camera;
     private boolean scanning;
     private volatile boolean busy, done;
@@ -63,6 +63,10 @@ public class Pairing extends ComponentActivity {
         l.addView(says, across(6));
         l.addView(picture, new LinearLayout.LayoutParams(-1, 0));
         l.addView(other, across(18));
+        guest = words("Only for an hour", 19, R.color.ink);
+        guest.setPadding(dp(18), dp(14), dp(18), dp(14));
+        guest.setVisibility(android.view.View.GONE);
+        l.addView(guest, across(6));
         int wide = getResources().getDisplayMetrics().widthPixels, tall = getResources().getDisplayMetrics().heightPixels;
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Math.min(wide - dp(60), tall / 2), Math.min(wide - dp(60), tall / 2));
         p.topMargin = dp(18);
@@ -203,6 +207,10 @@ public class Pairing extends ComponentActivity {
             say(i == null ? "That's another kind of code. Open Phone to phone in Athena on the other phone." : "That's this phone's own code.");
             return;
         }
+        if (Friends.isBlocked(this, i.id)) {
+            say("You blocked " + i.name + ".");
+            return;
+        }
         busy = true;
         say("Found " + i.name + "…");
         new Thread(() -> {
@@ -227,7 +235,7 @@ public class Pairing extends ComponentActivity {
         int port = asks.optInt("line");
         byte[] key;
         synchronized (this) {
-            if (done || !Invite.id(id) || id.equals(mine.id) || !Invite.port(port) || !Invite.address(host)) return;
+            if (done || !Invite.id(id) || id.equals(mine.id) || !Invite.port(port) || !Invite.address(host) || Friends.isBlocked(this, id)) return;
             key = mine.lasting(id);
             mine.secret = Friends.fresh(32);   // this code is used up
         }
@@ -249,6 +257,16 @@ public class Pairing extends ComponentActivity {
         f.key = Friends.hex(key);
         Friends.keep(getApplicationContext(), f);
         ready(name);
+        runOnUiThread(() -> {
+            guest.setVisibility(android.view.View.VISIBLE);
+            guest.setOnClickListener(v -> {
+                long now = System.currentTimeMillis();
+                Friends.change(getApplicationContext(), f, o -> o.guest(now));
+                guest.setVisibility(android.view.View.GONE);
+                says.setText(name + " is a guest until " + Let.clock(now + Friends.GUEST) + ".");
+                says.announceForAccessibility(says.getText());
+            });
+        });
     }
 
     private void ready(String name) {

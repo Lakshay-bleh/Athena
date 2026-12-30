@@ -22,11 +22,42 @@ import org.json.JSONObject;
 
 /** The other phones this one was paired with. Each has its own key, which never leaves the two of them. */
 final class Friends {
+    static final long GUEST = 3_600_000;
+
     static final class One {
         String id = "", name = "", host = "", key = "";
         int port;
+        /** What comes from this one opens without a question. Only you can say so. */
+        boolean free;
+        /** A guest: from when until when, in ms. 0: stays. */
+        long since, until;
 
         byte[] key() { return Door.bytes(key); }
+
+        void guest(long now) {
+            since = now;
+            until = now == 0 ? 0 : now + GUEST;
+        }
+
+        /** The hour is over. Setting the clock back doesn't make it longer. */
+        boolean over(long now) { return until > 0 && (now >= until || now < since - 60_000); }
+
+        static One of(JSONObject j) throws JSONException {
+            One f = new One();
+            f.id = j.getString("id");
+            f.name = j.getString("name");
+            f.host = j.getString("host");
+            f.port = j.getInt("port");
+            f.key = j.getString("key");
+            f.free = j.optBoolean("free");   // phones paired before this was asked start with a question
+            f.since = j.optLong("since");
+            f.until = j.optLong("until");
+            return f;
+        }
+
+        JSONObject json() throws JSONException {
+            return new JSONObject().put("id", id).put("name", name).put("host", host).put("port", port).put("key", key).put("free", free).put("since", since).put("until", until);
+        }
     }
 
     private static SharedPreferences notes(Context c) { return c.getSharedPreferences("friends", Context.MODE_PRIVATE); }
@@ -35,16 +66,8 @@ final class Friends {
         List<One> l = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(notes(c).getString("all", "[]"));
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject j = a.getJSONObject(i);
-                One f = new One();
-                f.id = j.getString("id");
-                f.name = j.getString("name");
-                f.host = j.getString("host");
-                f.port = j.getInt("port");
-                f.key = j.getString("key");
-                l.add(f);
-            }
+            for (int i = 0; i < a.length(); i++) l.add(One.of(a.getJSONObject(i)));
+            if (l.removeIf(f -> f.over(System.currentTimeMillis()))) save(c, l);   // the key of a guest goes with the guest
         } catch (JSONException e) {
             android.util.Log.w(Catch.TAG, "friends", e);
         }
@@ -66,6 +89,47 @@ final class Friends {
         if (l.isEmpty()) Near.hide();
     }
 
+    static synchronized void change(Context c, One f, java.util.function.Consumer<One> how) {
+        List<One> l = all(c);
+        for (One o : l) if (o.id.equals(f.id) && o.key.equals(f.key)) how.accept(o);
+        save(c, l);
+    }
+
+    /** Its key is thrown away, so it can't even call any more. The name stays, to be able to take it back. */
+    static synchronized void block(Context c, One f) {
+        forget(c, f);
+        List<String[]> l = blocked(c);
+        l.removeIf(b -> b[0].equals(f.id));
+        l.add(new String[]{f.id, f.name});
+        blocked(c, l);
+    }
+
+    static synchronized void unblock(Context c, String id) {
+        List<String[]> l = blocked(c);
+        l.removeIf(b -> b[0].equals(id));
+        blocked(c, l);
+    }
+
+    /** {number, name} of each. */
+    static synchronized List<String[]> blocked(Context c) {
+        List<String[]> l = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(notes(c).getString("blocked", "[]"));
+            for (int i = 0; i < a.length(); i++) l.add(new String[]{a.getJSONArray(i).getString(0), a.getJSONArray(i).getString(1)});
+        } catch (JSONException e) {
+            android.util.Log.w(Catch.TAG, "blocked", e);
+        }
+        return l;
+    }
+
+    private static void blocked(Context c, List<String[]> l) {
+        JSONArray a = new JSONArray();
+        for (String[] b : l) a.put(new JSONArray(java.util.Arrays.asList(b)));
+        notes(c).edit().putString("blocked", a.toString()).apply();
+    }
+
+    static boolean isBlocked(Context c, String id) { return blocked(c).stream().anyMatch(b -> b[0].equals(id)); }
+
     /** It just spoke to this phone, so this is where it can be found now. A forgotten phone stays forgotten. */
     static synchronized void met(Context c, One f, String host, int port) {
         List<One> l = all(c);
@@ -80,7 +144,7 @@ final class Friends {
     private static void save(Context c, List<One> l) {
         JSONArray a = new JSONArray();
         try {
-            for (One f : l) a.put(new JSONObject().put("id", f.id).put("name", f.name).put("host", f.host).put("port", f.port).put("key", f.key));
+            for (One f : l) a.put(f.json());
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }

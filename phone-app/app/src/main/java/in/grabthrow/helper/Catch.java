@@ -37,7 +37,9 @@ public class Catch extends ComponentActivity {
     /** Something is being thrown here right now. */
     static boolean busy() { return !key.isEmpty(); }
     /** From phone to phone: the other end is a phone, so what it says is looked through first. */
-    private boolean peer; private volatile long closedAt, handAt; private static volatile Catch withPhone;
+    static volatile String promised;   // what the person here said yes to, when it comes without a hand: anything else is turned away
+    private boolean peer; private volatile boolean asks;   // asks: this friend isn't let in always, so what lands is asked about
+    private volatile long closedAt, handAt; private static volatile Catch withPhone;
     /** The shortcut a second time, on the phone that was called: it lets go, and the other one puts everything back. False when no such throw is on. */
     static boolean quit() {
         Catch a = withPhone; if (a == null || a.done) return false;
@@ -47,7 +49,7 @@ public class Catch extends ComponentActivity {
     static void drop(String call) { Catch a = withPhone; if (a != null && call.equals(key)) a.ui.post(a::end); }
     static void start(Context c, String text) {
         String[] a = text.trim().split(" "); if (a.length < 4) return;
-        show(c, new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4 && a[4].equals("K")).putExtra("peer", a.length > 4 && a[4].equals("P")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        show(c, new Intent(c, Catch.class).putExtra("host", a[1]).putExtra("port", Integer.parseInt(a[2])).putExtra("key", a[3]).putExtra("keys", a.length > 4 && a[4].matches("[KQ]")).putExtra("peer", a.length > 4 && a[4].matches("[PAQ]")).putExtra("asks", a.length > 4 && a[4].equals("A")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
     /** Starts a screen without telling the app in front that its user is leaving, or a video or a call would shrink into a mini window. */
     static void show(Context c, Intent i) {
@@ -57,7 +59,7 @@ public class Catch extends ComponentActivity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         WindowManager.LayoutParams fast = getWindow().getAttributes(); fast.preferredRefreshRate = 120; fast.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; getWindow().setAttributes(fast);
-        setContentView(card = new CardView(this)); Intent i = getIntent(); if (i.hasExtra("key")) key = i.getStringExtra("key"); peer = i.getBooleanExtra("peer", false); if (peer) withPhone = this;
+        setContentView(card = new CardView(this)); Intent i = getIntent(); if (i.hasExtra("key")) key = i.getStringExtra("key"); peer = i.getBooleanExtra("peer", false); asks = i.getBooleanExtra("asks", false); if (peer) withPhone = this;
         ui.postDelayed(() -> { if (!opening) end(); }, 240_000);
         Thread t = new Thread(() -> listen(i.getStringExtra("host"), i.getIntExtra("port", 0), i.getStringExtra("key"))); t.setDaemon(true); t.start();
         String demo = !BuildConfig.DEBUG ? null : i.hasExtra("demo") ? i.getStringExtra("demo") : made; made = null;
@@ -90,11 +92,12 @@ public class Catch extends ComponentActivity {
                 if (m[0] == Wire.CARD) { drawn = true; Bitmap pic = BitmapFactory.decodeByteArray(m, 1, m.length - 1); ui.post(() -> card.set(pic, item == null ? "" : item.optString("label"))); continue; }
                 if (m[0] == Wire.DATA) { if (peer && arrived + m.length - 1 > want) throw new java.io.IOException("more than it said"); if (out != null) out.write(m, 1, m.length - 1); arrived += m.length - 1; float v = want > 0 ? arrived / (float) want : 0; if (opening) ui.post(() -> card.progress(v)); continue; }
                 JSONObject j = new JSONObject(new String(m, 1, m.length - 1, "UTF-8"));
+                if (peer && item == null && j.getString("t").matches("file|endfile|all|open")) continue;   // nothing was let in, so nothing belongs to it
                 switch (j.getString("t")) {
-                    case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
+                    case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null || peer && promised != null && getIntent().getBooleanExtra("keys", false) && !promised.equals(Let.what(it))) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
-                    case "open": if (peer && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
+                    case "open": if (peer && !getIntent().getBooleanExtra("keys", false) && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
                     case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; if (!peer) { Door.learn(this, j, host); apps(); } break;
                     case "now": ui.post(() -> buzz(40)); break;   // both phones see: show your hand
                     case "grab": if (peer && SystemClock.uptimeMillis() - closedAt > 2500) { wire.send("{\"t\":\"failed\",\"why\":\"No hand was there.\"}"); break; } ui.post(this::lift); break;   // no other phone gets a look at this screen unless a fist is closed in front of it
@@ -102,7 +105,7 @@ public class Catch extends ComponentActivity {
                     case "landed": pace(); done = true; Recent.sent(this, Grabber.seen, peer); ui.post(() -> { stopCamera(); Grabber.What held = Grabber.seen; boolean copy = held != null && held.copied > 0; if (copy) Copied.went(held.copied); if (home || copy) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
                     case "callscreen": if (!peer) Opener.front(Grabber.seen == null ? "" : Grabber.seen.said.optString("app"), this); break;
                     case "file": now = create(peer ? Thing.name(j.getString("name")) : j.getString("name")); saved.add(now); out = getContentResolver().openOutputStream(now); break;
-                    case "endfile": if (out != null) { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(now, v, null, null); } break;
+                    case "endfile": if (out != null) { out.close(); out = null; if (!asks) publish(now); } break;
                     case "all": ready = true; if (opening) ui.post(this::openNow); break;
                     case "cancel": giving = false; why(j); declined(); forget(); ui.post(this::end); return;
                 }
@@ -112,6 +115,7 @@ public class Catch extends ComponentActivity {
     }
     /** Between two phones both people are told why it didn't work. */
     private void why(JSONObject j) { String w = Thing.brief(j.optString("why"), 300); if (peer && !w.isEmpty()) { Context all = getApplicationContext(); ui.post(() -> Toast.makeText(all, w, Toast.LENGTH_LONG).show()); } }
+    private void publish(Uri u) { ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(u, v, null, null); }
     private Uri create(String name) {
         String safe = name.replaceAll("[/\\\\\\p{Cntrl}]", "_"), ext = safe.contains(".") ? safe.substring(safe.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
         String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext); ContentValues v = new ContentValues();
@@ -274,7 +278,14 @@ public class Catch extends ComponentActivity {
         if (item.optInt("at") > 5 && type != null && type.matches("(video|audio)/.*")) { startActivity(new Intent(this, Film.class).setData(u).putExtra("at", item.optInt("at")).putExtra("type", type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION)); return; }
         if (peer && "application/vnd.android.package-archive".equals(type)) { Toast.makeText(this, "This is an app. It waits in Downloads/Athena until you install it yourself.", Toast.LENGTH_LONG).show(); return; }
         try { startActivity(i); } catch (ActivityNotFoundException e) { startActivity(i.setDataAndType(u, "text/plain".equals(type) ? "text/html" : "*/*")); } }   // e.g. code files, which no app names as its own
-    private void openNow() { card.progress(-1); card.open(() -> {
+    /** Before anything of it opens or shows up among the downloads. No answer is a no. */
+    private void wanted() {
+        tell("{\"t\":\"asking\"}"); Map<String, Runnable> rows = new LinkedHashMap<>();
+        Runnable no = () -> { if (done) return; tell("{\"t\":\"failed\",\"why\":\"It wasn't let in.\"}"); done = true; forget(); ui.postDelayed(this::end, 350); };
+        rows.put("Open", () -> { if (done) return; asks = false; for (Uri u : saved) publish(u); openNow(); }); rows.put("Not now", no);
+        if (Grabber.on == null || !Choose.ask(Grabber.on, "Open " + Let.what(item) + "?", rows, no, Let.PATIENCE)) no.run();
+    }
+    private void openNow() { if (asks) { wanted(); return; } card.progress(-1); card.open(() -> {
         String kind = item.optString("send"), why = null, how = "itself";
         try {
             String[] gone = kind.equals("link") && !item.getString("url").startsWith("athena:") ? Links.missing(this, item.getString("url")) : null;

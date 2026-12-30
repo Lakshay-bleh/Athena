@@ -54,6 +54,10 @@ final class Between {
     private JSONObject page;
     private boolean missing;   // the other phone offers to install the app, and that offer stays
     private byte[] shot;
+    /** Who else gets it once it has landed, and what that is. */
+    private List<Friends.One> also = new ArrayList<>();
+    private final Send.What whole = new Send.What();
+    private volatile double asked;   // when the other phone last said that its person is being asked
 
     private static final class Event {
         int side;
@@ -73,13 +77,16 @@ final class Between {
         if (names[0].equals(names[1])) names[0] = "this phone";
     }
 
-    static synchronized void start(Context c, Friends.One f) {
+    static void start(Context c, Friends.One f) { start(c, f, new ArrayList<>()); }
+
+    static synchronized void start(Context c, Friends.One f, List<Friends.One> also) {
         if (Grabber.on == null) {
             Start.say(c, "Switch Athena on under Accessibility first.");
             return;
         }
         if (on != null || Catch.busy()) return;
         Between b = on = new Between(c.getApplicationContext(), f);
+        b.also = new ArrayList<>(also);
         new Thread(b::run, "between").start();
     }
 
@@ -156,14 +163,17 @@ final class Between {
             String gone = Friends.call(c, friend, w -> {
                 w.send(new JSONObject().put("call", "throw").put("port", door.getLocalPort()).put("key", keys[THERE]).put("line", Line.port()).toString());
                 String t = w.hear().optString("t");
-                if (t.equals("heard")) t = w.hear().optString("t");
-                if (t.equals("busy")) said[0] = friend.name + " is in the middle of another throw.";
+                while (t.equals("heard") || t.equals("asks")) {
+                    if (t.equals("asks")) put(THERE, "asks");
+                    t = w.hear().optString("t");
+                }
+                if (t.equals("no") || t.equals("locked") || t.equals("busy")) said[0] = Send.turned(friend.name, t);
                 if (t.equals("covered")) said[0] = friend.name + " lets nothing in front right now. Go to its home screen first.";
             });
             String wrong = gone != null ? gone : said[0];
             if (wrong != null) put(THERE, new JSONObject().put("t", "away").put("why", wrong), null);
         });
-        Opener.answer(c, "GT1 127.0.0.1 " + door.getLocalPort() + " " + keys[HERE] + " P");
+        Opener.answer(c, "GT1 127.0.0.1 " + door.getLocalPort() + " " + keys[HERE] + (friend.free ? " P" : " A"));   // A: what lands here is asked about
     }
 
     private interface Work { void go() throws Exception; }
@@ -282,6 +292,9 @@ final class Between {
             return;
         }
         Wire to = wires[1 - from];
+        whole.item = item;
+        Grabber.What seen = Grabber.seen;
+        if (from == HERE && seen != null && seen.file != null) whole.file = seen.file.file;
         to.send(item.toString());
         if (!item.optString("send").equals("files")) {
             all();
@@ -301,6 +314,8 @@ final class Between {
             item = page;
             page = null;
         }
+        whole.item = item;
+        whole.bytes = shot;
         Wire to = wires[1 - from];
         to.send(item.put("size", shot.length).toString());
         to.send(new JSONObject().put("t", "file").put("name", item.getString("name")).toString());
@@ -328,7 +343,7 @@ final class Between {
             }
             if (from < 0) {
                 boolean both = ready[0] && ready[1];
-                if (!both && t - start > COME) throw new Ends(names[ready[HERE] ? THERE : HERE] + " didn't answer. Unlock it and check its Wi-Fi.");
+                if (!both && t - Math.max(start, asked) > COME) throw new Ends(names[ready[HERE] ? THERE : HERE] + " didn't answer. Unlock it and check its Wi-Fi.");
                 if (!both) continue;
                 if (!told && (looks[0] && looks[1] || t - start > 4)) {
                     told = true;
@@ -378,6 +393,11 @@ final class Between {
                 if (s == Judge.Shape.OPEN) armed[e.side] = true;   // only a hand that was open can grab
                 break;
             case "ready": ready[e.side] = true; break;
+            case "asks":   // its person has to say yes first
+                if (asked == 0) Start.say(c, name + " is asked first");
+                asked = now();
+                break;
+            case "asking": moved = now() + Let.PATIENCE - OPENS + 4; break;   // the same here, about what has just arrived
             case "looking": looks[e.side] = true; break;
             case "locked": throw new Ends(name + " is locked. Unlock it, then grab again.");
             case "nocamera": throw new Ends("Allow the camera in the Athena app on " + name + ".");
@@ -411,7 +431,11 @@ final class Between {
 
     /** Only now does it leave the phone it came from, or go back there. */
     private void finish(String why) {
-        if (why == null) say(from, "landed");
+        if (why == null) {
+            say(from, "landed");
+            whole.picture = shot;
+            if (!also.isEmpty() && from == HERE && whole.item != null) Send.all(c, also, whole);
+        }
         else {
             if (from >= 0) say(from, "stay", "why", from == HERE ? "" : why);
             for (int i = 0; i < 2; i++) if (i != from && !missing) say(i, "cancel", "why", i == HERE ? "" : why);
