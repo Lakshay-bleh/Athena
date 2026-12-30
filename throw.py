@@ -1,7 +1,7 @@
 """Grab and throw to the S26. No window: a rising sound means the camera is on, a falling one means it is off. No video is saved."""
 import collections, fcntl, json, math, os, signal, subprocess, sys, threading, time
 from pathlib import Path
-import eyes, hand, phone, pick, recent, redmi, own
+import eyes, hand, phone, pick, recent, redmi, own, undo
 try: import carry
 except ImportError: carry = None   # then it throws the old way, without the floating window
 
@@ -122,6 +122,7 @@ def remember(item, ctx):
 
 def tell(item, going):
     """What the person should know after a throw that worked."""
+    undo.left(item, going)
     if item.get("say"): text = "Not all of it moved", own.words(item["say"])
     elif going.item["kind"] == "screenshot" and not getattr(going, "missing", False): text = "Sent as a picture", own.words("{phone} has no app for this window.")
     else: return

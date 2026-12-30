@@ -152,7 +152,14 @@ def hush(w):
     return {"ok": True, "ringing": False}
 
 
-DOES = {"ring": ring, "hush": hush}
+def undo(w):
+    """The same as a press on the laptop's own "Undo"."""
+    s, a = door.tell("card.sock", 3, do="undo-press")
+    if s: s.close()
+    return {"ok": bool(a.get("ok")), "why": "" if a.get("ok") else "That's too late now."}
+
+
+DOES = {"ring": ring, "hush": hush, "undo": undo}
 
 
 def visit(w):

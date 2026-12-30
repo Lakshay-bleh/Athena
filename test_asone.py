@@ -161,4 +161,50 @@ class Several(unittest.TestCase):
             b = self.bundle(); b.add(b"a"); end(b); self.assertFalse(b.wait()); self.assertEqual(list((self.dir / "box").iterdir()), [])
 
 
+class Undoing(Near):
+    """What is needed to bring a throw back. The desktop's half is tried in a desktop of its own."""
+    def going(self, closing="window", look="window", **ctx):
+        g = mock.Mock(spec=["ctx", "closing", "look"]); g.ctx, g.closing, g.look = {"wm_class": "org.gnome.Evince", "app_id": "org.gnome.Evince.desktop", **ctx}, closing, look
+        return g
+
+    def test_what_left(self):
+        import undo
+        page = {"kind": "tab", "send": "link", "value": "https://a.example/x", "tab": {"sock": "s", "id": 3}}
+        self.assertEqual(undo.sent(page, self.going("tab", "item", wm_class="google-chrome")), {"way": "sent", "link": "https://a.example/x", "fox": False, "app": False, "sock": "s"})
+        self.assertNotIn("sock", undo.sent(page, self.going(wm_class="google-chrome")))
+        self.assertTrue(undo.sent(page, self.going(wm_class="firefox"))["fox"])
+        self.assertEqual(undo.sent({"kind": "open file", "send": "files", "value": [__file__]}, self.going()), {"way": "sent", "program": "org.gnome.Evince.desktop", "files": [__file__]})
+        self.assertEqual(undo.sent({"kind": "copied file", "send": "files", "value": [__file__]}, self.going(look="item")), {"way": "sent"})   # it never left the laptop
+        self.assertEqual(undo.sent({"kind": "screenshot", "send": "app", "value": ""}, self.going(None)), {"way": "sent"})
+        self.assertIsNone(undo.sent({"kind": "copied text", "send": "text", "value": "x"}, self.going(None)))
+
+    def test_opens_again(self):
+        import undo
+        with mock.patch.object(undo, "desktop", lambda a: a and "/apps/" + a):
+            self.assertEqual(undo.order({"program": "e.desktop", "files": ["/a.pdf"]}), ["gio", "launch", "/apps/e.desktop", "/a.pdf"])
+        with mock.patch.object(undo, "desktop", lambda a: None): self.assertEqual(undo.order({"files": ["/a.pdf"]}), ["xdg-open", "/a.pdf"]); self.assertIsNone(undo.order({}))
+        self.assertIsNone(undo.desktop("../x.desktop"))
+        with mock.patch.object(undo.bring, "window", lambda u, app: [u, app]): self.assertEqual(undo.order({"link": "https://a.example/"}), ["https://a.example/", False])
+
+    def test_what_came(self):
+        import undo
+        got = []
+        with mock.patch.object(undo, "offer", got.append):
+            undo.came({"app": "a.b", "url": "https://x.example/", "title": "never this"}, 5, "closed"); undo.came({"call": True}, 5, None); undo.came({"copied": "text"}, 5, None)
+        self.assertEqual(got, [{"way": "received", "since": 5, "again": {"app": "a.b", "copied": False, "closed": True, "url": "https://x.example/"}}])
+
+    def test_once(self):
+        """Taken by the first who comes; nothing of it stays."""
+        import undo
+        asked = []
+        with mock.patch.object(undo.pick, "RUN", self.dir), mock.patch.object(asone, "ask", lambda q, *a: asked.append(q["ask"])), mock.patch.object(door, "tell", lambda *a, **k: (None, {"ok": True})):
+            undo.note().write_text(json.dumps({"way": "received", "since": 1, "again": {"app": "a"}}))
+            self.assertEqual((undo.main(), undo.main()), ("back", "nothing"))
+        self.assertIn("again", asked); self.assertEqual(list(self.dir.glob("undo*")), [])
+
+    def test_the_phone_presses(self):
+        for on in (True, False):
+            with mock.patch.object(door, "tell", lambda *a, **k: (None, {"ok": on})): self.assertEqual(self.knock({"t": "undo"})["ok"], on)
+
+
 if __name__ == "__main__": unittest.main()

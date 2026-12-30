@@ -2,7 +2,7 @@
 import base64, errno, json, math, os, queue, secrets, socket, struct, subprocess, threading, time
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-import bundle, chat, diary, door, own, parcel, pick, recent
+import bundle, chat, diary, door, own, parcel, pick, recent, undo
 
 SIDE = Path.home() / ".cache/grab-throw/s26-side"
 CARD_SOCK = pick.RUN / "card.sock"
@@ -485,7 +485,7 @@ class Bring(Held):
             if not here:
                 return self.back(own.words(f"{self.phone.parcel.why or 'The file did not come through'}, so it is still on {{phone}}. Try again."))
             self.found = "file", self.phone.parcel.keep(name)
-        good, picture = bring.show(self.found, self.what or {}, self.shot)
+        since = time.time(); good, picture = bring.show(self.found, self.what or {}, self.shot)
         c = good and not picture and self.found and (self.found[0] == "site" or self.found[0] == "app" and "/chrome-" in self.found[1]) and chat.of(w)   # a chat program of the laptop's own can't be asked
         diary.note("from the phone", app=w.get("app"), chat=diary.chat_facts(w.get("chat")), asked=bool(c), found=self.found and self.found[0], good=good)
         if c: chat.begin(c)
@@ -494,6 +494,7 @@ class Bring(Held):
         if good and w.get("more"): bring.tell("Only the first of the copied files came. Throw the others one by one.")
         good and recent.received(w, self.found, picture)
         if good and not picture and not w.get("call") and not w.get("copied"): self.close_there(w.get("app"))
+        good and undo.came(w, since, getattr(self, "closing", None))
         return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
     def take_copy(self, w):
         """Copied text is ready to paste here. A copied link opens as well."""
