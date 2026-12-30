@@ -23,6 +23,10 @@ def crisp(im):
     """Harder edges. This finds other fists than the plain picture does, so the two take turns."""
     soft = cv2.GaussianBlur(im, (0, 0), 3); return cv2.addWeighted(im, 1.8, soft, -.8, 0)
 
+class Find(tuple):
+    """(landmarks, world), and beside that which hand it is: 1 right, -1 left, or less when the finder was not sure. spot: how it has moved, see Moving."""
+    side, spot = 0, None
+
 class Moving:
     """Tells the hand that carries something from things that only look like one: a fold of cloth, a handle, or the other hand resting on the desk. Those keep still."""
     SMALL, STILL = .055, .8   # a find this small must have moved first; and after this many seconds in one place it is resting
@@ -41,6 +45,7 @@ class Moving:
             near = [s for s in self.spots if math.hypot(s["x"] - x, s["y"] - y) < (.05 if s["rest"] or t - s["t"] > .6 else .2) and .5 < size / s["size"] < 2]
             s = min(near, key=lambda s: math.hypot(s["x"] - x, s["y"] - y), default=None)
             if s is None: s = dict(x=x, y=y, size=size, t=t, t0=t, low=(x, y), high=(x, y), alive=False, rest=False, ours=False, base=(x, y), still=t, parked=False); self.spots.append(s)
+            if isinstance(f, Find): f.spot = s
             k = .5; s["x"] += (x - s["x"]) * k; s["y"] += (y - s["y"]) * k; s["size"] += (size - s["size"]) * .2; s["t"] = t
             s["low"] = min(s["low"][0], s["x"]), min(s["low"][1], s["y"]); s["high"] = max(s["high"][0], s["x"]), max(s["high"][1], s["y"])
             if math.dist(s["low"], s["high"]) > .06: s["alive"], s["rest"] = True, False
@@ -57,6 +62,14 @@ class Moving:
         best = max(good, key=lambda g: g[:5]); self.mine = best[7]; return best[6]
     def resting(self): return bool(self.mine and self.mine["rest"])
     def thing(self): return self.resting() and not self.mine["ours"]   # it never moved at all
+    def give(self, x, y):
+        """The thing went to another hand: from now on that one is followed. x, y: 0..1 of the picture."""
+        s = min(self.spots, key=lambda s: math.hypot(s["x"] - x, s["y"] - y), default=None)
+        if not s or math.hypot(s["x"] - x, s["y"] - y) > .15: return False
+        self.mine = s; s.update(alive=True, rest=False, ours=True, parked=False); return True
+    def second(self, t):
+        """Another hand that moves is in the picture, so both are looked at: it may get a fist bump."""
+        return any(s is not self.mine and s["alive"] and not s["parked"] and t - s["t"] < .6 for s in self.spots)
     def grabbed(self):
         if self.mine: self.mine["ours"] = True
 
@@ -83,7 +96,7 @@ class Eyes:
     """video: follows the hands it has found, quickly. stills: several close-up lookers that work at the same time. All take a BGR picture and give a MediaPipe result.
     one: follows a single hand in half the time, because it never searches for a second one. It is used while something is carried."""
     def __init__(self, video, stills, one=None):
-        self.one, self.on, self.holding, self.wide = one, False, False, None; self.all, self.both = [], False   # every hand of the last picture; both: two hands can say something together
+        self.one, self.on, self.holding, self.wide = one, False, False, None; self.all, self.both, self.pairs = [], False, False   # pairs: while one hand carries, a second one that moves is followed as well; every hand of the last picture; both: two hands can say something together
         self.video, self.stills, self.last, self.lost, self.turn, self.moving = video, stills, None, 99, 0, Moving(); self.cost, self.n = 0, 0; self.pool = ThreadPoolExecutor(len(stills))
     def look(self, frame, ms):
         """Returns (landmarks as (x, y), 0..1 of the whole picture; world landmarks as (x, y, z)), or None."""
@@ -94,10 +107,11 @@ class Eyes:
     SLOW = .05   # seconds a picture; above this the laptop is busy or saving power, and looking often beats looking everywhere
     def _look(self, frame, ms):
         im = cv2.LUT(frame, SHADOWS); H, W = im.shape[:2]; self.n += 1; slow = self.cost > self.SLOW
-        if self.holding and self.one and self.last and self.lost < 3 and not self.moving.resting():
+        if self.holding and self.one and self.last and self.lost < 3 and not self.moving.resting() and not (self.pairs and self.moving.second(ms / 1000)):
             found = self.follow(im, ms, W, H)
             if found: return self.keep(found, W, H)
         if self.wide: self.wide.result(); self.wide = None   # its looker is needed below
+        self.on = False   # another hand may be followed after this
         if slow and self.last and self.lost < 3 and self.n % 6 and not (self.both and len(self.all) > 1):   # first only where the hand just was; now and then everywhere, for the other hand
             finds = self.all = self.close(self.stills[0], im, *self.last, 0); found = self.moving.pick(finds, ms / 1000)
             if found and not self.moving.resting(): return self.keep(found, W, H)
@@ -123,7 +137,7 @@ class Eyes:
             mid = lambda f: (sum(f[0][i][0] for i in (0, 5, 9, 13, 17)) / 5, sum(f[0][i][1] for i in (0, 5, 9, 13, 17)) / 5); at = mid(finds[0])
             finds += [f for f in self.wide.result() if math.dist(mid(f), at) > .15]; self.wide = None   # it saw the carrying hand too, where it was a moment ago
         elif not self.wide and self.n % 6 == 0: self.wide = self.pool.submit(self.close, self.stills[-1], im, 0, 0, W, H, 0)
-        found = self.moving.pick(finds, ms / 1000); self.on = found is finds[0] and not self.moving.resting()
+        self.all = finds; found = self.moving.pick(finds, ms / 1000); self.on = found is finds[0] and not self.moving.resting()
         return found if found and not self.moving.resting() else None
     def keep(self, found, W, H):
         if found:
@@ -135,7 +149,7 @@ class Eyes:
         H, W = im.shape[:2]; q = self.cut(im, x, y, w, h)
         if not side: return self.read(still(q), x, y, w, h, W, H)
         r = still(np.ascontiguousarray(np.rot90(q)))   # turned a quarter to the left, so the find is turned back
-        return [([((x + (1 - p.y) * w) / W, (y + p.x * h) / H) for p in a], [(-p.y, p.x, p.z) for p in b]) for a, b in zip(r.hand_landmarks, r.hand_world_landmarks)]
+        return Eyes.sided(r, [([((x + (1 - p.y) * w) / W, (y + p.x * h) / H) for p in a], [(-p.y, p.x, p.z) for p in b]) for a, b in zip(r.hand_landmarks, r.hand_world_landmarks)])
     @staticmethod
     def cut(im, x, y, w, h):
         """A close-up. Past the edge of the picture it is grey, which helps with a hand that is half out."""
@@ -144,4 +158,11 @@ class Eyes:
         return out
     @staticmethod
     def read(r, x, y, w, h, W, H):
-        return [([((x + p.x * w) / W, (y + p.y * h) / H) for p in a], [(p.x, p.y, p.z) for p in b]) for a, b in zip(r.hand_landmarks, r.hand_world_landmarks)]
+        return Eyes.sided(r, [([((x + p.x * w) / W, (y + p.y * h) / H) for p in a], [(p.x, p.y, p.z) for p in b]) for a, b in zip(r.hand_landmarks, r.hand_world_landmarks)])
+    @staticmethod
+    def sided(r, finds):
+        """The finder takes every picture for a mirror's, and this camera's isn't one, so its left is right."""
+        finds = [Find(f) for f in finds]
+        for f, said in zip(finds, getattr(r, "handedness", None) or ()):
+            if said: f.side = said[0].score * (-1 if said[0].category_name == "Right" else 1)
+        return finds

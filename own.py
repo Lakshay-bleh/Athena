@@ -3,6 +3,7 @@
 "camera" is an ordinary webcam. Leave it out to use a second Android phone as the camera; only that needs camera_ip, camera_mac and scrcpy.
 "sounds": false shows a small sign on the screen instead of the beeps. "grab": "pinch" grabs with thumb and finger instead of a fist.
 "light": false never turns on a flash or a bright screen in a dark room.
+"same_hand": false lets any hand put it down. "ask_me": true asks for your fingerprint on the phone, or Enter on the laptop, each time. "mirrored": true for a webcam that shows you as a mirror does.
 "updates": false never asks GitHub whether there is a newer Athena.
 "reader": the Ollama model on this laptop that reads handwriting, such as "qwen3.5:4b". Left out, one that can read pictures is found by itself."""
 import json, os, re
@@ -16,6 +17,9 @@ PHONE, CAMERA_IP, CAMERA_MAC, HOME = (_all.get(k, "") for k in ("phone", "camera
 CAMERA = _all.get("camera", "")
 PINCH = _all.get("grab") == "pinch"   # thumb and finger together grab, apart lets go; for hands that can't make a fist
 SOUNDS = _all.get("sounds", True) is not False   # false: a sign on the screen instead
+WHOSE = _all.get("same_hand", True) is not False   # only the hand that grabbed puts it down, or the one it was given to with a fist bump
+SURE = _all.get("ask_me") is True   # asks each time before something lands on the other device: the phone's own lock there, Enter here
+MIRRORED = _all.get("mirrored") is True   # this webcam already turns its picture round like a mirror, so left and right hands are swapped
 LIGHT = _all.get("light", True) is not False   # in a dark room the camera phone's flash and the other phone's screen light the hand
 READER = _all.get("reader", "")   # the Ollama model that reads handwriting; found by itself when left out
 SCRCPY = Path(_all.get("scrcpy") or "/usr/bin/scrcpy").expanduser()

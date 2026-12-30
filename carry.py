@@ -2,7 +2,7 @@
 import base64, errno, json, math, os, queue, secrets, socket, struct, subprocess, threading, time
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-import bundle, chat, diary, door, own, parcel, pick, recent, spot, undo, update
+import bundle, chat, diary, door, own, parcel, pick, recent, spot, undo, update, whose
 
 SIDE = Path.home() / ".cache/grab-throw/s26-side"
 CARD_SOCK = pick.RUN / "card.sock"
@@ -13,6 +13,20 @@ def sign(text):
     try:
         with socket.socket(socket.AF_UNIX) as s: s.settimeout(1); s.connect(str(CARD_SOCK)); s.sendall((json.dumps({"do": "sign", "text": text}) + "\n").encode()); return bool(json.loads(s.makefile("r").readline() or "{}").get("ok"))
     except (OSError, ValueError): return False
+
+def key(text, over):
+    """Asks for Enter on this laptop's own keyboard. True: it was pressed. None: this desktop can't ask. over: tells when nobody waits any more."""
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(.25); s.connect(str(CARD_SOCK)); s.sendall((json.dumps({"do": "sure", "text": text}) + "\n").encode()); got = b""
+            while b"\n" not in got:   # closing the line takes the question away again
+                if over(): return False
+                try: part = s.recv(4096)
+                except TimeoutError: continue
+                if not part: return None
+                got += part
+            said = json.loads(got.split(b"\n")[0]); return bool(said.get("ok")) if said.get("sure") else None
+    except (OSError, ValueError): return None
 
 def wrapped(share, name=""):
     """The pink parcel on the laptop's screen while a file is on its way. share: how much has arrived, None when it is over."""
@@ -110,7 +124,7 @@ class Phone(threading.Thread):
             self.srv.close(); self.conn.settimeout(None); self.conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             for o, v in ((getattr(socket, "TCP_KEEPIDLE", None) or socket.TCP_KEEPALIVE, 3), (socket.TCP_KEEPINTVL, 2), (socket.TCP_KEEPCNT, 4), *([(socket.TCP_USER_TIMEOUT, 11000)] if hasattr(socket, "TCP_USER_TIMEOUT") else [])): self.conn.setsockopt(socket.IPPROTO_TCP, o, v)   # Wi-Fi that went away is noticed in 11 seconds
             self.conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-            self.say(t="hello", grab="pinch" if own.PINCH else "fist", light=own.LIGHT, **door.known(), **update.known()); self.tells = bool(first.get("tells")); self.many = bool(first.get("many")); self.state = first.get("t", ""); self.events.put(first)
+            self.say(t="hello", grab="pinch" if own.PINCH else "fist", light=own.LIGHT, **({"whose": True} if own.WHOSE else {}), **door.known(), **update.known()); self.tells = bool(first.get("tells")); self.many = bool(first.get("many")); self.state = first.get("t", ""); self.events.put(first)
             if isinstance(first.get("line"), int) and first["line"] > 1023: door.LINE.write_text(str(first["line"]))
             while True:
                 e = self._read()
@@ -287,6 +301,16 @@ class Judge:
         elif t - self.lead >= self.SURE and (t - self.moved > .35 or self.s[other]["score"] > 2 * self.s[self.now]["score"]): self.now, self.lead, self.moved = other, None, t
         return self.now
 
+def hands_of(e):
+    """The hands in one message of the phone, the way whose.py takes them. Whatever isn't a number is left out."""
+    num = lambda v, low=-9, high=9: min(high, max(low, float(v))) if isinstance(v, (int, float)) and v == v else 0.
+    def one(o):
+        l, k = o.get("look"), o.get("k"); l = [num(v) if isinstance(v, (int, float)) else None for v in l] if isinstance(l, list) and len(l) == len(whose.SPREAD) else []; tall = num(e.get("tall") or 4 / 3, .4, 3)
+        wide = min(1, 1 / tall); high = min(1, tall)   # both as a share of the longer side
+        return dict(shape=o.get("shape") if o.get("shape") in ("fist", "open") else "between", x=num(o.get("x")) * wide, y=num(o.get("y", .5)) * high, raw=num(o.get("x")), size=num(o.get("size") or .2, .001, 2), side=num(o.get("side"), -1, 1), look=l,
+                    knuckles=[(num(a) * wide, num(b) * high) for a, b in zip(k[::2], k[1::2])] if isinstance(k, list) and len(k) == 8 else None)
+    return [one(e), *(one(o) for o in (e.get("more") or [])[:3] if isinstance(o, dict))]
+
 LEVELS = Path.home() / ".cache/grab-throw/levels.json"
 def usual():
     try: return {"laptop": .06, "phone": .14, **json.loads(LEVELS.read_text())}
@@ -301,6 +325,9 @@ def learn(side, judge):
 class Held:
     """A window in the hand, between the two screens. It is in one place only: the other screen shows it after it has left this one."""
     WAIT, WHOLE, GAP = {"laptop": 12, "phone": 90}, 200, .1   # seconds without any hand (time to walk to another room); at all; and to fly off one screen
+    whose = asking = None   # which hand has it, see whose.py. asking: where it wants to land, while the person is asked whether it is really them
+    CLASH, PATIENCE, TRIES = .6, 30, 2   # seconds the other camera may lag behind; to answer; and doubtful openings until it asks
+    refused = tries = 0; answer = None
     opening = sends = away = resting = False; goes = None; here = 0   # away: the phone was asleep or not there, so it can land later. here: when this camera last saw the hand
     def begin(self, at, x, phone, judge):
         self.at, self.x, self.phone, self.judge, self.side, self.soon = at, x, phone, judge, "right", []; self.places = {"laptop": None, "phone": None}; self.raw = self.far = None
@@ -324,7 +351,9 @@ class Held:
         now = time.time()
         while (e := self.phone.event()):
             t = e.get("t")
-            if t == "see": self.judge.feed("phone", e["shape"], e["score"], now, e.get("x")); self.far = e.get("x")
+            if t == "see": self.see(e, now)
+            elif t == "sure":
+                if self.asking and self.asking[0] == "phone": self.answer = bool(e.get("ok")); self.fault_there = str(e.get("why") or "")[:200]
             elif t == "ready": self.answered = True
             elif t == "locked": self.away = True; return self.back(own.words("{phone} is locked. Unlock it, then grab again."))
             elif t == "nocamera": return self.back(own.words("Allow the camera in the Athena app on {phone}."))
@@ -334,8 +363,10 @@ class Held:
             elif (how := self.heard(e)): return how
         while self.soon and now >= self.soon[0][0]: self.soon.pop(0)[1]()
         if self.opening: return self.back(own.words("{phone} took too long.")) if self.stuck(now) else None
+        if self.asking: return self.asked_for(now)
         if not gone and shape != "none":
-            self.judge.feed("laptop", shape, score, now, raw); self.x, self.y, self.raw = x, y, raw
+            if not self.whose or self.whose.lets("laptop", now): self.judge.feed("laptop", shape, score, now, raw)
+            self.x, self.y, self.raw = x, y, raw
             if raw is not None: o = self.places[self.at]; self.places[self.at] = raw if o is None else o + (raw - o) * .1
             self.here, self.resting = now, False
             if self.at == "laptop": self.card.move(x, y)
@@ -348,17 +379,92 @@ class Held:
         if who: self.since = now   # nobody sees the hand: the window simply waits where it is
         if who == self.at and not self.soon:
             other = "phone" if who == "laptop" else "laptop"
-            if self.judge.opened(who, now) or (self.judge.opened(other, now) and self.judge.shape(who, now) in ("between", "none")):
-                return self.land_laptop() if who == "laptop" else self.land_phone()
+            if (self.judge.opened(who, now) or (self.judge.opened(other, now) and self.judge.shape(who, now) in ("between", "none"))) and self.may_land(who, other, now): return self.land(who, now)
+        if self.whose: self.doubts(now)
+        if self.asking: return None
         if who == "laptop" and self.at == "phone" and (self.judge.holds("laptop", now) or self.judge.opened("laptop", now)) and self.can_leave():
-            self.way("laptop"); self.at = "laptop"; self.phone.say(t="drop", side=self.side); self.soon = [(now + self.GAP, self.arrive)]
+            self.go("laptop", now)
         elif who == "phone" and self.at == "laptop" and (self.judge.holds("phone", now) or self.judge.opened("phone", now)):
-            self.way("phone"); self.at = "phone"
-            self.card.ask(do="off", side=self.side); self.soon = [(now + self.GAP, lambda: self.phone.say(t="hold", side=self.side))]
+            self.go("phone", now)
         if getattr(self.phone, "blind", False) and self.sends and self.answered: self.unseen(now)
-        if self.goes and now >= self.goes: self.goes = None; return self.land_phone()
+        if self.goes and now >= self.goes: self.goes = None; return self.land("phone", now)
         if now - self.since > self.WAIT[self.at]: self.away = not self.answered; return self.back(None if self.answered else own.words("{phone} didn't answer. Unlock it and check its Wi-Fi."))
         return self.back() if now - self.start > self.WHOLE else None
+    def go(self, new, now):
+        """Off one screen, and a moment later onto the other."""
+        self.way(new); self.at = new
+        if new == "laptop": self.phone.say(t="drop", side=self.side); self.soon = [(now + self.GAP, self.arrive)]
+        else: self.card.ask(do="off", side=self.side); self.soon = [(now + self.GAP, lambda: self.phone.say(t="hold", side=self.side))]
+
+    # Whose hand it is
+
+    def home(self): return "laptop" if self.sends else "phone"
+    def see(self, e, now):
+        """What the phone's camera saw. An older app only tells the shape, so there a fist must come first and nothing more is known."""
+        shape, score, x = e["shape"], e["score"], e.get("x")
+        if self.whose:
+            hands = hands_of(e); i = self.whose.feed("phone", hands, now, old="look" not in e, choose=True)
+            if i: shape, x, score = hands[i]["shape"], hands[i]["raw"], score * hands[i]["size"] / (hands[0]["size"] or 1)   # the phone followed another hand than the one that has it
+            self.changed(now)
+            if not self.whose.lets("phone", now): return
+        self.judge.feed("phone", shape, score, now, x); self.far = x
+    def saw(self, hands, now, first=True):
+        """What the laptop's camera saw, just before hand() hears of the one it follows."""
+        if not self.whose: return
+        self.whose.feed("laptop", hands, now, first=first); self.changed(now); k = self.whose.main.get("laptop")
+        if first and hands and not k.ok and (o := next((q for q in self.whose.tracks["laptop"] if q.ok and q.t == now), None)): self.given("laptop", o.x, o.y)   # the eyes went to another hand while the right one is there
+    def changed(self, now):
+        """A fist bump: said on both screens, and heard."""
+        if self.whose.gave: at, x, y = self.whose.gave; self.whose.gave = None; self.tries = 0; self.tell("gave", at, x, y); self.given(at, x, y)
+    def given(self, camera, x, y): pass   # throw.py turns the laptop's eyes to that hand
+    SAID = {"gave": "It's in the other hand now", "other": "That isn't the hand that grabbed it", "palm": "Not sure that's your hand. Show your open palm, close it, then open it", "fist": "Make a fist first, then open it"}
+    def tell(self, what, camera, x=None, y=None):
+        self.refused += what in ("other", "palm")
+        if self.phone.state == "ready": self.phone.say(t="whose", say=what, here=camera == "phone", **({"x": round(x, 3), "y": round(y, 3)} if x is not None and camera == "phone" else {}))
+        threading.Thread(target=self.show, args=(self.SAID[what], what == "gave"), daemon=True).start()
+    def show(self, text, loud=False): sign(text)
+    def may_land(self, who, other, now):
+        """The hand is open. Is it the one that has it? Going back to where it came from needs less: nothing leaves then."""
+        if not self.whose: return True
+        there = self.judge.opened(who, now); said = self.whose.says(who if there else other, now)
+        if not there and self.whose.says(who, now) in ("other", "new"): return False
+        if who == self.home(): return said in ("same", "unsure")
+        return said == "same" and not self.whose.waits(who if there else other)
+    def land(self, who, now):
+        if own.SURE and self.whose and who != self.home(): self.ask(who, now); return None
+        return self.land_laptop() if who == "laptop" else self.land_phone()
+    def doubts(self, now):
+        """A hand was opened and nothing came of it, so the person hears why."""
+        for camera in ("laptop", "phone"):
+            k = self.whose.main.get(camera); said = self.whose.says(camera, now)
+            if camera in self.whose.old or not k or k.told or k.shape != "open" or said == "none": continue
+            if said == "new":
+                if k.opened > 1 and self.at == camera and not self.whose.near(now): k.told = True; self.tell("fist", camera)
+                continue
+            if camera == self.home() and said != "other" or said == "same" and k.clash < self.CLASH or k.opened < .35: continue
+            k.told = True
+            if said == "other" and self.whose.near(now):
+                if camera == self.home(): continue
+                self.tell("other", camera); continue   # the right hand is still here, so this one is another
+            self.tries += 1
+            if self.tries >= self.TRIES and camera != self.home() and self.answered: self.ask(camera, now); return
+            self.tell("other" if said == "other" else "palm", camera)
+    def ask(self, where, now):
+        """Something no camera can judge: the phone's own lock, or a key on the laptop itself."""
+        self.asking, self.answer, self.fault_there = (where, now), None, ""; mine = self.asking
+        if where == "phone": self.phone.say(t="sure"); return
+        def wait(): got = key("Press Enter to let go here", lambda: self.asking is not mine); self.asking is mine and self.heard_key(got)
+        threading.Thread(target=wait, daemon=True).start()
+    def heard_key(self, got):
+        self.fault_there = "" if got is not None else "This desktop can't ask for a key"; self.answer = bool(got)
+    def asked_for(self, now):
+        where, since = self.asking; self.since = now
+        if self.answer is None and now - since < self.PATIENCE: return None
+        self.asking = None
+        if not self.answer: return self.back(f"{self.fault_there}, so it is back where it was." if self.fault_there else None)
+        if self.at != where: self.go(where, now); time.sleep(self.GAP); self.soon.pop(0)[1]()
+        return self.land_laptop() if where == "laptop" else self.land_phone()
+
     def unseen(self, now):
         """The phone's camera is busy, so only this one sees the hand. When it carries the window out of the picture, it goes to the phone and opens there."""
         if self.at == "phone":

@@ -80,15 +80,16 @@ class Whose:
     CROWD = .3   # the same, when another hand was there too
     SOON = 6   # seconds the way to the other screen usually takes
     AT_ONCE = .35   # both cameras see a hand close at the same moment: that is one hand
-    NEAR, MIDDLE, FAR = 1.15, 1.6, 2.3   # see apart
-    TOUCH, PART, HELD = .5, .9, .2   # fist bump: in palms, from knuckle to knuckle, and seconds
+    NEAR, MIDDLE, FAR = 1.15, 1.45, 2.3   # see apart
+    TOUCH, CLOSE, PART, HELD = .5, .75, .9, .2   # fist bump, in palms from knuckle to knuckle: so near at least once, so near all the time, apart again; and seconds
     def __init__(self, plain=False):
         """plain: a pinch instead of a fist, or a glove. Then the hand's own numbers say nothing, and only its path, its side and the time count."""
         self.plain, self.old = plain, set(); self.wipe()   # old: cameras of an app that can't tell hands apart
     def wipe(self): self.tracks, self.main, self.known, self.former, self.shut, self.last, self.held, self.meet, self.gave = {"laptop": [], "phone": []}, {}, {}, None, None, None, False, {}, None
-    def feed(self, camera, hands, t, old=False):
+    def feed(self, camera, hands, t, old=False, first=True, choose=False):
         """hands: what the camera sees now, the one it follows first: shape, x, y (both as a share of the picture's long side), size, side (1 right, -1 left, or in between), look, knuckles.
-        Returns which of them to go by, or None when there is no hand."""
+        first: whether it follows one at all; the others are only kept in mind.
+        choose: whether another than the first may be gone by. Returns which of them it is, or None."""
         if old: self.old.add(camera)
         else: self.old.discard(camera)
         all = self.tracks[camera] = [k for k in self.tracks[camera] if t - k.t <= self.GAP]; mine, free, old_ones = [None] * len(hands), list(range(len(hands))), list(all)
@@ -105,13 +106,15 @@ class Whose:
                 k = Track(t, o); k.late = t - self.last if self.last else 0; k.feed(o, t); all.append(k)
             mine[i] = k
         if self.held:
+            one = next((k for k in mine if k.ok), None)
             for k in mine:
+                if one and k is not one: k.ok, k.out = False, True   # beside the hand that has it, so it is another one
                 if k.ok: self.last = t; self.known[camera] = k.known
                 if self.shut and k.shut and abs(self.shut - k.shut) < self.AT_ONCE: k.both = True
                 self.clashes(camera, k, t)
             if not self.plain: self.bumps(camera, hands, mine, t)
-        if not hands: return None
-        i = next((i for i, k in enumerate(mine) if k.ok), 0); k = self.main[camera] = mine[i]
+        if not hands or not first: return None
+        i = next((i for i, k in enumerate(mine) if k.ok), 0) if choose else 0; k = self.main[camera] = mine[i]
         if self.held and not k.ok and t - k.born > .5 and k.known.n >= 8 and self.says(camera, t) == "same" and not k.clash: self.take(camera, k, t)
         return i
     def follows(self, k, o, t, all):
@@ -124,7 +127,9 @@ class Whose:
         if m and k.shape == "open" and m.shape == "fist": k.clash += dt
         elif k.shape == "open" or not m: k.clash = max(0, k.clash - dt)
         elif k.shape == "fist": k.clash = 0
-    def take(self, camera, k, t): k.ok, k.out = True, False; had = self.known.get(camera); had and had is not k.known and k.known.join(had); self.known[camera] = k.known; self.last = t
+    def take(self, camera, k, t):
+        for q in self.tracks[camera]: q.ok = False   # never two
+        k.ok, k.out = True, False; had = self.known.get(camera); had and had is not k.known and k.known.join(had); self.known[camera] = k.known; self.last = t
     def begin(self, camera, t):
         """The grab: the hand this camera follows has it from now on."""
         k = self.main.get(camera); self.held = True; self.last = t
@@ -141,10 +146,16 @@ class Whose:
         if k.ok: return "same"
         if k.fists < 2: return "new"
         if camera in self.old: return "same"
-        good, seen = 0, [c for c in self.known]; near = camera if camera in self.known else seen[0] if seen else None
+        good = self.points(camera, k)
+        if good is None: return "other"
+        if any(q is not k and not q.out and q.fists > 1 and t - q.t < .6 and q.born < k.born and (self.points(camera, q) or 0) >= good for q in self.tracks[camera]): good = min(good, 1)   # another one is as likely, and was here first
+        return "same" if good >= 2 else "other" if good < 0 else "unsure"
+    def points(self, camera, k):
+        """What speaks for this hand. None: it is the other one, left instead of right."""
+        good, seen = 0, list(self.known); near = camera if camera in self.known else seen[0] if seen else None
         side = next((h for c in (near, *seen) if c and (h := self.known[c].hand())), 0); here = k.known.hand()
         if side and here:
-            if side != here: return "other"
+            if side != here: return None
             good += 1
         if near and not self.plain:
             far, n = apart(self.known[near], k.known, near == camera)
@@ -152,8 +163,7 @@ class Whose:
                 good += 1 if far < self.NEAR else -2 if far > self.FAR else -1 if far > self.MIDDLE else 0
                 if self.former and camera in self.former and apart(self.former[camera], k.known, True)[0] < .7 * far: good -= 1
         if k.both: good += 2
-        if k.late <= self.SOON: good += 1
-        return "same" if good >= 2 else "other" if good < 0 else "unsure"
+        return good + (k.late <= self.SOON)
     def waits(self, camera):
         """The other camera still sees the thing's own hand closed."""
         k = self.main.get(camera); return bool(k and k.clash > 0 and not k.both)
@@ -167,26 +177,26 @@ class Whose:
         i = next((i for i, k in enumerate(mine) if k.ok), None); b = self.meet.get(camera)
         if b and (t - b["t"] > .5 or t - b["began"] > 3): b = self.meet[camera] = None
         if i is None or len(hands) < 2 or not hands[i].get("knuckles"): return
-        m, best = mine[i], None
+        m, best = mine[i], None; long = lambda o: max(o["size"], 1.2 * math.dist(o["knuckles"][0], o["knuckles"][3]))   # a palm seen from its end looks short, its row of knuckles doesn't
         for j, k in enumerate(mine):
             if j == i or hands[j].get("still") or hands[i].get("still") or not hands[j].get("knuckles"): continue
-            palm = (hands[i]["size"] + hands[j]["size"]) / 2 or 1; d = min(math.dist(p, q) for p in hands[i]["knuckles"] for q in hands[j]["knuckles"]) / palm
+            palm = (long(hands[i]) + long(hands[j])) / 2 or 1; d = min(math.dist(p, q) for p in hands[i]["knuckles"] for q in hands[j]["knuckles"]) / palm
             if best is None or d < best[0]: best = d, j, k
         if not best: return
         d, j, k = best; way = k.x - m.x, k.y - m.y; closed = m.shape != "open" and k.shape != "open" and m.fists > 1 and k.fists > 1
         if not closed: self.meet[camera] = None; return
         if b and (b["m"] is not m or b["k"] is not k): b = None
         if not b:
-            self.meet[camera] = dict(m=m, k=k, way=way, first=None, last=None, n=0, began=t, t=t) if d > self.TOUCH else None; return
-        b["t"] = t
-        if d <= self.TOUCH:
-            if not 1 / 1.7 < hands[i]["size"] / (hands[j]["size"] or 1) < 1.7: self.meet[camera] = None; return   # one is far behind the other
-            b["first"] = b["first"] or t; b["last"] = t; b["n"] += 1
+            self.meet[camera] = dict(m=m, k=k, way=way, first=None, last=None, n=0, began=t, t=t, d=d, least=9, sizes=[]) if d > self.CLOSE else None; return
+        d = b["d"] = b["d"] + (d - b["d"]) * .6; b["t"] = t
+        if d <= self.CLOSE:
+            b["sizes"].append(math.log(long(hands[i]) / (long(hands[j]) or 1)))
+            b["first"] = b["first"] or t; b["last"] = t; b["n"] += 1; b["least"] = min(b["least"], d)
         elif not b["first"]: b.update(way=way, began=t)
-        elif d > self.PART:
+        elif d > self.PART:   # sizes: neither was far behind the other
             straight = b["way"][0] * way[0] + b["way"][1] * way[1] > 0; self.meet[camera] = None   # each went back to where it came from
-            if b["n"] > 1 and b["last"] - b["first"] >= self.HELD - .02 and straight and k.moved(): self.give(camera, m, k, t)
+            if b["least"] <= self.TOUCH and b["n"] > 1 and b["last"] - b["first"] >= self.HELD - .02 and straight and abs(statistics.median(b["sizes"])) < .55 and k.moved(): self.give(camera, m, k, t)
     def give(self, camera, m, k, t):
         for l in self.tracks.values():
-            for q in l: q.ok, q.out = False, q is m or q.ok
+            for q in l: q.ok, q.out, q.both = False, q is m or q.ok, False
         self.former, self.known, self.shut = self.known, {}, None; self.take(camera, k, t); self.gave = camera, k.x, k.y
