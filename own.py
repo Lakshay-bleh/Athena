@@ -20,6 +20,11 @@ SOUNDS = _all.get("sounds", True) is not False   # false: a sign on the screen i
 WHOSE = _all.get("same_hand", True) is not False   # only the hand that grabbed puts it down, or the one it was given to with a fist bump
 SURE = _all.get("ask_me") is True   # asks each time before something lands on the other device: the phone's own lock there, Enter here
 MIRRORED = _all.get("mirrored") is True   # this webcam already turns its picture round like a mirror, so left and right hands are swapped
+def _hand():
+    try: h = json.loads(MY_HAND.read_text()); up, down = float(h["up"]), float(h["down"]); return (up, down) if .9 <= down <= up <= 1.6 else (1.15, 1.15)
+    except (OSError, ValueError, KeyError, TypeError): return 1.15, 1.15
+MY_HAND = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "grab-throw/my-hand.json"   # what teach.py found out about your hand: two numbers
+UP, DOWN = _hand()   # a finger this far out is open; one no further out than this is closed. See classify in throw.py
 LIGHT = _all.get("light", True) is not False   # in a dark room the camera phone's flash and the other phone's screen light the hand
 READER = _all.get("reader", "")   # the Ollama model that reads handwriting; found by itself when left out
 SCRCPY = Path(_all.get("scrcpy") or "/usr/bin/scrcpy").expanduser()

@@ -49,7 +49,7 @@ export class Card {
 
   destroy() {
     this._service.stop(); this._service.close(); GLib.unlink(this._path);
-    this._conn?.close(null); this._conn = null; this._finish(); this.sign(''); this._flying?.forEach((p) => p.end()); this._flying = null;
+    this._conn?.close(null); this._conn = null; this._finish(); this._asks?.end(); this.sign(''); this._flying?.forEach((p) => p.end()); this._flying = null;
   }
 
   _serve(conn) {
@@ -58,11 +58,12 @@ export class Card {
     const next = () => input.read_line_async(GLib.PRIORITY_DEFAULT, null, (s, r) => {
       let line = null;
       try { [line] = s.read_line_finish_utf8(r); } catch { /* closed */ }
-      if (line === null) { if (this._conn === conn) { this._conn = null; this.back(); } this._flying?.get(conn)?.leave(); this._flying?.delete(conn); return; }
+      if (line === null) { if (this._asks?.conn === conn) this._asks.end(); if (this._conn === conn) { this._conn = null; this.back(); } this._flying?.get(conn)?.leave(); this._flying?.delete(conn); return; }
       let ok = false, m = {};
       try { m = JSON.parse(line); } catch { /* answered with false */ }
       if (m.do === 'press') { ok = !!this.press && !Main.sessionMode.isLocked; if (ok) this.press(m.way); }   // the phone's own shortcut
       else if (m.do === 'raise') { const w = visible().find((x) => Number(x.get_id()) === m.num); ok = !!w && !Main.sessionMode.isLocked; if (ok && !m.look) { Main.overview.hide(); w.activate(global.get_current_time()); } if (ok) ok = share(w); }   // the phone taps in the window of its call
+      else if (m.do === 'sign' && m.key) { ok = undefined; this._ask(conn, m.text, (yes) => { try { conn.get_output_stream().write(`${JSON.stringify({ok: yes, sure: true})}\n`, null); } catch { /* gone */ } }); }
       else if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
       else if (m.do === 'hand') ok = !!this.hand && !Main.sessionMode.isLocked && this.hand(m.act);   // hand mode, see control.py
       else if (m.do === 'front') { const w = real(global.display.focus_window) ? global.display.focus_window : null; ok = !!w && !Main.sessionMode.isLocked; if (ok) this._keyboard(); if (ok) m.is = {pid: w.get_pid(), title: w.get_title() ?? '', wm_class: w.get_wm_class() ?? '', id: w.get_stable_sequence()}; }
@@ -128,6 +129,16 @@ export class Card {
     }
     this._sign._words.text = text; const m = Main.layoutManager.primaryMonitor, [, w] = this._sign.get_preferred_width(-1);
     this._sign.set_position(Math.round(m.x + (m.width - w) / 2), m.y + Main.panel.height + 14); return true;
+  }
+
+  /** Is it really you? Enter on this keyboard says yes. The key belongs to nobody else until it is pressed or the line that asked is gone. */
+  _ask(conn, text, tell) {
+    this._asks?.end(); if (Main.sessionMode.isLocked) { tell(false); return; }
+    const keys = ['Return', 'KP_Enter'].map((k) => global.display.grab_accelerator(k, Meta.KeyBindingFlags.NONE)).filter((a) => a !== Meta.KeyBindingAction.NONE);
+    if (!keys.length) { tell(false); return; }
+    for (const a of keys) Main.wm.allowKeybinding(Meta.external_binding_name_for_action(a), Shell.ActionMode.ALL);
+    const heard = global.display.connect('accelerator-activated', (_d, a) => { if (keys.includes(a) && !Main.sessionMode.isLocked) { this._asks?.end(); tell(true); } });
+    this._asks = {conn, end: () => { global.display.disconnect(heard); keys.forEach((a) => global.display.ungrab_accelerator(a)); this._asks = null; this.sign(''); }}; this.sign(text);
   }
 
   _motion() {   // how evenly it was drawn, for the diary: pictures, the middle and the slowest gap between them, in ms

@@ -15,10 +15,10 @@ def sign(text):
     except (OSError, ValueError): return False
 
 def key(text, over):
-    """Asks for Enter on this laptop's own keyboard. True: it was pressed. None: this desktop can't ask. over: tells when nobody waits any more."""
+    """Asks for Enter on this laptop's own keyboard. True: it was pressed. None: this desktop can't ask. over: tells when nobody waits any more. An older add-on, or another desktop, only shows the words and answers without "sure"."""
     try:
         with socket.socket(socket.AF_UNIX) as s:
-            s.settimeout(.25); s.connect(str(CARD_SOCK)); s.sendall((json.dumps({"do": "sure", "text": text}) + "\n").encode()); got = b""
+            s.settimeout(.25); s.connect(str(CARD_SOCK)); s.sendall((json.dumps({"do": "sign", "text": text, "key": True}) + "\n").encode()); got = b""
             while b"\n" not in got:   # closing the line takes the question away again
                 if over(): return False
                 try: part = s.recv(4096)
@@ -72,6 +72,7 @@ def trouble(e):
 
 class Phone(threading.Thread):
     """Invites the S26 with a KDE Connect ping (address and a key for this one throw), then talks to its app directly."""
+    teach = False   # it is only asked how far the fingers are out, see teach.py
     tell, many = None, False   # told how much of the files is on the phone; whether it takes folders as they are
     def __init__(self, device, peer, invite=None, keys=False):
         super().__init__(daemon=True)
@@ -124,7 +125,7 @@ class Phone(threading.Thread):
             self.srv.close(); self.conn.settimeout(None); self.conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             for o, v in ((getattr(socket, "TCP_KEEPIDLE", None) or socket.TCP_KEEPALIVE, 3), (socket.TCP_KEEPINTVL, 2), (socket.TCP_KEEPCNT, 4), *([(socket.TCP_USER_TIMEOUT, 11000)] if hasattr(socket, "TCP_USER_TIMEOUT") else [])): self.conn.setsockopt(socket.IPPROTO_TCP, o, v)   # Wi-Fi that went away is noticed in 11 seconds
             self.conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-            self.say(t="hello", grab="pinch" if own.PINCH else "fist", light=own.LIGHT, **({"whose": True} if own.WHOSE else {}), **door.known(), **update.known()); self.tells = bool(first.get("tells")); self.many = bool(first.get("many")); self.state = first.get("t", ""); self.events.put(first)
+            self.say(t="hello", grab="pinch" if own.PINCH else "fist", light=own.LIGHT, **({"whose": True} if own.WHOSE else {}), **({"teach": True} if self.teach else {}), **door.known(), **update.known()); self.tells = bool(first.get("tells")); self.many = bool(first.get("many")); self.state = first.get("t", ""); self.events.put(first)
             if isinstance(first.get("line"), int) and first["line"] > 1023: door.LINE.write_text(str(first["line"]))
             while True:
                 e = self._read()
@@ -420,7 +421,7 @@ class Held:
     SAID = {"gave": "It's in the other hand now", "other": "That isn't the hand that grabbed it", "palm": "Not sure that's your hand. Show your open palm, close it, then open it", "fist": "Make a fist first, then open it"}
     def tell(self, what, camera, x=None, y=None):
         self.refused += what in ("other", "palm")
-        if self.phone.state == "ready": self.phone.say(t="whose", say=what, here=camera == "phone", **({"x": round(x, 3), "y": round(y, 3)} if x is not None and camera == "phone" else {}))
+        if self.phone.state == "ready": self.phone.say(t="whose", say=what, text=self.SAID[what], **({"x": round(x, 3), "y": round(y, 3)} if x is not None and camera == "phone" else {}))
         threading.Thread(target=self.show, args=(self.SAID[what], what == "gave"), daemon=True).start()
     def show(self, text, loud=False): sign(text)
     def may_land(self, who, other, now):
@@ -456,6 +457,7 @@ class Held:
         def wait(): got = key("Press Enter to let go here", lambda: self.asking is not mine); self.asking is mine and self.heard_key(got)
         threading.Thread(target=wait, daemon=True).start()
     def heard_key(self, got):
+        if got is None: sign("")
         self.fault_there = "" if got is not None else "This desktop can't ask for a key"; self.answer = bool(got)
     def asked_for(self, now):
         where, since = self.asking; self.since = now

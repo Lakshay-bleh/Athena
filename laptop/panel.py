@@ -130,7 +130,7 @@ class Panel(tk.Tk):
         grab = row("Grab", ttk.Combobox(rows, state="readonly", values=("Fist", "Pinch")))
         grab.current(s.get("grab") == "pinch")
         grab.bind("<<ComboboxSelected>>", lambda _: save(grab="pinch" if grab.current() else None))
-        for name, on, do in (("Sounds", s.get("sounds", True), lambda v: save(sounds=None if v else False)), (f"Start with {names.SYSTEM}", setup.starts(), setup.start)):
+        for name, on, do in (("Sounds", s.get("sounds", True), lambda v: save(sounds=None if v else False)), ("Only the hand that grabbed", s.get("same_hand", True), lambda v: save(same_hand=None if v else False)), (f"Start with {names.SYSTEM}", setup.starts(), setup.start)):
             v = tk.BooleanVar(value=bool(on))
             box = tk.Checkbutton(rows, variable=v, bg=PAPER, activebackground=PAPER, anchor="w", command=lambda v=v, do=do: do(v.get()))
             box.v = v

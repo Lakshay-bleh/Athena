@@ -40,11 +40,16 @@ class Gesture:
             elif self.stage == "grabbed" and top == "open": self.stage = "thrown"
         return self.stage
 
-def classify(pts, pinch=own.PINCH):
+def fingers(pts):
+    """For each finger how much further from the wrist its tip is than its middle joint: well above 1 when it is out, below 1 when it is folded."""
+    d = lambda a: sum((x - y) ** 2 for x, y in zip(pts[0], pts[a])) ** .5; return [d(tip) / (d(joint) or 1) for tip, joint in ((8, 6), (12, 10), (16, 14), (20, 18))]
+
+def classify(pts, pinch=own.PINCH, up=own.UP, down=own.DOWN):
     d = lambda a, b: sum((x - y) ** 2 for x, y in zip(pts[a], pts[b])) ** .5
     if pinch: gap = d(4, 8) / (d(0, 9) or 1); return "fist" if gap < .28 else "open" if gap > .42 else "between"   # thumb tip to finger tip, against the length of the palm
-    out = sum(d(0, tip) > 1.15 * d(0, pip) for tip, pip in ((8, 6), (12, 10), (16, 14), (20, 18)))
-    return "open" if out >= 3 else "fist" if out == 0 else "between"
+    return shape(fingers(pts), up, down)
+
+def shape(f, up=1.15, down=1.15): return "open" if sum(v > up for v in f) >= 3 else "fist" if max(f) <= down else "between"
 
 def every_hand(all, main, W, H, paint=None):
     """All hands of this picture as whose.py takes them, the followed one first. paint: gives the colour at a place, only used now and then."""
