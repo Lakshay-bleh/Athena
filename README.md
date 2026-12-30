@@ -18,6 +18,8 @@ What lands is the real thing: the same web page at the same place, the same seco
 
 **Hand control.** Press **Super+J**, then point: right and left turn the slides, up and down change the volume. Two fingers up or down scroll, two fingers to the side take a screenshot, a thumb up plays or pauses. A small card shows what was understood. It ends with **Super+J**, after 45 seconds without a hand, or after four minutes, and the camera with it.
 
+**Type on the phone.** On GNOME, **Super+K** gives this keyboard and mouse to the phone: click to tap, turn the wheel to scroll, and type into the box you tapped. Both screens show it. Esc is "back" there; hold Esc, or press **Super+K** again, to have the keyboard back. It works only while the phone is unlocked, never in password fields or banking apps, ends after three minutes without use, and nothing you type is kept.
+
 > [!NOTE]
 > This is an early version, built around one desk: one laptop, one Galaxy S26 and an old Redmi phone as the laptop's camera. Ordinary webcams are newly supported and little tested. Expect rough edges, and please [say what broke](https://github.com/Lakshay-bleh/Athena/issues/new/choose).
 
@@ -101,6 +103,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 |---|---|
 | `throw.py` | One throw from start to end on the laptop |
 | `eyes.py`, `hand.py` | Find the hand and turn its path into smooth movement |
+| `keys.py` | This keyboard and mouse on the phone |
 | `control.py`, `signs.py` | Hand control: what one finger, two fingers or a thumb mean |
 | `carry.py` | Holds the window, talks to the phone, decides which screen the hand is facing |
 | `pick.py`, `front.py`, `selected.py` | Work out what is in front on the laptop |

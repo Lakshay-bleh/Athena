@@ -78,6 +78,7 @@ export default class Settings extends ExtensionPreferences {
     const keys = new Adw.PreferencesGroup({title: 'Without a hand', description: 'One press does the whole throw. No camera is used.'}); page.add(keys);
     keys.add(this._shortcut(window, settings, 'grab-throw-send', 'Throw to the phone', '')); keys.add(this._shortcut(window, settings, 'grab-throw-fetch', 'Fetch from the phone', ''));
     const hands = new Adw.PreferencesGroup({title: 'Hand control'}); page.add(hands); hands.add(this._shortcut(window, settings, 'grab-throw-hands', 'Shortcut', ''));
+    if (settings.settings_schema.has_key('grab-throw-keys')) { const typing = new Adw.PreferencesGroup({title: 'This keyboard and mouse on the phone', description: 'Hold Esc to leave'}); page.add(typing); typing.add(this._shortcut(window, settings, 'grab-throw-keys', 'Shortcut', '')); }
     const beep = new Adw.SwitchRow({title: 'Sounds', subtitle: 'When off, a small sign shows that the camera is on', active: conf.sounds !== false});
     beep.connect('notify::active', () => keep({sounds: beep.active ? undefined : false})); more.add(beep);
     const light = new Adw.SwitchRow({title: 'Light in the dark', subtitle: 'The flash of the camera phone and the screen of the other phone', active: conf.light !== false});

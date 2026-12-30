@@ -121,6 +121,18 @@ Icon=$here/docs/athena.svg
 NoDisplay=true
 J
 
+if [ "$desk" = gnome ]; then
+cat > "$apps/in.grabthrow.Keys.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: Type on the phone
+Comment=This keyboard and mouse on the phone, until you hold Esc
+Exec=/usr/bin/python3 "$here/desks/ask.py" press keys
+Icon=$here/docs/athena.svg
+Categories=Utility;
+J
+fi
+
 cat > "$apps/in.grabthrow.Find.desktop" <<J
 [Desktop Entry]
 Type=Application

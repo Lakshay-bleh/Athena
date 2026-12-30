@@ -9,12 +9,12 @@ gone "$HOME/.config/systemd/user/athena-door.socket" "$HOME/.config/systemd/user
 systemctl --user daemon-reload 2>/dev/null || true
 
 ext="$HOME/.local/share/gnome-shell/extensions/grab-throw@local"
-gone "$ext/card.js" "$ext/extension.js" "$ext/prefs.js" "$ext/start.js" "$ext/metadata.json" "$ext/schemas/gschemas.compiled" "$ext/schemas/org.gnome.shell.extensions.grab-throw.gschema.xml"
+gone "$ext/undo.js" "$ext/board.js" "$ext/away.js" "$ext/keys.js" "$ext/card.js" "$ext/extension.js" "$ext/prefs.js" "$ext/start.js" "$ext/metadata.json" "$ext/schemas/gschemas.compiled" "$ext/schemas/org.gnome.shell.extensions.grab-throw.gschema.xml"
 empty "$ext/schemas"; empty "$ext"
 
 for b in google-chrome chromium BraveSoftware/Brave-Browser microsoft-edge vivaldi; do gone "$HOME/.config/$b/NativeMessagingHosts/in.grabthrow.host.json"; done
 gone "$HOME/.mozilla/native-messaging-hosts/in.grabthrow.host.json" "$HOME/.librewolf/native-messaging-hosts/in.grabthrow.host.json"
-for n in Book Check Recent Pair Meet Find News; do gone "$data_home/applications/in.grabthrow.$n.desktop"; done
+for n in Book Check Recent Pair Meet Find News Keys; do gone "$data_home/applications/in.grabthrow.$n.desktop"; done
 desktop=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
 gone "$desktop/Athena Notes.desktop" "$data_home/fonts/PatrickHand.ttf" "$conf_home/autostart/in.grabthrow.Desk.desktop" "$conf_home/grab-throw/folder"
 
