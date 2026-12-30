@@ -79,6 +79,7 @@ def safe(name):
 
 def order(path, page=0):
     """How to open it. What isn't a document, a picture or a film is only shown in its folder, never run."""
+    if os.path.isdir(path): return ["xdg-open", path]
     if not path.lower().endswith(pick.SHOWN): return ["xdg-open", os.path.dirname(path)]
     if page > 1 and path.lower().endswith(".pdf"):
         try: app = subprocess.run(["xdg-mime", "query", "default", "application/pdf"], capture_output=True, text=True, timeout=2).stdout
