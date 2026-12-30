@@ -17,7 +17,7 @@ Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../
 | `laptop` | Part of its window class on Linux, in small letters |
 | `stays` | `true` when the phone's app of this kind shows something else, like a calculator or the settings. The laptop's window then stays open after a throw. |
 | `web` | Its website, when that is the same thing as the app. The laptop opens it if the app isn't installed there. Leave it out for apps like Instagram, where the front page is not what you were looking at: then the front page opens with the picture one click away. |
-| `chat` | For chat apps with a website: the address where its chats are. The chat that is open is then opened on the other side too. The address also has to be in `host_permissions` of `chrome-addon/manifest.json`. |
+| `chat` | For chat apps with a website: the address where its chats are. The chat that is open is then opened on the other side too. The address also has to be in `host_permissions` of `chrome-addon/manifest.json`, unless the page's address already says which chat it is: then `links` is enough. |
 | `open` | `"app"` if the app shows a blank or wrong page for its website's address, so the app itself opens instead |
 | `links` | Website addresses the phone app only understands in its own words, such as one chat: `[pattern, address for the app]`, with `$1` for the part in brackets |
 | `window` | For a laptop app without a website: `[pattern of its window's title, address for the app]`. `$1` and `$2` are filled in from the title, such as the note and the vault in Obsidian. The phone needs the same address under `links`. |
