@@ -142,7 +142,8 @@ class T(unittest.TestCase):
         self.assertEqual(eyes.room(p(44, 60, .5)), [52, 60, 0.0]); self.assertIsNone(eyes.room([]))
     def test_things_that_keep_still(self):
         import eyes
-        def find(x, y, size): return ([(x, y - size / 2 if i == 9 else y + size / 2 if i == 0 else y) for i in range(21)], size)
+        flat = [(i % 5 - 2, i % 3 - 1, 0) for i in range(21)]
+        def find(x, y, size): return ([(x, y - size / 2 if i == 9 else y + size / 2 if i == 0 else y) for i in range(21)], flat)
         m = eyes.Moving(); cloth, desk = find(.04, .6, .035), find(.4, .8, .12)
         for i in range(60): got = m.pick([cloth], i / 30)
         self.assertIsNone(got); v = eyes.Moving()
