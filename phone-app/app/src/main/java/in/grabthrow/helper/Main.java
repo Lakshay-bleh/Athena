@@ -81,7 +81,8 @@ public class Main extends Activity {
         put(phones(), 20, false);
         if (Door.known(this)) put(new Side(this), 20, false);
         put(snap(), 26, true);
-        put(notebooks(), 18, true);
+        put(webcam(), 18, true);
+        put(notebooks(), 12, true);
         put(recent(), 12, true);
         put(sending(), 22, true);
         put(calls(), 22, false);
@@ -293,6 +294,14 @@ public class Main extends Activity {
         side.addView(words("Your notes, flown to the laptop", 16, R.color.ink));
         all.addView(side, new LinearLayout.LayoutParams(0, -2, 1));
         return button(all, "Snap a page", v -> startActivity(new Intent(this, Capture.class)));
+    }
+
+    /** This phone's camera and microphone, in the laptop's meeting. */
+    private View webcam() {
+        LinearLayout all = panel(Ink.Is.PANEL, R.color.butter);
+        all.addView(words("Use as webcam", 26, R.color.ink));
+        all.addView(words(Webcam.running() ? "It is on. Tap to see it or to stop." : "This phone's camera and microphone, in your laptop's meeting", 16, R.color.ink));
+        return button(all, "Use as webcam", v -> startActivity(new Intent(this, Lens.class)));
     }
 
     /** Three stickers lying on the page. */
