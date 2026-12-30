@@ -14,7 +14,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo
 
-from windows import motion
+from laptop import motion
 
 MARGIN, ROUND, DOTS = 46, 12, 22
 
