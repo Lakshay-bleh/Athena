@@ -86,7 +86,7 @@ public class Catch extends ComponentActivity {
         try {
             wire = Wire.reach(android.util.Base64.decode(key, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP), host, port, () -> done); Wire w = wire;
             boolean cam = getIntent().getBooleanExtra("keys", false) || (BuildConfig.DEBUG && (getIntent().hasExtra("demo") || pretends)) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1,\"many\":1,\"line\":" + Line.port() + "}"); online = true; looking(); gloom(); blind();
+            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1,\"many\":1,\"sure\":1,\"line\":" + Line.port() + "}"); online = true; looking(); gloom(); blind();
             while (!done) {
                 byte[] m = w.read();
                 if (m[0] == Wire.CARD) { drawn = true; Bitmap pic = BitmapFactory.decodeByteArray(m, 1, m.length - 1); ui.post(() -> card.set(pic, item == null ? "" : item.optString("label"))); continue; }
