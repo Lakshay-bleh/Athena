@@ -293,7 +293,7 @@ public class Catch extends ComponentActivity {
     /** Tells the other side, which only then lets go of it, and leaves. */
     private void landed(String why, String how) {
         tell(why == null ? "{\"t\":\"opened\",\"how\":\"" + how + "\"}" : "{\"t\":\"failed\",\"why\":" + JSONObject.quote(why) + "}"); if (why == null && how.equals("itself")) Recent.received(this, item, saved, peer); done = true; if (!how.equals("missing")) ui.postDelayed(this::end, 350);
-        if (!peer && why == null && item.optBoolean("all")) Everyone.pass(this, item, saved);
+        if (!peer && why == null && item.optBoolean("all") && !item.optString("url").startsWith("athena:")) Everyone.pass(this, item, saved);
     }
 
     /** The app is not on this phone. Nothing is installed by itself: this only leads to the store. */
