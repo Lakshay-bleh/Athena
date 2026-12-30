@@ -40,7 +40,7 @@ export default class GrabThrow {
       const w = global.display.focus_window; if (w && w !== this._front_) { this._front_ = w; this._frontAt = now(); }
     });
     // the name must be unique: Ubuntu's dock also has one called 'shortcut'
-    this._keys = Object.entries({'grab-throw-start': null, 'grab-throw-send': 'send', 'grab-throw-fetch': 'fetch'}).filter(([k]) => this._settings.settings_schema.has_key(k));   // GNOME stops altogether on a key it doesn't know
+    this._keys = Object.entries({'grab-throw-start': null, 'grab-throw-all': 'all', 'grab-throw-send': 'send', 'grab-throw-fetch': 'fetch'}).filter(([k]) => this._settings.settings_schema.has_key(k));   // GNOME stops altogether on a key it doesn't know
     for (const [k, way] of this._keys) Main.wm.addKeybinding(k, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
       Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._press(way).catch((e) => logError(e, 'grab-throw')));
   }
@@ -68,7 +68,7 @@ export default class GrabThrow {
     return new Promise((ok) => St.Clipboard.get_default().get_content(CLIP, mime, (_c, b) => ok(b?.get_data() ?? null)));
   }
 
-  /** way: send or fetch without a hand; else the camera watches for one. */
+  /** way: send or fetch without a hand; else the camera watches for one. all: what is thrown goes on from the phone to every other device. */
   async _press(way) {
     const win = this._cards.front(); this._card?.target(win);
     let home = `${GLib.get_home_dir()}/code/grab-throw`;

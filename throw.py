@@ -371,7 +371,7 @@ def main():
             if now in ("grabbed", "thrown") and not held:
                 brain.join(5); items = box.get("items") or [i for i in [brain.is_alive() and pick.unasked(ctx)] if i]   # an app that doesn't answer in time: its picture
                 if not items: note("nothing to throw", why=box.get("error"), heard=heard.is_set(), front=ctx.get("wm_class"), shot=bool(ctx.get("shot")), chrome=len(pick.chrome_tabs())); return problem("Nothing to throw", False)
-                held = items[0]
+                held = dict(items[0], all=True) if "all" in sys.argv[1:] else items[0]
                 if now == "grabbed" and carry and carry.CARD_SOCK.exists() and held["send"] != "none":
                     if held["send"] == "app": held["shot"] = ctx.get("shot")
                     try:

@@ -9,7 +9,7 @@ import own, pick, recent
 HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "athena"
 FILE, BOX = HOME / "waiting.json", HOME / "waiting"
 DAY, OFTEN, MOST = 86400, 12, 50
-KEEP = ("kind", "send", "value", "label", "title", "chat", "at", "page", "front", "tabs", "tab", "address", "stay")
+KEEP = ("kind", "send", "value", "label", "title", "chat", "at", "page", "front", "tabs", "tab", "address", "stay", "all")
 
 @contextmanager
 def list_(write=False):
@@ -30,7 +30,7 @@ def waiting():
     """What waits, the newest first, as lines for the list of throws."""
     with list_() as l: return [dict(i["line"], at=i["at"], n=1, waits=i["id"]) for i in sorted(reversed(l), key=lambda i: -i["at"])]
 
-def can(item): return item["send"] in ("link", "tabs", "files", "text") and item["kind"] != "song" and not item.get("secret")   # a window or a song is something you do now
+def can(item): return item["send"] in ("link", "tabs", "files", "text") and item["kind"] not in ("song", "app") and not item.get("secret")   # a window or a song is something you do now
 
 def put(item, ctx):
     """Keeps it. False when it can't wait, such as something private."""

@@ -3,7 +3,10 @@ import hand
 import os, time, unittest
 os.environ["ATHENA_APPS"] = "/nonexistent"   # your own apps have no part in the tests
 from unittest import mock
-import carry, pick
+import carry, later, pick
+import atexit, pathlib, tempfile
+AWAY = tempfile.TemporaryDirectory(); atexit.register(AWAY.cleanup)   # your own waiting throws have no part in the tests either, and nothing is sent to a real phone
+later.HOME = pathlib.Path(AWAY.name); later.FILE, later.BOX, later.start = later.HOME / "waiting.json", later.HOME / "waiting", lambda: None
 class FakeCard:
     stats = None
     def __init__(self): self.log = []
@@ -651,11 +654,13 @@ class T(unittest.TestCase):
         class P: uploaded = None; moved = 1000
         c = carry.Carry.__new__(carry.Carry); c.item = {"send": "link"}; c.phone, c.let_go, c.start = P(), 100, 90; self.assertFalse(c.stuck(1050)); self.assertTrue(c.stuck(1061))
     def test_no_wifi(self):
-        """By key, without any connection: a message at once, and nothing is lifted."""
+        """By key, without any connection: it waits, or a message at once when it can't wait, and nothing is lifted."""
         import throw
         told = []; item = {"kind": "page", "send": "link", "value": "https://example.com/"}
         with mock.patch.object(throw, "problem", lambda t, *_: told.append(t) or t), mock.patch.object(throw.phone, "address", lambda: None), mock.patch.object(carry, "CARD_SOCK", __import__("pathlib").Path(__file__)):
-            with mock.patch.object(carry, "Phone", side_effect=OSError(101, "Network is unreachable")): throw.by_key("send", {}, lambda: [item], lambda *a, **k: None); self.assertIn("same Wi-Fi", told.pop())
+            with mock.patch.object(carry, "Phone", side_effect=OSError(101, "Network is unreachable")), mock.patch.object(throw.subprocess, "run"):
+                self.assertEqual(throw.by_key("send", {}, lambda: [item], lambda *a, **k: None)[0], "waits"); self.assertEqual(told, []); self.assertEqual([i["item"]["value"] for i in later.json.loads(later.FILE.read_text())], [item["value"]])
+                with mock.patch.object(later, "put", return_value=False): throw.by_key("send", {}, lambda: [item], lambda *a, **k: None); self.assertIn("same Wi-Fi", told.pop())
             line = mock.Mock()
             with mock.patch.object(carry, "Phone", return_value=line), mock.patch.object(carry, "Carry", side_effect=OSError("no card")): throw.by_key("send", {}, lambda: [item], lambda *a, **k: None); self.assertIn("stays here", told.pop()); line.stop.assert_called_once()
             throw.by_key("send", {}, lambda: [{"kind": "private window", "send": "none", "value": [], "why": "private"}], None); self.assertEqual(told, ["private"])

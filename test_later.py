@@ -80,6 +80,9 @@ class FromThePhone(unittest.TestCase):
         what = {"app": "com.pdf", "file": "../a.pdf", "size": 6}
         said, shown, _ = self.go({"id": "2", "what": what}, [b"\2abc", b"\2def", b"\0{}"]); self.assertEqual([m["t"] for m in said], ["send", "begun"]); self.assertTrue(said[1]["ok"]); self.assertEqual(Path(shown[1]).read_bytes(), b"abcdef"); self.assertEqual(Path(shown[1]).parent, self.d / "box")
         said, shown, _ = self.go({"id": "3", "what": what}, [b"\2abc", b"\0{}"]); self.assertFalse(said[1]["ok"]); self.assertIsNone(shown); self.assertEqual(len(list((self.d / "box").iterdir())), 1)
+    def test_all_is_kept(self):
+        """A throw to every device is still one after waiting."""
+        self.assertIn("all", later.KEEP)
     def test_refused(self):
         for w in ({"id": "4"}, {"what": {}}, {"id": "5", "what": {"private": True, "url": "https://a.example/"}}): self.assertFalse(self.go(w)[0][0]["ok"])
 
