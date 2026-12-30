@@ -303,12 +303,15 @@ def give(m, item, tell=lambda share: None, over=lambda: False, asks=lambda: None
     except Stays as e: return "failed", str(e)
     except OSError as e: return "failed", carry.trouble(e)
     end, known = time.monotonic() + SHORT, False   # known: it has said something, so it is that computer and it knows this one
-    def alive(): nonlocal end, known; end, known = time.monotonic() + AGAIN, True
+    far = -1.
+    def alive(share=None):
+        nonlocal end, known, far; known = True
+        if share is None or share > far: end, far = time.monotonic() + AGAIN, far if share is None else share   # a line that always breaks at the same place isn't tried for ever
     while True:
         there = False
         try:
             s, w = dial(m); there = True
-            with s: how, why = once(m, s, w, id, out, files, lambda share: (alive(), tell(share)), over, lambda: (alive(), asks()))
+            with s: how, why = once(m, s, w, id, out, files, lambda share: (alive(share), tell(share)), over, lambda: (alive(), asks()))
             return ("picture" if how == "opened" and picture else how), why or ("" if how == "opened" else f"{m['name']} is locked." if how == "later" else f"{m['name']} could not open it.")
         except EOFError: return "failed", "The file changed while it was on its way, so nothing was sent."
         except (FileNotFoundError, PermissionError) as e: return "failed", carry.trouble(e)
