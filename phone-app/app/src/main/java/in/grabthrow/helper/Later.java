@@ -104,6 +104,18 @@ final class Later {
         return true;
     }
 
+    /** It has just gone by hand after all, so the same thing doesn't land a second time later. */
+    static void done(Context c, Grabber.What w) {
+        Context all = c.getApplicationContext();
+        if (w == null || !file(all).getBaseFile().exists()) return;
+        new Thread(() -> {
+            try {
+                JSONObject line = Recent.made(all, w, what(w));
+                for (JSONObject o : all(all)) if (same(o.optJSONObject("line"), line)) back(all, o.optString("id"));
+            } catch (JSONException e) { Log.w(Catch.TAG, "done", e); }
+        }, "done").start();
+    }
+
     /** Takes it back. False when it is just landing, or has. */
     static boolean back(Context c, String id) { return !landing.equals(id) && drop(c, id); }
 
