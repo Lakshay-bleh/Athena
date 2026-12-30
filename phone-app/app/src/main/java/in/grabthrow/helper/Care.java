@@ -41,16 +41,21 @@ final class Care {
         if (!Settings.canDrawOverlays(c)) add(all, "you", "In Athena on your phone, switch on \"Float on top\"");
         if (Build.VERSION.SDK_INT >= 30 && !Shown.may()) add(all, "you", "In Athena on your phone, switch on \"Find the PDF you're reading\"");
         if (!Kde.here(c)) add(all, "you", "Install KDE Connect on your phone");
-        if (c.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED && Settings.Global.getInt(c.getContentResolver(), "adb_wifi_enabled", 0) == 0) {
-            Settings.Global.putInt(c.getContentResolver(), "adb_wifi_enabled", 1);   // you allowed the laptop in; Android switches it off after every restart
-            SystemClock.sleep(600);
-            if (Settings.Global.getInt(c.getContentResolver(), "adb_wifi_enabled", 0) == 1) add(all, "fixed", "Thrown apps close on your phone again");
-        }
         String wish = Headset.wish(c);
         if (wish != null) add(all, "you", wish);
         Setup.check(c, all);
         if (all.length() == 0) add(all, "ok", "Your phone is ready");
         return all;
+    }
+
+    /** Switches Wireless debugging on, because the laptop is about to close a thrown app here. You allowed it once; Android switches it off after every restart.
+     *  Never in a plain check: Android shows a message each time, and that can interrupt what plays. */
+    static boolean straight(Context c) {
+        if (c.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return false;
+        if (Settings.Global.getInt(c.getContentResolver(), "adb_wifi_enabled", 0) == 1) return true;
+        Settings.Global.putInt(c.getContentResolver(), "adb_wifi_enabled", 1);
+        SystemClock.sleep(600);
+        return Settings.Global.getInt(c.getContentResolver(), "adb_wifi_enabled", 0) == 1;
     }
 
     private static void add(JSONArray all, String state, String text) throws JSONException {

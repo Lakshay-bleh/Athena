@@ -36,6 +36,7 @@ final class Line {
         if (w.which < phones) return phone(c, friends.get(w.which), w, asks, Friends.seen(s.getInetAddress().getHostAddress()));
         if (w.which != laptop) { p.met(w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return false; }
         if (asks.optString("ask").equals("health")) { w.send(new JSONObject().put("t", "health").put("steps", Care.look(c)).toString()); return false; }
+        if (asks.optString("ask").equals("straight")) { w.send(new JSONObject().put("t", "straight").put("ok", Care.straight(c)).toString()); return false; }
         if (asks.optString("ask").equals("awake")) { w.send(new JSONObject().put("t", "awake").put("ok", awake(c)).toString()); return false; }
         if (asks.optString("ask").equals("call")) { s.setSoTimeout(0); new Thread(() -> Headset.serve(c, w, asks.optString("app")), "call").start(); return true; }
         JSONObject more = Together.hear(c, asks); if (more != null) { w.send(more.toString()); return false; }
