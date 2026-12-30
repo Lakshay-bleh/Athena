@@ -26,7 +26,7 @@ None of these except GNOME 46 has carried a window to a real phone yet. If you t
 
 ## What is different from GNOME
 
-- The settings window is GNOME's. Elsewhere, write your phone's id into `~/.config/grab-throw/config.json`; `kdeconnect-cli -l` lists it.
+- The settings window is GNOME's. Elsewhere, the camera and the rest are set in `~/.config/grab-throw/config.json`. The phone needs nothing there: "Athena: Set up phone" does it.
 - Other shortcuts go into `~/.config/grab-throw/desk.json`: `{"throw": "<Super><Alt>g", "send": "<Super>F9", "fetch": ""}`. Log in again afterwards. Cinnamon keeps them in its own keyboard settings, under Custom.
 - A page sent by the phone's button simply opens. It doesn't fly in as a paper plane.
 - A file is taken by selecting it only in GNOME's Files. In another file manager, copy it first with Ctrl+C.

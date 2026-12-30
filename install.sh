@@ -168,7 +168,7 @@ conf="$settings/config.json"
 if [ ! -e "$conf" ]; then
   mkdir -p "$(dirname "$conf")"
   cat > "$conf" <<'J'
-{"phone": "", "camera": "/dev/video0"}
+{"camera": "/dev/video0"}
 J
   chmod 600 "$conf"
 fi
