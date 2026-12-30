@@ -292,7 +292,7 @@ public class Catch extends ComponentActivity {
             if (kind.equals("link") && item.getString("url").startsWith("athena:notes/")) { String[] at = item.getString("url").split("/"); startActivity(Notes.at(this, Uri.decode(at[1]), Integer.parseInt(at[2]), at[3].equals("Cute"))); }
             else if (kind.equals("link") && item.getString("url").startsWith("athena:call")) startActivity(new Intent(this, Talk.class).setData(Uri.parse(item.getString("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             else if (gone != null) { how = "missing"; ask(gone[0], gone[1], item.getString("url")); }
-            else if (kind.equals("link")) { String to = item.has("chat") ? Links.chat(this, item.getString("url")) : null, at = to != null && Chat.exact(to, item.getJSONObject("chat").optString("id")) != null ? "" : Links.open(this, item.getString("url"), item.optString("title")); if (to != null && !"same place".equals(at)) chat(to, item.getJSONObject("chat")); }
+            else if (kind.equals("link")) { String url = item.getString("url"), to = item.has("chat") || Links.tells(this, url) ? Links.chat(this, url) : null; JSONObject chat = item.has("chat") ? item.getJSONObject("chat") : new JSONObject(); String at = to != null && Chat.exact(to, chat.optString("id")) != null ? "" : Links.open(this, url, item.optString("title")); if (to != null && !"same place".equals(at)) chat(to, chat); }
             else if (kind.equals("app")) { Intent app = getPackageManager().getLaunchIntentForPackage(Links.app(this, item.optString("app"), item.optString("name")));
                 if (app != null) { startActivity(app); talk.execute(this::forget); if (item.has("chat") && Links.chats(this, app.getComponent().getPackageName())) chat(app.getComponent().getPackageName(), item.getJSONObject("chat")); } else { how = "missing"; ask(item.optString("name"), item.optBoolean("store", true) ? item.optString("app").split(" ")[0] : "", null); } }
             else if (kind.equals("text")) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Thrown", item.getString("text"))); Typed.into(this, item.getString("text")); }
@@ -308,13 +308,11 @@ public class Catch extends ComponentActivity {
     }
 
     /** The app is not on this phone. Nothing is installed by itself: this only leads to the store. */
-    /** The app is open; now the chat in it. Goes on after this screen has gone. */
+    /** The very chat in the app. Without its own number the app stays where it opened: several chats can have the same name, so nobody looks for one. */
     private void chat(String app, JSONObject what) {
-        Context all = getApplicationContext(); String name = what.optString("name").trim(), id = what.optString("id");
-        Intent exact = Chat.exact(app, id);
-        if (exact != null) try { startActivity(exact.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)); return; } catch (RuntimeException e) { Log.w(TAG, "no chat by number"); }
-        if (Chat.numbered(app)) { Toast.makeText(all, "The app is open, but the laptop couldn't tell which chat it was.", Toast.LENGTH_LONG).show(); return; }   // no looking for a name: several can have it
-        Chat.find(all, app, what, s -> { if (s != Chat.Step.OPEN) new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(all, s == Chat.Step.MANY ? "There are several chats called " + name + ". Tap the right one." : "Couldn't find the chat with " + name + " here.", Toast.LENGTH_LONG).show()); });
+        Intent exact = Chat.exact(app, what.optString("id"));
+        if (exact != null) try { startActivity(exact.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)); return; } catch (RuntimeException e) { Log.w(TAG, "no chat by number"); Intent home = getPackageManager().getLaunchIntentForPackage(app); if (home != null) startActivity(home); }
+        Toast.makeText(getApplicationContext(), "The app is open, but it couldn't be told exactly which chat it was.", Toast.LENGTH_LONG).show();
     }
     private void ask(String name, String app, String page) {
         float d = getResources().getDisplayMetrics().density; int pad = (int) (22 * d);
