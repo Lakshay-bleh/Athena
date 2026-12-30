@@ -34,7 +34,7 @@ def keep(**more):
 
 def renew():
     """A new key on the same port, so that a phone that was replaced stays outside. setup() after this starts the door afresh."""
-    keep(key=secrets.token_hex(32), phone=""); LINE.unlink(missing_ok=True)
+    keep(key=secrets.token_hex(32), phone="", post=False); LINE.unlink(missing_ok=True)
     subprocess.run(["systemctl", "--user", "stop", "athena-door.service"], capture_output=True)   # it may still know the old one
 
 def exact(c, n):
@@ -60,7 +60,7 @@ def ring(ip, call, heard, patience=1.2):
                 said = json.loads(box.decrypt(struct.pack(">IQ", 1, n), exact(s, size), None)[1:]).get("t")
                 if said == "heard": heard(); s.settimeout(4)
                 else: return said
-    except Exception as e: print("line", type(e).__name__, flush=True)   # KDE Connect calls then
+    except Exception as e: print("line", type(e).__name__, flush=True)   # it is looked for and called again, see carry.py
 
 def ask(ip, what, patience=8, most=9999, port=None):
     """One question to the Athena app on the phone, over its own line."""
@@ -236,6 +236,17 @@ def visit(c, key, add, there=None):
                     for say in notes(w):
                         a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode() if isinstance(say, dict) else b"\1" + say, None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return
+                if w.get("t") == "touch":   # the phone as mouse and keyboard
+                    import remote
+                    def hear():
+                        nonlocal got
+                        n, = struct.unpack(">I", exact(c, 4))
+                        if not 17 <= n <= 1 << 16: raise OSError("bad size")
+                        m = json.loads(box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None)[1:]); got += 1; return m if isinstance(m, dict) else {}
+                    def say(m):
+                        nonlocal sent
+                        a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(m).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
+                    remote.touch(hear, say); return
                 if w.get("t") == "headset":   # calls on the laptop: set up, tried, or undone
                     import headset
                     steps = headset.pair(bool(w.get("bonded"))) if w.get("do") == "pair" else headset.test() if w.get("do") == "test" else []
@@ -253,7 +264,7 @@ def visit(c, key, add, there=None):
                     return
                 if w.get("t") == "webcam" and sys.platform != "linux":
                     a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps({"t": "begun", "ok": False, "why": "The phone can be the webcam of a Linux laptop only, for now."}).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a); return
-                if w.get("t") in ("later", "scan", "webcam"):   # it waited on the phone until this laptop was back
+                if w.get("t") in ("later", "scan", "post", "webcam"):   # it waited on the phone until this laptop was back, or somebody sends it
                     def say(m):
                         nonlocal sent
                         a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(m).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)

@@ -57,7 +57,7 @@ def trouble(e):
     return str(e) if isinstance(e, pick.TooBig) else "It could not be sent, so it is back here."
 
 class Phone(threading.Thread):
-    """Invites the S26 with a KDE Connect ping (address and a key for this one throw), then talks to its app directly."""
+    """Calls the S26 over its own line (address and a key for this one throw), then its app calls back and they talk."""
     tell, many = None, False   # told how much of the files is on the phone; whether it takes folders as they are
     def __init__(self, device, peer, invite=None, keys=False):
         super().__init__(daemon=True)
@@ -69,11 +69,23 @@ class Phone(threading.Thread):
         self.steps = {}; self.born = time.time()   # for the diary: when the phone heard the call, and when its screen came
         self.dark, self.pace = None, {}   # when it found the room dark; how quick it was in this throw
         self.box, self.sent, self.got, self.lock, self.conn, self.over = AESGCM(self.key), 0, 0, threading.Lock(), None, False
-        self.srv = socket.create_server((my_address(peer), 0)); self.srv.settimeout(12)
-        self.call = "GT1 %s %d %s" % (*self.srv.getsockname(), base64.urlsafe_b64encode(self.key).decode()) + (" K" if keys else "")   # K: no hand this time, so the phone leaves its camera off
-        self.peer = peer; self.invite = invite or (lambda text: self._direct(text) or subprocess.run(["kdeconnect-cli", "-d", device, "--ping-msg", text], capture_output=True, timeout=8))
+        self.keys = keys; self._open(peer)   # K: no hand this time, so the phone leaves its camera off
+        self.invite = invite or self._find
+    def _open(self, peer):
+        self.peer, self.srv = peer, socket.create_server((my_address(peer), 0)); self.srv.settimeout(12)
+        self.call = "GT1 %s %d %s" % (*self.srv.getsockname(), base64.urlsafe_b64encode(self.key).decode()) + (" K" if self.keys else "")
+    CALLS = 10   # seconds in which it is called again and again: its Wi-Fi may nap, or it is somewhere else by now
+    def _find(self, text):
+        import old_way, select, where
+        if self._direct(text): return
+        old_way.ping(text); end = time.time() + self.CALLS
+        while not self.over and time.time() < end and not select.select([self.srv], [], [], .3)[0]:   # it may be here already, only its "heard" got lost
+            now = where.find()
+            if now and my_address(now) != self.srv.getsockname()[0]: self.srv.close(); self._open(now)   # it reaches the laptop at another address there
+            elif now: self.peer = now
+            if self._direct(self.call): return
     def _direct(self, text):
-        """Straight to the app. True when it heard; else KDE Connect calls, which takes longer."""
+        """Straight to the app. True when it heard."""
         heard = threading.Event(); step = lambda k: self.steps.setdefault(k, round(time.time() - self.born, 2))
         def ring():
             how = door.ring(self.peer, text, lambda: (step("heard"), heard.set())); heard.over = True

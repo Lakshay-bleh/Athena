@@ -185,8 +185,9 @@ def notebook(o, named=False):
     p = o.split("/"); f = next((f for f in shelf.booklets() if f.name == unquote(p[1])), None); return (f and shelf.name(f)[0]) if named else [str(f), p[2]] if f and len(p) > 2 else []
 
 def again(i):
-    """To the phone once more, through KDE Connect. Only what can go without its window."""
-    o = i.get("open") or ""; return ["kdeconnect-cli", "-d", own.PHONE, "--share", o] if own.PHONE and i.get("kind") != "tabs" and (pick.web(o) or i.get("kind") == "file" and os.path.isfile(o)) else None
+    """To the phone once more. Only what can go without its window. Python: this one may lack what the line needs."""
+    o = i.get("open") or ""; how = [] if i.get("kind") == "tabs" else ["--link"] if pick.web(o) else [""] if i.get("kind") == "file" and os.path.isfile(o) else []
+    return [os.environ.get("ATHENA_PYTHON") or str(Path(__file__).resolve().with_name(".venv") / "bin/python"), str(Path(__file__).resolve().with_name("post.py")), *filter(None, how), o] if how else None
 
 # ---- the window
 
@@ -300,7 +301,7 @@ def main():
             else: self.toasts.add_toast(Adw.Toast(title="It isn't here any more" if i.get("kind") == "file" else "There is nothing to open"))
         def throw(self, i, share):
             def done(p, r):
-                good = p.wait_finish(r) and p.get_successful(); self.toasts.add_toast(Adw.Toast(title=own.words("On its way to {phone}" if good else "{phone} isn't connected")))
+                good = p.wait_finish(r) and p.get_successful(); self.toasts.add_toast(Adw.Toast(title=own.words("It is on {phone}" if good else "{phone} didn't take it")))
                 if good: add(dict(i, way="sent", at=round(time.time(), 3), n=1))
             Gio.Subprocess.new(share, Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE).wait_async(None, done)
 

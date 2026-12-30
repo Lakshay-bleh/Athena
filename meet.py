@@ -2,7 +2,7 @@
 """Sets up the phone with one picture code. The Athena app scans it, and the two know each other: the phone gets the key of door.py, the laptop the phone's name and where to call it.
 The code works once and only while its window is open. The same phone may scan again at any time; another phone takes the place of the first only when you say so here.
 meet.py: the window. meet.py serve: what is behind it, one line of JSON for each thing that happens."""
-import ast, base64, hashlib, hmac, json, os, re, secrets, select, socket, struct, subprocess, sys, threading, time, urllib.parse
+import base64, hashlib, hmac, json, os, re, secrets, select, socket, struct, subprocess, sys, threading, time, urllib.parse
 from pathlib import Path
 import asone, door, mates, own
 
@@ -84,8 +84,8 @@ def greet(asks, secret, ip, replace=False):
     door.keep(phone=id_)
     asone.here(ip)
     door.LINE.parent.mkdir(parents=True, exist_ok=True); door.LINE.write_text(str(port))
-    settle(**({"phone_name": name, "phone": None} if was else {} if own.fresh("phone_name") else {"phone_name": name}))   # a name you gave it yourself stays
-    return {"t": "paired", **door.known()}, {"t": "met", "name": name, "door": works}
+    kept = settle(**({"phone_name": name, "phone": None} if was else {} if own.fresh("phone_name") else {"phone_name": name}))   # a name you gave it yourself stays
+    return {"t": "paired", **door.known()}, {"t": "met", "name": name, "door": works, **({} if kept else {"mistake": True})}
 
 
 def meet(c, secret, replace=False, typed=None):
@@ -101,48 +101,11 @@ def meet(c, secret, replace=False, typed=None):
 def known(): return {"t": "computers", "all": [{"id": m["id"], "name": m["name"]} for m in mates.all_()]}
 
 
-# KDE Connect: throwing calls the phone with it when Athena's own line sleeps, and big files go over it
-
-def bus(path, method, *a):
-    return asone.run("gdbus", "call", "--session", "--timeout", "4", "--dest", "org.kde.kdeconnect", "--object-path", path, "--method", method, *a)
-
-
-def names(seen, paired):
-    """{id: name}. None when KDE Connect isn't there."""
-    out = bus("/modules/kdeconnect", "org.kde.kdeconnect.daemon.deviceNames", str(seen).lower(), str(paired).lower())
-    if not out: return None
-    try: return dict(ast.literal_eval(out.replace("@a{ss} ", "", 1).strip())[0])
-    except (ValueError, SyntaxError, IndexError): return {}
-
-
-def link(name):
-    """How far KDE Connect is with this phone. It is recognised by its name; when that fits none, you choose."""
-    mine = names(False, True)
-    if mine is None: return {"state": "none"}
-    if own.fresh("phone") in mine: return {"state": "ready"}
-    same = [i for i, n in mine.items() if n.strip().casefold() == name.strip().casefold()]
-    if len(same) == 1: return {"state": "ready" if settle(phone=same[0]) else "mistake"}
-    new = {i: n for i, n in (names(True, False) or {}).items() if i not in mine}
-    same = [i for i, n in new.items() if n.strip().casefold() == name.strip().casefold()]
-    if len(same) == 1: return {"state": "pair", "id": same[0]}
-    return {"state": "which" if mine or new else "wait", "paired": mine, "new": new}
-
-
-def linked():
-    """For the list on the phone."""
-    return bool(own.fresh("phone")) and own.fresh("phone") in (names(False, True) or {})
-
-
-def ask_pair(id_):
-    """The phone asks its owner now. Older versions called it differently."""
-    if re.fullmatch(r"\w[\w-]*", id_): bus(f"/modules/kdeconnect/devices/{id_}", "org.kde.kdeconnect.device.requestPairing") or bus(f"/modules/kdeconnect/devices/{id_}", "org.kde.kdeconnect.device.requestPair")
-
-
 # what is behind the window
 
 def serve(say, orders, where=hosts, every=1.5):
-    """orders: a file with one word a line, "replace", "pair ID", "use ID", "join CODE", "forget ID". Ends with it."""
-    srv = socket.create_server(("", 0)); srv.settimeout(.2); replace, met, shown, state, next_ = False, None, None, None, 0
+    """orders: a file with one word a line, "replace", "join CODE", "forget ID". Ends with it."""
+    srv = socket.create_server(("", 0)); srv.settimeout(.2); replace, met, shown, next_ = False, None, None, 0
     secret, typed = secrets.token_bytes(32), None; over = threading.Event(); todo = []
     threading.Thread(target=lambda: ([todo.append(l.strip()) for l in orders], over.set()), daemon=True).start()
     say(known())
@@ -151,8 +114,6 @@ def serve(say, orders, where=hosts, every=1.5):
             while todo:
                 what, _, id_ = todo.pop(0).partition(" ")
                 if what == "replace": replace, shown = True, None; secret = secrets.token_bytes(32)
-                elif what == "pair": ask_pair(id_)
-                elif what == "use" and re.fullmatch(r"\w[\w-]*", id_): settle(phone=id_)
                 elif what == "forget": mates.forget(id_); say(known())
                 elif what == "join":
                     try: m = mates.join(id_); say({"t": "mate", "name": m["name"], "catches": bool(mates.opened()), "there": bool(m["port"])}); say(known())
@@ -163,7 +124,6 @@ def serve(say, orders, where=hosts, every=1.5):
                 if now != shown and not met:
                     shown = now; port = srv.getsockname()[1]; words, typed = mates.short(now[0], port) if now else ("", None)
                     say({"t": "code", "png": base64.b64encode(drawn(code(now, port, secret))).decode(), "type": words} if now else {"t": "no wifi"})
-                if met and (is_ := link(met)) != state: state = is_; say({"t": "kde", **is_})
             try: c, _ = srv.accept()
             except TimeoutError: continue
             try: event = meet(c, secret, replace, typed)
@@ -209,18 +169,13 @@ def window():
             try: p.stdin.write(words + "\n"); p.stdin.flush()
             except (OSError, ValueError): pass
         def press(name, do): does[0] = do; button.set_label(name or ""); button.set_visible(bool(name))
-        def row(name, done, go=None, do=None):
-            r = Gtk.Box(spacing=12, css_classes=["row"]); r.append(Gtk.Label(label="✓" if done else "○", css_classes=["tick"])); r.append(Gtk.Label(label=name, xalign=0, hexpand=True, wrap=True))
-            if go: b = Gtk.Button(label=go, css_classes=["go"], valign=Gtk.Align.CENTER); b.connect("clicked", lambda b: (b.set_sensitive(False), do())); r.append(b)
-            rows.append(r)
+        def row(name, done):
+            r = Gtk.Box(spacing=12, css_classes=["row"]); r.append(Gtk.Label(label="✓" if done else "○", css_classes=["tick"])); r.append(Gtk.Label(label=name, xalign=0, hexpand=True, wrap=True)); rows.append(r)
         def join(_):
             if entry.get_text().strip(): go.set_sensitive(False); order("join " + " ".join(entry.get_text().split()))
         entry.connect("activate", join); go.connect("clicked", join)
         def fresh():
             while (r := rows.get_first_child()): rows.remove(r)
-        def run(*cmd):
-            try: subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except OSError: pass
         who = [""]
         def heard(m):
             t = m["t"]
@@ -243,19 +198,9 @@ def window():
                 who[0] = m["name"]; big.set_label(f"{m['name']} is here"); say.set_label(f"This laptop throws to {m['now']}. Only one phone can be the laptop's own.")
                 press(f"Use {m['name']} from now on", lambda: order("replace"))
             elif t == "met":
-                who[0] = m["name"]; picture.set_visible(False); code.set_visible(False); press(None, None); fresh(); big.set_label(f"{m['name']} is connected"); say.set_label("It now shows the few switches Android wants from you, each with its button."); row(f"Athena on {m['name']}", True)
+                who[0] = m["name"]; picture.set_visible(False); code.set_visible(False); press("Done", w.close); fresh(); big.set_label(f"{m['name']} is connected"); say.set_label("It now shows the few switches Android wants from you, each with its button. When they are ticked, press Super+G and throw."); row(f"Athena on {m['name']}", True)
                 if not m["door"]: row("“Send to laptop” needs systemd, which isn't here. Throwing works.", False)
-            elif t == "kde":
-                fresh(); row(f"Athena on {who[0]}", True); s = m["state"]
-                if s == "ready": row("KDE Connect", True); say.set_label("When the phone's list is ticked too, press Super+G and throw."); press("Done", w.close)
-                elif s == "none": row("KDE Connect isn't on this laptop. Run install.sh again.", False)
-                elif s == "mistake": row(f"The settings file has a mistake in it: {asone.config()}", False)
-                elif s == "pair": row(f"KDE Connect sees {who[0]}. Pair them, then tap Accept on the phone.", False, "Pair", lambda: order("pair " + m["id"]))
-                elif s == "wait": row(f"Open KDE Connect on {who[0]}. It is found by itself.", False)
-                else:
-                    row(f"Which of these is {who[0]} in KDE Connect? If it is none, open KDE Connect there.", False)
-                    for i, n in m["paired"].items(): row(n, False, "This one", lambda i=i: order("use " + i))
-                    for i, n in m["new"].items(): row(n, False, "Pair", lambda i=i: order("pair " + i))
+                if m.get("mistake"): row(f"The settings file has a mistake in it: {asone.config()}", False)
             return False
         def read():
             for l in p.stdout:

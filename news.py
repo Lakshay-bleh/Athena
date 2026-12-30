@@ -15,7 +15,7 @@ def locked():
 def plain(w):
     """Only what is needed, and only so much of it."""
     out = {k: " ".join(str(w.get(k) or "").split()) if k != "text" else str(w.get(k) or "").strip() for k in ("id", "app", "title", "text")}
-    return {**{k: v[:n] for (k, v), n in zip(out.items(), (40, 60, 120, 600))}, "t": w["t"], "reply": bool(w.get("reply"))}
+    return {**{k: v[:n] for (k, v), n in zip(out.items(), (40, 60, 120, 600))}, "t": w["t"], "reply": bool(w.get("reply")), **({"call": True} if w.get("call") else {})}
 
 
 def visit(w):
@@ -41,6 +41,11 @@ def send(id_, text):
     except (OSError, subprocess.TimeoutExpired): said = []
     last = said[-1] if said else ""
     return None if last == "replied" else "It is gone on the phone, so nothing was sent." if last == "gone" else "Not sent. The phone didn't answer."
+
+
+def dismiss(id_):
+    """Swiped away here, so it goes there too."""
+    subprocess.Popen([os.environ.get("ATHENA_PYTHON") or str(asone.HERE / ".venv/bin/python"), str(asone.HERE / "asone.py"), "dismiss", id_], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 STYLE = """
@@ -89,7 +94,7 @@ def main():
 
     class News:
         def __init__(self, app):
-            self.app, self.shown, self.last = app, {}, time.monotonic()   # what the phone calls it: (number here, what it says, since when)
+            self.pressed = set(); self.app, self.shown, self.last = app, {}, time.monotonic()   # what the phone calls it: (number here, what it says, since when)
             app.hold(); css = Gtk.CssProvider(); css.load_from_data(STYLE, -1); Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
             self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
             self.bus.signal_subscribe(NAME, NAME, None, PATH, None, 0, self.happened)
@@ -118,7 +123,7 @@ def main():
             old = self.shown.get(w["id"], (0,))[0]
             if not old and len(self.shown) > 40: return False
             acts = ["reply", "Reply", "default", "Reply"] if w["reply"] else []
-            hints = {"category": GLib.Variant("s", "im.received")}
+            hints = {"category": GLib.Variant("s", "call.incoming" if w.get("call") else "im.received"), **({"urgency": GLib.Variant("y", 2)} if w.get("call") else {})}   # a call stays until it is taken or over
             n = self.call("Notify", GLib.Variant("(susssasa{sv}i)", (w["app"], old, "phone-symbolic", w["title"] or w["app"], GLib.markup_escape_text(w["text"], -1), acts, hints, -1))).unpack()[0]
             self.shown[w["id"]] = (n, w, time.monotonic()); self.last = time.monotonic(); return True
 
@@ -136,8 +141,11 @@ def main():
         def happened(self, _, sender, path, iface, signal, args):
             n = args.unpack(); one = next((v for v in self.shown.values() if v[0] == n[0]), None)
             if not one: return
-            if signal == "ActionInvoked" and one[1]["reply"]: Box(self.app, one[1], self.take).present()
-            elif signal == "NotificationClosed": self.shown.pop(one[1]["id"], None); self.last = time.monotonic()
+            if signal == "ActionInvoked" and one[1]["reply"]: self.pressed.add(n[0]); Box(self.app, one[1], self.take).present()
+            elif signal == "NotificationClosed":
+                self.shown.pop(one[1]["id"], None); self.last = time.monotonic()
+                if n[1] == 2 and n[0] not in self.pressed and not one[1].get("call"): dismiss(one[1]["id"])   # 2: by a person. A press on "Reply" closes it the same way, but there it must stay until the answer is sent
+                self.pressed.discard(n[0])
 
         def tidy(self):
             for k, v in list(self.shown.items()):

@@ -53,12 +53,12 @@ export class Card {
   }
 
   _serve(conn) {
-    let taken = false;   // a line that only shows a sign never takes the window from another
+    let points = false, taken = false;   // a line that only shows a sign never takes the window from another
     const input = new Gio.DataInputStream({base_stream: conn.get_input_stream()});
     const next = () => input.read_line_async(GLib.PRIORITY_DEFAULT, null, (s, r) => {
       let line = null;
       try { [line] = s.read_line_finish_utf8(r); } catch { /* closed */ }
-      if (line === null) { if (this._conn === conn) { this._conn = null; this.back(); } this._flying?.get(conn)?.leave(); this._flying?.delete(conn); return; }
+      if (line === null) { if (points) { this.touch?.({end: true}); this.sign(''); } if (this._conn === conn) { this._conn = null; this.back(); } this._flying?.get(conn)?.leave(); this._flying?.delete(conn); return; }
       let ok = false, m = {};
       try { m = JSON.parse(line); } catch { /* answered with false */ }
       if (m.do === 'press') { ok = !!this.press && !Main.sessionMode.isLocked; if (ok) this.press(m.way); }   // the phone's own shortcut
@@ -66,6 +66,8 @@ export class Card {
       else if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
       else if (m.do === 'hand') ok = !!this.hand && !Main.sessionMode.isLocked && this.hand(m.act);   // hand mode, see control.py
       else if (m.do === 'front') { const w = real(global.display.focus_window) ? global.display.focus_window : null; ok = !!w && !Main.sessionMode.isLocked; if (ok) this._keyboard(); if (ok) m.is = {pid: w.get_pid(), title: w.get_title() ?? '', wm_class: w.get_wm_class() ?? '', id: w.get_stable_sequence()}; }
+      else if (m.do === 'touch' && m.able) ok = !!this.touch;   // only asks
+      else if (m.do === 'touch') { ok = !!this.touch && !Main.sessionMode.isLocked && this.touch(m); if (ok && m.begin) { points = true; this.sign('Your phone is the mouse'); } }   // see remote.py
       else if (m.do === 'awake') ok = !Main.sessionMode.isLocked;
       else if (m.do === 'paste') ok = this.paste(m);
       else if (m.do === 'put' || m.do === 'putback') { ok = undefined; this._put(m, (yes) => { try { conn.get_output_stream().write(`${JSON.stringify({ok: yes})}\n`, null); } catch { /* gone */ } }); }

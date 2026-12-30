@@ -1,7 +1,7 @@
 """Grab and throw to the S26. No window: a rising sound means the camera is on, a falling one means it is off. No video is saved."""
 import collections, fcntl, json, math, os, signal, subprocess, sys, threading, time
 from pathlib import Path
-import eyes, hand, mates, phone, pick, recent, redmi, own, undo
+import eyes, hand, mates, old_way, phone, pick, post, recent, redmi, own, undo
 try: import carry
 except ImportError: carry = None   # then it throws the old way, without the floating window
 
@@ -114,15 +114,16 @@ def first_in_line(on):
     except OSError: pass
 
 def deliver(item):
-    if item["send"] == "files": item["value"] = [pick.zipped(f) if os.path.isdir(f) else f for f in item["value"]]
-    if item["send"] == "files":
-        if not phone.send(S26, item["value"]): return False
-        subprocess.Popen(["/usr/bin/python3", str(HERE / "phone.py"), S26, *item["value"]], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return True
-    if item["send"] in ("app", "tabs"): return False
-    base = ["kdeconnect-cli", "-d", S26]
-    jobs = {"link": lambda v: [["--share", v]], "text": lambda v: [["--share-text", v]]}[item["send"]](item["value"])
-    return all(subprocess.run(base + j, capture_output=True, timeout=10).returncode == 0 for j in jobs)
+    """Without the floating window: straight to the phone, which keeps files and opens links. post.py says it when a file doesn't get there after all."""
+    how, what = item["send"], item["value"]
+    if how in ("app", "tabs"): return False
+    _, can = post.there()
+    if not can:
+        if how == "files": item["value"] = what = [pick.zipped(f) if os.path.isdir(f) else f for f in what]
+        return old_way.deliver(how, what)
+    if how != "files": return post.go({how: what}, patience=8) is None
+    subprocess.Popen([sys.executable, str(HERE / "post.py"), *map(os.path.abspath, what)], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
 
 def used(item, ctx):
     """A copy is thrown once; the next throw takes what is in front again."""

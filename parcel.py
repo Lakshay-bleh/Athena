@@ -1,5 +1,5 @@
 """A file on its way from the phone to the laptop."""
-import os, re, shutil, subprocess, tempfile, threading, time
+import filecmp, os, re, shutil, subprocess, tempfile, threading, time
 from pathlib import Path
 
 import pick
@@ -57,7 +57,7 @@ class Parcel:
         name = safe(name)
         for n in range(1, 1000):
             to = self.box / (name if n == 1 else f"{Path(name).stem} ({n}){Path(name).suffix}")
-            if to.is_file() and to.stat().st_size == self.size and to.read_bytes() == Path(self.file.name).read_bytes():
+            if to.is_file() and to.stat().st_size == self.size and filecmp.cmp(to, self.file.name, shallow=False):
                 Path(self.file.name).unlink()
                 break
             try: os.link(self.file.name, to)   # unlike a rename, this never replaces anything
