@@ -68,6 +68,11 @@ def sound():
     if "MUTED" in loud or level and float(level[0]) < .05: return TIP, "The laptop's sound is off, so you won't hear the beep"
     return (FIXED, "Switched the laptop's sound service back on") if did else (OK, "The beep can be heard")
 
+def webcam():
+    """Only looks: whether the phone can be the webcam here."""
+    import webcam as w
+    return w.check()
+
 def chrome():
     """Chrome itself is never closed: it looks for its link again twice a minute."""
     if run("pgrep", "-x", "chrome|chromium").returncode: return
@@ -126,7 +131,7 @@ def calls():
     if s == "no radio": return TIP, "This laptop has no Bluetooth, which calls need to move here"
     return TIP, own.words("Tap “Calls on the laptop” in Athena on {phone} once, so that calls can move here" if s == "once" else "Calls need setting up once more: tap “Calls on the laptop” in Athena on {phone}")
 
-DEVICES = (("laptop", (stuck, windows, services, sound, chrome)), ("camera", (camera,)), ("phone", (link, health, calls)))
+DEVICES = (("laptop", (stuck, windows, services, sound, chrome, webcam)), ("camera", (camera,)), ("phone", (link, health, calls)))
 
 def check(tell=lambda *a: None):
     """All devices at the same time. Returns every (device, state, words)."""

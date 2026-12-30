@@ -467,7 +467,7 @@ class Bring(Held):
         elif e.get("t") == "picture":
             self.shot = pick.RUN / "from-phone.jpg"; self.shot.touch(0o600); self.shot.write_bytes(e["data"]); self.card_pic = rounded(self.shot)
         elif e.get("t") == "asleep": return self.back(own.words("{phone} can't see its own screen. In the Athena app there, turn step 4 off and on."))
-        elif e.get("t") == "failed": return self.back(own.words("{phone} couldn't see what is open there. Try again."))
+        elif e.get("t") == "failed": return self.back(e.get("why") or own.words("{phone} couldn't see what is open there. Try again."))
         elif e.get("t") == "blind": return self.back(own.words("Turn on step 4 in the Athena app on {phone}, so it can see its own screen."))
     def _find(self):
         import bring
@@ -491,6 +491,7 @@ class Bring(Held):
         if w.get("call") and not (w.get("meeting") and self.found and self.found[0] in ("page", "address")):   # a meeting that others can join too goes on here by its address
             if w.get("app") in MEET: return self.back(own.words("Meet isn't showing the meeting's code, so the call stays on {phone}. Tap the meeting's name there, then grab again."))
             return self.take_call()
+        if w.get("webcam"): return self.be_webcam()
         if not self.found and w.get("private"): return self.back(hidden)
         if w.get("lost") == "ask" and not w.get("url"): return self.back(own.words("Athena may not look for files on {phone} yet. Open Athena there and tap “Find the PDF you're reading”, then throw it again."))
         if w.get("copied") == "file" and not w.get("file"): return self.back(own.words("What you copied on {phone} did not come through. Try again."))
@@ -516,6 +517,12 @@ class Bring(Held):
         if good and not picture and not w.get("call") and not w.get("copied") and not letter and not w.get("typed"): self.close_there(w.get("app"))
         good and undo.came(w, since, getattr(self, "closing", None))
         return "opened" if good else hidden if w.get("private") else "The laptop could not open it."
+    def be_webcam(self):
+        """The camera app was thrown: the phone becomes this laptop's webcam. It calls the door itself once its camera app is closed, see webcam.py."""
+        import webcam
+        kind, _, why = webcam.where(); diary.note("webcam", kind=kind)
+        if not kind: return self.back(why)
+        self.item = {"kind": "from the phone, webcam"}; self.card.ask(do="land"); self.phone.say(t="landed", webcam=True); time.sleep(.45); self.phone.stop(); self.card.ask(do="gone"); self.card.leave(); return "opened"
     def take_copy(self, w):
         """Copied text is ready to paste here. A copied link opens as well."""
         import bring
