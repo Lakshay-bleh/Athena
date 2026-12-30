@@ -38,7 +38,7 @@ class Webcam(unittest.TestCase):
     def test_from_start_to_end(self):
         v = Visitor(os.urandom(32)); v.send(0, {"t": "webcam", "mic": False}); a = v.hear()
         self.assertEqual((a["t"], a["ok"], a["name"], a["mic"]), ("begun", True, "Athena", False)); self.assertEqual(webcam.running(), self.p.pid)
-        v.send(0, {"t": "turn", "by": 90}); v.send(4, b"\1whole"); v.send(4, b"\0next"); self.assertEqual([v.hear(), v.hear()], [{"t": "ok"}] * 2)
+        v.send(0, {"t": "turn", "by": 90}); v.send(4, b"\1whole"); v.send(4, b"\0next"); self.assertEqual([v.hear(), v.hear()], [{"t": "here"}, {"t": "ok"}]); self.assertEqual(v.hear(), {"t": "ok"})
         end = time.time() + 5
         while (not self.seen.exists() or len(self.pictures()) < 3) and time.time() < end: time.sleep(.02)
         self.assertEqual(self.pictures(), [b'\0{"t": "turn", "by": 90}', b"\4\1whole", b"\4\0next"])

@@ -263,7 +263,7 @@ def arrive(w, hear, say, every=10):
             elif p[0] == JSON:
                 m = json.loads(p[1:])
                 if m.get("t") == "over": break
-                if m.get("t") == "turn": feed.put(p)
+                if m.get("t") == "turn": feed.put(p); answer({"t": "here"})   # once a second, so both know that the other is there
     finally:
         over.set(); feed and feed.end(); mic and mic.end()
         if camera.poll() is None: camera.terminate()
