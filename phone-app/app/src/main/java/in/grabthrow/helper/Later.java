@@ -212,7 +212,7 @@ final class Later {
         }
     }
 
-    /** It is on the laptop now. If this phone still shows that very page, it goes home; anything else on the screen is left alone. */
+    /** It is on the laptop now. If this phone still shows that very page, it goes home; anything else on the screen, and what plays now, is left alone. */
     private static void leave(Context c, JSONObject what) {
         String url = what.optString("url", what.optString("link"));
         if (url.isEmpty()) return;
@@ -220,7 +220,7 @@ final class Later {
             if (Grabber.on == null || Catch.busy()) return;
             Grabber.look(Grabber.on, () -> {
                 Grabber.What w = Grabber.seen;
-                if (w != null && w.said.optString("app").equals(what.optString("app")) && w.said.optString("url", w.said.optString("link")).equals(url)) Grabber.left();
+                if (w != null && w.said.optString("app").equals(what.optString("app")) && w.said.optString("url", w.said.optString("link")).equals(url) && !w.plays()) Grabber.left();
                 else if (!Catch.busy()) Grabber.seen = null;
             });
         });

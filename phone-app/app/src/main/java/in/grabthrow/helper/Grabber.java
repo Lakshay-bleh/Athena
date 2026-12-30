@@ -27,6 +27,7 @@ public class Grabber extends AccessibilityService {
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); p.setColor(0xFF23211D); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(s / 5f); on.drawText(own, wide / 2f, y + s + s / 5f, p);
         }
         private boolean own() { return media != null && media.getPackageName().equals(said.optString("app")); }
+        boolean plays() { try { return own() && media.getPlaybackState() != null && media.getPlaybackState().getState() == PlaybackState.STATE_PLAYING; } catch (RuntimeException e) { return false; } }
         void pause() { try { if (own() && media.getPlaybackState() != null && media.getPlaybackState().getState() == PlaybackState.STATE_PLAYING) { paused = true; media.getTransportControls().pause(); } } catch (RuntimeException e) { /* it ended */ } }
         void play() { try { if (paused) media.getTransportControls().play(); paused = false; } catch (RuntimeException e) { /* it ended */ } }
     }
