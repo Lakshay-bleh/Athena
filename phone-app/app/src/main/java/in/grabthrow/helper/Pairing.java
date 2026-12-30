@@ -288,7 +288,7 @@ public class Pairing extends ComponentActivity {
         Door.learn(getApplicationContext(), said, host);
         laptop = true;
         ready(name);
-        Setup.ask(getApplicationContext());
+        Share.offer(getApplicationContext());
         boolean more = Setup.needs(this);
         runOnUiThread(() -> {
             says.setText(more ? "This phone and " + name + " know each other. Android wants a few switches from you now." : "This phone and " + name + " know each other. Press Super + G there, or both volume buttons here.");

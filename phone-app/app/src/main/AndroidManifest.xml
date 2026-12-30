@@ -11,6 +11,10 @@
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+  <!-- "Use as webcam": the camera is on only as long as its notification is there. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
+  <!-- Files on their way to the laptop go on after you left the app. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
@@ -20,7 +24,7 @@
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
-  <!-- Only for the quiet line that says that a call is on the laptop. Calls work without it. -->
+  <!-- For the quiet lines: a call is on the laptop, the webcam is on, a file is on its way or here. All of it works without them. -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
   <uses-feature android:name="android.hardware.microphone" android:required="false"/>
@@ -37,7 +41,7 @@
   <!-- On a TV only the receiving screen is there. -->
   <uses-feature android:name="android.software.leanback" android:required="false"/>
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
-  <queries><package android:name="com.google.android.youtube.tv"/><package android:name="com.miui.securitycenter"/><package android:name="com.vivo.permissionmanager"/><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="content" android:mimeType="application/pdf"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
+  <queries><intent><action android:name="android.media.action.STILL_IMAGE_CAMERA"/></intent><package android:name="com.google.android.youtube.tv"/><package android:name="com.miui.securitycenter"/><package android:name="com.vivo.permissionmanager"/><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="content" android:mimeType="application/pdf"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
   <application android:name=".Athena" android:label="Athena" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.DayNight">
     <activity android:name=".Main" android:exported="true" android:theme="@style/Home" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"><intent-filter>
       <action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/></activity>
@@ -60,7 +64,13 @@
     <provider android:name="androidx.core.content.FileProvider" android:authorities="in.grabthrow.helper.share" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share"/></provider>
     <activity android:name=".Pages" android:exported="false" android:label="Athena reader" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:configChanges="uiMode"/>
     <activity android:name=".Talk" android:exported="false" android:label="Athena call" android:theme="@android:style/Theme.Material.NoActionBar" android:launchMode="singleTask" android:taskAffinity="in.grabthrow.call" android:excludeFromRecents="true" android:supportsPictureInPicture="true" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"/>
+    <activity android:name=".Remote" android:exported="false" android:theme="@style/Home" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"/>
+    <activity android:name=".Share" android:exported="true" android:label="Send to your laptop" android:theme="@style/Clear" android:excludeFromRecents="true" android:taskAffinity="">
+      <intent-filter><action android:name="android.intent.action.SEND"/><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="*/*"/></intent-filter></activity>
+    <service android:name=".Posting" android:exported="false" android:foregroundServiceType="dataSync"/>
     <receiver android:name=".Headset$Back" android:exported="false"/>
+    <activity android:name=".Lens" android:exported="false" android:label="Use as webcam" android:theme="@style/Home" android:launchMode="singleTask" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"/>
+    <service android:name=".Webcam" android:exported="false" android:foregroundServiceType="camera|microphone"/>
     <service android:name=".Voice" android:exported="false" android:foregroundServiceType="microphone"/>
     <activity android:name=".Film" android:exported="false" android:label="Athena player" android:theme="@android:style/Theme.Material.NoActionBar" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"/>
     <service android:name=".Grabber" android:exported="true" android:label="Athena" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

@@ -21,6 +21,9 @@ final class Door {
     static byte[] again(Context c, byte[] secret) { return Invite.mac(bytes(key(c)), "athena again", secret); }
     static boolean known(Context c) { return notes(c).contains("key"); }
 
+    /** What the laptop calls itself. */
+    static String name(Context c) { String s = notes(c).getString("name", "").replaceFirst("\\.local$", ""); return s.isBlank() ? "your laptop" : s; }
+
     interface Early { JSONObject say() throws Exception; } interface Picture { byte[] make() throws Exception; }
     /** Brings one page. Returns null when the laptop has it, else what went wrong, for a person. plane: said first, so that the plane can come out on the laptop at the right moment; a laptop that doesn't know it skips it. */
     static String bring(Context c, Early plane, JSONObject about, Picture picture) throws Exception {

@@ -96,6 +96,7 @@ public class Catch extends ComponentActivity {
                 switch (j.getString("t")) {
                     case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null || peer && promised != null && getIntent().getBooleanExtra("keys", false) && !promised.equals(Let.what(it))) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; if (!peer && it.has("folder")) folder = Several.room(it.optString("folder")); want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
+                    case "names": if (peer) { JSONArray n = j.getJSONArray("names"); String[] all = new String[Math.min(12, n.length())]; for (int i = 0; i < all.length; i++) all[i] = Thing.brief(n.getString(i), 22); int on = j.optInt("on"); ui.post(() -> card.names(all, on)); } break;   // devices without a camera
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": if (peer && !getIntent().getBooleanExtra("keys", false) && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
                     case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); whose = !peer && j.optBoolean("whose"); teach = !peer && j.optBoolean("teach"); judged = true; if (!peer) { Door.learn(this, j, host); Newer.learn(this, j); apps(); } break;
@@ -106,7 +107,7 @@ public class Catch extends ComponentActivity {
                     case "now": ui.post(() -> buzz(40)); break;   // both phones see: show your hand
                     case "grab": if (peer && SystemClock.uptimeMillis() - closedAt > 2500) { wire.send("{\"t\":\"failed\",\"why\":\"No hand was there.\"}"); break; } ui.post(this::lift); break;   // no other phone gets a look at this screen unless a fist is closed in front of it
                     case "stay": giving = false; pace(); why(j); if (!j.optBoolean("fault") && j.optString("why").isEmpty()) declined(); ui.post(() -> { have = false; stays = true; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
-                    case "landed": pace(); done = true; Recent.sent(this, Grabber.seen, peer); if (!peer) Later.done(this, Grabber.seen); ui.post(() -> { stopCamera(); Grabber.What held = Grabber.seen; boolean copy = held != null && held.copied > 0; if (!peer) Undo.went(held); if (copy) Copied.went(held.copied); if (home || copy) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
+                    case "landed": pace(); done = true; if (!peer && j.optBoolean("webcam")) ui.postDelayed(() -> startActivity(new Intent(this, Lens.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)), 100); Recent.sent(this, Grabber.seen, peer); if (!peer) Later.done(this, Grabber.seen); ui.post(() -> { stopCamera(); Grabber.What held = Grabber.seen; boolean copy = held != null && held.copied > 0; if (!peer) Undo.went(held); if (copy) Copied.went(held.copied); if (home || copy) Grabber.seen = null; else Grabber.left(); ui.postDelayed(this::end, 120); }); break;
                     case "callscreen": if (!peer) Opener.front(Grabber.seen == null ? "" : Grabber.seen.said.optString("app"), this); break;
                     case "file": now = create(peer ? Thing.name(j.getString("name")) : j.getString("name"), folder == null ? "" : "/" + Several.inside(folder, j.optString("in"))); saved.add(now); out = getContentResolver().openOutputStream(now); break;
                     case "endfile": if (out != null) { out.close(); out = null; if (!asks) publish(now); } break;
@@ -303,6 +304,7 @@ public class Catch extends ComponentActivity {
         List<java.io.File> files = f == null ? List.of() : List.of(f); Several many = w.secret ? null : w.many;
         if (many != null && !peer) { many.tell(w.said); files = many.all.stream().map(Several.One::file).toList(); }
         JSONObject says = new JSONObject(w.said.toString()), more = null; if (reads != null && reads.await(3, TimeUnit.SECONDS)) more = half; half = null; if (more != null) for (var k = more.keys(); k.hasNext(); ) { String n = k.next(); says.put(n, more.get(n)); if (n.equals("url")) w.said.put(n, more.get(n)); }   // only in this message: what the phone keeps doesn't have it
+        if (!peer && w.copied == 0 && !w.paper && !w.secret && !Webcam.running() && Links.camera(this, w.said.optString("app"))) says.put("webcam", true);   // a thrown camera app: this phone becomes the laptop's webcam, if the laptop can take that
         wire.send(says.put("t", "what").toString());
         if (files.isEmpty()) return;
         giving = true;

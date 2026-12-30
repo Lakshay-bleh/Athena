@@ -24,8 +24,8 @@ final class Choose {
 
     static void show(Grabber g, List<Friends.One> phones) {
         Map<String, Runnable> rows = new LinkedHashMap<>();
-        if (Door.known(g)) rows.put("The laptop", () -> Start.laptop(g.getApplicationContext()));
-        for (Friends.One f : phones) rows.put(rows.containsKey(f.name) ? f.name + " " + f.id.substring(0, 4) : f.name, () -> Between.start(g, f));
+        if (Door.known(g)) rows.put("The laptop", () -> { Between.last(g, Aim.LAPTOP); Start.laptop(g.getApplicationContext()); });
+        for (Friends.One f : phones) rows.put(rows.containsKey(f.name) ? f.name + " " + f.id.substring(0, 4) : f.name, () -> { Between.last(g, f.id); Between.start(g, f); });
         if (phones.size() > 1) rows.put("Several phones", () -> several(g, phones, new ArrayList<>()));
         if (rows.size() > 1) rows.put("All of them", () -> Everyone.start(g));
         ask(g, "Throw with", rows, null, 15);

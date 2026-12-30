@@ -244,10 +244,20 @@ public class Grabber extends AccessibilityService {
             if (Shown.may()) {
                 for (int i = 0; i < 20 && w.shot == null && !w.secret; i++) SystemClock.sleep(50);
                 w.file = Shown.find(c, called, w.shot);
+                if (w.file != null && w.file.page == 0 && w.shot != null && !w.secret && w.file.file.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")) read(w);
             }
             try { if (w.file == null && Shown.named(called)) w.said.put("lost", Shown.may() ? "gone" : "ask"); } catch (JSONException e) { /* cannot be */ }
         }, "search");
         w.search.start();
+    }
+    /** The printed words on the screen, read on this phone. With them the laptop finds the page in a thick book. */
+    private static void read(What w) {
+        var reader = com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS);
+        try {
+            String text = com.google.android.gms.tasks.Tasks.await(reader.process(com.google.mlkit.vision.common.InputImage.fromBitmap(w.shot.copy(Bitmap.Config.ARGB_8888, false), 0)), 1500, java.util.concurrent.TimeUnit.MILLISECONDS).getText();
+            w.said.put("read", text.substring(0, Math.min(text.length(), 8000)));
+        } catch (Exception | OutOfMemoryError e) { Log.i(Catch.TAG, "screen not read: " + e.getClass().getSimpleName()); }   // then the picture has to do
+        finally { reader.close(); }
     }
     private static Page.Bit bit(AccessibilityNodeInfo o, Rect at) {
         Page.Bit x = new Page.Bit(); CharSequence t = o.getText(), d = o.getContentDescription(), h = o.getHintText(), c = o.getClassName(); String id = o.getViewIdResourceName(), k = c == null ? "" : c.toString();
