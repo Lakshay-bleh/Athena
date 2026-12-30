@@ -141,7 +141,6 @@ Icon=$here/docs/athena.svg
 Categories=Utility;
 J
 
-if [ "$desk" = gnome ]; then
 cat > "$apps/in.grabthrow.Keys.desktop" <<J
 [Desktop Entry]
 Type=Application
@@ -151,7 +150,6 @@ Exec=/usr/bin/python3 "$here/desks/ask.py" press keys
 Icon=$here/docs/athena.svg
 Categories=Utility;
 J
-fi
 
 cat > "$apps/in.grabthrow.Find.desktop" <<J
 [Desktop Entry]

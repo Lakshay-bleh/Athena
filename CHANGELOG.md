@@ -14,7 +14,10 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - The window of a moved call shows the other person's voice as a moving bar.
 - Set up a phone with one picture code; the app then lists what Android still needs.
 - Scan pages with the phone straight into the window that is open on the laptop.
-- Super+K: the laptop's keyboard and mouse on the phone, never in passwords. Hold Esc to leave. GNOME only.
+- Super+K: the laptop's keyboard and mouse on the phone, never in passwords. Hold Esc to leave.
+- Typing on the phone and its screen here now also exist for Plasma 6, Sway, Hyprland, X11 desktops, Windows and Mac. Not yet tried on a real one of these. They end when the computer locks.
+- Two computers can throw to each other: links at their place, tabs, text, files and folders. Pair them by typing a short code; no camera is needed. The other one asks first, and a throw waits while it sleeps. Tried only with two copies on one computer.
+- With another computer paired, its name stands below the card: move the hand left or right to choose where it goes. The last choice is remembered.
 - Teach hand control your own signs. They are kept only on the laptop, as numbers.
 - A receiving screen for Android TV: videos, pictures, PDFs and web pages. Not yet tried on a real TV.
 - A frame made with both hands, or Super+Shift+M, shows the phone's screen on the laptop. Needs scrcpy and Wireless debugging.

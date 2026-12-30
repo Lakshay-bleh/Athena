@@ -91,6 +91,7 @@ export class Card {
       case 'on': return this.on();
       case 'rest': return this.rest(m.side);
       case 'busy': this._waits = !!this._box; return this._waits;
+      case 'names': return this._row(m.names, m.on);
       case 'back': return this.back();
       case 'land': return this.land();
       case 'gone': this._finish(); return true;
@@ -294,9 +295,20 @@ export class Card {
   /** The hand has left the picture: the card drifts to the edge where that happened and waits there, a strip of it still in sight. The next word of the hand brings it back. */
   rest(side) {
     if (!this._box || this._mode !== 'carry') return false;
-    const a = this._area, w = this._box.width * this._small; this._mode = 'rest'; this._edge = side; this._from = null;
+    this._unrow(); const a = this._area, w = this._box.width * this._small; this._mode = 'rest'; this._edge = side; this._from = null;
     this._goal.x = side === 'left' ? a.x - w * 0.32 : a.x + a.width + w * 0.32; this._dim?.ease({opacity: 45, duration: 600}); return true;
   }
+
+  /** The devices without a camera, below the card. The hand goes from name to name; the pink one gets it when the hand opens. */
+  _row(names, on) {
+    if (!this._box || this._mode !== 'carry' || !Array.isArray(names) || !names.length) return false;
+    if (!this._names) { this._names = new St.BoxLayout({reactive: false, style: 'background-color: rgba(28,26,23,.92); border-radius: 30px; padding: 8px; spacing: 8px;'}); Main.layoutManager.uiGroup.add_child(this._names); }
+    this._names.remove_all_children(); names.forEach((n, i) => this._names.add_child(new St.Label({text: `${n}`.length < 23 ? `${n}` : `${`${n}`.slice(0, 21)}…`,
+      style: `font-size: 17px; padding: 9px 18px; border-radius: 22px; ${i === on ? 'background-color: #ff9db5; color: #3b1f33;' : 'color: white;'}`})));
+    const a = this._area, [, w] = this._names.get_preferred_width(-1), [, h] = this._names.get_preferred_height(-1);
+    this._names.set_position(Math.round(a.x + (a.width - w) / 2), Math.round(a.y + a.height * 0.93 - h)); return true;
+  }
+  _unrow() { this._names?.destroy(); this._names = null; }
 
   /** Three dots under the card while the other side is slow. */
   _slow(t) {
@@ -315,7 +327,7 @@ export class Card {
   off(side) {   // the S26 has it now: it flies off this edge and arrives there
     if (!this._box) return false;
     if (this._mode === 'rest') side = this._edge;   // it is half out there already
-    this._waits = false;
+    this._waits = false; this._unrow();
     this._mode = 'off'; this._from = null; const a = this._area, half = this._box.width * this._small / 2 + 260;
     this._goal.x = side === 'left' ? a.x - half : a.x + a.width + half; this._dim?.ease({opacity: 0, duration: 300}); return true;
   }
@@ -332,7 +344,7 @@ export class Card {
     return true;
   }
 
-  _undot() { this._waits = false; this._dots?.destroy(); this._dots = null; }
+  _undot() { this._waits = false; this._unrow(); this._dots?.destroy(); this._dots = null; }
   _unwatch() { this._watch?.forEach(([o, id]) => o.disconnect(id)); this._watch = null; if (this._late) GLib.source_remove(this._late); this._late = 0; }
 
   _become(actor) {   // both have the same shape and place all the way, while one melts into the other
@@ -352,7 +364,7 @@ export class Card {
     if (!this._box) return false; this._box.show(); this._ghosts.forEach((g) => g.show()); this._track = []; this._heard = 0; this._mode = 'carry'; this._dim?.ease({opacity: 110, duration: 250}); return true; }
 
   back() {
-    const b = this._box; if (!b) return false;
+    this._unrow(); const b = this._box; if (!b) return false;
     if (this._mode === 'back') return true;   // the line ends while it is still on its way
     if (this._guest) { if (!['land', 'become'].includes(this._mode)) this._finish(); return true; }
     b.show(); this._undot();

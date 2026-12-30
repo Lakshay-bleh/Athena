@@ -1,7 +1,7 @@
 """Grab and throw to the S26. No window: a rising sound means the camera is on, a falling one means it is off. No video is saved."""
 import collections, fcntl, json, math, os, signal, subprocess, sys, threading, time
 from pathlib import Path
-import eyes, hand, phone, pick, recent, redmi, own, undo
+import eyes, hand, mates, phone, pick, recent, redmi, own, undo
 try: import carry
 except ImportError: carry = None   # then it throws the old way, without the floating window
 
@@ -142,6 +142,7 @@ def tell(item, going):
     """What the person should know after a throw that worked."""
     landed(item)
     undo.left(item, going)
+    if item.get("all"): mates.everyone(item)
     if item.get("say"): text = "Not all of it moved", own.words(item["say"])
     elif going.item["kind"] == "screenshot" and not getattr(going, "missing", False): text = "Sent as a picture", own.words("{phone} has no app for this window.")
     else: return
@@ -162,7 +163,9 @@ def by_key(way, ctx, items, note):
         held = found[0]
         if held["send"] == "none": return problem(held["why"], False), None
         if held["send"] == "app": held["shot"] = ctx.get("shot")
-    try: line = carry.Phone(S26, phone.address(), keys=True)
+    m = mates.button() if way == "send" else None
+    if m: own.NAMES["phone"] = m["name"]
+    try: line = mates.Far(m) if m else carry.Phone(S26, phone.address(), keys=True)
     except OSError: return or_later(own.words("The laptop has no connection to {phone}. Check that both are on the same Wi-Fi."), held, ctx, way == "send"), None
     line.start(); judge = carry.Judge()
     try: going = carry.Carry(held, ctx, .5, .45, line, judge) if way == "send" else carry.Bring(line, judge)
@@ -259,11 +262,13 @@ def main():
         def items(): heard.wait(1.6); used = pick.RUN / "thrown-copy"; return pick.choices(ctx, pick.chrome_tabs(), pick.players(), used.read_text() if used.exists() else None)
         way = next((a for a in sys.argv[1:] if a in ("send", "fetch")), None)
         if way: first_in_line(True); how, sent = by_key(way, ctx, items, note); return how
+        if not camera_there() and mates.all_(): first_in_line(True); how, sent = by_key("send", ctx, items, note); return how   # a computer without a camera can still throw
         if not camera_there(): return problem(f"There is no camera at {own.CAMERA}. Check \"camera\" in the settings file." if own.CAMERA else "Webcam driver is not loaded")
         if not webcam_on and not own.CAMERA: cam = start_camera()   # first, so it wakes while everything else loads
         first_in_line(True); link = {}; sound("wait")
         if not own.CAMERA: threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True).start()
         def call():   # the S26 opens its eyes too, so the hand can also start there
+            if mates.all_() and not mates.phone_there(): return None   # only other computers
             p = carry.Phone(S26, phone.address()); p.start(); return p
         if carry and carry.CARD_SOCK.exists():
             try: line = call()
@@ -384,7 +389,7 @@ def main():
                 if now == "grabbed" and carry and carry.CARD_SOCK.exists() and held["send"] != "none":
                     if held["send"] == "app": held["shot"] = ctx.get("shot")
                     try:
-                        if not line or line.over or state in ("locked", "nocamera", "gone", "left"): line = call()   # it was locked or away a moment ago
+                        if not line or line.over or state in ("locked", "nocamera", "gone", "left"): line = call() or mates.Nobody()   # it was locked or away a moment ago
                         judge.now = "laptop"; judge.s.get("laptop") and carry.learn("laptop", judge); going = carry.Carry(held, ctx, *at, line, judge); sight.holding = True; card = closed and round((time.time() - closed) * 1000); sight.moving.grabbed(); dog.cancel(); dog = threading.Timer(HARD_LIMIT, too_long); dog.daemon = True; dog.start(); continue
                     except OSError as e: note("no floating window", why=repr(e))
             if now == "thrown":

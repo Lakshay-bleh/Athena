@@ -32,6 +32,15 @@ None of these except GNOME 46 has carried a window to a real phone yet. If you t
 - A file is taken by selecting it only in GNOME's Files. In another file manager, copy it first with Ctrl+C.
 - Plasma's shortcut has Shift in it, because Super+G already shows its grid of desktops.
 
+## The phone's keyboard and screen
+
+"Athena: Type on the phone" and "Athena: Phone's screen" are among the apps. For shortcuts, write `"keys": "<Super>k"` and `"mirror": "<Super><Shift>m"` into `desk.json`. `python3 desks check` says what is missing for them.
+
+- On Plasma 6, Sway and Hyprland the keyboard is taken over the layer shell, so `gtk-layer-shell` is needed. Shortcuts of the desktop itself may still work meanwhile. On X11 everything is taken.
+- The phone's screen needs `scrcpy` and `adb`, and "Athena: Connect phone" once.
+- Both end when the computer locks. swaylock, hyprlock, waylock, gtklock, i3lock and xsecurelock are recognised by their program; another locker has to tell systemd-logind.
+- The typing window was tried on GTK's pretend display only, not on one of these desktops.
+
 ## Adding a desktop
 
 Each one is a file in [`desks/`](../desks) with the few things in `Desk` in `desks/base.py`: what is in front, a picture of it, hiding, showing and closing it, and a shortcut. The card, the clipboard and the line to `throw.py` are shared.

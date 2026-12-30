@@ -172,7 +172,7 @@ class X11(Desk):
                 if name in names: names.remove(name); one.reset("binding")
                 continue
             if one.get_strv("binding") and name in names: continue   # changed by you in Cinnamon's settings, perhaps
-            one.set_string("name", "Athena" + {"send": ": throw without a hand", "fetch": ": fetch without a hand"}.get(which, ""))
+            one.set_string("name", "Athena" + {"send": ": throw without a hand", "fetch": ": fetch without a hand", "keys": ": type on the phone", "mirror": ": phone's screen"}.get(which, ""))
             one.set_string("command", ask.order(which))
             one.set_strv("binding", [short])
             names.append(name)

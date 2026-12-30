@@ -90,6 +90,7 @@ class Cards(threading.Thread):
         if do == "sign": return self.words(m)
         if owner is not self.owner: return False
         if do == "grab": return self.grab(m)
+        if do == "names": return self.names(m)
         if do == "move":
             if self.m and self.mode == "rest": self.mode, self.m.pull, self.m.heard = "carry", motion.PULL, None   # a hand has it again
             if self.m and self.mode == "carry": self.m.to(m["x"], m["y"], time.perf_counter())
@@ -97,6 +98,12 @@ class Cards(threading.Thread):
         if do in ("rest", "off", "on", "back", "land", "gone", "close"):
             return {"rest": lambda: self.rest(m.get("side")), "off": lambda: self.off(m.get("side")), "on": self.on, "back": self.back, "land": self.land, "gone": self.finish, "close": lambda: self.close(m)}[do]()
         return False
+
+    def names(self, m):
+        """The devices without a camera, below the card, and the one the hand is on."""
+        if not self.m or self.mode != "carry" or not m.get("names"): return False
+        self.on_screen.names([str(n) for n in m["names"]], m.get("on", 0))
+        return True
 
     def words(self, m):
         self.on_screen.sign(m.get("text") or "", m.get("share"))
@@ -186,6 +193,7 @@ class Cards(threading.Thread):
     def rest(self, side):
         """No hand holds it: it drifts to this edge and waits there, a strip of it still in sight."""
         if not self.m or self.mode not in ("carry", "rest"): return False
+        self.on_screen.names()
         self.edge, self.mode = side, "rest"
         self.m.rest(side)
         return True
@@ -193,6 +201,7 @@ class Cards(threading.Thread):
     def off(self, side):
         """The phone has it now: it flies off this edge and arrives there."""
         if not self.m: return False
+        self.on_screen.names()
         if self.mode == "rest": side = self.edge   # it is half out there already
         self.m.pull = motion.PULL
         ax, _, aw, _ = self.m.area
@@ -213,6 +222,7 @@ class Cards(threading.Thread):
         return m.x - wide / 2, m.y - high / 2, wide, high
 
     def back(self):
+        self.on_screen.names()
         if not self.m: return False
         if self.guest: return self.finish() if self.mode not in ("land", "become") else True
         if self.mode in ("back", "become"): return True
@@ -226,6 +236,7 @@ class Cards(threading.Thread):
 
     def land(self):
         """It opens here: the card waits in the middle and turns into its new window."""
+        self.on_screen.names()
         if not self.m: return False
         ax, ay, aw, ah = self.m.area
         self.m.aim(ax + aw / 2, ay + ah / 2, 1)
@@ -265,6 +276,7 @@ class Cards(threading.Thread):
         return True
 
     def finish(self):
+        self.on_screen.names()
         self.shown_again()
         self.m = self.real = None
         self.mode, self.dark = "", 0.0

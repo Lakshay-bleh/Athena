@@ -35,13 +35,18 @@ def friend():
     return [(OK, own.words("{phone} answers")), *said]
 
 
+def screen():
+    from laptop import mirror
+    return (TIP, mirror.missing()) if mirror.missing() else (OK, "The phone's screen can be shown here, while Wireless debugging is on there")
+
+
 def addon():
     import pick
     return (OK, "The browser add-on is there") if list(pick.RUN.glob("chrome-*.sock")) else (TIP, "With the add-on in Chrome or Edge, only the tab you threw closes")
 
 
 def all():
-    for f in (helper, *setup.CHECKS, camera, friend, addon):
+    for f in (helper, *setup.CHECKS, camera, friend, screen, addon):
         try: said = f()
         except Exception as e: said = YOU, f"{f.__name__} could not be checked: {type(e).__name__}"
         for one in said if isinstance(said, list) else [said] if said else []: yield one

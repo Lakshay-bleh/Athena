@@ -4,7 +4,7 @@ The code works once and only while its window is open. The same phone may scan a
 meet.py: the window. meet.py serve: what is behind it, one line of JSON for each thing that happens."""
 import ast, base64, hashlib, hmac, json, os, re, secrets, select, socket, struct, subprocess, sys, threading, time, urllib.parse
 from pathlib import Path
-import asone, door, own
+import asone, door, mates, own
 
 HERE = Path(__file__).resolve().parent
 GET = "github.com/Lakshay-bleh/Athena/releases"
@@ -88,18 +88,17 @@ def greet(asks, secret, ip, replace=False):
     return {"t": "paired", **door.known()}, {"t": "met", "name": name, "door": works}
 
 
-def meet(c, secret, replace=False):
-    """One visitor. Without the secret of the picture it fails at the first message."""
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+def meet(c, secret, replace=False, typed=None):
+    """One visitor. Without the secret of the picture, or the key of the short code for typing, it fails at the first message. The short one is only for computers."""
     with c:
-        c.settimeout(5); mine = os.urandom(16); c.sendall(mine)
-        box = AESGCM(hmac.new(secret, b"athena line" + mine + door.exact(c, 16), hashlib.sha256).digest())
-        n, = struct.unpack(">I", door.exact(c, 4))
-        if not 17 < n < 4096: raise OSError("bad size")
-        asks = json.loads(box.decrypt(struct.pack(">IQ", 0, 0), door.exact(c, n), None)[1:])
-        answer, event = greet(asks, secret, c.getpeername()[0].removeprefix("::ffff:"), replace)
-        a = box.encrypt(struct.pack(">IQ", 1, 0), b"\0" + json.dumps(answer).encode(), None); c.sendall(struct.pack(">I", len(a)) + a)
-        return event
+        which, wire, asks = mates.heard(c, [secret, *([typed] if typed else [])]); ip = c.getpeername()[0].removeprefix("::ffff:")
+        if asks.get("mate"): answer, event = mates.greet(asks, (secret, typed)[which], ip)
+        elif which: raise ValueError("not a computer")
+        else: answer, event = greet(asks, secret, ip, replace)
+        wire.say(**answer); return event
+
+
+def known(): return {"t": "computers", "all": [{"id": m["id"], "name": m["name"]} for m in mates.all_()]}
 
 
 # KDE Connect: throwing calls the phone with it when Athena's own line sleeps, and big files go over it
@@ -142,10 +141,11 @@ def ask_pair(id_):
 # what is behind the window
 
 def serve(say, orders, where=hosts, every=1.5):
-    """orders: a file with one word a line, "replace", "pair ID", "use ID". Ends with it."""
+    """orders: a file with one word a line, "replace", "pair ID", "use ID", "join CODE", "forget ID". Ends with it."""
     srv = socket.create_server(("", 0)); srv.settimeout(.2); replace, met, shown, state, next_ = False, None, None, None, 0
-    secret = secrets.token_bytes(32); over = threading.Event(); todo = []
+    secret, typed = secrets.token_bytes(32), None; over = threading.Event(); todo = []
     threading.Thread(target=lambda: ([todo.append(l.strip()) for l in orders], over.set()), daemon=True).start()
+    say(known())
     with srv:
         while not over.is_set():
             while todo:
@@ -153,19 +153,25 @@ def serve(say, orders, where=hosts, every=1.5):
                 if what == "replace": replace, shown = True, None; secret = secrets.token_bytes(32)
                 elif what == "pair": ask_pair(id_)
                 elif what == "use" and re.fullmatch(r"\w[\w-]*", id_): settle(phone=id_)
+                elif what == "forget": mates.forget(id_); say(known())
+                elif what == "join":
+                    try: m = mates.join(id_); say({"t": "mate", "name": m["name"], "catches": bool(mates.opened()), "there": bool(m["port"])}); say(known())
+                    except mates.No as e: say({"t": "not", "why": str(e)})
                 next_ = 0
             if time.monotonic() >= next_:
                 next_ = time.monotonic() + every; now = where()
                 if now != shown and not met:
-                    shown = now; say({"t": "code", "png": base64.b64encode(drawn(code(now, srv.getsockname()[1], secret))).decode()} if now else {"t": "no wifi"})
+                    shown = now; port = srv.getsockname()[1]; words, typed = mates.short(now[0], port) if now else ("", None)
+                    say({"t": "code", "png": base64.b64encode(drawn(code(now, port, secret))).decode(), "type": words} if now else {"t": "no wifi"})
                 if met and (is_ := link(met)) != state: state = is_; say({"t": "kde", **is_})
             try: c, _ = srv.accept()
             except TimeoutError: continue
-            try: event = meet(c, secret, replace)
+            try: event = meet(c, secret, replace, typed)
             except Exception as e: print("not met", type(e).__name__, file=sys.stderr, flush=True); continue
             secret = secrets.token_bytes(32); next_ = 0; shown = None   # each code is good for one phone
             if event["t"] == "met": met, replace = event["name"], False
             say(event)
+            if event["t"] == "mate": say(known())
 
 
 # the window
@@ -173,6 +179,7 @@ def serve(say, orders, where=hosts, every=1.5):
 STYLE = """window.meet { background: #FFF6F1; color: #3B1F33; }
 .meet .big { font-family: "Patrick Hand", "Noto Sans"; font-size: 32px; } .meet .say { font-size: 16px; }
 .meet picture { background: white; border-radius: 18px; padding: 12px; }
+.meet .code { font-family: monospace; font-size: 19px; }
 .meet .row { background: white; border-radius: 16px; padding: 12px 18px; font-size: 16px; } .meet .tick { font-size: 22px; color: #CF3826; }
 .meet button.go { background: #FF9DB5; color: #3B1F33; font-family: "Patrick Hand", "Noto Sans"; font-size: 19px; border-radius: 16px; padding: 3px 20px; }"""
 
@@ -191,8 +198,11 @@ def window():
         big, say, picture = text("big"), text("say"), Gtk.Picture(halign=Gtk.Align.CENTER, visible=False); picture.set_size_request(300, 300)
         rows, button = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10), Gtk.Button(css_classes=["go"], halign=Gtk.Align.CENTER, visible=False)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, valign=Gtk.Align.CENTER, vexpand=True, margin_start=28, margin_end=28, margin_bottom=28)
-        for x in (big, say, picture, rows, button): box.append(x)
-        whole = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); whole.append(Adw.HeaderBar(css_classes=["flat"], show_title=False)); whole.append(box); w.set_content(Gtk.WindowHandle(child=whole))
+        code = Gtk.Label(css_classes=["code"], selectable=True, visible=False); code.update_property([Gtk.AccessibleProperty.LABEL], ["Code to type on another computer"])
+        entry, go = Gtk.Entry(placeholder_text="Another computer's code", hexpand=True, max_length=400), Gtk.Button(label="Connect", css_classes=["go"])
+        typing, computers = Gtk.Box(spacing=10), Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10); typing.append(entry); typing.append(go)
+        for x in (big, say, picture, code, rows, button, typing, computers): box.append(x)
+        whole = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); whole.append(Adw.HeaderBar(css_classes=["flat"], show_title=False)); whole.append(box); w.set_content(Gtk.ScrolledWindow(child=Gtk.WindowHandle(child=whole), hscrollbar_policy=Gtk.PolicyType.NEVER))
         p = subprocess.Popen([os.environ.get("ATHENA_PYTHON") or str(HERE / ".venv/bin/python"), str(HERE / "meet.py"), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         does = [None]; button.connect("clicked", lambda _: does[0] and does[0]())
         def order(words):
@@ -203,6 +213,9 @@ def window():
             r = Gtk.Box(spacing=12, css_classes=["row"]); r.append(Gtk.Label(label="✓" if done else "○", css_classes=["tick"])); r.append(Gtk.Label(label=name, xalign=0, hexpand=True, wrap=True))
             if go: b = Gtk.Button(label=go, css_classes=["go"], valign=Gtk.Align.CENTER); b.connect("clicked", lambda b: (b.set_sensitive(False), do())); r.append(b)
             rows.append(r)
+        def join(_):
+            if entry.get_text().strip(): go.set_sensitive(False); order("join " + " ".join(entry.get_text().split()))
+        entry.connect("activate", join); go.connect("clicked", join)
         def fresh():
             while (r := rows.get_first_child()): rows.remove(r)
         def run(*cmd):
@@ -213,14 +226,24 @@ def window():
             t = m["t"]
             if t == "code":
                 picture.set_paintable(Gdk.Texture.new_from_bytes(GLib.Bytes.new(base64.b64decode(m["png"])))); picture.set_visible(True); picture.update_property([Gtk.AccessibleProperty.LABEL], ["Code for the phone"])
-                if not who[0]: big.set_label("Set up your phone"); say.set_label(f"Get Athena on the phone from {GET}\nOpen it, tap “Scan the laptop's code” and point it here."); press(None, None)
+                if not who[0]: big.set_label("Set up your phone"); say.set_label(f"Get Athena on the phone from {GET}\nOpen it, tap “Scan the laptop's code” and point it here.\nOn another computer, type the code below."); press(None, None)
                 else: say.set_label("Hold the phone over the code once more.")
-            elif t == "no wifi": picture.set_visible(False); big.set_label("Join a Wi-Fi first"); say.set_label("The same one as your phone."); press(None, None)
+                code.set_label(m.get("type") or ""); code.set_visible(bool(m.get("type")))
+            elif t == "computers":
+                while (r := computers.get_first_child()): computers.remove(r)
+                for c in m["all"]:
+                    r = Gtk.Box(spacing=12, css_classes=["row"]); r.append(Gtk.Label(label=c["name"], xalign=0, hexpand=True, wrap=True)); b = Gtk.Button(label="Forget", valign=Gtk.Align.CENTER)
+                    b.connect("clicked", lambda _, i=c["id"]: order("forget " + i)); r.append(b); computers.append(r)
+            elif t == "mate":
+                go.set_sensitive(True); entry.set_text(""); big.set_label(f"{m['name']} is connected")
+                say.set_label("Throw to it as you throw to the phone." if m["catches"] and m["there"] else f"{m['name']} can throw here. It can't catch: it has no systemd." if m["catches"] else "This computer can throw there. It can't catch: it has no systemd.")
+            elif t == "not": go.set_sensitive(True); say.set_label(m["why"])
+            elif t == "no wifi": picture.set_visible(False); code.set_visible(False); big.set_label("Join a Wi-Fi first"); say.set_label("The same one as your phone."); press(None, None)
             elif t == "other":
                 who[0] = m["name"]; big.set_label(f"{m['name']} is here"); say.set_label(f"This laptop throws to {m['now']}. Only one phone can be the laptop's own.")
                 press(f"Use {m['name']} from now on", lambda: order("replace"))
             elif t == "met":
-                who[0] = m["name"]; picture.set_visible(False); press(None, None); fresh(); big.set_label(f"{m['name']} is connected"); say.set_label("It now shows the few switches Android wants from you, each with its button."); row(f"Athena on {m['name']}", True)
+                who[0] = m["name"]; picture.set_visible(False); code.set_visible(False); press(None, None); fresh(); big.set_label(f"{m['name']} is connected"); say.set_label("It now shows the few switches Android wants from you, each with its button."); row(f"Athena on {m['name']}", True)
                 if not m["door"]: row("“Send to laptop” needs systemd, which isn't here. Throwing works.", False)
             elif t == "kde":
                 fresh(); row(f"Athena on {who[0]}", True); s = m["state"]
