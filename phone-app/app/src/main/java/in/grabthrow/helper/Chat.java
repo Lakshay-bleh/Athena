@@ -74,6 +74,12 @@ final class Chat {
         return box;
     }
 
+    /** What is half written in it, or null. In Google Messages the lowest thing can be a button, and its words are only what a screen reader says. */
+    static String draft(Page p, String app) {
+        Page.Bit box = box(p, app);
+        return box == null || !box.field || box.text.trim().isEmpty() || box.text.equals(box.hint) ? null : box.text;
+    }
+
     /** What the laptop needs to open this chat, or null when the screen isn't a chat: one has a name on top and a box to write in at the bottom. */
     static JSONObject of(Page p, String app) throws JSONException {
         Page.Bit box = box(p, app), name = null;

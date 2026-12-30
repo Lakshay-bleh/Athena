@@ -197,7 +197,7 @@ public class Grabber extends AccessibilityService {
         if (scrolled) return out.put("url", bar(root, app));
         if (!writes) return out;
         Page p = page(root); if (app.equals(GMAIL)) return out.put("mail", Spot.letter(p));
-        Page.Bit box = Chat.of(p, app) == null ? null : Chat.box(p, app); return box == null || box.text.trim().isEmpty() || box.text.equals(box.hint) ? out : out.put("typed", Spot.most(box.text));
+        String typed = Chat.of(p, app) == null ? null : Chat.draft(p, app); return typed == null ? out : out.put("typed", Spot.most(typed));
     }
     /** Browsers hide the bar with the address while you scroll down. A step up brings it back, and a step down puts the page where it was. */
     private String bar(AccessibilityNodeInfo root, String app) {
