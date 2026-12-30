@@ -258,4 +258,15 @@ class News(Near):
             self.assertIsNone(wrong) if want is None else self.assertIn(want, wrong)
 
 
+class Ready(unittest.TestCase):
+    def test_the_compiled_settings_are_the_written_ones(self):
+        """The desktop reads only the compiled file. An old one makes a new shortcut silently do nothing."""
+        import shutil, subprocess, tempfile
+        from pathlib import Path
+        if not shutil.which("glib-compile-schemas"): self.skipTest("nothing here to compile them")
+        at = Path(__file__).resolve().parent / "shell-ext/schemas"
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["glib-compile-schemas", "--strict", f"--targetdir={d}", str(at)], check=True)
+            self.assertEqual((Path(d) / "gschemas.compiled").read_bytes(), (at / "gschemas.compiled").read_bytes(), "run glib-compile-schemas shell-ext/schemas")
+
 if __name__ == "__main__": unittest.main()
