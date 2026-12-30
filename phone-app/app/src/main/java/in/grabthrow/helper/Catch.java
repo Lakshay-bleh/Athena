@@ -206,7 +206,7 @@ public class Catch extends ComponentActivity {
         List<Hand> all = new ArrayList<>();
         for (int n = 0; n < r.landmarks().size(); n++) {
             Hand h = Hand.of(r.worldLandmarks(), r.landmarks(), n, W, H, pinch); var said = n < r.handedness().size() ? r.handedness().get(n) : null;
-            if (said != null && !said.isEmpty()) h.side = said.get(0).score() * ("Right".equals(said.get(0).categoryName()) ? 1 : -1);   // this picture is a mirror's already, as the finder expects
+            if (said != null && !said.isEmpty()) h.side = said.get(0).score() * ("Right".equals(said.get(0).categoryName()) ? -1 : 1);   // this picture is a mirror's, and the finder names the hand as if it were not
             all.add(h);
         }
         long t = SystemClock.uptimeMillis(); int n = Hand.pick(all, mainX, mainY, t - mainAt < 1500, have); if (n < 0) return List.of();
