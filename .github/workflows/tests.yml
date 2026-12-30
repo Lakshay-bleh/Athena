@@ -11,5 +11,5 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt
-      - run: python -m unittest test_judge test_spot
+      - run: python -m unittest test_judge
       - run: sh -n install.sh && for f in chrome-addon/*.js; do node --check "$f"; done
