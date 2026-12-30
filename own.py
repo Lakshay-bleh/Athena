@@ -4,6 +4,7 @@
 "sounds": false shows a small sign on the screen instead of the beeps. "grab": "pinch" grabs with thumb and finger instead of a fist.
 "phone" is only from the time before the code on the screen, see old_way.py; new ones have none.
 "light": false never turns on a flash or a bright screen in a dark room.
+"phone_mouse": true lets the phone be the touchpad and keyboard here. "commands": {"name": "shell line"} is what the phone may start; both are empty until you say so.
 "updates": false never asks GitHub whether there is a newer Athena.
 "reader": the Ollama model on this laptop that reads handwriting, such as "qwen3.5:4b". Left out, one that can read pictures is found by itself."""
 import json, os, re

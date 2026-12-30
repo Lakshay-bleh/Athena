@@ -24,6 +24,8 @@ What lands is the real thing: the same web page at the same place, the same seco
 
 **Type on the phone.** **Super+K** (on GNOME; [elsewhere](docs/desktops.md) you choose the keys) gives this keyboard and mouse to the phone: click to tap, turn the wheel to scroll, and type into the box you tapped. Both screens show it. Esc is "back" there; hold Esc, or press **Super+K** again, to have the keyboard back. It works only while the phone is unlocked, never in password fields or banking apps, ends after three minutes without use, and nothing you type is kept.
 
+**Without a throw.** "Send to your laptop" is in every phone app's share menu, and "Athena: Phone" on the laptop sends files the other way. On GNOME the phone can be the laptop's touchpad and keyboard too; that is off until you switch it on in Athena's settings.
+
 **A TV.** The same app has a small receiving screen for Android TV. Open Athena there, scan its code from the phone app (Phone to phone, then Scan), and choose the TV when you throw. Videos, pictures, PDFs and web pages open on it, without a hand, while Athena is open there; **Super+Shift+G** reaches it from the laptop. The arrows turn pages, OK brings a PDF closer. Most TVs are 32-bit and need an app built with `gradle assembleRelease -Ptv`.
 
 > [!NOTE]

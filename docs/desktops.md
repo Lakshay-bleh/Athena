@@ -29,7 +29,8 @@ None of these except GNOME 46 has carried a window to a real phone yet. If you t
 - The settings window is GNOME's. Elsewhere, the camera and the rest are set in `~/.config/grab-throw/config.json`. The phone needs nothing there: "Athena: Set up phone" does it.
 - Other shortcuts go into `~/.config/grab-throw/desk.json`: `{"throw": "<Super><Alt>g", "send": "<Super>F9", "fetch": ""}`. Log in again afterwards. Cinnamon keeps them in its own keyboard settings, under Custom.
 - A page sent by the phone's button simply opens. It doesn't fly in as a paper plane.
-- A file is taken by selecting it only in GNOME's Files. In another file manager, copy it first with Ctrl+C.
+- A picked file is taken from GNOME's Files, Nemo, Caja, Thunar, Dolphin and PCManFM; only the first was tried with the real program. In any other file manager, copy it first with Ctrl+C.
+- The phone can be the touchpad and keyboard only on GNOME.
 - Plasma's shortcut has Shift in it, because Super+G already shows its grid of desktops.
 
 ## The phone's keyboard and screen
