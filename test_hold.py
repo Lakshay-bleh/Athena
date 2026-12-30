@@ -33,4 +33,20 @@ class Still(unittest.TestCase):
         for i in range(40): got = self.m.pick([hand_at(self.shake(.5), .5)], i * .04)
         self.assertTrue(got)
 
+class Shown(unittest.TestCase):
+    FLAT = [(i % 5 - 2, i % 3 - 1, 0) for i in range(21)]
+    def test_a_raised_hand_before_a_hanging_one(self):
+        up = hand_at(.3, .4, .09)[0], self.FLAT; down = [(x, 1.5 - y) for x, y in hand_at(.7, .75, .12)[0]], self.FLAT
+        self.assertGreater(eyes.shown(*up), .9); self.assertEqual(eyes.shown(*down), 0)
+        m = eyes.Moving()
+        for i in range(25): got = m.pick([([(x + i * .01, y) for x, y in down[0]], self.FLAT)] + ([up := (hand_at(.3 + i * .01, .4, .09)[0], self.FLAT)] if i > 4 else []), i * .04); i == 3 and self.assertTrue(m.doubtful())
+        self.assertIs(got, up); self.assertFalse(m.doubtful())
+    def test_the_carrying_hand_may_turn(self):
+        """Once it holds something it is followed, however it is turned, also past a hand that is held up better."""
+        m = eyes.Moving(); mine = lambda i: (hand_at(.2 + i * .012, .5)[0], self.FLAT)
+        for i in range(12): m.pick([mine(i)], i * .04)
+        m.grabbed()
+        for i in range(12, 40): p = mine(i); low = [(x, 1 - y) for x, y in p[0]], self.FLAT; got = m.pick([low, (hand_at(.9, .3)[0], self.FLAT)], i * .04)
+        self.assertIs(got, low)
+
 if __name__ == "__main__": unittest.main()
