@@ -36,6 +36,7 @@ final class Line {
         if (w.which < phones && tv != null) { tv.called(friends.get(w.which), w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return false; }
         if (w.which < phones) return phone(c, friends.get(w.which), w, asks, Friends.seen(s.getInetAddress().getHostAddress()));
         if (w.which != laptop) { if (p == null) tv.met(w, asks, Friends.seen(s.getInetAddress().getHostAddress())); else p.met(w, asks, Friends.seen(s.getInetAddress().getHostAddress())); return false; }
+        Door.met(c, Friends.seen(s.getInetAddress().getHostAddress()));
         if (asks.optString("ask").equals("health")) { w.send(new JSONObject().put("t", "health").put("steps", Care.look(c)).toString()); return false; }
         if (asks.optString("ask").equals("straight")) { w.send(new JSONObject().put("t", "straight").put("ok", Care.straight(c)).toString()); return false; }
         if (asks.optString("ask").equals("awake")) { w.send(new JSONObject().put("t", "awake").put("ok", awake(c)).toString()); return false; }

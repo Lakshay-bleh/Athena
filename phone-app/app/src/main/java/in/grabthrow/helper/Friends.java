@@ -181,12 +181,15 @@ final class Friends {
         return s.toString();
     }
 
+    /** Mobile data and tunnels: nobody near is in there. */
+    static boolean far(String face) { return face.matches("(rmnet|ccmni|tun|ppp|v4-|dummy).*"); }
+
     /** Where other phones on this Wi-Fi, or on this phone's hotspot, reach it. */
     static List<String> addresses() {
         List<String> l = new ArrayList<>();
         try {
             for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                if (!n.isUp() || n.isLoopback() || n.getName().matches("(rmnet|ccmni|tun|ppp|v4-|dummy).*")) continue;
+                if (!n.isUp() || n.isLoopback() || far(n.getName())) continue;
                 for (InetAddress a : Collections.list(n.getInetAddresses())) if (a instanceof Inet4Address && Invite.address(a.getHostAddress())) l.add(seen(a.getHostAddress()));
             }
         } catch (IOException e) {
@@ -202,9 +205,10 @@ final class Friends {
 
     /** A private line to another phone's {@link Line}. Whether it really is that phone shows with its first answer. */
     static Wire dial(byte[] key, String host, int port, int patience) throws IOException {
-        Socket s = new Socket();
+        InetAddress a = InetAddress.getByName(host);
+        Socket s = Around.socket(a);
         try {
-            s.connect(new InetSocketAddress(host, port), patience);
+            s.connect(new InetSocketAddress(a, port), patience);
             s.setSoTimeout(5000);
             s.setTcpNoDelay(true);
             DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
@@ -226,11 +230,17 @@ final class Friends {
         for (int turn = 0; turn < 2; turn++) {
             String host = f.host;
             int port = f.port;
+            boolean sure = turn == 1;
             if (turn == 1) {
                 Object[] found = Near.find(c, f.id, 3500);
-                if (found == null) return gone;
-                host = (String) found[0];
-                port = (int) found[1];
+                if (found == null) {   // some networks, and older phones on a hotspot, let nobody announce himself
+                    sure = false;
+                    host = Around.friend(c, port);
+                    if (host == null) return gone;
+                } else {
+                    host = (String) found[0];
+                    port = (int) found[1];
+                }
             }
             Wire w;
             try {
@@ -244,7 +254,7 @@ final class Friends {
                 met(c, f, host, port);
                 return null;
             } catch (java.io.EOFException | java.net.SocketException e) {
-                if (turn == 1) return f.name + " doesn't know this phone any more. Pair them again.";   // on the first try it may be another phone that got its address
+                if (sure) return f.name + " doesn't know this phone any more. Pair them again.";   // on the first try it may be another phone that got its address
             } catch (Exception e) {
                 android.util.Log.w(Catch.TAG, "call " + e.getClass().getSimpleName());
                 if (turn == 1) return gone;

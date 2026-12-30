@@ -25,7 +25,7 @@ final class Wire implements Closeable {
         }
     }
     void open(String host, int port, int patience) throws IOException {
-        s.connect(new InetSocketAddress(host, port), patience); s.setTcpNoDelay(true);
+        InetAddress a = InetAddress.getByName(host); Around.lead(s, a); s.connect(new InetSocketAddress(a, port), patience); s.setTcpNoDelay(true);
         in = new DataInputStream(new BufferedInputStream(s.getInputStream(), 1 << 16)); out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
     }
     private Cipher cipher(int mode, int side, long n) throws Exception {

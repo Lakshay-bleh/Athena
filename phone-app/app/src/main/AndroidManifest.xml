@@ -2,6 +2,8 @@
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <uses-permission android:name="android.permission.CAMERA"/>
   <uses-permission android:name="android.permission.INTERNET"/>
+  <!-- Which networks this phone is in, to find the laptop again on another Wi-Fi or a hotspot. -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <!-- For calls that come over from the laptop: this phone is their microphone while the call's page is open. -->
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
@@ -32,7 +34,7 @@
   <uses-feature android:name="android.software.leanback" android:required="false"/>
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
   <queries><package android:name="com.google.android.youtube.tv"/><package android:name="com.miui.securitycenter"/><package android:name="com.vivo.permissionmanager"/><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="content" android:mimeType="application/pdf"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
-  <application android:label="Athena" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.DayNight">
+  <application android:name=".Athena" android:label="Athena" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.DayNight">
     <activity android:name=".Main" android:exported="true" android:theme="@style/Home" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"><intent-filter>
       <action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/></activity>
     <activity android:name=".Tv" android:exported="true" android:label="Athena" android:icon="@drawable/icon" android:banner="@drawable/banner" android:theme="@style/Home" android:launchMode="singleTask" android:screenOrientation="landscape" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"><intent-filter>

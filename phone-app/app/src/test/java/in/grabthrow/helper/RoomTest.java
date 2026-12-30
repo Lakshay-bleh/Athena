@@ -41,7 +41,7 @@ public class RoomTest {
     /** A turn must not throw a screen away that holds something: each one says that it lays itself out anew. */
     @Test public void nothingStartsAgain() throws Exception {
         String m = new String(Files.readAllBytes(Paths.get("src/main/AndroidManifest.xml")), StandardCharsets.UTF_8);
-        for (String name : new String[]{"Main", "Setup", "Capture", "Catch", "Pairing", "Notes", "Throws", "Talk", "Film"}) {
+        for (String name : new String[]{"Main", "Setup", "Capture", "Catch", "Pairing", "Notes", "News", "Throws", "Talk", "Film"}) {
             int at = m.indexOf("<activity android:name=\"." + name + "\"");
             String tag = m.substring(at, m.indexOf('>', at));
             for (String turn : new String[]{"orientation", "screenSize", "screenLayout", "smallestScreenSize"}) assertTrue(name + " " + turn, tag.matches("(?s).*configChanges=\"[^\"]*\\b" + turn + "\\b.*"));

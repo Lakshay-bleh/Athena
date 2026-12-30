@@ -499,11 +499,12 @@ public class Main extends Activity {
         line.setText("Looking for your laptop…");
         new Thread(() -> {
             boolean found = false;
-            for (String host : new String[]{n.getString("host", ""), n.getString("name", "")}) {
-                if (host.isEmpty() || found) continue;
-                try (Socket s = new Socket()) {
-                    s.connect(new InetSocketAddress(host, n.getInt("port", 0)), 1500);
+            for (String host : Around.laptop(this)) {
+                try {
+                    java.net.InetAddress a = java.net.InetAddress.getByName(host);
+                    try (Socket s = Around.socket(a)) { s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 1500); }
                     found = true;
+                    break;
                 } catch (Exception e) {
                     android.util.Log.i(Catch.TAG, "home: " + e.getClass().getSimpleName());
                 }

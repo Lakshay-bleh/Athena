@@ -139,7 +139,7 @@ public class News extends Activity {
         hand = getResources().getFont(R.font.patrick_hand);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(18), dp(14), dp(18), dp(26));
+        margins();
         list.addView(words("Notifications", 30));
         ScrollView all = new ScrollView(this);
         all.setBackgroundColor(getColor(R.color.paper));
@@ -154,6 +154,17 @@ public class News extends Activity {
             List<App> apps = apps();
             runOnUiThread(() -> apps.forEach(this::row));
         }, "apps").start();
+    }
+
+    /** On a wide screen a switch stays near its name. */
+    private void margins() {
+        int side = Room.side(this, Room.LINE);
+        list.setPadding(side + dp(18), dp(14), side + dp(18), dp(26));
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        margins();
     }
 
     private List<App> apps() {
