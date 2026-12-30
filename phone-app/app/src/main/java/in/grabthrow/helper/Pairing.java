@@ -102,6 +102,7 @@ public class Pairing extends ComponentActivity {
         if (open == this) open = null;
         if (camera != null) camera.unbindAll();
         if (Grabber.on == null) Line.stop();
+        if (done) finish();   // next time it is for another phone
     }
 
     @Override protected void onDestroy() {
