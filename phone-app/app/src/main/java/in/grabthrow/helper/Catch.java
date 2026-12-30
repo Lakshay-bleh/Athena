@@ -59,7 +59,7 @@ public class Catch extends ComponentActivity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         WindowManager.LayoutParams fast = getWindow().getAttributes(); fast.preferredRefreshRate = 120; fast.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; getWindow().setAttributes(fast);
-        setContentView(card = new CardView(this)); Intent i = getIntent(); if (i.hasExtra("key")) key = i.getStringExtra("key"); peer = i.getBooleanExtra("peer", false); asks = i.getBooleanExtra("asks", false); if (peer) withPhone = this;
+        setContentView(card = new CardView(this)); Intent i = getIntent(); SharedPreferences own = getSharedPreferences("hand", 0); limits(own.getFloat("up", 0), own.getFloat("down", 0)); if (i.hasExtra("key")) key = i.getStringExtra("key"); peer = i.getBooleanExtra("peer", false); asks = i.getBooleanExtra("asks", false); if (peer) withPhone = this;
         ui.postDelayed(() -> { if (!opening) end(); }, 240_000);
         Thread t = new Thread(() -> listen(i.getStringExtra("host"), i.getIntExtra("port", 0), i.getStringExtra("key"))); t.setDaemon(true); t.start();
         String demo = !BuildConfig.DEBUG ? null : i.hasExtra("demo") ? i.getStringExtra("demo") : made; made = null;
@@ -95,10 +95,14 @@ public class Catch extends ComponentActivity {
                 if (peer && item == null && j.getString("t").matches("file|endfile|all|open")) continue;   // nothing was let in, so nothing belongs to it
                 switch (j.getString("t")) {
                     case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null || peer && promised != null && getIntent().getBooleanExtra("keys", false) && !promised.equals(Let.what(it))) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; if (!peer && it.has("folder")) folder = Several.room(it.optString("folder")); want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
-                    case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
+                    case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; if (whose && warm != null) warm.pair(this); buzz(18); card.enter(right); card.hold(hx, hy); }); break;
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": if (peer && !getIntent().getBooleanExtra("keys", false) && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
-                    case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; if (!peer) { Door.learn(this, j, host); Newer.learn(this, j); apps(); } break;
+                    case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); whose = !peer && j.optBoolean("whose"); teach = !peer && j.optBoolean("teach"); judged = true; if (!peer) { Door.learn(this, j, host); Newer.learn(this, j); apps(); } break;
+                    case "whose": if (peer) break; if (j.has("x")) { mainX = (float) j.optDouble("x", .5); mainY = (float) j.optDouble("y", .5); } boolean gave = "gave".equals(j.optString("say")); show(j.optString("text"), gave ? 60 : 25); if (gave) ui.postDelayed(() -> buzz(60), 160); break;   // it changed hands, or this wasn't the right one
+                    case "words": if (teach) show(j.optString("text"), 20); break;
+                    case "hand": if (!teach) break; getSharedPreferences("hand", 0).edit().putFloat("up", (float) j.optDouble("up", 0)).putFloat("down", (float) j.optDouble("down", 0)).commit(); limits(j.optDouble("up", 0), j.optDouble("down", 0)); break;
+                    case "sure": if (peer) break; ui.post(() -> { if (done) return; if (sure != null) sure.stop(); sure = new Sure(this, (ok, why) -> { sure = null; tell("{\"t\":\"sure\",\"ok\":" + ok + ",\"why\":" + JSONObject.quote(why) + "}"); }); sure.ask(); }); break;
                     case "now": ui.post(() -> buzz(40)); break;   // both phones see: show your hand
                     case "grab": if (peer && SystemClock.uptimeMillis() - closedAt > 2500) { wire.send("{\"t\":\"failed\",\"why\":\"No hand was there.\"}"); break; } ui.post(this::lift); break;   // no other phone gets a look at this screen unless a fist is closed in front of it
                     case "stay": giving = false; pace(); why(j); if (!j.optBoolean("fault") && j.optString("why").isEmpty()) declined(); ui.post(() -> { have = false; stays = true; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
@@ -128,7 +132,7 @@ public class Catch extends ComponentActivity {
     private void forget() { for (Uri u : saved) try { getContentResolver().delete(u, null, null); } catch (Exception e) { Log.w(TAG, "cleanup", e); } saved.clear(); if (folder != null) Several.clear(folder); }
 
     private void look() {
-        eyes.execute(() -> { try { Warm w = Warm.get(this); model = w.hand; faces = w.face; } catch (Exception e) { Log.e(TAG, "model", e); tell("{\"t\":\"nocamera\"}"); } });
+        eyes.execute(() -> { try { Warm w = Warm.get(this); model = w.hand; faces = w.face; warm = w; } catch (Exception e) { Log.e(TAG, "model", e); tell("{\"t\":\"nocamera\"}"); } });
         cameras = getSystemService(android.hardware.camera2.CameraManager.class); cameras.registerAvailabilityCallback(free, ui); ui.postDelayed(() -> { if (!bound) { taken = true; blind(); } }, 450);
     }
     /** A video call keeps its camera: two apps that both want it take it from each other again and again. The laptop hears about it and goes on with its own camera alone. */
@@ -172,15 +176,61 @@ public class Catch extends ComponentActivity {
             clock = Math.max(clock + 1, SystemClock.uptimeMillis());
             var pic = new BitmapImageBuilder(Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), m, true)).build(); int W = pic.getWidth(), H = pic.getHeight();
             HandLandmarkerResult r = model.detectForVideo(pic, clock);
+            HandLandmarker pair = whose && have && !pinch && warm != null ? warm.both() : null;
+            if (pair == null) two = false; else if (two || looks % 4 == 2) { HandLandmarkerResult q = pair.detectForVideo(pic, clock); two = q.landmarks().size() > 1; if (two) r = q; }
             if (looks++ % 4 == 0) {   // a face turns slowly, so now and then is enough
                 float best = 0, now = 0;
                 for (var d : faces.detectForVideo(pic, clock).detections()) { var k = d.keypoints().orElse(null); if (k == null || k.size() < 3 || d.boundingBox().width() <= best) continue;
                     best = d.boundingBox().width(); now = Hand.face(k.get(0).x() * W, k.get(0).y() * H, k.get(1).x() * W, k.get(1).y() * H, k.get(2).x() * W, k.get(2).y() * H); }
                 face += (now - face) * .5f;
             }
-            hand(Hand.of(r.worldLandmarks(), r.landmarks(), W, H, pinch)); busy += SystemClock.uptimeMillis() - began;
+            List<Hand> all = hands(r, W, H); hand(all.isEmpty() ? Hand.NOTHING : all.get(0), all.isEmpty() ? null : also(all, raw, i.getImageInfo().getRotationDegrees(), W, H)); busy += SystemClock.uptimeMillis() - began;
         } catch (Exception e) { Log.w(TAG, "see", e); }
     }
+    // Whose hand it is. The laptop decides; this phone tells what it sees, in numbers, see Whose.java. Never a picture.
+
+    private volatile boolean whose, teach; private boolean two; private Warm warm; private volatile float mainX = .5f, mainY = .5f; private volatile Sure sure;
+    private static String name(int shape) { return shape == Hand.FIST ? "fist" : shape == Hand.OPEN ? "open" : "between"; }
+    /** All hands of this picture, the one that is followed first. */
+    private List<Hand> hands(HandLandmarkerResult r, int W, int H) {
+        List<Hand> all = new ArrayList<>();
+        for (int n = 0; n < r.landmarks().size(); n++) {
+            Hand h = Hand.of(r.worldLandmarks(), r.landmarks(), n, W, H, pinch); var said = n < r.handedness().size() ? r.handedness().get(n) : null;
+            if (said != null && !said.isEmpty()) h.side = said.get(0).score() * ("Right".equals(said.get(0).categoryName()) ? 1 : -1);   // this picture is a mirror's already, as the finder expects
+            all.add(h);
+        }
+        if (all.size() > 1) all.sort(Comparator.comparingDouble(h -> Math.hypot(h.x - mainX, h.y - mainY)));
+        if (!all.isEmpty()) { mainX = all.get(0).x; mainY = all.get(0).y; }
+        return all;
+    }
+    private JSONObject also(List<Hand> all, Bitmap raw, int turned, int W, int H) throws JSONException {
+        JSONObject o = new JSONObject(); Hand h = all.get(0);
+        if (teach) { JSONArray f = new JSONArray(); for (double v : Hand.fingers(h.world)) f.put(Math.round(v * 1000) / 1000.0); o.put("fingers", f); }
+        if (!whose) return o;
+        about(o, h, raw, turned); o.remove("x"); o.put("tall", Math.round(H * 1000f / W) / 1000.0); JSONArray more = new JSONArray();
+        for (Hand q : all.subList(1, all.size())) { JSONObject m = new JSONObject().put("shape", name(q.shape)); about(m, q, raw, turned); more.put(m); }
+        return more.length() == 0 ? o : o.put("more", more);
+    }
+    private static double three(double v) { return Math.round(v * 1000) / 1000.0; }
+    private void about(JSONObject o, Hand h, Bitmap raw, int turned) throws JSONException {
+        float[][] at = looks % 2 == 0 ? Whose.places(h.image) : null; float[] room = at == null ? null : paint(raw, turned, -1, -1);   // colours only every other picture
+        JSONArray l = new JSONArray(), k = new JSONArray(); for (double v : Whose.look(h.world, h.shape == Hand.OPEN, at == null ? null : paint(raw, turned, at[0][0], at[0][1]), at == null ? null : paint(raw, turned, at[1][0], at[1][1]), room)) l.put(Double.isNaN(v) ? JSONObject.NULL : three(v));
+        for (float v : h.knuckles) k.put(three(v));
+        o.put("x", three(h.x)).put("y", three(h.y)).put("size", three(h.size)).put("side", three(h.side)).put("look", l).put("k", k);
+    }
+    /** The colour of a small patch, or of the whole room when x is below 0. x, y: in the upright mirrored picture. null past its edge. */
+    private static float[] paint(Bitmap b, int turned, float x, float y) {
+        int w = b.getWidth(), h = b.getHeight(), n = 0; float[] sum = new float[3]; boolean all = x == -1 && y == -1; if (!all && !(x >= 0 && x < 1 && y >= 0 && y < 1)) return null;
+        float[] at = all ? null : Whose.raw(x, y, turned); int cx = all ? 0 : (int) (at[0] * w), cy = all ? 0 : (int) (at[1] * h), step = all ? Math.max(1, w / 16) : 2, x0 = all ? 0 : cx - 4, x1 = all ? w - 1 : cx + 4, y0 = all ? 0 : cy - 4, y1 = all ? h - 1 : cy + 4;
+        for (int j = Math.max(0, y0); j <= Math.min(h - 1, y1); j += step) for (int i = Math.max(0, x0); i <= Math.min(w - 1, x1); i += step) { int c = b.getPixel(i, j); sum[0] += Color.red(c); sum[1] += Color.green(c); sum[2] += Color.blue(c); n++; }
+        if (n == 0) return null; for (int i = 0; i < 3; i++) sum[i] /= n; return sum;
+    }
+    private Toast words;
+    private void show(String text, int buzz) { ui.post(() -> { if (done) return; if (words != null) words.cancel(); words = Toast.makeText(getApplicationContext(), Thing.brief(text, 160), Toast.LENGTH_SHORT); words.show(); if (buzz > 0) buzz(buzz); }); }
+    private void limits(double up, double down) {
+        boolean good = up >= .9 && down >= .9 && down <= up && up <= 1.6; Hand.up = good ? up : 1.15; Hand.down = good ? down : 1.15;
+    }
+
     /** The front camera has no flash, so in a dark room the screen itself lights the hand: full brightness and a bright frame. */
     private volatile boolean light = true, lit; private int shots, gloomy;
     private boolean dark(Bitmap b) {
@@ -189,13 +239,15 @@ public class Catch extends ComponentActivity {
     }
     private void glow() { if (done) return; WindowManager.LayoutParams a = getWindow().getAttributes(); a.screenBrightness = 1; getWindow().setAttributes(a); card.glow(); }
     /** One look at the hand. A fist takes the card, an open hand opens it. */
-    void hand(Hand h) {
+    void hand(Hand h) { hand(h, null); }
+    /** also: what else the laptop hears of it, and of the other hands, to know whose hand it is. */
+    private void hand(Hand h, JSONObject also) {
         long t = SystemClock.uptimeMillis(); last = t; if (seen++ == 0) first = t; if (!real.is(h, t)) h = Hand.NOTHING;
         int s = steady.add(h.shape); if (h.shape != Hand.NONE) { if (!have && s != Hand.FIST) { fx.again(); fy.again(); } hx = fx.to(sx.add(h.x, t, .06f)); hy = fy.to(sy.add(h.y, t, .06f)); }
         if (h.shape != Hand.NONE) { handAt = t; if (s == Hand.FIST) closedAt = t; }
         if (!have) closed = s == Hand.FIST || h.shape == Hand.FIST ? closed == 0 ? t : closed : h.shape == Hand.OPEN ? 0 : closed;   // when this fist was first seen
         if (!judged) return;   // the laptop compares both cameras and decides who has it
-        if (h.shape != Hand.NONE && s != Hand.NONE) tell("{\"t\":\"see\",\"shape\":\"" + (s == Hand.FIST ? "fist" : s == Hand.OPEN ? "open" : "between") + "\",\"score\":" + h.score(face) + ",\"x\":" + h.x + "}");
+        if (h.shape != Hand.NONE && s != Hand.NONE) tell("{\"t\":\"see\",\"shape\":\"" + name(s) + "\",\"score\":" + h.score(face) + ",\"x\":" + h.x + (also == null || also.length() == 0 ? "" : "," + also.toString().substring(1, also.toString().length() - 1)) + "}");
         if (have && h.shape != Hand.NONE) ui.post(() -> { if (have) card.hold(hx, hy); });
     }
     /** The hand took this phone's own screen: its picture shrinks into the hand, and the laptop hears what it is. */
@@ -226,7 +278,7 @@ public class Catch extends ComponentActivity {
         if (w != null) Grabber.guard(this, w);
         if (w != null && w.shot == null && Grabber.on != null && w.said.has("app")) { var m = card.getWidth() > 0 ? new android.util.Size(card.getWidth(), card.getHeight()) : new android.util.Size(1080, 2340); w.plain(this, m.getWidth() / 2, m.getHeight() / 2); }
         if (w == null || w.shot == null) { tell("{\"t\":\"" + (Grabber.on == null ? "blind" : Grabber.asleep() ? "asleep" : "failed") + "\",\"why\":\"This screen can't be copied.\"}"); if (Grabber.on != null) tell("{\"t\":\"left\"}"); return; }
-        w.lifted = have = true; stays = false; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); Grabber g = Grabber.on; Runnable off = () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); boolean more = more(w); half = null; reads = more ? new CountDownLatch(1) : null; card.lift(w.shot, more ? () -> read(w, g, off) : off); card.hold(hx, hy);
+        w.lifted = have = true; if (whose && warm != null) warm.pair(this); stays = false; if (closed > 0) inHand = (int) (SystemClock.uptimeMillis() - closed); buzz(18); Grabber g = Grabber.on; Runnable off = () -> under(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); boolean more = more(w); half = null; reads = more ? new CountDownLatch(1) : null; card.lift(w.shot, more ? () -> read(w, g, off) : off); card.hold(hx, hy);
         talk.execute(() -> { try {
             if (wire == null) return; Grabber.again(this, w); boolean late = w.search != null && w.search.isAlive(); if (!late) what(w);   // the picture needn't wait for the file
             var out = new java.io.ByteArrayOutputStream(); Bitmap soft = w.shot.copy(Bitmap.Config.ARGB_8888, false); int wide = w.paper ? 2400 : 1080; float k = Math.min(1, wide / (float) soft.getWidth());
@@ -365,11 +417,11 @@ public class Catch extends ComponentActivity {
         b.setOnClickListener(v -> { try { go.run(); } catch (RuntimeException e) { Toast.makeText(this, "That didn't open", Toast.LENGTH_SHORT).show(); } end(); });
     }
     private void stopCamera() { if (cameras != null) { cameras.unregisterAvailabilityCallback(free); cameras = null; } if (camera != null) { camera.unbindAll(); camera = null; } }
-    private void end() { if (isFinishing()) return; done = true; Grabber.seen = null; stopCamera(); finish(); overridePendingTransition(0, 0); }
+    private void end() { if (isFinishing()) return; done = true; if (sure != null) { sure.stop(); sure = null; } Grabber.seen = null; stopCamera(); finish(); overridePendingTransition(0, 0); }
     private boolean away;
     @Override protected void onStart() { super.onStart(); away = false; }
     @Override protected void onStop() { super.onStop(); away = true; if (SystemClock.uptimeMillis() - moving < 4000) ui.postDelayed(this::gone, 2500); else gone(); }   // while the home screen slides in behind, it may be out of sight for a moment
-    private void gone() { if (!away || opening) return; if (!done) tell("{\"t\":\"left\"}"); ui.postDelayed(this::end, 100); }
+    private void gone() { if (!away || opening || sure != null) return; if (!done) tell("{\"t\":\"left\"}"); ui.postDelayed(this::end, 100); }
     @Override protected void onDestroy() {
         done = true; if (!isChangingConfigurations()) key = ""; if (withPhone == this) withPhone = null; stopCamera(); ui.removeCallbacksAndMessages(null); talk.execute(() -> { if (wire != null) wire.close(); }); talk.shutdown();
         eyes.execute(Warm::rest); eyes.shutdown(); super.onDestroy();

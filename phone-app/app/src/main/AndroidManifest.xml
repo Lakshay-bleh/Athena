@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <uses-permission android:name="android.permission.CAMERA"/>
+  <!-- When it isn't clear whose hand it is, Android itself asks for the finger or the code. Athena only hears yes or no. -->
+  <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <!-- Which networks this phone is in, to find the laptop again on another Wi-Fi or a hotspot. -->
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
