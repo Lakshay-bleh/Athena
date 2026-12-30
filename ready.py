@@ -4,7 +4,7 @@ after sleep, a Wi-Fi drop or a long break it reconnects by itself. The camera is
 import os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import direct, own, phone, redmi
+import own, phone, redmi
 
 HERE, S26, EVERY = Path(__file__).resolve().parent, own.PHONE, 45
 SCRCPY = own.SCRCPY
@@ -90,7 +90,7 @@ def main():
         if told and not busy_now():
             import heal
             for w in heal.quick(): print(w, flush=True); heal.note(w + ".")
-        if s and direct.KNOWN.exists() and not busy_now() and not direct.serial(): print("straight way", bool(direct.serial(wake=True)), flush=True)
+        # The straight way is not looked for here: every try switches Wireless debugging on at the phone and knocks on its ports, which can disturb what plays there
         wait = EVERY if told and not bad["r"] and not bad["s"] else 5 if not told else 60
         for _ in range(wait):
             time.sleep(1)
