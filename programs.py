@@ -42,4 +42,4 @@ def line(own, path, to_path=lambda u: unquote(urlsplit(u).path)):
 
 def chat_left(app):
     """A chat program that doesn't tell which chat is open. Its name in the title could be somebody else's too, so nobody goes looking for it."""
-    return f"{app['name']} doesn't tell which chat was open, so only the app opened on {{phone}}." if app.get("chat") else None
+    return f"{app['name']} doesn't tell which chat was open, so only the app opened on {{phone}}." if app.get("chat") or app.get("name") == "Signal" else None

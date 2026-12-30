@@ -42,7 +42,7 @@ What lands is the real thing: the same web page at the same place, the same seco
 
 You need:
 
-- Linux with Python 3.12 or newer and Chrome. Desktop: GNOME 46 to 51, Plasma 6, Cinnamon (Mint), XFCE, Sway or Hyprland. [What works where](docs/desktops.md)
+- Linux with Python 3.12 or newer and Chrome. Desktop: GNOME 46 to 51, Plasma 6, Cinnamon (Mint), XFCE, Sway or Hyprland. [What works where](docs/desktops.md), [what goes along from which program](docs/programs.md)
 - An Android 11+ phone, paired with the laptop in [KDE Connect](https://kdeconnect.kde.org/)
 - A webcam. No webcam? An [old Android phone](#use-an-old-phone-as-the-camera) can be the camera
 
@@ -132,6 +132,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `heal.py` | Checks all devices after a fault, or when asked, and repairs them |
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
 | `phone-app/` | The Android app: camera, floating window, opening and grabbing |
+| `programs.py`, `selected.py`, `front.py` | What the program in front shows; [per program](docs/programs.md) |
 | `apps.json` | The apps Athena knows by name; [how to add yours](docs/apps.md) |
 | `redmi.py`, `redmi-wake/`, `ready.py` | Only for using an old phone as the laptop's camera |
 

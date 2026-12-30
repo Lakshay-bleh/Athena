@@ -108,7 +108,7 @@ class Places(unittest.TestCase):
     def test_a_chat_that_is_not_told(self):
         with mock.patch.object(pick, "inside", lambda *_: {}):
             i = pick.choices({"wm_class": "telegram-desktop", "title": "Mum – (3)"}, [], [])[0]; self.assertEqual(i["send"], "app"); self.assertIn("doesn't tell which chat", i["say"])
-            self.assertNotIn("say", pick.choices({"wm_class": "signal", "title": "Signal"}, [], [])[0])
+            self.assertNotIn("say", pick.choices({"wm_class": "org.gnome.calculator", "title": "Calculator"}, [], [])[0])
     def test_marked_words_go_along(self):
         i = pick.marked({"send": "link", "value": "https://example.com/a", "kind": "page"}, {"marked": "the very  words"}); self.assertEqual(spot.fresh(i), ("https://example.com/a", {"words": "the very words"}))
 
