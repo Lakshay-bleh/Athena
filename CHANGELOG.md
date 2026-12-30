@@ -6,6 +6,14 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- A WhatsApp group call or call link goes on in WhatsApp on the laptop and ends on the phone, with WhatsApp's own "Join here". WhatsApp must be open in Chrome. Not yet tried in a real group call. WhatsApp doesn't offer this for calls between two people; those still come over Bluetooth.
+- The window of a moved call shows the other person's voice as a moving bar.
+- Set up a phone with one picture code; the app then lists what Android still needs.
+- Scan pages with the phone straight into the window that is open on the laptop.
+- Super+K: the laptop's keyboard and mouse on the phone, never in passwords. Hold Esc to leave. GNOME only.
+- Teach hand control your own signs. They are kept only on the laptop, as numbers.
+- A receiving screen for Android TV: videos, pictures, PDFs and web pages. Not yet tried on a real TV.
+- A frame made with both hands, or Super+Shift+M, shows the phone's screen on the laptop. Needs scrcpy and Wireless debugging.
 - Windows and Mac: the same throws with a tray or menu bar icon, the card and pairing by code. Tried only on a stand-in for these systems so far, not on a real one: see docs/windows.md and docs/mac.md.
 - Songs and videos go on at the same second in more apps, long pages at the words you were reading or had marked, Google Maps with start, stops and way of travel, and shops with the chosen size and colour. A half-written mail or message comes along as a draft and is never sent for you. On websites other than chats this needs one switch in the add-on's options.
 - Several files or a whole folder go in one throw, both ways.
@@ -85,6 +93,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- A moved call's window no longer vanishes when the phone's Bluetooth goes off. It says where the call is, and the call comes back by itself when Bluetooth does, or with one button.
 - The laptop no longer switches Wireless debugging on at the phone again and again while nothing is thrown. It could interrupt music and videos there.
 - A page sent while the one before was still on its way, from a reopened capture screen, could replace that page in the booklet.
 - The text document of a booklet has no more nearly empty sheets: a page that couldn't be read is there as a picture. Pages with two drawings next to each other are read, a failed page is tried again, and the document only opens by itself when every page was read.

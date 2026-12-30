@@ -74,7 +74,7 @@ class Eyes:
     """video: follows the hands it has found, quickly. stills: several close-up lookers that work at the same time. All take a BGR picture and give a MediaPipe result.
     one: follows a single hand in half the time, because it never searches for a second one. It is used while something is carried."""
     def __init__(self, video, stills, one=None):
-        self.one, self.on, self.holding, self.wide = one, False, False, None
+        self.one, self.on, self.holding, self.wide = one, False, False, None; self.all, self.both = [], False   # every hand of the last picture; both: two hands can say something together
         self.video, self.stills, self.last, self.lost, self.turn, self.moving = video, stills, None, 99, 0, Moving(); self.cost, self.n = 0, 0; self.pool = ThreadPoolExecutor(len(stills))
     def look(self, frame, ms):
         """Returns (landmarks as (x, y), 0..1 of the whole picture; world landmarks as (x, y, z)), or None."""
@@ -89,10 +89,10 @@ class Eyes:
             found = self.follow(im, ms, W, H)
             if found: return self.keep(found, W, H)
         if self.wide: self.wide.result(); self.wide = None   # its looker is needed below
-        if slow and self.last and self.lost < 3 and self.n % 6:   # first only where the hand just was; now and then everywhere, for the other hand
-            finds = self.close(self.stills[0], im, *self.last, 0); found = self.moving.pick(finds, ms / 1000)
+        if slow and self.last and self.lost < 3 and self.n % 6 and not (self.both and len(self.all) > 1):   # first only where the hand just was; now and then everywhere, for the other hand
+            finds = self.all = self.close(self.stills[0], im, *self.last, 0); found = self.moving.pick(finds, ms / 1000)
             if found and not self.moving.resting(): return self.keep(found, W, H)
-        finds = self.read(self.video(im, ms), 0, 0, W, H, W, H); found = self.moving.pick(finds, ms / 1000)
+        finds = self.all = self.read(self.video(im, ms), 0, 0, W, H, W, H); found = self.moving.pick(finds, ms / 1000)
         if not found or self.moving.resting():   # nothing, or only something resting: look closer. A closed, blurred or dark fist is seldom found at the first look.
             grid = [(x, y, W // 2, H * 5 // 8, 0) for x in (W // 4, 0, W // 2) for y in (0, H * 3 // 8)]
             spots = [(*self.last, 0), (*self.last, 1)] if self.last and self.lost < 20 else []   # where it just was, also turned on its side
@@ -100,6 +100,7 @@ class Eyes:
             while len(spots) < (2 if slow else len(self.stills)): spots.append(grid[self.turn % 6]); self.turn += 1
             if self.n % 2 and self.CRISP: im = crisp(im)
             more = [f for part in self.pool.map(lambda s, q: self.close(s, im, *q), self.stills, spots) for f in part]
+            self.all = finds + more
             if more: found = self.moving.pick(finds + more, ms / 1000) or found
         return self.keep(found, W, H)
     def follow(self, im, ms, W, H):

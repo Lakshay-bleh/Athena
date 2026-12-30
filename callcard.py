@@ -9,6 +9,11 @@ CSS = """window.call { background: #FFF8EF; color: #3A2430; }
 .call avatar { background: #FFD3E1; color: #8A2F55; font-family: "Patrick Hand", "Noto Sans"; }
 .call button.round { min-width: 64px; min-height: 64px; border-radius: 99px; padding: 0; background: #F1E4D6; color: #3A2430; }
 .call button.round:checked { background: #3A2430; color: #FFF8EF; }
+.call .why { font-size: 15px; }
+.call button.again { background: #FFD3E1; color: #8A2F55; border-radius: 99px; padding: 10px 22px; }
+.call levelbar trough { background: #F1E4D6; border-radius: 99px; min-height: 8px; }
+.call levelbar block { min-height: 8px; border-radius: 99px; background: none; border: none; }
+.call levelbar block.filled { background: #E27FA3; }
 .call button.end { background: #D9304F; color: white; }"""
 
 def clock(seconds):
@@ -16,6 +21,7 @@ def clock(seconds):
 def name_of(call, start):
     """The person, not the app; the app's name only when the phone doesn't know better."""
     return call.get("name") or start.get("title") or start.get("label") or "Call"
+AWAY = {"line": "Your phone's Bluetooth went off. The call goes on there.", "chosen": "Your phone took the sound back. The call goes on there."}
 def spot(x, y, wide, high, pw, ph):
     """Where in the picture a click was, 0 to 1, or None beside it. The picture is centred and keeps its shape."""
     k = min(wide / pw, high / ph); x, y = (x - (wide - pw * k) / 2) / (pw * k), (y - (high - ph * k) / 2) / (ph * k)
@@ -42,13 +48,22 @@ def main(start):
             at = state["size"] and spot(x, y, picture.get_width(), picture.get_height(), *state["size"]); at and say(do="tap", x=at[0], y=at[1])
         click.connect("released", tap); picture.add_controller(click)
         row = Gtk.Box(spacing=26, halign=Gtk.Align.CENTER, margin_top=22); row.append(mute); row.append(end); who = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, valign=Gtk.Align.CENTER, vexpand=True)
-        for part in (face, name, time_): who.append(part)
+        voice = Gtk.LevelBar(min_value=0, max_value=100, width_request=170, halign=Gtk.Align.CENTER, tooltip_text="The other person's voice"); voice.update_property([Gtk.AccessibleProperty.LABEL], ["The other person's voice"])
+        for l in ("low", "high", "full"): voice.remove_offset_value(l)
+        why = Gtk.Label(css_classes=["why"], wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=26, visible=False); again = Gtk.Button(label="Bring it back here", css_classes=["again"], halign=Gtk.Align.CENTER, visible=False)
+        again.connect("clicked", lambda _: (say(do="again"), again.set_sensitive(False), GLib.timeout_add(7000, lambda: again.set_sensitive(True)) and None))
+        def away(m):
+            """The window stays when the sound leaves, and says where the call is."""
+            state["away"] = m["t"] == "away"; why.set_label(AWAY.get(m.get("why"), "")); again.set_sensitive(True)
+            for part in (why, again): part.set_visible(state["away"])
+            voice.set_visible(not state["away"]); mute.set_sensitive(not state["away"]); tick()
+        for part in (face, name, time_, voice, why, again): who.append(part)
         all = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_start=20, margin_end=20, margin_bottom=26, vexpand=True)
         for part in (who, picture, row): all.append(part)
         whole = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); whole.append(Adw.HeaderBar(css_classes=["flat"], show_title=False)); whole.append(all); w.set_content(Gtk.WindowHandle(child=whole) if not video else whole)
         keys = Gtk.ShortcutController(); keys.add_shortcut(Gtk.Shortcut.new(Gtk.ShortcutTrigger.parse_string("m"), Gtk.CallbackAction.new(lambda *_: mute.set_active(not mute.get_active()) or True))); w.add_controller(keys)
         def tick():
-            if not state["ending"]: time_.set_label("Reaching the phone again…" if state.get("lost") else clock(time.time() - state["since"]))
+            if not state["ending"]: time_.set_label("On your phone" if state.get("away") else "Reaching the phone again…" if state.get("lost") else clock(time.time() - state["since"]))
             return True
         def heard(m, data):
             if data is not None:
@@ -57,6 +72,8 @@ def main(start):
                 if m["t"] == "face": face.set_custom_image(t)
                 else: state["size"] = (t.get_width(), t.get_height()); picture.set_paintable(t); picture.set_visible(True); who.set_valign(Gtk.Align.START); who.set_vexpand(False); face.set_visible(False)
                 return False
+            if m["t"] == "level": voice.set_value(max(m["at"], voice.get_value() - 12)); return False
+            if m["t"] in ("away", "back"): away(m); return False
             state["lost"] = m["t"] == "lost"
             if m["t"] == "call":
                 n = name_of(m, start); name.set_label(n); face.set_text(n); w.set_title(n)

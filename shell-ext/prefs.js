@@ -58,6 +58,8 @@ export default class Settings extends ExtensionPreferences {
     });
 
     let home = `${GLib.get_home_dir()}/code/grab-throw`; try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed long ago */ }
+    const opens = (group, title, file, ...args) => { const r = new Adw.ActionRow({title, activatable: true}); r.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'})); r.connect('activated', () => { try { Gio.Subprocess.new(['/usr/bin/python3', `${home}/${file}`, ...args], Gio.SubprocessFlags.NONE); } catch (e) { window.add_toast(new Adw.Toast({title: e.message})); } }); group.add(r); };
+    opens(phone, 'Set up a phone with a code', 'meet.py');
     for (const [title, key, name] of [['One clipboard', 'one_clipboard', 'clip'], ['Lock when my phone leaves', 'lock_when_away', 'leave']]) {
       const r = new Adw.SwitchRow({title, active: conf[key] === true}); phone.add(r);
       r.connect('notify::active', () => { keep({[key]: r.active}); try { Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/asone.py`, 'switch', name, r.active ? 'on' : 'off'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE); } catch { /* the phone hears it later */ } });
@@ -75,7 +77,9 @@ export default class Settings extends ExtensionPreferences {
     fill(how, [['', 'A fist'], ['pinch', 'A pinch']], conf.grab === 'pinch' ? 'pinch' : '', (g) => keep({grab: g || undefined}));
     const keys = new Adw.PreferencesGroup({title: 'Without a hand', description: 'One press does the whole throw. No camera is used.'}); page.add(keys);
     keys.add(this._shortcut(window, settings, 'grab-throw-send', 'Throw to the phone', '')); keys.add(this._shortcut(window, settings, 'grab-throw-fetch', 'Fetch from the phone', ''));
-    const hands = new Adw.PreferencesGroup({title: 'Hand control'}); page.add(hands); hands.add(this._shortcut(window, settings, 'grab-throw-hands', 'Shortcut', ''));
+    const hands = new Adw.PreferencesGroup({title: 'Hand control'}); page.add(hands); hands.add(this._shortcut(window, settings, 'grab-throw-hands', 'Shortcut', '')); opens(hands, 'My own signs', 'mine.py');
+    if (settings.settings_schema.has_key('grab-throw-keys')) { const typing = new Adw.PreferencesGroup({title: 'This keyboard and mouse on the phone', description: 'Hold Esc to leave'}); page.add(typing); typing.add(this._shortcut(window, settings, 'grab-throw-keys', 'Shortcut', '')); }
+    if (settings.settings_schema.has_key('grab-throw-mirror')) { const screen = new Adw.PreferencesGroup({title: 'The phone’s screen here', description: 'Needs scrcpy, and Wireless debugging on the phone'}); page.add(screen); screen.add(this._shortcut(window, settings, 'grab-throw-mirror', 'Shortcut', '')); }
     const beep = new Adw.SwitchRow({title: 'Sounds', subtitle: 'When off, a small sign shows that the camera is on', active: conf.sounds !== false});
     beep.connect('notify::active', () => keep({sounds: beep.active ? undefined : false})); more.add(beep);
     const light = new Adw.SwitchRow({title: 'Light in the dark', subtitle: 'The flash of the camera phone and the screen of the other phone', active: conf.light !== false});

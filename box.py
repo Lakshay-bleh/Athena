@@ -26,7 +26,7 @@ def look(top, web, end):
                 if not good(role, states, (o.get_name() or "") + " " + (o.get_description() or ""), page, web): return None
                 try: n = o.get_character_count()
                 except Exception: n = -1
-                best = {"many": "multi-line" in states, "count": n}   # a box inside this one, as in web pages, is the better answer
+                best = {"many": "multi-line" in states, "count": n, **({"plain": True} if web and (o.get_attributes() or {}).get("tag") == "textarea" else {})}   # a box inside this one, as in web pages, is the better answer
         try: kids = [o.get_child_at_index(i) for i in range(min(o.get_child_count(), 300))] if deep < 40 else []
         except Exception: kids = []
         line += [(k, page, deep + 1) for k in reversed(kids) if k]
