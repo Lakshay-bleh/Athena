@@ -335,6 +335,11 @@ def attempt(f, *a, **k):
     try: return f(*a, **k)
     except Exception as e: print("skipped", f.__name__, repr(e), flush=True)
 
+def in_title(known, title):
+    """The address of what is open, from the title of a window, for an app that has its own addresses for that: "window" in apps.json."""
+    pattern, to = known.get("window") or (None, ""); m = pattern and re.match(pattern, title)
+    return m and re.sub(r"\$(\d)", lambda n: quote(m[int(n[1])], safe=""), to)
+
 def from_app(ctx, players, cls, title, add):
     """Any app that is not a browser, best first: its page, its file, its song, its text, the same app on the phone."""
     safe = phone_app(cls) or {}
@@ -344,6 +349,7 @@ def from_app(ctx, players, cls, title, add):
         return
     code = attempt(code_file, ctx); said = inside(ctx, "" if re.search(EDITORS, title) else "wake"); url, term = said.get("url") or "", said.get("terminal")   # a code editor would ask whether you use a screen reader
     entry = phone_app(cls); known = entry or {}
+    if there := in_title(known, title): add({"kind": "app", "send": "link", "value": there, "title": title.rsplit(" - ", 2)[0], "label": short(title.rsplit(" - ", 2)[0]), "name": known["name"]})
     if web(url) and real_site(url, entry) and lan(url): add(dict(link(lan(url), title), kind="page in app"))
     path = unquote(urlsplit(url).path) if url.startswith("file://") else ""
     doc = code or said.get("file") and file_item("open file", [said["file"]]) or path and not path.startswith(SYSTEM) and not re.search(r"/\.|\.asar|/resources/", path) and file_item("open file", [path]) or attempt(open_document, ctx, bool(term))
