@@ -39,23 +39,6 @@ def ports():
             if port in PORTS and p[3] in ("0A", "01"): (wait if p[3] == "0A" else busy).add(port)  # listening, connected; closed ones don't count
     return wait, busy
 
-def reachable(device):
-    r = subprocess.run(["kdeconnect-cli", "-a", "--id-only"], capture_output=True, text=True, timeout=5)
-    return device in r.stdout.split()
-
-def restart(device):
-    """A jammed link never sends again until it is started afresh."""
-    subprocess.run(["pkill", "-x", "kdeconnectd"]); end = time.time() + 15
-    while subprocess.run(["pgrep", "-x", "kdeconnectd"], capture_output=True).returncode == 0:
-        if time.time() > end - 12: subprocess.run(["pkill", "-9", "-x", "kdeconnectd"])
-        time.sleep(0.05)
-    while time.time() < end:  # asking for the devices starts it again
-        try:
-            if reachable(device): return True
-        except subprocess.TimeoutExpired: pass
-        time.sleep(0.2)
-    return False
-
 def share(device, files):
     urls = "[" + ", ".join("'" + Path(f).absolute().as_uri().replace("'", "%27") + "'" for f in files) + "]"
     try: return subprocess.run(["gdbus", "call", "--session", "--timeout", "4", "--dest", NAME, "--object-path", f"/modules/kdeconnect/devices/{device}/share",
@@ -74,14 +57,8 @@ def taken(old, patience=6):
     return False
 
 def send(device, files):
-    for again in (False, True):
-        wait, busy = ports()
-        if again or (wait and not busy):  # left over from a transfer that never happened
-            print("phone link restarted", flush=True)
-            if not restart(device): return False
-            wait = ports()[0]
-        if share(device, files) and taken(wait): return True
-    return False
+    """KDE Connect belongs to its person and is never started afresh from here. When its link is jammed this says no."""
+    return any(share(device, files) and taken(ports()[0]) for _ in range(2))
 
 def progress():
     """{phone port: (bytes the phone confirmed, still open)} for transfers going on now."""
@@ -132,7 +109,7 @@ def follow(device, files, tries=4):
         if n == tries: break
         files = files[min(begun, len(files)) - 1:]
         if ip: print("phone back:", awake(ip), flush=True)
-        sending = restart(device) and send(device, files)
+        sending = send(device, files)
     return False
 
 if __name__ == "__main__":  # old_way.py DEVICE FILE...

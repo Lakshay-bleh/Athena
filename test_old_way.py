@@ -42,6 +42,12 @@ class Fallback(unittest.TestCase):
         with mock.patch.object(old_way.sys, "argv", ["/usr/lib/python3/unittest/__main__.py"]): self.assertFalse(old_way.may())
 
 
+class LeftAlone(unittest.TestCase):
+    def test_never_stopped_or_started(self):
+        """It belongs to its person."""
+        said = (HERE / "old_way.py").read_text(); self.assertNotRegex(said, r"pkill|killall|os\.kill|systemctl|--pair|--unpair")
+
+
 class Calling(unittest.TestCase):
     """The call for a throw goes on until the phone hears it, wherever it is by now."""
     def test_again_and_somewhere_else(self):

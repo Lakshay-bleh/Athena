@@ -147,7 +147,9 @@ class Post(unittest.TestCase):
         self.open = False; self.assertEqual(self.word(id_="3" * 32, text="a")["t"], "no")
 
     def test_a_received_file_is_only_shown(self):
-        self.bring([("run.sh", b"#!/bin/sh", "")]); self.assertEqual(self.told[0][2:], ["--told", str(self.box / "run.sh"), "1"]); self.assertFalse(os.access(self.box / "run.sh", os.X_OK))
+        self.bring([("run.sh", b"#!/bin/sh", "")]); end = time.monotonic() + 5
+        while not self.told and time.monotonic() < end: time.sleep(.01)   # the phone hears first
+        self.assertEqual(self.told[0][2:], ["--told", str(self.box / "run.sh"), "1"]); self.assertFalse(os.access(self.box / "run.sh", os.X_OK))
         self.told.clear()
         with mock.patch.object(asone, "say", lambda *a, **k: "Show"): post.main(["--told", str(self.box / "run.sh"), "1"])
         self.assertEqual(self.told, [["xdg-open", str(self.box)]])
