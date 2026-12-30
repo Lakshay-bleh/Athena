@@ -6,6 +6,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- A PDF opens at the page it was on, also when its viewer doesn't tell the page, such as Google Drive on the phone or Chrome on the laptop. The page is found from the picture of the screen.
+- Check & fix finds Athena on the phone again when its port has changed.
 - Text lands in the box you are typing in, never in a password box, and nothing is sent. Several picked tabs go together, and the add-on's button throws all of a window. Todoist and Obsidian open at the exact place.
 - A throw to a phone that is asleep or away waits and lands when it is back. It can be taken back in Recent throws. Needs the phone app 3.21.
 - Super+Shift+G throws to every paired device. Each phone asks its owner first, unless they chose "Always". Needs the phone app 3.21.

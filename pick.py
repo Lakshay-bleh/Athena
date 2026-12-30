@@ -75,15 +75,20 @@ def from_history(title, home=Path.home(), cls=""):
         except sqlite3.Error: pass
     return {"url": best[0], "title": name, "active": True, "focused": True} if best else None
 
+def seen(i, shot, said=None):
+    """The page of a PDF in a viewer that doesn't tell it, from the picture of its window."""
+    if said or not shot or i.get("send") != "files" or len(i["value"]) != 1: return said
+    import bring; return bring.leafed(i["value"][0], shot, patience=2.5) or None   # the throw waits for it, and the file matters more
+
 def tabs_item(tab):
     """Several tabs that are picked in this window. Pages that only this laptop can show stay."""
     go = [t for t in tab.get("picked") or () if web(t.get("url")) and web(lan(t["url"]))][:60]
     return {"tab": tab, "kind": "tabs", "send": "tabs", "value": [lan(t["url"]) for t in go], "tabs": go, "front": next((n for n, t in enumerate(go) if t["id"] == tab.get("id")), 0), "label": f"{len(go)} tabs", "title": f"{len(go)} tabs"} if len(go) > 1 else None
 
-def page(tab, players=()):
+def page(tab, players=(), shot=None):
     """A tab is a link, or the file itself when Chrome shows one from this laptop."""
     if several := tabs_item(tab): return several
-    if tab["url"].startswith("file://"): i = file_item("open file", [unquote(urlsplit(tab["url"]).path)]); return i and dict(i, tab=tab, address=tab["url"])
+    if tab["url"].startswith("file://"): i = file_item("open file", [unquote(urlsplit(tab["url"]).path)]); return i and dict(i, tab=tab, address=tab["url"], page=seen(i, shot))
     url = lan(tab["url"])
     return url and dict(link(at_moment(url, tab.get("title") or "", players), tab.get("title"), tab=tab), title=bare(tab.get("title")), address=tab["url"], **({"chat": tab["chat"]} if (tab.get("chat") or {}).get("name") else {}))
 
@@ -362,7 +367,7 @@ def from_app(ctx, players, cls, title, add):
         if term or (said.get("tabs") or 0) > 1: doc = dict(doc, stay=True)   # its other tabs stay
         elif not code and said.get("undo") and not text.strip(): doc = dict(doc, stay=True, say="If you changed it after the last save, {phone} got the saved file without those changes.")
         if doc.pop("old", None): doc["say"] = "The changes you haven't saved yet are only on the laptop. {phone} got the saved file."
-        doc = dict(doc, at=moment(doc["value"][0], players, cls), page=said.get("page"))
+        doc = dict(doc, at=moment(doc["value"][0], players, cls), page=seen(doc, ctx.get("shot"), said.get("page")))
     add(doc)
     for p in players:
         if p.get("name") and p["name"] in cls:
@@ -411,7 +416,7 @@ def choices(ctx, tabs, players, thrown_copy=None):
         if private(ctx, said): add({"kind": "private window", "send": "none", "value": ["private"], "label": "", "why": "This is a private window, so it stays on the laptop."}); return out
         ctx["chrome"] = {"tabs": len(tabs), "front": sum(bool(t.get("focused")) for t in tabs), "this": len(act), "title": any(shows(title, t) for t in act), "installed": any(installed(cls, t) for t in act)}   # for the diary
         hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if shows(title, t) or installed(cls, t)] or [t for t in [from_window(ctx, said) or attempt(from_history, title, cls=cls)] if t] or [t for t in act if t.get("focused")]
-        if hit: add(attempt(call_in, ctx, next((a for a in KNOWN if a.get("chat") and urlsplit(a["chat"]).netloc == urlsplit(hit[0].get("url") or "").netloc), None), hit[0])); add(attempt(page, hit[0], players))
+        if hit: add(attempt(call_in, ctx, next((a for a in KNOWN if a.get("chat") and urlsplit(a["chat"]).netloc == urlsplit(hit[0].get("url") or "").netloc), None), hit[0])); add(attempt(page, hit[0], players, ctx.get("shot")))
         add(picture)   # what you see beats a song in some other tab
     elif cls or title: attempt(from_app, ctx, players, cls, title, add); add(picture)
     elif not (ctx.get("fresh") and ctx.get("windows") == []):   # the desktop could not say what is in front

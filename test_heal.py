@@ -41,3 +41,14 @@ class Heal(unittest.TestCase):
                 except OSError: pass
                 t.join(3); a.close(); return got
         self.assertEqual(ask(key), said); self.assertEqual(ask(os.urandom(32)), [])
+
+class Line(unittest.TestCase):
+    def test_a_wrong_port_is_found_again(self):
+        """Only the port that answers with the phone's key is kept; when none does, the old one stays."""
+        import tempfile, door, redmi
+        async def ports(ip, r): return [40003, 40001, 40002]
+        with tempfile.TemporaryDirectory() as d:
+            line = Path(d) / "line"; line.write_text("45925")
+            for real in ("40002", None):
+                with mock.patch.object(door, "LINE", line), mock.patch.object(redmi, "open_ports", ports), mock.patch.object(door, "health", lambda ip: [("ok", "ready")] if line.read_text() == real else None):
+                    self.assertEqual(bool(door.find("10.0.0.7")), bool(real)); self.assertEqual(line.read_text(), real or "40002")
