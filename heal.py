@@ -55,6 +55,7 @@ def windows():
 def services():
     did = False
     if there("athena-door.socket") and not unit("athena-door.socket"): run("systemctl", "--user", "restart", "athena-door.socket"); did = True
+    if there("athena-iphone.socket") and not unit("athena-iphone.socket"): run("systemctl", "--user", "restart", "athena-iphone.socket"); did = True
     if there("phones-ready.service") and not unit("phones-ready"): run("systemctl", "--user", "restart", "phones-ready"); did = True
     if did: return (FIXED, "Started Athena's helpers again") if unit("athena-door.socket") else (YOU, "Run install.sh on the laptop once more: a helper doesn't start")
     return OK, "Athena's helpers are running"
@@ -67,6 +68,11 @@ def sound():
     loud = run("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@").stdout; level = re.search(r"[\d.]+", loud)
     if "MUTED" in loud or level and float(level[0]) < .05: return TIP, "The laptop's sound is off, so you won't hear the beep"
     return (FIXED, "Switched the laptop's sound service back on") if did else (OK, "The beep can be heard")
+
+def webcam():
+    """Only looks: whether the phone can be the webcam here."""
+    import webcam as w
+    return w.check()
 
 def chrome():
     """Chrome itself is never closed: it looks for its link again twice a minute."""
@@ -126,7 +132,7 @@ def calls():
     if s == "no radio": return TIP, "This laptop has no Bluetooth, which calls need to move here"
     return TIP, own.words("Tap “Calls on the laptop” in Athena on {phone} once, so that calls can move here" if s == "once" else "Calls need setting up once more: tap “Calls on the laptop” in Athena on {phone}")
 
-DEVICES = (("laptop", (stuck, windows, services, sound, chrome)), ("camera", (camera,)), ("phone", (link, health, calls)))
+DEVICES = (("laptop", (stuck, windows, services, sound, chrome, webcam)), ("camera", (camera,)), ("phone", (link, health, calls)))
 
 def check(tell=lambda *a: None):
     """All devices at the same time. Returns every (device, state, words)."""

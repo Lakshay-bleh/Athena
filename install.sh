@@ -102,6 +102,16 @@ Icon=$here/docs/athena.svg
 Categories=Utility;
 J
 
+cat > "$apps/in.grabthrow.IPhone.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: iPhone or iPad
+Comment=A page for Safari there, without an app
+Exec=/usr/bin/python3 "$here/iphone.py"
+Icon=$here/docs/athena.svg
+Categories=Utility;
+J
+
 cat > "$apps/in.grabthrow.Pair.desktop" <<J
 [Desktop Entry]
 Type=Application
