@@ -21,6 +21,8 @@
   <!-- Only the laptop can grant this, and only after you allowed it in. It is used for one switch: Wireless debugging. -->
   <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions"/>
   <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+  <!-- For a newer Athena from your own laptop, when you tap for it. Only a file signed like this app is handed to Android, and Android asks you. -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <!-- Some makers stop an app that saves battery like all others. Setup asks for this only there. -->
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
   <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
@@ -31,11 +33,11 @@
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
   <queries><package android:name="com.google.android.youtube.tv"/><package android:name="com.miui.securitycenter"/><package android:name="com.vivo.permissionmanager"/><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="content" android:mimeType="application/pdf"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent></queries>
   <application android:label="Athena" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.DayNight">
-    <activity android:name=".Main" android:exported="true" android:theme="@style/Home"><intent-filter>
+    <activity android:name=".Main" android:exported="true" android:theme="@style/Home" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"><intent-filter>
       <action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/></activity>
     <activity android:name=".Tv" android:exported="true" android:label="Athena" android:icon="@drawable/icon" android:banner="@drawable/banner" android:theme="@style/Home" android:launchMode="singleTask" android:screenOrientation="landscape" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"><intent-filter>
       <action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter></activity>
-    <activity android:name=".Setup" android:exported="false" android:label="Get Athena ready" android:theme="@style/Home"/>
+    <activity android:name=".Setup" android:exported="false" android:label="Get Athena ready" android:theme="@style/Home" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"/>
     <activity android:name=".Capture" android:exported="true" android:label="Capture a page" android:theme="@android:style/Theme.Material.NoActionBar" android:launchMode="singleTask" android:taskAffinity="in.grabthrow.capture" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"/>
     <service android:name=".Start" android:exported="true" android:label="Throw" android:icon="@drawable/throwing" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
     <service android:name=".Tile" android:exported="true" android:label="Capture a page" android:icon="@drawable/page" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
@@ -43,11 +45,11 @@
     <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove"/>
     <service android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService" tools:node="remove"/>
     <receiver android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver" tools:node="remove"/>
-    <activity android:name=".Catch" android:exported="false" android:theme="@style/Clear" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity="" android:screenOrientation="locked"/>
-    <activity android:name=".Pairing" android:exported="false" android:label="Pair a phone" android:theme="@style/Home" android:screenOrientation="locked"/>
-    <activity android:name=".Notes" android:exported="false" android:label="Athena notes" android:theme="@style/Home"/>
-    <activity android:name=".News" android:exported="false" android:label="Notifications" android:theme="@style/Home"/>
-    <activity android:name=".Throws" android:exported="false" android:label="Recent throws" android:theme="@style/Home"/>
+    <activity android:name=".Catch" android:exported="false" android:theme="@style/Clear" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity="" android:screenOrientation="locked" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"/>
+    <activity android:name=".Pairing" android:exported="false" android:label="Pair a phone" android:theme="@style/Home" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"/>
+    <activity android:name=".Notes" android:exported="false" android:label="Athena notes" android:theme="@style/Home" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"/>
+    <activity android:name=".News" android:exported="false" android:label="Notifications" android:theme="@style/Home" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"/>
+    <activity android:name=".Throws" android:exported="false" android:label="Recent throws" android:theme="@style/Home" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"/>
     <!-- Only for a PDF you share yourself, and only from the folder it is made in. -->
     <provider android:name="androidx.core.content.FileProvider" android:authorities="in.grabthrow.helper.share" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share"/></provider>
     <activity android:name=".Pages" android:exported="false" android:label="Athena reader" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:configChanges="uiMode"/>

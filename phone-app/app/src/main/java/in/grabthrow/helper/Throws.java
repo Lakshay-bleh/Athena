@@ -93,7 +93,8 @@ public class Throws extends Activity {
         body.addView(none, new FrameLayout.LayoutParams(-1, -1));
         page.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         page.setOnApplyWindowInsetsListener((v, i) -> {
-            v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), 0);
+            int side = Room.side(this, Room.LINE);   // on a wide screen the time stays near its name
+            v.setPadding(Math.max(side, i.getSystemWindowInsetLeft()), i.getSystemWindowInsetTop(), Math.max(side, i.getSystemWindowInsetRight()), 0);
             view.setPadding(dp(8), 0, dp(8), dp(16) + i.getSystemWindowInsetBottom());
             return i;
         });
@@ -101,6 +102,7 @@ public class Throws extends Activity {
     }
 
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("pick", pick); }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); getWindow().getDecorView().requestApplyInsets(); }
     @Override protected void onResume() { super.onResume(); read(); }
 
     private void read() { all = Later.lines(this); all.addAll(Recent.all(this)); fill(Math.max(PART, shown)); }

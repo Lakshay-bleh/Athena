@@ -10,6 +10,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,6 +20,7 @@ import java.util.Map;
 /** Asks which device to throw with. It lies over the app in front without stopping it, and is gone before the screen is looked at. */
 final class Choose {
     private static LinearLayout sheet;
+    private static ScrollView whole;   // around it, for a phone on its side
 
     static void show(Grabber g, List<Friends.One> phones) {
         Map<String, Runnable> rows = new LinkedHashMap<>();
@@ -53,7 +55,10 @@ final class Choose {
         LinearLayout l = sheet = new LinearLayout(g);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding((int) (22 * d), (int) (18 * d), (int) (22 * d), (int) (22 * d));
-        l.setBackground(new Ink(g, Ink.Is.PANEL, R.color.butter));
+        ScrollView all = new ScrollView(g);
+        all.setVerticalScrollBarEnabled(false);
+        all.setBackground(new Ink(g, Ink.Is.PANEL, R.color.butter));
+        all.addView(l);
         TextView head = words(g, title, 26);
         head.setMaxLines(2);
         head.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -61,18 +66,19 @@ final class Choose {
         l.setTag(title);
         long since = SystemClock.uptimeMillis();
         rows.forEach((name, go) -> row(g, name, () -> SystemClock.uptimeMillis() - since > (none == null ? 0 : 600), go));   // a tap that was meant for the app below is no answer
-        if (none == null) l.setOnTouchListener((v, e) -> {
+        if (none == null) all.setOnTouchListener((v, e) -> {
             if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) hide(g);
             return false;
         });
 
-        WindowManager.LayoutParams p = new WindowManager.LayoutParams(Math.min(g.getResources().getDisplayMetrics().widthPixels - (int) (32 * d), (int) (420 * d)), -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(wide(g), -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.BOTTOM;
         p.y = (int) (40 * d);
         p.setTitle(title);
         try {
-            g.getSystemService(WindowManager.class).addView(l, p);
+            g.getSystemService(WindowManager.class).addView(all, p);
+            whole = all;
         } catch (RuntimeException e) {
             sheet = null;
             return false;
@@ -83,6 +89,19 @@ final class Choose {
             if (none != null) none.run();
         }, seconds * 1000L);
         return true;
+    }
+
+    private static int wide(Grabber g) {
+        android.content.res.Configuration c = g.getResources().getConfiguration();
+        return Room.px(g, Math.min(c.screenWidthDp - 32, 420));
+    }
+
+    /** The phone was turned or unfolded: the question stays, and keeps fitting. */
+    static void turned(Grabber g) {
+        if (sheet == null || whole == null || !whole.isAttachedToWindow()) return;
+        WindowManager.LayoutParams p = (WindowManager.LayoutParams) whole.getLayoutParams();
+        p.width = wide(g);
+        g.getSystemService(WindowManager.class).updateViewLayout(whole, p);
     }
 
     /** The question isn't needed any more. */
@@ -114,8 +133,9 @@ final class Choose {
     }
 
     private static void hide(Grabber g) {
-        LinearLayout l = sheet;
+        ScrollView l = whole;
         sheet = null;
+        whole = null;
         if (l != null) g.getSystemService(WindowManager.class).removeView(l);
     }
 }

@@ -27,15 +27,23 @@ public class Capture extends ComponentActivity {
         all = new FrameLayout(this); all.setBackgroundColor(0xFF23211D); sheet = new Sheet(); all.addView(sheet, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout low = new LinearLayout(this); low.setOrientation(LinearLayout.VERTICAL); low.setGravity(Gravity.CENTER_HORIZONTAL); hint = new TextView(this); hint.setTextColor(Color.WHITE); hint.setTextSize(16); hint.setGravity(Gravity.CENTER); hint.setPadding((int) (28 * d), 0, (int) (28 * d), (int) (14 * d)); low.addView(hint);
         kind = new LinearLayout(this); kind.setGravity(Gravity.CENTER); kind.setPadding(0, 0, 0, (int) (10 * d)); low.addView(kind);
-        small = new LinearLayout(this); small.setGravity(Gravity.CENTER); small.setPadding(0, 0, 0, (int) (10 * d)); low.addView(small); bar = new LinearLayout(this); bar.setGravity(Gravity.CENTER); low.addView(bar); all.addView(low, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-        all.setOnApplyWindowInsetsListener((v, i) -> { low.setPadding(0, 0, 0, i.getSystemWindowInsetBottom() + (int) (18 * d)); sheet.top = i.getSystemWindowInsetTop() + 8 * d; low.post(() -> { sheet.low = low.getHeight() + 14 * d; sheet.invalidate(); }); return i; });
-        low.addOnLayoutChangeListener((v, l, t, r, x, a, e, f, g) -> { sheet.low = v.getHeight() + 14 * d; sheet.invalidate(); });
-        setContentView(all); reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        small = new LinearLayout(this); small.setGravity(Gravity.CENTER); small.setPadding(0, 0, 0, (int) (10 * d)); low.addView(small); bar = new LinearLayout(this); bar.setGravity(Gravity.CENTER); low.addView(bar); all.addView(low, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)); this.low = low;
+        all.setOnApplyWindowInsetsListener((v, i) -> { boolean flat = Room.flat(this); low.setPadding(0, flat ? i.getSystemWindowInsetTop() : 0, flat ? i.getSystemWindowInsetRight() : 0, i.getSystemWindowInsetBottom() + (int) ((flat ? 0 : 18) * d)); sheet.top = i.getSystemWindowInsetTop() + 8 * d; low.post(this::fit); return i; });
+        low.addOnLayoutChangeListener((v, l, t, r, x, a, e, f, g) -> fit());
+        setContentView(all); place(); reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         var old = getPreferences(MODE_PRIVATE); book = old.getString("book", ""); next = old.getInt("next", 1); last = old.getLong("last", 0);
         if (BuildConfig.DEBUG) Plane.slow = getIntent().getFloatExtra("slow", 1);
         String file = BuildConfig.DEBUG ? getIntent().getStringExtra("file") : null;
         if (file != null) { Bitmap p = BitmapFactory.decodeFile(file); if (p != null) took(p); return; }
         if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) live(); else requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 1);
+    }
+    private LinearLayout low; private ImageAnalysis eye;
+    /** The buttons lie below the page, or beside it on a phone that is held on its side. */
+    private void place() { boolean flat = Room.flat(this); low.setGravity(flat ? Gravity.CENTER : Gravity.CENTER_HORIZONTAL); low.setLayoutParams(new FrameLayout.LayoutParams(flat ? (int) (240 * d) : -1, flat ? -1 : -2, flat ? Gravity.END : Gravity.BOTTOM)); bar.setOrientation(flat ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL); buttons(); }
+    private void fit() { boolean flat = Room.flat(this); sheet.low = flat ? 14 * d : low.getHeight() + 14 * d; sheet.side = flat ? low.getWidth() : 0; sheet.invalidate(); }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c); d = getResources().getDisplayMetrics().density; place(); all.requestApplyInsets();
+        int up = getWindowManager().getDefaultDisplay().getRotation(); if (eye != null) eye.setTargetRotation(up); if (shutter != null) shutter.setTargetRotation(up);   // else the page would lie on its side
     }
     @Override public void onRequestPermissionsResult(int n, String[] p, int[] got) { super.onRequestPermissionsResult(n, p, got); if (got.length > 0 && got[0] == 0) live(); else { hint.setText("Athena needs the camera to see the page."); buttons(); } }
     @Override protected void onResume() { super.onResume(); on = this; if (page == null && !reading && shutter != null && camera != null && !camera.isBound(shutter)) live(); }   // a throw took the camera for the hand
@@ -50,7 +58,7 @@ public class Capture extends ComponentActivity {
             if (isFinishing() || mine != turn) return; camera = ask.get(); camera.unbindAll();
             CameraSelector side = back ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA; if (!camera.hasCamera(side)) { back = !back; side = back ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA; }
             shutter = new ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build();
-            ImageAnalysis eye = new ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setResolutionSelector(new androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setResolutionStrategy(new androidx.camera.core.resolutionselector.ResolutionStrategy(new android.util.Size(1280, 960), androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()).build();
+            eye = new ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setResolutionSelector(new androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setResolutionStrategy(new androidx.camera.core.resolutionselector.ResolutionStrategy(new android.util.Size(1280, 960), androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()).build();
             eye.setAnalyzer(work, i -> { try (i) { Bitmap p = upright(i); ui.post(() -> { if (mine == turn && page == null) { if (told != mine) { told = mine; Log.i(Catch.TAG, "camera sees after " + (SystemClock.uptimeMillis() - since) + " ms, " + (SystemClock.uptimeMillis() - sent) + " since sending"); } sheet.pic = p; sheet.invalidate(); } }); } });
             now = camera.bindToLifecycle(this, side, shutter, eye); if (lamp && now.getCameraInfo().hasFlashUnit()) now.getCameraControl().enableTorch(true); buttons();
         } catch (Exception e) { Log.w(Catch.TAG, "camera", e); hint.setText("The camera didn't start. Close other camera apps and try again."); } }, getMainExecutor());
@@ -100,7 +108,7 @@ public class Capture extends ComponentActivity {
     private void pill(String t, boolean main, Runnable go) { pill(bar, t, main, go); }
     private void pill(LinearLayout bar, String t, boolean main, Runnable go) {
         TextView v = new TextView(this); v.setText(t); v.setTextSize(17); v.setTextColor(main ? Color.WHITE : 0xFF23211D); v.setPadding((int) (20 * d), (int) (13 * d), (int) (20 * d), (int) (13 * d)); var g = new android.graphics.drawable.GradientDrawable(); g.setCornerRadius(26 * d); g.setColor(main ? 0xFF2546E8 : 0xFFF7F5F0); v.setBackground(g); v.setClickable(true); v.setFocusable(true);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.setMargins((int) (6 * d), 0, (int) (6 * d), 0); bar.addView(v, p); v.setOnClickListener(x -> go.run());
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); int above = bar.getOrientation() == LinearLayout.VERTICAL ? (int) (10 * d) : 0; p.setMargins((int) (6 * d), above, (int) (6 * d), 0); bar.addView(v, p); v.setOnClickListener(x -> go.run());
     }
 
     /** Pages for the window in front on the laptop. They are gathered here first and go there together, see scan.py. */
@@ -171,10 +179,10 @@ public class Capture extends ComponentActivity {
         return true;
     }
     private final class Sheet extends View {
-        Bitmap pic; float top, low, up; private VelocityTracker speed; private float x0, y0; private final Paint in = new Paint(Paint.FILTER_BITMAP_FLAG), box = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF at = new RectF();
+        Bitmap pic; float top, low, side, up; private VelocityTracker speed; private float x0, y0; private final Paint in = new Paint(Paint.FILTER_BITMAP_FLAG), box = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF at = new RectF();
         Sheet() { super(Capture.this); setContentDescription("The page"); }
         @Override protected void onDraw(Canvas c) {
-            if (pic == null) return; float w = getWidth(), h = Math.max(1, getHeight() - top - low), k = Math.min(w / pic.getWidth(), h / pic.getHeight()); at.set((w - pic.getWidth() * k) / 2, top + (h - pic.getHeight() * k) / 2, (w + pic.getWidth() * k) / 2, top + (h + pic.getHeight() * k) / 2); c.translate(0, up); c.drawBitmap(pic, null, at, in);
+            if (pic == null) return; float w = getWidth() - side, h = Math.max(1, getHeight() - top - low), k = Math.min(w / pic.getWidth(), h / pic.getHeight()); at.set((w - pic.getWidth() * k) / 2, top + (h - pic.getHeight() * k) / 2, (w + pic.getWidth() * k) / 2, top + (h + pic.getHeight() * k) / 2); c.translate(0, up); c.drawBitmap(pic, null, at, in);
             if (page == null || !asText || !print()) return;
             for (Paper.Part p : parts) { RectF r = new RectF(at.left + p.l * k - 4 * d, at.top + p.t * k - 4 * d, at.left + p.r * k + 4 * d, at.top + p.b * k + 4 * d); box.setStyle(Paint.Style.FILL); box.setColor(p.on ? 0x302546E8 : 0xB023211D); c.drawRoundRect(r, 6 * d, 6 * d, box); if (p.on) { box.setStyle(Paint.Style.STROKE); box.setStrokeWidth(1.5f * d); box.setColor(0xFF2546E8); c.drawRoundRect(r, 6 * d, 6 * d, box); } }
         }

@@ -46,16 +46,26 @@ public class Notes extends Activity {
         Intent i = getIntent();
         id = i.getStringExtra("book");
         cute = b == null ? i.getBooleanExtra("cute", false) : b.getBoolean("cute");
+        if (b != null) { begun = b.getBoolean("begun"); down = b.getInt("down"); }
         draw(b == null ? i.getIntExtra("page", 1) - 1 : b.getInt("page"));
     }
 
     @Override protected void onResume() { super.onResume(); seen = true; if (sketch == null) again(); update(); }
     @Override protected void onPause() { super.onPause(); seen = false; ui.removeCallbacks(often); }
 
+    /** Turned or unfolded. A drawing that has begun stays under your finger; everything else is laid out anew. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (sketch != null) { foot(); return; }
+        draw(open == null ? 0 : open.page());
+    }
+
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
         b.putBoolean("cute", cute);
         b.putInt("page", open == null ? 0 : open.page());
+        b.putBoolean("begun", begun);
+        b.putInt("down", down);
     }
 
     /** Both sides stay the same while you look. */
@@ -93,7 +103,7 @@ public class Notes extends Activity {
         page.addView(top);
         if (all.isEmpty() || id != null) page.addView(words(id != null ? (away ? "Your laptop is away, and this notebook isn't here yet." : "Fetching your notebook…") : away ? "Your laptop is away." : "Snap a page, and it lands here and on your laptop.", 18));
         GridLayout grid = new GridLayout(this);
-        int wide = getResources().getDisplayMetrics().widthPixels, columns = Math.max(2, (int) (wide / dp(190))), cell = (wide - dp(24)) / columns;
+        int wide = Room.px(this, getResources().getConfiguration().screenWidthDp), columns = Math.max(2, (int) (wide / dp(190))), cell = (wide - dp(24)) / columns;
         grid.setColumnCount(columns);
         for (Shelf.Book b : all) {
             LinearLayout one = new LinearLayout(this);
@@ -133,6 +143,9 @@ public class Notes extends Activity {
         whole.setBackgroundColor(getColor(R.color.paper));
         whole.setClipToPadding(false);
         whole.addView(page);
+        whole.setOnScrollChangeListener((v, x, y, a, b) -> down = y);
+        int was = down;
+        whole.post(() -> whole.scrollTo(0, was));   // drawn again, but where you were
         page.setPadding(dp(12), dp(14), dp(12), dp(20));
         whole.setOnApplyWindowInsetsListener((v, i) -> { v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom()); return i; });
         setContentView(whole);
@@ -308,6 +321,15 @@ public class Notes extends Activity {
         update();
     }
 
+    private LinearLayout foot;
+    private int down;
+
+    /** Colours and tools in one line where there is room, so that more is left for the page. */
+    private void foot() {
+        android.content.res.Configuration c = getResources().getConfiguration();
+        foot.setOrientation(c.screenWidthDp / c.fontScale >= 760 ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+    }
+
     private void pen() {
         java.io.File f = pages.get(open.page());
         android.graphics.Bitmap b = BitmapFactory.decodeFile(f.getPath());
@@ -369,8 +391,12 @@ public class Notes extends Activity {
         }
         all.addView(top);
         all.addView(sketch, new LinearLayout.LayoutParams(-1, 0, 1));
-        all.addView(inks);
-        all.addView(low);
+        foot = new LinearLayout(this);
+        foot.setGravity(Gravity.CENTER);
+        foot.addView(inks, new LinearLayout.LayoutParams(-2, -2));
+        foot.addView(low, new LinearLayout.LayoutParams(-2, -2));
+        foot();
+        all.addView(foot, new LinearLayout.LayoutParams(-1, -2));
         all.setOnApplyWindowInsetsListener((v, i) -> { v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), dp(6) + i.getSystemWindowInsetBottom()); return i; });
         setContentView(all);
         can.run();
