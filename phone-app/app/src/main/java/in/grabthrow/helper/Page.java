@@ -52,12 +52,10 @@ final class Page {
     boolean dialog() { for (Bit x : bits) if (DIALOG.matcher(x.id).matches()) return true; return false; }
     /** The size of the letters when the app doesn't say: how many lines would this text fill in this place? */
     private float guess(Bit x) { for (int k = 1; k < 8; k++) { float z = x.high() / (1.28f * k); if (x.text.length() * .52f * z / k <= x.r - x.l) return z < 44 * dp ? z : 0; } return 0; }
-    private Bit back() {
+    Bit back() {
         for (Bit x : bits) if (at(x) < .2f && leads(x)) return x;
         return null;
     }
-    /** A way back is shown, so this is not the app's first page. */
-    boolean leads() { return back() != null; }
     private boolean leads(Bit x) { return (x.tap || x.spoken) && x.high() < 90 * dp && x.r - x.l < 160 * dp && (BACK.matcher(x.text).matches() || !up.isEmpty() && x.text.equals(up) || BACK_ID.matcher(x.id).find()); }
     private boolean level(Bit x, Bit y) { return Math.abs(x.t + x.b - y.t - y.b) < 60 * dp; }
     /** Buttons often say what they are for: "Directions to the museum", "Share The Long Way Home". */

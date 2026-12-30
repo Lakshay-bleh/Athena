@@ -189,7 +189,8 @@ final class Thing {
     private static JSONObject chat(JSONObject c) throws JSONException {
         JSONArray seen = new JSONArray(), all = c.optJSONArray("seen");
         for (int i = 0; all != null && i < all.length() && seen.length() < 14; i++) if (all.optString(i).matches("[0-9a-f]{16}")) seen.put(all.getString(i));
-        return new JSONObject().put("name", brief(c.optString("name"), 200)).put("seen", seen);
+        JSONObject one = new JSONObject().put("name", brief(c.optString("name"), 200)).put("seen", seen);
+        return c.optString("id").matches("\\+?\\d{5,15}") ? one.put("id", c.getString("id")) : one;   // a phone number is the same on every phone
     }
 
     static String brief(String s, int most) {

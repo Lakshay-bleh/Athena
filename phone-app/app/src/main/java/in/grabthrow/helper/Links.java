@@ -19,6 +19,8 @@ final class Links {
     /** Apps with chats that can go on at the other side: "chat" in apps.json. */
     private static final java.util.Set<String> chats = new java.util.HashSet<>();
     static synchronized boolean chats(Context c, String app) { apps(c); return chats.contains(app); }
+    /** Whether this address is one chat, or another place the app has its own words for. */
+    static boolean tells(Context c, String url) { apps(c); for (String[] a : inside) if (url.matches(a[0])) return true; return false; }
     /** The app on this phone for the chat website at this address, or null. */
     static String chat(Context c, String url) { Uri u = Uri.parse(url); for (String[] a : apps(c)) if (matches(a[0], u) && chats.contains(a[1]) && c.getPackageManager().getLaunchIntentForPackage(a[1]) != null) return a[1]; return null; }
     static synchronized boolean closed(Context c, CharSequence app) { apps(c); return app != null && closed.contains(app.toString()); }
