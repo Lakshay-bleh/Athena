@@ -1,5 +1,5 @@
 // Works only when the shortcut asks: tells which tabs are in front or playing, and lifts out, puts back or closes the thrown tab.
-if (self.importScripts) importScripts("chats.js", "whatsapp.js", "telegram.js", "instagram.js", "teams.js", "messages.js");   // Firefox loads them itself, by the manifest
+if (self.importScripts) importScripts("chats.js", "whatsapp.js", "telegram.js", "instagram.js", "teams.js", "messages.js", "spot.js");   // Firefox loads them itself, by the manifest
 let port;
 const say = (m) => port?.postMessage(m);
 
@@ -56,6 +56,19 @@ async function close(id, url) {   // only the very page that was thrown, never o
   const t = await chrome.tabs.get(id); if (t.url !== url) return false;
   await chrome.tabs.remove(id); return true;
 }
+// Where on the page somebody is, and what is half written there. Asked only when the hand takes the page.
+async function where(id, url) {
+  const t = await chrome.tabs.get(id); if (t.incognito || new URL(t.url).host !== new URL(url).host) return null;
+  return await ask(id, spot, !!kind(t.url)) ?? null;
+}
+// What was half written on the phone goes on here: only into the very chat, or into the new mail that was opened for it.
+async function write(m) {
+  const all = (await chrome.tabs.query({ url: m.mail ? "https://mail.google.com/*" : kind(m.site) })).filter((t) => !t.incognito && (!m.mail || /[?&]view=cm/.test(t.url))).sort((a, b) => b.id - a.id);
+  if (!all.length) return "wait";
+  if (m.mail) return await ask(all[0].id, letter, m.mail) ?? "wait";
+  const same = (s) => (s || "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), on = await inChat(all[0]);
+  return on && (same(on.name) || on.name) === (same(m.name) || m.name) ? await ask(all[0].id, type, m.text) ?? "wait" : "wait";
+}
 async function open(url) {
   const t = await chrome.tabs.create({ url, active: true }); await chrome.windows.update(t.windowId, { focused: true }); return true;
 }
@@ -79,6 +92,8 @@ function connect() {
       else if (m.do === "back") say({ ok: await putBack(m.id) });
       else if (m.do === "close") say({ ok: await close(m.id, m.url) });
       else if (m.do === "chat") say({ ok: true, state: await find(m.site, m.name, m.seen, m.user, m.id) });
+      else if (m.do === "spot") say({ ok: true, spot: await where(m.id, m.url) });
+      else if (m.do === "write") say({ ok: true, state: await write(m) });
       else if (m.do === "open" && /^https?:\/\//.test(m.url)) say({ ok: await open(m.url) });
       else say({ ok: false });
     } catch (e) { say(m === "tabs" ? [] : { ok: false, why: String(e) }); }

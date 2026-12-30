@@ -6,6 +6,11 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Songs and videos go on at the same second in more apps, long pages at the words you were reading or had marked, Google Maps with start, stops and way of travel, and shops with the chosen size and colour. A half-written mail or message comes along as a draft and is never sent for you. On websites other than chats this needs one switch in the add-on's options.
+- Several files or a whole folder go in one throw, both ways.
+- "Undo" for ten seconds after a throw, on both screens or with Super+Z: it goes back to where it was.
+- Find my phone and find my laptop: the other one rings, also when it is silent.
+- Off until you switch them on: notifications of the phone on the laptop, with reply; one clipboard for text; and locking the laptop when the phone has left.
 - Discord, Slack, Teams and Messenger chats go from the laptop to the phone by their own address, and Google Messages both ways by the number. Where the exact chat can't be known, the app opens and says so. Messenger and Google Messages are no longer searched by name.
 - Firefox: the page in front goes with its exact address, and the add-on can be loaded there too. Edge with a profile's name in its title is understood.
 - A PDF opens at the page it was on, also when its viewer doesn't tell the page, such as Google Drive on the phone or Chrome on the laptop. The page is found from the picture of the screen.

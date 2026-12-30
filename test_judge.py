@@ -342,11 +342,11 @@ class T(unittest.TestCase):
             for bad in ({"picture": "?"}, {"picture": base64.b64encode(b"no picture").decode()}, {"picture": None}): self.assertEqual(go({**plane, **bad}, sheet, page)["t"], "kept"); look("kept", "show 2")
             self.assertRaises((OSError, ValueError), go, plane, sheet, page, key=b"x" * 32); look(); self.assertEqual([f for f in os.listdir(d) if f.endswith(".png")], []); [s.close() for s in u]; t.join(); srv.close()
     def test_never_a_wrong_video(self):
-        """Copies of a film share its title. The channel must match, or the length to the second; else the search results open."""
+        """Copies of a film share its title. The channel must match, or the length to the second; else no video opens, and no list of them."""
         import bring
         row = lambda i, who, long: (i, "A Film", who, long); go = lambda rows, who="Maker", long=635: self.look(bring, rows, who, long)
-        self.assertIn("v=good", go([row("copy", "Other", 316), row("good", "Maker", 635)])); self.assertIn("results?", go([row("cut", "Other", 316), row("same", "Copier", 635)])); self.assertIn("v=same", self.look(bring, [row("same", "Label", 634)], "Maker", 635, "music"))
-        self.assertIn("results?", go([row("copy", "Other", 316)])); self.assertIn("v=b", go([row("a", "Maker", 100), row("b", "Maker - Topic", 635)])); self.assertIn("results?", go([row("copy", "Other", 316)], long=0))
+        self.assertIn("v=good", go([row("copy", "Other", 316), row("good", "Maker", 635)])); self.assertIsNone(go([row("cut", "Other", 316), row("same", "Copier", 635)])); self.assertIn("v=same", self.look(bring, [row("same", "Label", 634)], "Maker", 635, "music"))
+        self.assertIsNone(go([row("copy", "Other", 316)])); self.assertIn("v=b", go([row("a", "Maker", 100), row("b", "Maker - Topic", 635)])); self.assertIsNone(go([row("copy", "Other", 316)], long=0))
         self.assertEqual([bring.seconds(t) for t in ("10:35", "1:02:03", None, "LIVE")], [635, 3723, 0, 0])
     def look(self, bring, rows, who, long, site="www"):
         with mock.patch.object(bring, "ask", lambda *a: ""), mock.patch.object(bring, "videos", lambda p: rows): return bring.youtube("A Film", who, 0, site, long)
@@ -691,12 +691,12 @@ class Bring(unittest.TestCase):
             p = mock.patch.object(bring, name, value); p.start(); self.addCleanup(p.stop)
     def go(self, app, **w): return self.b.find(dict(w, app=app, label=w.get("label", "x")))
     def test_the_order(self):
-        amazon, shoes = "in.amazon.mShop.android.shopping", "https://www.amazon.in/s?k=Blue%20shoes"
+        amazon = "in.amazon.mShop.android.shopping"
         all_ = {"url": "amazon.in/dp/B1", "link": "https://amazon.in/dp/B2", "meeting": "abc-defg-hij", "title": "Blue shoes", "search": "red hat"}
         self.assertEqual(self.go(amazon, **all_), ("page", "https://amazon.in/dp/B1")); del all_["url"]
         self.assertEqual(self.go(amazon, **all_), ("page", "https://amazon.in/dp/B2")); del all_["link"]
         self.assertEqual(self.go(amazon, **all_)[1], "https://meet.google.com/abc-defg-hij"); del all_["meeting"]
-        self.assertEqual(self.go(amazon, **all_), ("page", shoes)); del all_["title"]
+        self.assertEqual(self.go(amazon, **all_), ("front", "https://amazon.in/")); del all_["title"]
         self.assertEqual(self.go(amazon, **all_), ("page", "https://www.amazon.in/s?k=red%20hat")); self.assertEqual(self.go(amazon), ("front", "https://amazon.in/"))
     def test_the_address_of_the_page_itself(self):
         self.assertEqual(self.go("com.android.chrome", url="example.com", link="https://www.example.com/a/b"), ("page", "https://www.example.com/a/b"))
@@ -704,11 +704,11 @@ class Bring(unittest.TestCase):
         for url in ("blue shoes", "shoes", "javascript:alert(1)", "file:///etc/passwd"): self.assertIsNone(self.go("com.android.chrome", url=url), url)
     def test_media(self):
         song = {"app": "com.jio.media.jiobeats", "title": "Kesariya", "artist": "Arijit Singh"}
-        self.assertEqual(self.go(song["app"], media=song, title="Now playing"), ("page", "https://www.jiosaavn.com/s/Kesariya%20Arijit%20Singh/"))
+        self.assertEqual(self.go(song["app"], media=song, title="Now playing"), ("front", "https://jiosaavn.com/"))   # its address isn't known, and a list of songs isn't the song
         self.assertEqual(self.go("com.soundcloud.android", media={"app": "com.soundcloud.android", "title": "x", "uri": "https://soundcloud.com/a/b"}), ("page", "https://soundcloud.com/a/b"))
-        self.assertIn("arijit", self.go("com.soundcloud.android", media={"app": "com.soundcloud.android", "title": "arijit", "uri": "https://evil.example/a"})[1])
-        self.assertIn("Blue%20shoes", self.go("com.flipkart.android", media=song, title="Blue shoes")[1])   # another app's music is not it
-        self.assertEqual(self.go("com.spotify.music", title="Kesariya"), ("page", "https://open.spotify.com/search/Kesariya"))
+        self.assertEqual(self.go("com.soundcloud.android", media={"app": "com.soundcloud.android", "title": "arijit", "uri": "https://evil.example/a"}), ("front", "https://soundcloud.com/"))
+        self.assertIn("Blue%20shoes", self.go("com.etsy.android", media=song, title="Blue shoes")[1])   # another app's music is not it
+        self.assertEqual(self.go("com.spotify.music", title="Kesariya"), ("front", "https://open.spotify.com/")); self.assertEqual(self.go("com.spotify.music", search="Kesariya"), ("page", "https://open.spotify.com/search/Kesariya"))   # typed there: the list is what was open
     def test_the_site_before_an_app_that_cannot_be_told(self):
         with mock.patch.object(self.b, "laptop_app", lambda *a: "steam.desktop"):
             self.assertEqual(self.go("com.valvesoftware.android.steam.community", title="Portal 2"), ("page", "https://store.steampowered.com/search/?term=Portal%202"))
@@ -729,8 +729,8 @@ class Bring(unittest.TestCase):
         for s in ("", None, "  ", "12:45", "\u20b9499", "\U0001f600\U0001f600", "YouTube", "!!!", "\ud800"): self.assertEqual(t(s, "youtube"), "", repr(s))
         self.assertEqual(self.b.thing("1984", letters=False), "1984")
         long = t("shoe " * 80); self.assertTrue(len(long) <= 120 and long.endswith("shoe")); self.assertEqual(len(t("x" * 500)), 120)
-        self.assertEqual(self.go("com.flipkart.android", title='a&b=c #1 "d"')[1], "https://www.flipkart.com/search?q=a%26b%3Dc%20%231%20%22d%22")
-        self.assertEqual(self.go("com.myntra.android", title="Shirt 1/2 sleeve")[1], "https://www.myntra.com/Shirt%201%202%20sleeve")
+        self.assertEqual(self.go("com.flipkart.android", search='a&b=c #1 "d"')[1], "https://www.flipkart.com/search?q=a%26b%3Dc%20%231%20%22d%22")
+        self.assertEqual(self.go("com.myntra.android", search="Shirt 1/2 sleeve")[1], "https://www.myntra.com/Shirt%201%202%20sleeve")
         self.assertEqual(self.go("com.flipkart.android", title="12:45")[0], "front"); self.assertEqual(self.go("com.flipkart.android", search="501")[0], "page")
     def test_private_screens_and_apps(self):
         everything = {"url": "https://a.com/x", "link": "https://a.com/y", "title": "Secret thing", "search": "secret", "subject": "secret", "name": "secret", "meeting": "abc-defg-hij"}

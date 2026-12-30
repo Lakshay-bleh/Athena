@@ -1,5 +1,5 @@
 """A file on its way from the phone to the laptop."""
-import os, re, subprocess, tempfile, threading, time
+import os, re, shutil, subprocess, tempfile, threading, time
 from pathlib import Path
 
 import pick
@@ -77,11 +77,23 @@ def safe(name):
     return name
 
 
-def order(path, page=0):
+def opener(kind):
+    """The program that opens this kind of file here."""
+    try: return subprocess.run(["xdg-mime", "query", "default", kind], capture_output=True, text=True, timeout=2).stdout.lower()
+    except (OSError, subprocess.TimeoutExpired): return ""
+
+
+def order(path, page=0, at=0):
     """How to open it. What isn't a document, a picture or a film is only shown in its folder, never run."""
+    if os.path.isdir(path): return ["xdg-open", path]
     if not path.lower().endswith(pick.SHOWN): return ["xdg-open", os.path.dirname(path)]
     if page > 1 and path.lower().endswith(".pdf"):
-        try: app = subprocess.run(["xdg-mime", "query", "default", "application/pdf"], capture_output=True, text=True, timeout=2).stdout
-        except (OSError, subprocess.TimeoutExpired): app = ""
-        if "vince" in app: return ["evince", f"--page-index={page}", path]
+        app = opener("application/pdf")
+        for name in ("evince", "papers", "atril", "xreader"):
+            if name in app and shutil.which(name): return [name, f"--page-index={page}", path]
+        if "okular" in app and shutil.which("okular"): return ["okular", "-p", str(page), path]
+    if at > 5 and path.lower().endswith(pick.PLAYS):   # others are led there once they play, see spot.follow
+        app = opener(subprocess.run(["xdg-mime", "query", "filetype", path], capture_output=True, text=True).stdout.strip())
+        for name, how in (("mpv", "--start="), ("vlc", "--start-time=")):
+            if name in app and shutil.which(name): return [name, f"{how}{int(at)}", *(["--force-window"] if name == "mpv" else []), path]
     return ["xdg-open", path]

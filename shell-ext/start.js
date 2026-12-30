@@ -17,7 +17,7 @@ const PRESS = {next: Clutter.KEY_Page_Down, previous: Clutter.KEY_Page_Up, loude
 const soon = (p, ms) => Promise.race([p, new Promise((ok) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { ok(null); return GLib.SOURCE_REMOVE; }))]);
 
 export default class GrabThrow {
-  constructor(base, card) { this.getSettings = () => base.getSettings(); this._cards = card; }
+  constructor(base, card, undo, board, away) { this._undos = undo; this._boards = board; this._aways = away; this.getSettings = () => base.getSettings(); this._cards = card; }
   enable() {
     this._settings = this.getSettings();
     try { // drop the temporary shortcut used before the first login
@@ -27,9 +27,11 @@ export default class GrabThrow {
     } catch (e) { logError(e, 'grab-throw'); }
     this._card = new this._cards.Card(GLib.build_filenamev([GLib.get_user_runtime_dir(), 'grab-throw', 'card.sock']));
     this._card.press = () => this._press(null).catch((e) => logError(e, 'grab-throw'));
-    this._card.copy = (text) => { St.Clipboard.get_default().set_text(CLIP, text); this._copiedAt = null; return true; };   // it came from the phone, so it is no copy of the laptop's to throw next
+    this._card.copy = (text) => { const set = () => St.Clipboard.get_default().set_text(CLIP, text); if (this._board) this._board.quietly(set, text); else set(); this._copiedAt = null; return true; };   // it came from the phone, so it is no copy of the laptop's to throw next
     this._card.hand = (act) => this._hand(act);
     try { this._wait(); } catch (e) { logError(e, 'grab-throw'); }
+    this._board = this._boards ? new this._boards.Board() : null; this._away = this._aways ? new this._aways.Away(this._boards) : null;
+    this._undo = this._undos ? new this._undos.Undo(this._settings) : null; this._card.undo = (conn, m) => this._undo?.ask(conn, m) ?? (this._undo ? undefined : false);
     this._selection = global.display.get_selection();
     // Its own place in the queue for the processor, before background jobs. Only while a throw runs, and only where systemd is there.
     this._first = [];
@@ -60,7 +62,7 @@ export default class GrabThrow {
   }
 
   disable() {
-    this._card.destroy(); this._card = this._keyboard = this._wheel = null;
+    this._undo?.destroy(); this._board?.destroy(); this._away?.destroy(); this._undo = this._board = this._away = null; this._card.destroy(); this._card = this._keyboard = this._wheel = null;
     this._keys.forEach(([k]) => Main.wm.removeKeybinding(k));
     this._selection.disconnect(this._ownerId); global.display.disconnect(this._focusId); this._front_ = null;
     this._selection = this._settings = null;

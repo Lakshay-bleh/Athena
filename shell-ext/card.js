@@ -69,6 +69,7 @@ export class Card {
       else if (m.do === 'awake') ok = !Main.sessionMode.isLocked;
       else if (m.do === 'paste') ok = this.paste(m);
       else if (m.do === 'copy') ok = !!this.copy && typeof m.text === 'string' && this.copy(m.text);
+      else if (m.do?.startsWith('undo')) try { ok = this.undo ? this.undo(conn, m) : false; } catch (e) { logError(e, 'athena undo'); }
       else if (m.do?.startsWith('plane')) try { ok = this._planes(conn, m); } catch (e) { logError(e, 'athena plane'); }   // beside a throw, never instead of it
       else {
         if (!taken) { taken = true; this._conn?.close(null); this._conn = conn; }

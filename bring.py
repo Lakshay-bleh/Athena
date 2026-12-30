@@ -1,9 +1,9 @@
 """Finds on the laptop the very thing the S26 was showing, and opens it."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import json, re, shutil, subprocess, sys, time, unicodedata, urllib.error, urllib.request
+import html, json, re, shutil, subprocess, sys, time, unicodedata, urllib.error, urllib.request
 from pathlib import Path
-from urllib.parse import quote, quote_plus, urlsplit
-import parcel, pick
+from urllib.parse import quote, quote_plus, urlencode, urlsplit
+import chat, parcel, pick, spot
 
 KNOWN = {p: a for a in reversed(pick.KNOWN) for p in a["android"]}   # the first entry with this app counts
 SITES = {p: a["web"] for p, a in KNOWN.items() if "web" in a}   # apps that are the same thing as their website
@@ -32,8 +32,8 @@ def seconds(clock):
     return sum(int(n) * 60 ** i for i, n in enumerate(reversed(clock.split(":")))) if re.fullmatch(r"\d+(:\d\d)*", clock or "") else 0
 
 def youtube(title, who, at, site="www", long=0):
-    """The exact video, at the same second. When none has this very title, the search results, never a wrong video."""
-    find = lambda words: "https://www.youtube.com/results?search_query=" + quote_plus(words.strip()); look = find(f"{title} {who}")
+    """The exact video, at the same second. None when none has this very title: never a wrong video, nor a list of them."""
+    find = lambda words: "https://www.youtube.com/results?search_query=" + quote_plus(words.strip())
     maker = lambda n: clean(re.sub(r" - Topic$", "", n))   # others upload copies under the same title, some cut or with something else inside
     same = lambda v: maker(v[2]) == maker(who); lasts = lambda v: bool(long) and abs(v[3] - long) <= 1
     def ask_one(words):
@@ -46,8 +46,19 @@ def youtube(title, who, at, site="www", long=0):
         hits = one.result() if not hits or who and one.result() and not same(hits[0]) and same(one.result()[0]) else hits
         if hits and (not who or same(hits[0])): break
     pool.shutdown(wait=False, cancel_futures=True)
-    if not hits: return look
+    if not hits: return None
     return f"https://{site}.youtube.com/watch?v={hits[0][0]}" + (f"&t={int(at)}s" if at > 5 and site == "www" else "")
+
+def saavn(title, who, long):
+    """The very song on JioSaavn, whose app doesn't tell its address: the same title, one of the same singers and the same length. None when nothing fits all of it."""
+    if not title or not who or not long: return None
+    try: found = json.loads(ask("https://www.jiosaavn.com/api.php?" + urlencode({"__call": "search.getResults", "q": f"{title} {who.split(',')[0]}", "_format": "json", "_marker": 0, "n": 20, "p": 1, "api_version": 4, "ctx": "web6dot0"}))).get("results")
+    except (OSError, ValueError, AttributeError): return None
+    names = [clean(n) for n in re.split(r",|&| - ", who) if clean(n)]
+    for s in found if isinstance(found, list) else ():
+        try: more = s["more_info"]; sung = {clean(html.unescape(a["name"])) for a in more["artistMap"]["artists"]}; fits = clean(html.unescape(s["title"])) == clean(title) and abs(int(more["duration"]) - long) <= 2 and any(n in sung for n in names)
+        except (KeyError, TypeError, ValueError): continue
+        if fits and on_site(s.get("perma_url"), {"sites": ["jiosaavn.com"]}): return s["perma_url"]
 
 NOT_HERE = {"settings", "camera", "gallery", "phone", "contacts", "chrome", "firefox", "brave", "internet", "edge", "opera", "clock"}   # the laptop's own is something else
 def laptop_app(name, known=None):
@@ -177,24 +188,31 @@ def find(w):
 def exact(w, app, m, known, own):
     """The very thing: its address, the meeting, or an app that is known well."""
     title, who, at, long = m.get("title") or "", m.get("artist") or "", (m.get("at") or 0) / 1000, (m.get("long") or 0) / 1000; ours = title and m.get("app") == app
+    if chat.letter(w): return "page", chat.COMPOSE
     u = address(w)
-    if u: return "page", u
+    if u: return "page", there(u, w, ours and title, at)
+    way = w.get("way") if isinstance(w.get("way"), dict) else {}
+    if known.get("route") and way.get("to"): return "page", spot.route({"from": way.get("from"), "to": way["to"], "over": [s for s in way.get("over") or () if s], "mode": way.get("mode")})
     if re.fullmatch(r"[a-z]{3}-[a-z]{4}-[a-z]{3}", w.get("meeting") or ""): return "page", "https://meet.google.com/" + w["meeting"]
     host = urlsplit(w.get("meeting") or "").hostname or ""   # an invitation others can join by too, only to the known makers of meetings
     if str(w.get("meeting")).startswith("https://") and any(host == h or host.endswith("." + h) for h in ("zoom.us", "teams.microsoft.com", "teams.live.com", "webex.com", "meet.jit.si")) and pick.web(w["meeting"]): return "page", w["meeting"]
     if ours:
         for u in (m.get("uri"), m.get("id")):
-            if isinstance(u, str) and on_site(u, known): return "page", u
-    if app == "com.google.android.youtube" and ours: return "page", youtube(title, who, at, long=long)
-    if app == "com.google.android.apps.youtube.music" and ours: return "page", youtube(title, who, 0, "music", long)
+            if isinstance(u, str) and on_site(u, known): return "page", spot.timed(u, at)
+    song = ours and (youtube(title, who, at, long=long) if app == "com.google.android.youtube" else youtube(title, who, 0, "music", long) if app == "com.google.android.apps.youtube.music" else saavn(title, who, long) if app == "com.jio.media.jiobeats" else None)
+    if song: return "page", song
     if app == "com.spotify.music" and ours:
         t = re.search(r"spotify:(track|episode):(\w+)", (m.get("id") or "") + " " + (m.get("uri") or ""))
-        if own: return "address", f"spotify:{t[1]}:{t[2]}" if t else "spotify:search:" + quote(f"{title} {who}".strip())
-        return "page", f"https://open.spotify.com/{t[1]}/{t[2]}" if t else "https://open.spotify.com/search/" + quote(f"{title} {who}".strip(), safe="")
+        if t: return ("address", f"spotify:{t[1]}:{t[2]}") if own else ("page", spot.timed(f"https://open.spotify.com/{t[1]}/{t[2]}", at))
     if app == "com.google.android.gm" and w.get("subject"): return "page", "https://mail.google.com/mail/u/0/#search/" + quote_plus(f'subject:"{" ".join(str(w["subject"]).replace(chr(34), " ").split())}"')
     if app.startswith("com.google.android.apps.docs") and w.get("name"):
         name = thing(w["name"], names_of(w), False)
         if name: return "page", "https://drive.google.com/drive/search?q=" + quote(f'title:"{name.replace(chr(34), " ")}"')
+
+def there(u, w, song, at):
+    """The same place on it: the variant in a shop, the second of its video, else the words that were in the middle of the screen."""
+    u = spot.product(u); now = song and at and spot.clean(song) in spot.clean(f"{w.get('title') or ''} {w.get('window') or ''}")   # what plays may be in another tab
+    return spot.timed(u, at) if now else spot.words(u, w.get("words"))
 
 def looked_up(w, app, m, known, own):
     """The thing by its name, through the site's own search: what is playing in this app, else what is on the screen, else what was searched for."""
@@ -202,11 +220,10 @@ def looked_up(w, app, m, known, own):
     if title and w.get("route") and known.get("route"): return "page", fill(known["route"], title)
     if not known.get("find"): return None
     song = m.get("app") == app and thing(m.get("title"), names, False)
+    if known.get("exact") and (song or title): return None   # one song or product is meant, and a list of similar ones isn't it
     q = thing(f"{song} {m.get('artist') or ''}", names, False) if song else title or thing(w.get("search"), (), False)
     if not q: return None
     if app == "com.spotify.music" and own: return "address", "spotify:search:" + quote(q, safe="")
-    if app in ("com.google.android.youtube", "com.google.android.apps.youtube.music") and len(clean(q).split()) >= 4:   # a short title is shared by too many videos
-        return "page", youtube(q, "", 0, "music" if "music" in app else "www")
     return "page", fill(known["find"], q)
 
 EXACT = {"com.google.android.youtube", "com.google.android.apps.youtube.music", "com.spotify.music", "com.google.android.gm", "com.google.android.apps.tachyon", "com.google.android.apps.meetings",
@@ -327,7 +344,7 @@ def show(found, w, shot):
     if kind == "paper":
         try: order = ["xdg-open", keep_page(what, w, shot)]
         except OSError as e: print("page not kept", repr(e), flush=True); return False, False
-    elif kind == "file": order = parcel.order(what, leafed(what, shot, w.get("page")))
+    elif kind == "file": order = spot.document(what, w.get("words")) or parcel.order(what, leafed(what, shot, w.get("page")), (spot.after(w, found) or {}).get("at", 0))
     elif kind: order = window(what, kind in ("site", "front")) if kind in ("page", "site", "front") else ["gio", "launch", what] if kind == "app" else ["xdg-open", what]
     else:
         if private(w) or not shot or not Path(shot).exists(): return False, True

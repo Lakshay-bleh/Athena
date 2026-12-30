@@ -14,7 +14,7 @@ Athena lets you pick up what's on one screen with your bare hand and put it down
 2. Show an open palm to either screen, then make a fist. The window shrinks into your hand and follows it.
 3. Carry it to the other screen and open your hand.
 
-What lands is the real thing: the same web page, the same second of the video, the file itself, or the matching app. A picture of the screen is only the last resort. Changed your mind? Open your hand where you started and it goes back. Pressing **Super+G** again cancels at any moment.
+What lands is the real thing: the same web page at the same place, the same second of the song or video, the route on the map, the file itself, or the matching app. A mail or message you were still writing goes along as a draft. It is never sent for you. A picture of the screen is only the last resort. Changed your mind? Open your hand where you started and it goes back. Pressing **Super+G** again cancels at any moment.
 
 **Hand control.** Press **Super+J**, then point: right and left turn the slides, up and down change the volume. Two fingers up or down scroll, two fingers to the side take a screenshot, a thumb up plays or pauses. A small card shows what was understood. It ends with **Super+J**, after 45 seconds without a hand, or after four minutes, and the camera with it.
 
@@ -27,7 +27,8 @@ What lands is the real thing: the same web page, the same second of the video, t
 - Hands are found on your own devices. No picture of you or your hand is saved or sent.
 - "Capture a page" is the one exception, and only when you open it: you take a picture of a page, the phone reads it by itself, and only what you throw or send goes to your laptop, over the same encrypted line. "Send to laptop" works without the shortcut: pages sent one after the other become a booklet you turn with the arrow keys. For that the laptop keeps one port open, which answers only the phone that has the key. Handwriting is read on the laptop itself, if [Ollama](https://ollama.com) runs there with a model that sees pictures (`ollama pull qwen3.5:4b`); without it, you get the picture.
 - The laptop and the phone talk directly over your Wi-Fi, encrypted with a new key for each throw. There is no server and no account.
-- To open the same thing, the laptop may look it up: a video's title on YouTube, or the website of an app that isn't in our list. Everything else is asked only when the page opens in your browser.
+- To open the same thing, the laptop may look it up: a video's title on YouTube, a song's title on JioSaavn, or the website of an app that isn't in our list. Everything else is asked only when the page opens in your browser.
+- The add-on reads only chat sites. Switch on "Go on at the same place on every page" in its options (right-click its button, Options) and it may read other pages too, but does so only for the page you grab: what plays, the words in the middle of the screen, and what you were writing in Gmail or a chat. A draft goes straight to your own other device. It is never stored, logged or put in an address, and never goes to somebody else's phone.
 - Banks, payments, sign-in codes and passwords: only the app's name is used, never its screen.
 - The phone reads its screen only after the shortcut, and sends the name of what is open, never passwords or what you type in forms. Once a day it also tells your laptop which apps it has; the list stays in one file on the laptop.
 
@@ -104,6 +105,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `carry.py` | Holds the window, talks to the phone, decides which screen the hand is facing |
 | `pick.py`, `front.py`, `selected.py` | Work out what is in front on the laptop |
 | `bring.py` | Finds the thing the phone was showing and opens it on the laptop |
+| `spot.py` | The exact place in it: the second, the words on the page, the route, the variant in a shop, a draft |
 | `page.py`, `book.py` | Straighten a page on paper, read handwriting, make documents and booklets |
 | `neat.py` | A page of notes, written again in a round hand |
 | `shelf.py` | All booklets on one shelf |

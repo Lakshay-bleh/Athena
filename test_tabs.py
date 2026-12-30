@@ -22,7 +22,7 @@ class Tabs(unittest.TestCase):
         with mock.patch.object(pick, "inside", return_value={"name": "B - Google Chrome (Incognito)"}): self.assertEqual(pick.choices(ctx, [some("https://a.example/", "https://b.example/")], [])[0]["send"], "none")
     def test_only_these_close(self):
         c = carry.Carry.__new__(carry.Carry); c.item, c.ctx, c.look = pick.tabs_item(some("https://a.example/", "https://b.example/", "chrome://settings/")), {}, "window"
-        c.phone, c.card = mock.Mock(tell=None), Card(); shut = []
+        c.phone, c.card = mock.Mock(tell=None, typed=False), Card(); shut = []
         with mock.patch.object(pick, "chrome_do", lambda sock, **m: shut.append((sock, m["do"], m["id"], m["url"])) or True): self.assertEqual(c.opened(), "opened")
         self.assertEqual(shut, [("/s", "close", 1, "https://a.example/"), ("/s", "close", 2, "https://b.example/")]); self.assertEqual([m["do"] for m in c.card.did], ["close"]); self.assertFalse(c.card.did[0]["window"])
     def test_the_list(self):
