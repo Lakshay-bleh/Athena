@@ -3,6 +3,7 @@ import json, os, re, shutil, socket, sqlite3, subprocess, sys, tempfile, threadi
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
+import programs
 
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "grab-throw"
 MOST = 30  # files in one throw
@@ -64,6 +65,10 @@ def from_window(ctx, said):
     """A browser without our add-on, such as Firefox or one from the Snap store, says its own address."""
     url, name = said.get("url") or "", page_name(ctx.get("title"))
     return {"url": url, "title": name, "active": True, "focused": True} if name and (web(url) or url.startswith("file://")) else None
+
+def marked(item, said):
+    """The words that are picked on the page, from a browser without our add-on. With it, the add-on looks for the place itself."""
+    return dict(item, words=" ".join(said["marked"].split())[:300]) if item and item.get("send") == "link" and said.get("marked") else item
 
 PLACES = {"google-chrome|^chrome": "google-chrome", "chromium": "chromium", "brave": "BraveSoftware/Brave-Browser", "edge": "microsoft-edge", "vivaldi": "vivaldi", "opera": "opera"}
 def from_history(title, home=Path.home(), cls=""):
@@ -165,14 +170,16 @@ def unsaved(title):
     """Editors mark a file with changes that are not on the disk: "\u25cf a.py", "*a.txt", "a.txt* - Kate", "a.txt + (~/x) - VIM"."""
     return bool(re.match(r"\s*[\u25cf\u2022*]", title) or re.search(r"\S ?\*( [-\u2013\u2014(\[]|$)|\S \+ \(|[\[(](modified|changed|\+)[\])]", title, re.I))
 
+at_home = lambda path: path   # Windows writes paths another way in an address
 def code_file(ctx, home=Path.home() / ".config"):
     """The file open in VS Code or an editor made from it, found by the file and folder names in its title. The editor itself stays open."""
     title = re.sub(r"^[\u25cf\u2022*]\s*", "", ctx.get("title") or ""); app = re.search(EDITORS, title)
     if not app: return None
     own = home / {"Visual Studio Code": "Code", "Visual Studio Code - Insiders": "Code - Insiders"}.get(app[1], app[1])
+    if not own.is_dir(): own = next(iter(Path.home().glob(f".var/app/*/config/{own.name}")), own)   # from Flathub
     try: own = Path(re.search(r"--user-data-dir[=\0](.+?)(?= --|\0|$)", Path(f"/proc/{int(ctx.get('pid') or 0)}/cmdline").read_bytes().decode(errors="ignore"))[1])
     except (OSError, ValueError, TypeError): pass
-    m = re.match(r"(.+?)(?: - (.+))?$", title[:app.start()]); here = lambda u: unquote(urlsplit(u or "").path) if (u or "").startswith("file://") else ""
+    m = re.match(r"(.+?)(?: - (.+))?$", title[:app.start()]); here = lambda u: at_home(unquote(urlsplit(u or "").path)) if (u or "").startswith("file://") else ""
     def asked(store, key):
         try:
             with sqlite3.connect(f"file:{store}?mode=ro", uri=True) as db: r = db.execute("select value from ItemTable where key=?", (key,)).fetchone()
@@ -181,7 +188,8 @@ def code_file(ctx, home=Path.home() / ".config"):
     old = (asked(own / "User/globalStorage/state.vscdb", "history.recentlyOpenedPathsList") or {}).get("entries") or []
     name, folder = m[1], m[2]; kept = notes(own)
     if folder and "[" in folder: return None   # on another machine
-    many = False; paths = [p for p in kept if os.path.basename(p) == name and (not folder or f"/{folder.split(' (')[0]}/" in p)]
+    if folder and not any(os.path.basename(here(e.get("folderUri")).rstrip("/\\")) == folder.split(" (")[0] for e in old): folder = folder.split(" - ")[0]   # the name of a profile stands behind it
+    many = False; paths = [p for p in kept if os.path.basename(p) == name and (not folder or f"/{folder.split(' (')[0]}/" in p.replace("\\", "/"))]
     if not folder: paths += [p for p in (here(e.get("fileUri")) for e in old) if os.path.basename(p) == name]
     else:
         for d in (here(e.get("folderUri")) for e in old):
@@ -199,7 +207,7 @@ def code_file(ctx, home=Path.home() / ".config"):
     paths = list(dict.fromkeys(p for p in paths if os.path.isfile(p)))
     if unsaved(ctx.get("title") or "") and (new := [t for p, t in kept.items() if p in paths] or [t for p, t in kept.items() if p == name]): return dict(file_item("open file", [text_file(new[0], name, "")]), stay=True) if len(new) == 1 else None
     if len(paths) != 1: return None
-    return dict(file_item("open file", paths), stay=True, old=unsaved(ctx.get("title") or ""), **({"say": "This folder has several files called %s. {phone} got the one in %s." % tuple(x.replace("{", "{{").replace("}", "}}") for x in (name, os.path.basename(os.path.dirname(paths[0]))))} if many else {}))   # the editor writes down what is open only once a minute
+    return dict(file_item("open file", paths), stay=True, line=programs.line(own, paths[0], here), old=unsaved(ctx.get("title") or ""), **({"say": "This folder has several files called %s. {phone} got the one in %s." % tuple(x.replace("{", "{{").replace("}", "}}") for x in (name, os.path.basename(os.path.dirname(paths[0]))))} if many else {}))   # the editor writes down what is open only once a minute
 
 def notes(own):
     """What the editor keeps of files with unsaved changes: {path, or the name of a new file: text}. The first line of each says whose it is."""
@@ -207,7 +215,7 @@ def notes(own):
     for f in own.glob("Backups/*/*/*"):
         try:
             head, _, text = f.read_text().partition("\n"); u = urlsplit(head.split(" {")[0])
-            if u.scheme in ("file", "untitled"): out[unquote(u.path)] = text
+            if u.scheme in ("file", "untitled"): out[at_home(unquote(u.path)) if u.scheme == "file" else unquote(u.path)] = text
         except (OSError, ValueError): pass
     return out
 
@@ -234,10 +242,12 @@ def file_item(kind, files):
     if len(files) > MOST: return {"kind": kind, "send": "none", "value": files, "label": "", "why": f"{len(files)} files is too many at once (most: {MOST}). Put them in a folder and throw the folder."}
     return {"kind": kind, "send": "files", "value": files, "label": short(os.path.basename(files[0])) + (f" +{len(files)-1}" if len(files) > 1 else "")}
 
+MANAGERS = re.compile(r"nautilus|(^|\.)(nemo|caja|thunar|dolphin|pcmanfm(-qt)?)$")   # not nemo-desktop, nor the emulator called dolphin-emu
 def selected_item(ctx):
-    """What is selected in the Files window in front."""
-    if "nautilus" not in (ctx.get("wm_class") or "").lower(): return None
-    try: r = json.loads(subprocess.run(["/usr/bin/python3", str(Path(__file__).with_name("selected.py")), ctx.get("title") or ""], capture_output=True, text=True, timeout=4).stdout)
+    """What is selected in the window of a file manager in front."""
+    cls = (ctx.get("wm_class") or "").lower()
+    if not MANAGERS.search(cls): return None
+    try: r = json.loads(subprocess.run(["/usr/bin/python3", str(Path(__file__).with_name("selected.py")), ctx.get("title") or "", str(int(ctx.get("pid") or 0)), cls], capture_output=True, text=True, timeout=4).stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired): return None
     item = file_item("selected file", r["paths"]) or folder_item(r.get("folder"))
     if r["missing"]:  # never send only part of a selection
@@ -279,7 +289,7 @@ def spans(title):
 def open_document(ctx, sure=False):
     """The file shown in the front window (PDF, photo, video, document), matched by its name in the title. sure: only when the title tells the whole path.
     Every find has a rank, so what the app itself holds open beats a file of the same name somewhere else."""
-    title, found = ctx.get("title") or "", {}; parts = spans(title); names = {p for p in parts if re.search(r"\.\w{1,8}$", p)}
+    title, found = programs.drawing(ctx.get("title") or ""), {}; parts = spans(title); names = {p for p in parts if re.search(r"\.\w{1,8}$", p)}
     def look(path, rank, when="", app=True):
         name = os.path.basename(path); stem = os.path.splitext(name)[0]; exact = name in parts
         fits = exact or app and len(stem) > 1 and stem in parts and "." in name or rank > 2 and len(stem) > 3 and "." in name and "/." not in path and name in title
@@ -364,7 +374,7 @@ def from_app(ctx, players, cls, title, add):
         if safe.get("android"): add({"kind": "app", "send": "app", "value": " ".join(safe["android"]), "store": safe.get("store", True), "name": safe["name"], "label": safe["name"], "secret": True, "stay": True})
         else: add({"kind": "private window", "send": "none", "value": ["private"], "label": "", "why": "This app keeps your passwords, so it stays on the laptop."})
         return
-    add(attempt(call_in, ctx, safe))
+    add(attempt(call_in, ctx, safe)); title = programs.drawing(title)
     code = attempt(code_file, ctx); said = inside(ctx, "" if re.search(EDITORS, title) else "wake"); url, term = said.get("url") or "", said.get("terminal")   # a code editor would ask whether you use a screen reader
     entry = phone_app(cls); known = entry or {}
     if there := in_title(known, title): add({"kind": "app", "send": "link", "value": there, "title": title.rsplit(" - ", 2)[0], "label": short(title.rsplit(" - ", 2)[0]), "name": known["name"]})
@@ -380,16 +390,17 @@ def from_app(ctx, players, cls, title, add):
         elif not code and said.get("undo") and not text.strip(): doc = dict(doc, stay=True, say="If you changed it after the last save, {phone} got the saved file without those changes.")
         if doc.pop("old", None): doc["say"] = "The changes you haven't saved yet are only on the laptop. {phone} got the saved file."
         doc = dict(doc, at=moment(doc["value"][0], players, cls), page=seen(doc, ctx.get("shot"), said.get("page")))
+        doc = programs.place(doc, {**said, "line": doc.pop("line", None) if code else said.get("line")})
     add(doc)
     for p in players:
         if p.get("name") and p["name"] in cls:
             if (p.get("url") or "").startswith("file://"): i = file_item("open file", [unquote(urlsplit(p["url"]).path)]); add(i and dict(i, at=p.get("at") or 0, stay=True, pause=True))   # a music library stays open, silent
             elif web(p.get("url")): add(dict(link(p["url"], p.get("title"), "song"), player=p.get("dest")))
     text = (said.get("selected") or text).strip(); name = next((n for n in (ctx.get("app"), said.get("app"), title.split(" - ")[-1]) if n and not re.search(r"[_.]\w*\d|\w\.\w+\.", n)), (ctx.get("wm_class") or "").split(".")[-1])
-    words = len(text) > 1 and {"kind": "text", "send": "files", "value": [text_file(text, re.sub(r" [-\u2013\u2014] [^-\u2013\u2014]*$", "", title) if said.get("mail") else said.get("app") or title)], "label": short(title if said.get("mail") else said.get("app") or title), **({"say": "The text was too long, so {phone} got its beginning."} if said.get("cut") else {})} if not doc else None
-    if words and (said.get("mail") or term or not entry): add(words)
+    words = len(text) > 1 and {"kind": "text", "send": "files", "value": [text_file(text, re.sub(r" [-\u2013\u2014] [^-\u2013\u2014]*$", "", said.get("subject") or title) if said.get("mail") or said.get("subject") else said.get("app") or title)], "label": short(said.get("subject") or title if said.get("mail") or said.get("subject") else said.get("app") or title), **({"say": "The text was too long, so {phone} got its beginning."} if said.get("cut") else {})} if not doc else None
+    if words and (said.get("mail") or said.get("subject") or term or not entry): add(words)
     if not entry and said.get("tool") and ctx.get("shot"): return   # a tool of this laptop: the phone has nothing like it, so it gets the picture
-    add({"kind": "app", "send": "app", "value": " ".join(known.get("android", ())), "store": known.get("store", True), "name": known.get("name") or name, "label": short(name), "shot": ctx.get("shot"), "stay": not entry or bool(known.get("stays"))})   # only an app that shows the same on both sides closes here
+    add({"kind": "app", "send": "app", "value": " ".join(known.get("android", ())), "store": known.get("store", True), "name": known.get("name") or name, "label": short(name), "shot": ctx.get("shot"), "stay": not entry or bool(known.get("stays")), **({"say": left} if (left := programs.chat_left(known)) else {})})   # only an app that shows the same on both sides closes here
     if words: add(words)
 
 def unasked(ctx):
@@ -428,7 +439,7 @@ def choices(ctx, tabs, players, thrown_copy=None):
         if private(ctx, said): add({"kind": "private window", "send": "none", "value": ["private"], "label": "", "why": "This is a private window, so it stays on the laptop."}); return out
         ctx["chrome"] = {"tabs": len(tabs), "front": sum(bool(t.get("focused")) for t in tabs), "this": len(act), "title": any(shows(title, t) for t in act), "installed": any(installed(cls, t) for t in act)}   # for the diary
         hit = [t for t in sorted(act, key=lambda t: not t.get("focused")) if (page_name(title) == bare(t.get("title")) if t.get("fox") else shows(title, t) or installed(cls, t))] or [t for t in [from_window(ctx, said) or attempt(from_history, title, cls=cls)] if t] or [t for t in act if t.get("focused") and not t.get("fox")]
-        if hit: add(attempt(call_in, ctx, next((a for a in KNOWN if a.get("chat") and urlsplit(a["chat"]).netloc == urlsplit(hit[0].get("url") or "").netloc), None), hit[0])); add(attempt(page, hit[0], players, ctx.get("shot")))
+        if hit: add(attempt(call_in, ctx, next((a for a in KNOWN if a.get("chat") and urlsplit(a["chat"]).netloc == urlsplit(hit[0].get("url") or "").netloc), None), hit[0])); add(attempt(marked, attempt(page, hit[0], players, ctx.get("shot")), said))
         add(picture)   # what you see beats a song in some other tab
     elif cls or title: attempt(from_app, ctx, players, cls, title, add); add(picture)
     elif not (ctx.get("fresh") and ctx.get("windows") == []):   # the desktop could not say what is in front
@@ -503,7 +514,7 @@ def _bus(dest, method, *args):
 
 def players():
     out = []
-    for d in set(re.findall(r"org\.mpris\.MediaPlayer2\.[\w.-]+", _bus("org.freedesktop.DBus", "org.freedesktop.DBus.ListNames"))):
+    for d in set(re.findall(r"org\.mpris\.MediaPlayer2\.(?!kdeconnect)[\w.-]+", _bus("org.freedesktop.DBus", "org.freedesktop.DBus.ListNames"))):   # KDE Connect lists the phone's own videos here too; they are not this laptop's
         get = lambda k: _bus(d, "org.freedesktop.DBus.Properties.Get", "org.mpris.MediaPlayer2.Player", k)
         meta = get("Metadata"); f = lambda k: (re.search(rf"'{k}': <'([^']*)'>", meta) or [None, ""])[1]
         at = re.search(r"(\d+)[^\d]*$", get("Position"))
@@ -512,5 +523,5 @@ def players():
     return out
 
 def pause_music():
-    for d in set(re.findall(r"org\.mpris\.MediaPlayer2\.[\w.-]+", _bus("org.freedesktop.DBus", "org.freedesktop.DBus.ListNames"))):
+    for d in set(re.findall(r"org\.mpris\.MediaPlayer2\.(?!kdeconnect)[\w.-]+", _bus("org.freedesktop.DBus", "org.freedesktop.DBus.ListNames"))):   # KDE Connect lists the phone's own videos here too; they are not this laptop's
         _bus(d, "org.mpris.MediaPlayer2.Player.Pause")

@@ -326,8 +326,16 @@ def keep_page(what, w, shot):
     else: page.tell("This looks like handwriting, so you got the picture. The README says how this laptop can learn to read it.")
     return str(f)
 
+BROWSERS = (("firefox", "firefox"), ("librewolf", "librewolf"), ("microsoft-edge", "microsoft-edge"), ("brave", "brave-browser"), ("vivaldi", "vivaldi"), ("chromium", "chromium"))   # the name of the desktop's own entry, and the command
+def standard():
+    """The command of the browser that opens this person's links. None for Chrome, and for one that isn't known here."""
+    try: said = subprocess.run(["xdg-mime", "query", "default", "x-scheme-handler/https"], capture_output=True, text=True, timeout=2).stdout.lower()
+    except (OSError, subprocess.TimeoutExpired): return None
+    return next((path for name, command in BROWSERS if name in said and (path := shutil.which(command))), None)
+
 def window(url, app=False):
-    """Always a new window, so nothing that is already open changes. app: without tabs and address bar."""
+    """Always a new window, so nothing that is already open changes. app: without tabs and address bar. A page opens in the person's own browser; an app's website and a mail to go on writing open in Chrome, where the add-on is."""
+    if not app and url != chat.COMPOSE and (own := standard()): return [own, "--new-window", url]
     chrome = shutil.which("google-chrome")
     if not chrome: return ["xdg-open", url]
     try: profile = json.loads((Path.home() / ".config/google-chrome/Local State").read_text())["profile"]["last_used"]
@@ -336,7 +344,9 @@ def window(url, app=False):
 
 def tabs(urls):
     """All of them in one new window."""
-    urls = [u for u in urls if pick.web(u)]; return [*window(urls[0]), *(urls[1:] if shutil.which("google-chrome") else [])] if urls else None
+    urls = [u for u in urls if pick.web(u)]
+    if not urls: return None
+    first = window(urls[0]); return [*first, *(urls[1:] if first[0] != "xdg-open" else [])]
 
 def show(found, w, shot):
     """Returns (it opened, it is only a picture)."""

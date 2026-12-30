@@ -117,7 +117,7 @@ def fresh(item):
     if not url: return url, more
     if d := mail(seen.get("mail")): more["mail"] = d
     elif item.get("chat") and typed(seen.get("typed")): more["typed"] = typed(seen["typed"])
-    if seen.get("words"): more["words"] = str(seen["words"])[:300]   # the phone adds them when a browser opens it; an app wouldn't know what they mean
+    if w := seen.get("words") or item.get("words"): more["words"] = str(w)[:300]   # the phone adds them when a browser opens it; an app wouldn't know what they mean
     return timed(product(way(url), seen.get("code")), now.get("at")), more
 
 # ---- after it has landed on the laptop
