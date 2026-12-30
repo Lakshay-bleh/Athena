@@ -45,6 +45,9 @@ def role(what, *more):
     if what == "meet":
         import meet
         meet.serve(lambda m: print(json.dumps(m), flush=True), sys.stdin, where=lambda: ["127.0.0.1"], every=.3)
+    if what == "panel":   # the same meeting as the window on Windows and the Mac has it
+        from laptop import phones
+        met = threading.Event(); p = phones.Pairing(lambda name: (print(json.dumps(name), flush=True), met.set()), hosts=["127.0.0.1"]); p.start(); print(p.typed, flush=True); met.wait(20)
     if what == "give":
         import mates
         parts = []; print("\n" + json.dumps([*mates.give(mates.all_()[0], json.loads(more[0]), parts.append), len(parts)]), flush=True)
@@ -160,6 +163,10 @@ class Two(unittest.TestCase):
         w = Window(self.b); text = cv2.QRCodeDetector().detectAndDecode(cv2.imdecode(numpy.frombuffer(base64.b64decode(w.until("code")["png"]), numpy.uint8), 1))[0]
         self.assertTrue(text.startswith("ATHENA1 127.0.0.1 ")); w2 = Window(self.a); w2.until("code"); w2.p.stdin.write(f"join {text}\n"); w2.p.stdin.flush(); self.assertEqual(w2.until("mate")["name"], "Shelf"); self.assertEqual([c["name"] for c in w2.until("computers")["all"]], ["Shelf"])
 
+    def test_the_window_of_windows_and_mac(self):
+        p = self.b.start("panel"); self.addCleanup(lambda: (p.kill(), p.wait(), p.stdout.close())); self.assertEqual(self.a.mates("join", p.stdout.readline().strip())[0], 0); self.assertEqual(json.loads(p.stdout.readline()), "Desk"); p.wait(9)
+        self.b.up("door"); self.b.mates("always", "Desk"); self.assertEqual(self.a.do("give", json.dumps(LINK))[0], "opened")
+
     # throwing
 
     def test_each_kind(self):
@@ -215,5 +222,5 @@ class Two(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] in ("desk", "door", "meet", "give", "hands", "later", "wait"): role(*sys.argv[1:])
+    if len(sys.argv) > 1 and sys.argv[1] in ("desk", "door", "meet", "give", "hands", "later", "wait", "panel"): role(*sys.argv[1:])
     else: unittest.main()
