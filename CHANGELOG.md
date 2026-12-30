@@ -6,6 +6,14 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- The laptop side runs on GNOME 46 to 51, Plasma 6, Cinnamon, XFCE, Sway and Hyprland. `install.sh --check` says what is missing, `install.sh --remove` takes it out again. [What works where](docs/desktops.md).
+- When the hand leaves the picture, the card drifts to that edge and waits there, half out of sight, until the hand is back. When nobody holds it any more it flies home. Three dots show that the other side is slow. On the phone from version 3.20.
+- A running call in WhatsApp, Telegram or Instagram moves to the laptop over Bluetooth, without Wireless debugging and without a code. Pair once with "Calls on the laptop" in the phone app; the same button tries it without a call. A small window has the name, the picture, mute and hang up, and closing it gives the call back to the phone. Needs the phone app 3.19.
+- A call that runs on the laptop goes on at the phone, over Athena's own line. Needs the phone app 3.19.
+- What was copied on the phone a moment ago is thrown instead of the app: text, a link, a picture or a file. The phone says so before the grab, and "App instead" takes the app. Needs the phone app 3.19.
+- Recent throws: what went where and when, on the laptop and on the phone. The list stays on each device; private pages, codes and what was copied are never in it.
+- Instagram and Telegram chats open by their own name or number where the page shows it.
+- Phone app 3.19: phone to phone, a notebook as a PDF, and a setup that shows only what this phone still needs, for every maker.
 - Capture a page: hold the app icon, or add the tile to the quick settings. The back camera takes a picture of a page on paper, the phone reads its printed text, and you throw it to the laptop like any other screen. Text arrives as a document in `Documents/Athena` with the page's drawings in their places; a drawing or a photo as a picture
 - "Send to laptop" next to "Again": a captured page goes to the laptop without the shortcut. The camera comes straight back for the next page.
 - Check & fix: after a throw that failed, Athena looks at the laptop, the camera and the phone by itself, repairs what it can and says only what needs you. Also among the laptop's apps, and as a button in the phone app from version 3.12.

@@ -176,7 +176,7 @@ def style(item, ctx):
     """What lifts off the screen: the real window, or a small card when the item has no window that can be seen."""
     tab, cls = item.get("tab"), (ctx.get("wm_class") or "").lower()
     if tab and tab.get("active") and ((pick.is_browser(cls) and (tab.get("focused") or same(ctx.get("title"), tab))) or window_of(tab, ctx) or not cls and tab.get("focused")): return "window"   # without a word from the desktop, Chrome still knows its window is in front
-    if item["kind"] in ("open file", "open folder", "screenshot", "app", "text", "page in app") or (item["kind"] == "song" and "spotify" in cls): return "window"
+    if item["kind"] in ("open file", "open folder", "screenshot", "app", "text", "page in app", "call") or (item["kind"] == "song" and "spotify" in cls): return "window"
     return "item"
 
 def same(title, tab): return pick.shows(title, tab)
@@ -294,7 +294,7 @@ def learn(side, judge):
 class Held:
     """A window in the hand, between the two screens. It is in one place only: the other screen shows it after it has left this one."""
     WAIT, WHOLE, GAP = {"laptop": 12, "phone": 90}, 200, .1   # seconds without any hand (time to walk to another room); at all; and to fly off one screen
-    opening = sends = away = False; goes = None   # away: the phone was asleep or not there, so it can land later
+    opening = sends = away = resting = False; goes = None; here = 0   # away: the phone was asleep or not there, so it can land later. here: when this camera last saw the hand
     def begin(self, at, x, phone, judge):
         self.at, self.x, self.phone, self.judge, self.side, self.soon = at, x, phone, judge, "right", []; self.places = {"laptop": None, "phone": None}; self.raw = self.far = None
         try: self.where = float(SIDE.read_text())
@@ -330,7 +330,10 @@ class Held:
         if not gone and shape != "none":
             self.judge.feed("laptop", shape, score, now, raw); self.x, self.y, self.raw = x, y, raw
             if raw is not None: o = self.places[self.at]; self.places[self.at] = raw if o is None else o + (raw - o) * .1
+            self.here, self.resting = now, False
             if self.at == "laptop": self.card.move(x, y)
+        elif self.at == "laptop" and self.here and not self.resting and not self.soon and now - self.here > (1.2 if not .2 < self.x < .8 else 2.5):   # a hand that was lost in the middle is often back at once
+            self.resting = True; self.card.ask(do="rest", side="left" if self.x < .5 else "right")
         # Both cameras tell what they see; the one the hand is really facing has the window, and only its open hand counts.
         who = self.judge.owner(now); mine, theirs = self.judge.shape("laptop", now), self.judge.shape("phone", now)
         if len(self.trace) < 80 and (not self.trace or now - self.trace[-1][0] > .25):
@@ -357,9 +360,10 @@ class Held:
             self.at = "phone"; self.card.ask(do="off", side=self.side); self.soon = [(now + self.GAP, lambda: self.phone.say(t="hold", side=self.side))]; self.goes = now + .6
     def by_itself(self):
         """The whole way without a hand. It waits until the other side is ready, then goes there and opens."""
-        new = "phone" if self.at == "laptop" else "laptop"; began = time.time()
+        new = "phone" if self.at == "laptop" else "laptop"; began = time.time(); slow = False
         while not (self.phone.state == "ready" and self.can_leave() and time.time() - began > .35):
             if (how := self.hand("none", 0, .5, .45)) is not None: return how
+            if not slow and new == "phone" and time.time() - began > .8: slow = True; self.card.ask(do="busy")
             time.sleep(.02)
         self.way(new); self.at = new
         if new == "phone": self.card.ask(do="off", side=self.side); time.sleep(self.GAP); self.phone.say(t="hold", side=self.side)
@@ -372,7 +376,7 @@ class Held:
         while how is None: time.sleep(.02); how = self.hand("none", 0, .5, .5)
         return how
     def can_leave(self): return True
-    def arrive(self): self.card.ask(do="on"); self.card.move(self.x, self.y)
+    def arrive(self): self.resting = False; self.card.ask(do="on"); self.card.move(self.x, self.y)
 
 class Carry(Held):
     """From the laptop to the S26."""
@@ -405,11 +409,15 @@ class Carry(Held):
         if self.phone.uploaded: return now - max(self.phone.uploaded, self.let_go) > (40 if self.item["send"] == "tabs" else self.ANSWER)   # a browser that is only starting takes its time
         moved = getattr(self.phone, "moved", None); return now - max(moved or 0, self.let_go) > (60 if moved else 380)
     def back(self, why=None):
+        if self.at == "phone" and not self.opening and self.phone.state == "ready": self.phone.say(t="drop", side=self.side); time.sleep(.2)   # it flies off there before it is back here
         self.phone.stop(cancel=True); self.unwrap()
         self.card.ask(do="back"); time.sleep(.4); self.card.leave(); return why or "back"
     def opened(self):
         """Only now does it leave the laptop. Files themselves are never touched."""
         self.phone.stop(); self.unwrap(); tab, kind = self.item.get("tab"), self.item["kind"]
+        if kind == "call":
+            import talk
+            self.card.ask(do="back"); time.sleep(.4); self.card.leave(); good, said = talk.move(self.item, self.ctx); diary.note("call to the phone", moved=good, why=said); return "opened" if good else said
         if kind in ("screenshot", "text", "page in app") or self.item.get("stay"): self.card.ask(do="back"); time.sleep(.4)   # a laptop-only app: the phone got a picture, the app stays
         elif kind == "tabs": self.closing = "tabs" if pick.close_tabs(tab, self.item["tabs"]) else "tabs failed"; self.card.ask(do="close", window=False)
         else:

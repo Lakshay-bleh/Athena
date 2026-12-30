@@ -1,20 +1,36 @@
 // Works only when the shortcut asks: tells which tabs are in front or playing, and lifts out, puts back or closes the thrown tab.
-importScripts("chats.js", "whatsapp.js");
+importScripts("chats.js", "whatsapp.js", "telegram.js", "instagram.js");
 let port;
 const say = (m) => port?.postMessage(m);
 
 const kind = (url) => chrome.runtime.getManifest().host_permissions.find((p) => (url || "").startsWith(p.slice(0, -1)));
 // Which chat is open in this tab. A page that is too busy to say must not keep the hand waiting.
-const WA = "https://web.whatsapp.com/", ask = (id, func, ...args) => Promise.race([chrome.scripting.executeScript({ target: { tabId: id }, func, args, world: func === whatsapp ? "MAIN" : "ISOLATED" }).then((r) => r[0]?.result), new Promise((r) => setTimeout(r, args.length ? 2200 : 400))]).catch(() => undefined);
+const WA = "https://web.whatsapp.com/", TG = "https://web.telegram.org/", IG = "https://www.instagram.com/direct/", OWN = { [WA]: whatsapp, [TG]: telegram, [IG]: instagram };   // these know a chat by its own number
+const own = (url) => OWN[Object.keys(OWN).find((s) => (url || "").startsWith(s))];
+const ask = (id, func, ...args) => Promise.race([chrome.scripting.executeScript({ target: { tabId: id }, func, args, world: func === whatsapp || func === telegram ? "MAIN" : "ISOLATED" }).then((r) => r[0]?.result), new Promise((r) => setTimeout(r, args.length ? 2200 : 400))]).catch(() => undefined);
 async function inChat(tab) {
-  if (!tab.url.startsWith(WA)) return ask(tab.id, chat);
-  const [is, on] = await Promise.all([ask(tab.id, whatsapp), ask(tab.id, chat)]); return is ? { seen: [], ...on, ...is } : on;
+  const its = own(tab.url); if (!its) return ask(tab.id, chat);
+  const [is, on] = await Promise.all([ask(tab.id, its), ask(tab.id, chat)]); return is ? { seen: [], ...on, ...is } : on;
 }
-async function find(site, name, seen) {
+const led = new Map();   // Instagram: which chat a tab was sent to
+async function find(site, name, seen, user) {
   const all = kind(site) ? (await chrome.tabs.query({ url: kind(site) })).filter((t) => !t.incognito).sort((a, b) => b.id - a.id) : [];
+  if (!all.length && own(site) === instagram) {   // installed as an app of its own it starts at its first page
+    const t = (await chrome.tabs.query({ url: "https://www.instagram.com/*", active: true })).filter((t) => !t.incognito).sort((a, b) => b.id - a.id)[0];
+    if (t && new URL(t.url).pathname === "/") await chrome.tabs.update(t.id, { url: IG + "inbox/" });
+  }
   if (!all.length) return "wait";
-  if (site !== WA) return await ask(all[0].id, chat, name, seen) ?? "wait";
-  return await ask(all[0].id, whatsapp, name, seen) ?? (await ask(all[0].id, chat, null, []), "wait");   // null: only "Use here", never the search
+  const id = all[0].id, its = own(site);
+  if (its === instagram) {
+    if (!user) return await ask(id, chat, name, seen, false) ?? "wait";
+    const to = led.get(id); if (to?.user !== user || Date.now() - to.at > 45000) { led.set(id, { user, at: Date.now() }); await chrome.tabs.update(id, { url: "https://ig.me/m/" + user }); return "wait"; }   // Instagram's own link into the chat with this person
+    if (!/\/direct\/t\/\d/.test(all[0].url)) return "wait";
+    const on = await ask(id, chat), same = (s) => (s || "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    if (!on) return "wait";
+    led.delete(id); return same(on.name) === same(name) || on.seen.some((m) => seen.includes(m)) ? "open" : "none";
+  }
+  if (!its) return await ask(id, chat, name, seen) ?? "wait";
+  return await ask(id, its, name, seen) ?? (await ask(id, chat, null, []), "wait");   // null: only "Use here", never the search
 }
 async function tabs() {
   const focused = (await chrome.windows.getLastFocused()).id;
@@ -60,7 +76,7 @@ function connect() {
       else if (m.do === "lift") say({ ok: await lift(m.id) });
       else if (m.do === "back") say({ ok: await putBack(m.id) });
       else if (m.do === "close") say({ ok: await close(m.id, m.url) });
-      else if (m.do === "chat") say({ ok: true, state: await find(m.site, m.name, m.seen) });
+      else if (m.do === "chat") say({ ok: true, state: await find(m.site, m.name, m.seen, m.user) });
       else if (m.do === "open" && /^https?:\/\//.test(m.url)) say({ ok: await open(m.url) });
       else say({ ok: false });
     } catch (e) { say(m === "tabs" ? [] : { ok: false, why: String(e) }); }

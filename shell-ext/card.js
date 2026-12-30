@@ -10,12 +10,18 @@ import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
+import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const WIDTH = 0.30, GROW = 420, PULL = 55, GHOSTS = 3;   // share of the screen; ms; how tightly it follows; shadows of itself trailing behind
+const WIDTH = 0.30, GROW = 420, PULL = 55, DRIFT = 8, GHOSTS = 3;   // share of the screen; ms; how tightly it follows; shadows of itself trailing behind
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const backend = () => Clutter.get_default_backend?.() ?? global.stage.context.get_backend();   // the first is gone since GNOME 51
+const FREE = parseInt(Config.PACKAGE_VERSION) < 50 ? {affectsInputRegion: false} : {};   // clicks go through; on Wayland they do anyway, so 50 no longer knows the word
+const DOWN = () => ('orientation' in St.BoxLayout.prototype ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true});   // the first is new in 48, the second gone in 51
 
 const real = (w) => w && !w.minimized && !w.is_skip_taskbar() && [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG].includes(w.get_window_type());
+/** How much of the largest screen a window has: the desktop's own picture of a window is always as large as that screen. */
+const share = (w) => { const b = w.get_buffer_rect(), s = Array.from({length: global.display.get_n_monitors()}, (_, i) => global.display.get_monitor_geometry(i)).sort((x, y) => y.width * y.height - x.width * x.height)[0]; return [b.width / s.width, b.height / s.height]; };
 /** Windows that can be seen, the most recently used first. The desktop with its icons does not count. */
 export const visible = () => global.display.get_tab_list(Meta.TabList.NORMAL_ALL, global.workspace_manager.get_active_workspace()).filter(real);
 /** The window in front. Clicking the desktop, a panel or a notification leaves no focused window, but there is still one in front of you. */
@@ -56,6 +62,7 @@ export class Card {
       let ok = false, m = {};
       try { m = JSON.parse(line); } catch { /* answered with false */ }
       if (m.do === 'press') { ok = !!this.press && !Main.sessionMode.isLocked; if (ok) this.press(); }   // the phone's own shortcut
+      else if (m.do === 'raise') { const w = visible().find((x) => Number(x.get_id()) === m.num); ok = !!w && !Main.sessionMode.isLocked; if (ok && !m.look) { Main.overview.hide(); w.activate(global.get_current_time()); } if (ok) ok = share(w); }   // the phone taps in the window of its call
       else if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
       else if (m.do === 'front') { const w = real(global.display.focus_window) ? global.display.focus_window : null; ok = !!w && !Main.sessionMode.isLocked; if (ok) m.is = {pid: w.get_pid(), title: w.get_title() ?? '', wm_class: w.get_wm_class() ?? '', id: w.get_stable_sequence()}; }
       else if (m.do === 'awake') ok = !Main.sessionMode.isLocked;
@@ -79,6 +86,8 @@ export class Card {
       case 'move': this._to(m.x, m.y); return undefined;
       case 'off': return this.off(m.side);
       case 'on': return this.on();
+      case 'rest': return this.rest(m.side);
+      case 'busy': this._waits = !!this._box; return this._waits;
       case 'back': return this.back();
       case 'land': return this.land();
       case 'gone': this._finish(); return true;
@@ -91,7 +100,7 @@ export class Card {
   _planes(conn, m) {
     this._flying ??= new Map(); const p = this._flying.get(conn);
     if (m.do === 'plane') {
-      if (p || this._flying.size >= 3 || Main.sessionMode.isLocked || !St.Settings.get().enable_animations || !Clutter.get_default_backend()) return false;
+      if (p || this._flying.size >= 3 || Main.sessionMode.isLocked || !St.Settings.get().enable_animations || !backend()) return false;
       const plane = new Plane(m, () => { if (this._flying?.get(conn) === plane) this._flying.delete(conn); }); this._flying.set(conn, plane); return true;
     }
     if (m.do === 'planeland') { if (!p) return false; p.land(m.wait, (ok) => { try { conn.get_output_stream().write(`${JSON.stringify({ok})}\n`, null); } catch { /* gone */ } }); return undefined; }   // answered when it touches the page
@@ -112,7 +121,7 @@ export class Card {
       this._sign = new St.BoxLayout({style: 'background-color: rgba(28,26,23,.92); border-radius: 20px; padding: 9px 18px; spacing: 10px;'});
       this._sign.add_child(new St.Widget({style: 'background-color: #ff5a4d; border-radius: 5px; width: 10px; height: 10px;', y_align: Clutter.ActorAlign.CENTER}));
       this._sign._words = new St.Label({style: 'color: white; font-size: 14px;', y_align: Clutter.ActorAlign.CENTER}); this._sign.add_child(this._sign._words);
-      Main.layoutManager.addTopChrome(this._sign, {affectsInputRegion: false});
+      Main.layoutManager.addTopChrome(this._sign, FREE);
     }
     this._sign._words.text = text; const m = Main.layoutManager.primaryMonitor, [, w] = this._sign.get_preferred_width(-1);
     this._sign.set_position(Math.round(m.x + (m.width - w) / 2), m.y + Main.panel.height + 14); return true;
@@ -198,7 +207,8 @@ export class Card {
 
   _content(pic) {
     const content = St.ImageContent.new_with_preferred_size(pic.get_width(), pic.get_height());
-    content.set_bytes(pic.read_pixel_bytes(), pic.get_has_alpha() ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888, pic.get_width(), pic.get_height(), pic.get_rowstride());
+    const all = [pic.read_pixel_bytes(), pic.get_has_alpha() ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888, pic.get_width(), pic.get_height(), pic.get_rowstride()];
+    if (content.set_bytes.length > all.length) content.set_bytes(backend().get_cogl_context(), ...all); else content.set_bytes(...all);   // since GNOME 48 it also wants to know where to draw
     return content;
   }
 
@@ -211,7 +221,7 @@ export class Card {
   }
 
   _draw(item, w, h) {
-    const b = new St.BoxLayout({vertical: true, width: w, height: h, style: 'background-color: #f7f5f0; border-radius: 18px; padding: 22px; spacing: 14px;'});
+    const b = new St.BoxLayout({...DOWN(), width: w, height: h, style: 'background-color: #f7f5f0; border-radius: 18px; padding: 22px; spacing: 14px;'});
     const file = item.path ? Gio.File.new_for_path(item.path) : null;
     if (file) {
       let gicon = null, pic = null;
@@ -228,6 +238,7 @@ export class Card {
   }
 
   _to(x, y) {   // where the hand is, 0..1 across the whole screen
+    if (this._mode === 'rest') { this._mode = 'carry'; this._heard = 0; this._dim?.ease({opacity: 110, duration: 250}); }
     if (!this._box || this._mode !== 'carry') return;
     const a = this._area, w = this._box.width * this._small * 0.4, h = this._box.height * this._small * 0.4;   // at the very edge a little of it hangs over
     const to = {x: Number.isFinite(x) ? a.x + w + (a.width - 2 * w) * clamp(x, 0, 1) : this._goal.x, y: Number.isFinite(y) ? a.y + h + (a.height - 2 * h) * clamp(y, 0, 1) : this._goal.y};
@@ -247,6 +258,7 @@ export class Card {
     }
     if (!this._box.visible) return;
     this._place(this._box, this._now, this._tilt, this._speed);
+    this._slow(t);
     // The trail: where it was a moment ago, seen only while it moves fast.
     this._track.push({t, ...this._now, tilt: {...this._tilt}}); while (this._track.length > 2 && t - this._track[0].t > 200000) this._track.shift();
     const fast = clamp((Math.hypot(this._speed.x, this._speed.y) - 500) / 2600, 0, 1);
@@ -260,8 +272,8 @@ export class Card {
     const n = this._now, g = this._goal, v = this._speed, f = this._from;
     if (f && this._mode === 'carry') { f.age = Math.min(this._pace, f.age + dt); const p = f.age / this._pace; g.x = f.x + (f.to.x - f.x) * p; g.y = f.y + (f.to.y - f.y) * p; }
     for (const i of ['x', 'y']) {   // a spring without bounce: speed never jumps, so the camera's 30 steps a second don't show
-      const k = Math.exp(-dt * PULL), off = n[i] - g[i], push = (v[i] + PULL * off) * dt;
-      v[i] = (v[i] - PULL * push) * k; n[i] = g[i] + (off + push) * k;
+      const pull = this._mode === 'rest' ? DRIFT : PULL, k = Math.exp(-dt * pull), off = n[i] - g[i], push = (v[i] + pull * off) * dt;
+      v[i] = (v[i] - pull * push) * k; n[i] = g[i] + (off + push) * k;
     }
     v.scale += (190 * (g.scale - n.scale) - 17 * v.scale) * dt; n.scale = Math.max(0.03, n.scale + v.scale * dt);   // this one bounces a little
     // It hangs from the hand like a sheet: speed swings it round, and it settles with a wobble.
@@ -276,15 +288,38 @@ export class Card {
     b.set_position(n.x - b.width / 2, n.y - b.height / 2);
   }
 
+  /** The hand has left the picture: the card drifts to the edge where that happened and waits there, a strip of it still in sight. The next word of the hand brings it back. */
+  rest(side) {
+    if (!this._box || this._mode !== 'carry') return false;
+    const a = this._area, w = this._box.width * this._small; this._mode = 'rest'; this._edge = side; this._from = null;
+    this._goal.x = side === 'left' ? a.x - w * 0.32 : a.x + a.width + w * 0.32; this._dim?.ease({opacity: 45, duration: 600}); return true;
+  }
+
+  /** Three dots under the card while the other side is slow. */
+  _slow(t) {
+    const on = this._waits || this._mode === 'land' && t - this._landed > 600000;
+    if (!on || !this._box) { this._dots?.destroy(); this._dots = null; return; }
+    if (!this._dots) {
+      this._dots = new St.BoxLayout({style: 'spacing: 9px;', reactive: false});
+      for (let i = 0; i < 3; i++) this._dots.add_child(new St.Widget({style: 'background-color: white; border-radius: 6px; width: 11px; height: 11px;'}));
+      Main.layoutManager.uiGroup.add_child(this._dots);
+    }
+    const n = this._now, a = this._area, half = Math.min(this._box.height * n.scale / 2 + 22, a.y + a.height - n.y - 60);
+    this._dots.set_position(Math.round(n.x - 25), Math.round(n.y + half));
+    this._dots.get_children().forEach((d, i) => { d.opacity = Math.round(150 + 105 * Math.sin(t / 1e6 * 6 - i * 0.9)); });
+  }
+
   off(side) {   // the S26 has it now: it flies off this edge and arrives there
     if (!this._box) return false;
+    if (this._mode === 'rest') side = this._edge;   // it is half out there already
+    this._waits = false;
     this._mode = 'off'; this._from = null; const a = this._area, half = this._box.width * this._small / 2 + 260;
     this._goal.x = side === 'left' ? a.x - half : a.x + a.width + half; this._dim?.ease({opacity: 0, duration: 300}); return true;
   }
 
   land() {   // it opens here: the card waits in the middle and turns into its new window. No other window is touched.
     if (!this._box) return false;
-    const a = this._area, before = global.display.focus_window; this._mode = 'land'; this._from = null;
+    const a = this._area, before = global.display.focus_window; this._mode = 'land'; this._landed = GLib.get_monotonic_time(); this._from = null;
     Object.assign(this._goal, {x: a.x + a.width / 2, y: a.y + a.height / 2, scale: 1});
     const take = (w, front) => { if (this._mode === 'land' && real(w) && w.get_compositor_private()?.width > 0) { if (front) w.activate(global.get_current_time()); this._become(w.get_compositor_private()); } };
     this._watch = [[global.window_manager, global.window_manager.connect('map', (_m, actor) => take(actor.meta_window, true))],
@@ -294,10 +329,11 @@ export class Card {
     return true;
   }
 
+  _undot() { this._waits = false; this._dots?.destroy(); this._dots = null; }
   _unwatch() { this._watch?.forEach(([o, id]) => o.disconnect(id)); this._watch = null; if (this._late) GLib.source_remove(this._late); this._late = 0; }
 
   _become(actor) {   // both have the same shape and place all the way, while one melts into the other
-    this._unwatch(); this._mode = 'become'; this._clock?.stop(); this._clock = null; this._ghosts.forEach((g) => { g.opacity = 0; });
+    this._undot(); this._unwatch(); this._mode = 'become'; this._clock?.stop(); this._clock = null; this._ghosts.forEach((g) => { g.opacity = 0; });
     const b = this._box, n = this._now, w = b.width * n.scale, h = b.height * n.scale, how = {duration: 460, mode: Clutter.AnimationMode.EASE_OUT_EXPO};
     this._dim?.ease({opacity: 0, duration: 460});
     actor.remove_all_transitions(); actor.set_pivot_point(0, 0);
@@ -314,18 +350,19 @@ export class Card {
 
   back() {
     const b = this._box; if (!b) return false;
+    if (this._mode === 'back') return true;   // the line ends while it is still on its way
     if (this._guest) { if (!['land', 'become'].includes(this._mode)) this._finish(); return true; }
-    b.show();
+    b.show(); this._undot();
     this._clock?.stop(); this._clock = null; this._mode = 'back';
     this._ghosts.forEach((g) => { g.opacity = 0; }); this._dim?.ease({opacity: 0, duration: GROW});
-    const h = this._home, item = !this._actor && !this._lifted;
-    b.ease({x: h.x, y: h.y, scale_x: item ? 0.6 : 1, scale_y: item ? 0.6 : 1, rotation_angle_x: 0, rotation_angle_y: 0, rotation_angle_z: 0, opacity: item ? 0 : 255, duration: GROW,
-      mode: item ? Clutter.AnimationMode.EASE_OUT_CUBIC : Clutter.AnimationMode.EASE_OUT_EXPO, onStopped: () => { if (this._box === b) this._finish(); }});
+    const h = this._home, item = !this._actor && !this._lifted, far = Math.abs(b.x - h.x) > this._area.width * 0.3;   // a long way home is flown, not jumped
+    b.ease({x: h.x, y: h.y, scale_x: item ? 0.6 : 1, scale_y: item ? 0.6 : 1, rotation_angle_x: 0, rotation_angle_y: 0, rotation_angle_z: 0, opacity: item ? 0 : 255, duration: far ? GROW * 1.4 : GROW,
+      mode: item || far ? Clutter.AnimationMode.EASE_OUT_CUBIC : Clutter.AnimationMode.EASE_OUT_EXPO, onStopped: () => { if (this._box === b) this._finish(); }});
     return true;
   }
 
   _press(...keys) {
-    this._keys ??= Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    this._keys ??= backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
     const one = (k, on) => this._keys.notify_keyval(GLib.get_monotonic_time(), k, on ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
     keys.forEach((k) => one(k, true)); keys.reverse().forEach((k) => one(k, false));
   }
@@ -366,7 +403,7 @@ export class Card {
   }
 
   _finish(hidden = false) {
-    this._unwatch(); this._clock?.stop(); this._clock = null;
+    this._undot(); this._unwatch(); this._clock?.stop(); this._clock = null;
     if (this._actor) { this._actor.disconnect(this._goneId); if (!hidden) this._actor.opacity = 255; this._actor = null; }
     const b = this._box; this._box = null; this._mode = null;
     this._ghosts?.forEach((g) => g.destroy()); this._ghosts = []; b?.destroy(); const d = this._dim; this._dim = null;
@@ -509,7 +546,7 @@ class Parcel {
     this._box = new St.DrawingArea({width: Math.round(290 * u), height: Math.round(200 * u), opacity: 0, accessible_name: 'A file is on its way'});
     this._box.set_pivot_point(0.5, 0.5); this._box.set_position(Math.round(m.x + (m.width - 290 * u) / 2), Math.round(m.y + m.height * 0.62 - 100 * u));
     this._box.connect('repaint', () => { const cr = this._box.get_context(); try { this._draw(cr); } finally { cr.$dispose(); } });
-    Main.layoutManager.addTopChrome(this._box, {affectsInputRegion: false, trackFullscreen: false});
+    Main.layoutManager.addTopChrome(this._box, {...FREE, trackFullscreen: false});
     if (this._moves) { this._box.set_scale(0.8, 0.8); this._box.ease({scale_x: 1, scale_y: 1, delay: 200, duration: 380, mode: Clutter.AnimationMode.EASE_OUT_BACK}); }
     this._box.ease({opacity: 255, delay: 200, duration: 180});   // most files are there sooner, and a flash of pink would only be noise
     this._tick = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {

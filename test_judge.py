@@ -531,7 +531,15 @@ class T(unittest.TestCase):
     def test_desktop_silent(self): self.assertEqual(pick.choices({}, [TAB], [])[0]["value"], TAB["url"])
     def test_song_in_window_behind(self):
         c = dict(CTX, wm_class="kitty", title="~"); i = pick.choices(c, [dict(TAB, audible=True, focused=False)], [])[0]; self.assertEqual(carry.style(i, c), "window")
-    def test_out_of_view_stays(self): self.assertEqual(self.go([("fist", .3, "none", 0, .5), ("none", 0, "none", 0, 5)]), "laptop"); self.assertEqual(self.c.card.log, ["grab"])
+    def test_out_of_view_stays(self): self.assertEqual(self.go([("fist", .3, "none", 0, .5), ("none", 0, "none", 0, 5)]), "laptop"); self.assertEqual(self.c.card.log, ["grab", "rest"])
+    def test_the_card_rests_until_the_hand_is_back(self):
+        self.assertEqual(self.go([("fist", .3, "none", 0, .5), ("none", 0, "none", 0, 1)]), "laptop"); self.assertEqual(self.c.card.log, ["grab"])   # a short miss of the camera
+        self.assertEqual(self.go([("fist", .3, "none", 0, .5), ("none", 0, "none", 0, 4), ("fist", .3, "none", 0, .5), ("none", 0, "none", 0, 4)]), "laptop"); self.assertEqual(self.c.card.log, ["grab", "rest", "rest"])
+        self.assertEqual(self.go([("fist", .3, "none", 0, .5), ("none", 0, "none", 0, 14)]), "back"); self.assertEqual(self.c.card.log, ["grab", "rest", "back"])
+    def test_it_leaves_the_phone_before_it_is_back(self):
+        c = carry.Carry({"kind": "text", "send": "text", "value": "hi"}, {}, .5, .5, FakePhone(), carry.Judge(), FakeCard()); c.at = "phone"
+        with mock.patch.object(carry.time, "sleep", lambda s: None): self.assertEqual(c.back(), "back")
+        self.assertEqual((c.phone.said, c.card.log), (["drop", "cancel"], ["grab", "back"]))
     def test_no_addon(self):
         t = {"url": TAB["url"], "title": "YouTube", "active": True, "focused": True}
         with mock.patch.object(pick, "from_history", lambda *_, **k: t): i = pick.choices(CTX, [], [])[0]

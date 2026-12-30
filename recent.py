@@ -99,6 +99,7 @@ def chat_name(c): return str(c.get("name") or "")[:80] if isinstance(c, dict) el
 
 def made(item, ctx):
     """How it reads in the list, or None when nothing may be kept of it."""
+    if item["kind"] == "call": return one("sent", "call", item.get("label") or "Call")   # its address holds the key of that one call
     how = leaving(item, ctx); kind, send, v = item["kind"], item["send"], item["value"]
     if how == "no": return
     if send == "tabs": return one("sent", "tabs", item["title"], "" if how else " ".join(v))
