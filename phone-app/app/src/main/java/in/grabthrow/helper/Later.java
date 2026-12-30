@@ -50,7 +50,7 @@ final class Later {
         });
     }
 
-    private static boolean put(Context c, Grabber.What w) throws Exception {
+    static boolean put(Context c, Grabber.What w) throws Exception {
         if (w.search != null) w.search.join(4500);
         if (w.secret || w.paper || w.said.optBoolean("private") || w.said.optBoolean("call")) return false;
         JSONObject what = what(w);

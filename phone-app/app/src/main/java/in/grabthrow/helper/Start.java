@@ -31,13 +31,16 @@ public class Start extends TileService {
 
     @Override public void onClick() {
         if (Grabber.on != null && Build.VERSION.SDK_INT >= 31) Grabber.on.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
-        go(getApplicationContext());
+        go(getApplicationContext(), true);
     }
 
     private static long last;
 
     /** Asks the laptop to begin. It calls back at once, and both cameras look for the hand. With another phone paired, this phone leads the throw itself. */
-    static synchronized void go(Context c) {
+    static void go(Context c) { go(c, false); }
+
+    /** list: with more than one device the tile asks which. The volume buttons don't: they go to the one of the last time, and the names below the card lead to the others. */
+    static synchronized void go(Context c, boolean list) {
         if (SystemClock.uptimeMillis() - last < 700) return;
         last = SystemClock.uptimeMillis();
         c.getSystemService(Vibrator.class).vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE));
@@ -49,7 +52,21 @@ public class Start extends TileService {
         java.util.List<Friends.One> phones = Friends.all(c);
         if (phones.isEmpty() || Catch.busy()) laptop(c);   // busy: with the laptop, and a second time cancels that
         else if (phones.size() == 1 && !Door.known(c)) Between.start(c, phones.get(0));
-        else Choose.show(Grabber.on, phones);
+        else if (list) Choose.show(Grabber.on, phones);
+        else {
+            Friends.One f = aimed(phones, Between.last(c), Door.known(c));
+            if (f == null) laptop(c);
+            else Between.start(c, f);
+        }
+    }
+
+    /** The phone whose camera looks for the hand too: the last one, else the first. Null: the laptop leads, as long as nothing else was chosen. */
+    static Friends.One aimed(java.util.List<Friends.One> phones, String last, boolean laptop) {
+        java.util.List<Friends.One> see = new java.util.ArrayList<>(phones);
+        see.removeIf(f -> f.tv);
+        for (Friends.One f : see) if (f.id.equals(last)) return f;
+        boolean tv = phones.stream().anyMatch(f -> f.tv && f.id.equals(last));
+        return laptop && !tv ? null : see.isEmpty() ? phones.get(0) : see.get(0);
     }
 
     static void laptop(Context c) {

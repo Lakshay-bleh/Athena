@@ -14,7 +14,22 @@ final class CardView extends View implements Choreographer.FrameCallback {
     void hold(float px, float py) { held = System.nanoTime(); leaving = false; if (!shown) { x = gx = px; y = gy = -.2f; vx = vy = 0; } shown = true; tx = .12f + .76f * px; ty = .12f + .76f * py; go(); }
     /** Comes in from the side facing the laptop, still moving, as if it never stopped. right: the hand left the laptop to its right. */
     void enter(boolean right) { held = 0; leaving = false; if (!shown && show < .3f) { x = right ? -.55f : 1.55f; y = .35f; vx = right ? 3.5f : -3.5f; vy = 0; show = 1; hx = .5f; hy = .42f; trail.clear(); } shown = true; go(); }
-    void leave(boolean right) { leaving = true; gx = right ? -.7f : 1.7f; go(); }
+    private String[] names = {}; private int chosen;
+    /** The devices without a camera, below the card, and the one the hand is on. */
+    void names(String[] all, int on) { names = all; chosen = on; invalidate(); }
+    private void row(Canvas c) {
+        if (names.length == 0 || grow > 0 || !shown || leaving) return;
+        float d = getResources().getDisplayMetrics().density, size = 17 * d, gap = 6 * d, high = 40 * d, wide = gap; text.setTextSize(size); float[] each = new float[names.length];
+        for (int i = 0; i < names.length; i++) { each[i] = text.measureText(names[i]) + 30 * d; wide += each[i] + gap; }
+        float at = 0; for (int i = 0; i < chosen; i++) at += each[i] + gap;   // more names than fit: the row slides so that the marked one is in sight
+        float x = wide <= getWidth() - 16 * d ? (getWidth() - wide) / 2 : Math.max(getWidth() - 8 * d - wide, Math.min(8 * d, getWidth() / 2f - at - each[chosen] / 2)), y = getHeight() * .86f;
+        shade.setColor(0xEB1C1A17); c.drawRoundRect(x, y - gap, x + wide, y + high + gap, high / 2 + gap, high / 2 + gap, shade); x += gap;
+        for (int i = 0; i < names.length; i++) {
+            if (i == chosen) { shade.setColor(0xFFFF9DB5); c.drawRoundRect(x, y, x + each[i], y + high, high / 2, high / 2, shade); }
+            text.setColor(i == chosen ? 0xFF3B1F33 : Color.WHITE); text.setAlpha(255); c.drawText(names[i], x + each[i] / 2, y + high / 2 + size * .35f, text); x += each[i] + gap;
+        }
+    }
+    void leave(boolean right) { names = new String[0]; leaving = true; gx = right ? -.7f : 1.7f; go(); }
     void hide() { shown = false; go(); }
     /** This phone's own screen comes off: from full size down into the hand. */
     void lift(Bitmap own, Runnable covered) { cover = 0; onCover = covered; set(own, ""); x = y = gx = gy = .5f; vx = vy = 0; show = grow = 1; mine = shown = true; opening = leaving = false; trail.clear(); go(); }
@@ -68,6 +83,7 @@ final class CardView extends View implements Choreographer.FrameCallback {
             window(c, p[1], p[2], p[3], p[4], p[5], 0, fast * (i == 1 ? .38f : i == 2 ? .22f : .11f), false);
         }
         window(c, x, y, turn, round, nod, e, 1, true);
+        row(c);
     }
     private void window(Canvas c, float x, float y, float turn, float round, float nod, float e, float see, boolean real) {
         float W = getWidth(), H = getHeight(), d = getResources().getDisplayMetrics().density;

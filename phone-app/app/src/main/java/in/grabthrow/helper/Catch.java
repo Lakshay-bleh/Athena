@@ -96,6 +96,7 @@ public class Catch extends ComponentActivity {
                 switch (j.getString("t")) {
                     case "item": JSONObject it = peer ? Thing.safe(j) : j; if (it == null || peer && promised != null && getIntent().getBooleanExtra("keys", false) && !promised.equals(Let.what(it))) { wire.send("{\"t\":\"failed\",\"why\":\"This can't be opened there.\"}"); break; } item = it; if (!peer && it.has("folder")) folder = Several.room(it.optString("folder")); want = it.optLong("size"); if (!drawn) ui.post(() -> card.set(null, it.optString("label"))); break;
                     case "hold": boolean right = j.optString("side").equals("right"); ui.post(() -> { unchoice(); have = true; buzz(18); card.enter(right); card.hold(hx, hy); }); break;
+                    case "names": if (peer) { JSONArray n = j.getJSONArray("names"); String[] all = new String[Math.min(12, n.length())]; for (int i = 0; i < all.length; i++) all[i] = Thing.brief(n.getString(i), 22); int on = j.optInt("on"); ui.post(() -> card.names(all, on)); } break;   // devices without a camera
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": if (peer && !getIntent().getBooleanExtra("keys", false) && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
                     case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); judged = true; if (!peer) { Door.learn(this, j, host); apps(); } break;
