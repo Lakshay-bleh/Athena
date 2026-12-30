@@ -106,10 +106,10 @@ def camera():
 # The other phone
 def link():
     if not own.PHONE: return YOU, "Choose your phone in Athena's settings"
-    if own.HOME and not ready.home(): return YOU, "The laptop is not on your home Wi-Fi"
     if ready.s26_ok(): return OK, own.words("{phone} is connected")
     if ready.link_s26(True): return FIXED, own.words("{phone} is connected again")
-    return YOU, own.words("Can't reach {phone}. See that it is on the same Wi-Fi and open KDE Connect there once")
+    if phone.address(): return TIP, own.words("Throws reach {phone}. For files you send from there, open KDE Connect on it once")
+    return YOU, own.words("Can't reach {phone}. See that it is on the same Wi-Fi or hotspot and open KDE Connect there once")
 
 def health():
     """The Athena app looks after itself when it is asked, and says what it found."""
