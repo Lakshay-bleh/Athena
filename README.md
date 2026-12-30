@@ -16,7 +16,13 @@ Athena lets you pick up what's on one screen with your bare hand and put it down
 
 What lands is the real thing: the same web page at the same place, the same second of the song or video, the route on the map, the file itself, or the matching app. A mail or message you were still writing goes along as a draft. It is never sent for you. A picture of the screen is only the last resort. Changed your mind? Open your hand where you started and it goes back. Pressing **Super+G** again cancels at any moment.
 
-**Hand control.** Press **Super+J**, then point: right and left turn the slides, up and down change the volume. Two fingers up or down scroll, two fingers to the side take a screenshot, a thumb up plays or pauses. A small card shows what was understood. It ends with **Super+J**, after 45 seconds without a hand, or after four minutes, and the camera with it.
+**Hand control.** Press **Super+J**, then point: right and left turn the slides, up and down change the volume. Two fingers up or down scroll, two fingers to the side take a screenshot, a thumb up plays or pauses. A small card shows what was understood. It ends with **Super+J**, after 45 seconds without a hand, or after four minutes, and the camera with it. Teach it a sign of your own with "Athena: My hand signs": show it for two seconds and choose what it does. Only numbers of its shape are kept, on your laptop.
+
+**The phone's screen.** In hand control, make a frame with both hands, thumb and finger out like two corners. The phone's screen opens in a window, where you can click and type; the same sign closes it. **Super+Shift+M** does it without a hand. It needs `scrcpy`, "Athena: Connect phone" done once, and Wireless debugging on: Athena doesn't switch that on for this, and leaves the phone's sound alone.
+
+**Type on the phone.** On GNOME, **Super+K** gives this keyboard and mouse to the phone: click to tap, turn the wheel to scroll, and type into the box you tapped. Both screens show it. Esc is "back" there; hold Esc, or press **Super+K** again, to have the keyboard back. It works only while the phone is unlocked, never in password fields or banking apps, ends after three minutes without use, and nothing you type is kept.
+
+**A TV.** The same app has a small receiving screen for Android TV. Open Athena there, scan its code from the phone app (Phone to phone, then Scan), and choose the TV when you throw. Videos, pictures, PDFs and web pages open on it, without a hand, while Athena is open there; **Super+Shift+G** reaches it from the laptop. The arrows turn pages, OK brings a PDF closer. Most TVs are 32-bit and need an app built with `gradle assembleRelease -Ptv`.
 
 > [!NOTE]
 > This is an early version, built around one desk: one laptop, one Galaxy S26 and an old Redmi phone as the laptop's camera. Ordinary webcams are newly supported and little tested. Expect rough edges, and please [say what broke](https://github.com/Lakshay-bleh/Athena/issues/new/choose).
@@ -25,7 +31,7 @@ What lands is the real thing: the same web page at the same place, the same seco
 
 - The cameras run only after a shortcut, and stop when the throw or hand control ends.
 - Hands are found on your own devices. No picture of you or your hand is saved or sent.
-- "Capture a page" is the one exception, and only when you open it: you take a picture of a page, the phone reads it by itself, and only what you throw or send goes to your laptop, over the same encrypted line. "Send to laptop" works without the shortcut: pages sent one after the other become a booklet you turn with the arrow keys. For that the laptop keeps one port open, which answers only the phone that has the key. Handwriting is read on the laptop itself, if [Ollama](https://ollama.com) runs there with a model that sees pictures (`ollama pull qwen3.5:4b`); without it, you get the picture.
+- "Capture a page" is the one exception, and only when you open it: you take a picture of a page, the phone reads it by itself, and only what you throw or send goes to your laptop, over the same encrypted line. "To my notebook" works without the shortcut: pages sent one after the other become a booklet you turn with the arrow keys. "To the laptop" puts the pages straight into the document, mail, chat or folder that is in front there, as pictures or as a file; if it takes neither, they open, several as one PDF. A copy is always in Downloads/Athena. For both the laptop keeps one port open, which answers only the phone that has the key. Handwriting is read on the laptop itself, if [Ollama](https://ollama.com) runs there with a model that sees pictures (`ollama pull qwen3.5:4b`); without it, you get the picture.
 - The laptop and the phone talk directly over your Wi-Fi, encrypted with a new key for each throw. There is no server and no account.
 - To open the same thing, the laptop may look it up: a video's title on YouTube, a song's title on JioSaavn, or the website of an app that isn't in our list. Everything else is asked only when the page opens in your browser.
 - The add-on reads only chat sites. Switch on "Go on at the same place on every page" in its options (right-click its button, Options) and it may read other pages too, but does so only for the page you grab: what plays, the words in the middle of the screen, and what you were writing in Gmail or a chat. A draft goes straight to your own other device. It is never stored, logged or put in an address, and never goes to somebody else's phone.
@@ -53,11 +59,11 @@ It installs what is missing with your system's own package manager and shows the
 
 Firefox tells the address of its page once this is switched on, and Firefox started again: `gsettings set org.gnome.desktop.interface toolkit-accessibility true`. For the exact chat in WhatsApp, Telegram, Instagram, Teams or Google Messages, and to close the thrown tab, it needs the add-on too. Open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on", pick `chrome-addon/manifest.json`, and say yes if Ubuntu asks whether it may talk to Athena. Firefox forgets it when it closes; to keep it, the add-on has to be [signed by Mozilla](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/).
 
-**3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. Open it once and allow the camera. To grab things from the phone too, turn on its accessibility service.
+**3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. The installer has opened a window with a picture code on the laptop; later it is "Athena: Set up phone" among the apps. In the phone app tap "Scan the laptop's code". The two know each other then, and the app lists the few switches Android wants from you, each with a button to its page. KDE Connect is found by itself once it is paired. You can scan again at any time; nothing that works is lost.
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 
-**4. Your devices.** On GNOME, run `gnome-extensions prefs grab-throw@local` and pick your phone and your camera from the lists. The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
+**4. Your camera.** On GNOME, run `gnome-extensions prefs grab-throw@local` and pick your camera from the list. A phone paired in KDE Connect long ago can be picked there too. The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
 
 ```json
 {"phone": "your phone's id", "camera": "/dev/video0"}
@@ -101,6 +107,9 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 |---|---|
 | `throw.py` | One throw from start to end on the laptop |
 | `eyes.py`, `hand.py` | Find the hand and turn its path into smooth movement |
+| `mine.py` | Your own hand signs for hand control |
+| `keys.py` | This keyboard and mouse on the phone |
+| `mirror.py` | The phone's screen in a window here, on and off |
 | `control.py`, `signs.py` | Hand control: what one finger, two fingers or a thumb mean |
 | `carry.py` | Holds the window, talks to the phone, decides which screen the hand is facing |
 | `pick.py`, `front.py`, `selected.py` | Work out what is in front on the laptop |
@@ -108,9 +117,11 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `spot.py` | The exact place in it: the second, the words on the page, the route, the variant in a shop, a draft |
 | `page.py`, `book.py` | Straighten a page on paper, read handwriting, make documents and booklets |
 | `neat.py` | A page of notes, written again in a round hand |
+| `scan.py` | Pages scanned on the phone go into the window in front |
 | `shelf.py` | All booklets on one shelf |
 | `recent.py` | The list of recent throws, kept only on this laptop, and its window |
 | `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |
+| `meet.py` | One picture code that makes the laptop and the phone know each other |
 | `door.py` | Takes pages the phone sends without the shortcut |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
 | `desks/` | The same for every other Linux desktop: a small program that hears the shortcut and draws the window |

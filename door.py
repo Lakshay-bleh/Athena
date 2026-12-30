@@ -21,6 +21,22 @@ def setup():
     (UNITS / "athena-door.service").write_text(f'[Unit]\nDescription=Athena: pages from the phone\n[Service]\nExecStart="{sys.executable}" "{here}"\nKillMode=process\n')
     for c in (["daemon-reload"], ["enable", "-q", "athena-door.socket"], ["restart", "athena-door.socket"]): subprocess.run(["systemctl", "--user", *c], check=True)
 
+def note():
+    """What door.json says, or None when there is none yet."""
+    try: d = json.loads(NOTE.read_text()); bytes.fromhex(d["key"]), int(d["port"]); return d
+    except (OSError, ValueError, KeyError, TypeError): return None
+
+def keep(**more):
+    """Writes these beside the key. The file is whole at every moment and only you can read it."""
+    d = {**(note() or {}), **more}; new = NOTE.with_suffix(f".{os.getpid()}")
+    with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(d, f)
+    os.replace(new, NOTE)
+
+def renew():
+    """A new key on the same port, so that a phone that was replaced stays outside. setup() after this starts the door afresh."""
+    keep(key=secrets.token_hex(32), phone=""); LINE.unlink(missing_ok=True)
+    subprocess.run(["systemctl", "--user", "stop", "athena-door.service"], capture_output=True)   # it may still know the old one
+
 def exact(c, n):
     b = b""
     while len(b) < n:
@@ -221,17 +237,17 @@ def visit(c, key, add, there=None):
                 if w.get("t") in ("check", "throw"):
                     for say in look() if w["t"] == "check" else [press()]: a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     return
-                if w.get("t") == "later":   # it waited on the phone until this laptop was back
-                    import later
+                if w.get("t") in ("later", "scan"):   # it waited on the phone until this laptop was back
+                    import later, scan
                     def say(m):
                         nonlocal sent
                         a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(m).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a)
                     def hear():
                         nonlocal got
                         n, = struct.unpack(">I", exact(c, 4))
-                        if not 17 <= n <= 1 << 21: raise OSError("bad size")
+                        if not 17 <= n <= (1 << 23 if w["t"] == "scan" else 1 << 21): raise OSError("bad size")
                         p = box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None); got += 1; return p
-                    later.arrive(w, hear, say); return
+                    (scan if w["t"] == "scan" else later).arrive(w, hear, say); return
                 if w.get("t") in asone.DOES:
                     a = box.encrypt(struct.pack(">IQ", 0, sent), b"\0" + json.dumps(asone.visit(w)).encode(), None); sent += 1; c.sendall(struct.pack(">I", len(a)) + a); return
                 if w.get("t") == "plane": plane = plane or Plane(w)   # said before the page, which takes longer

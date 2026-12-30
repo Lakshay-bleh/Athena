@@ -2,11 +2,11 @@
 The camera runs only while the small card says so: until the shortcut is pressed again, until no hand was there for a while, or four minutes at most."""
 import json, os, signal, socket, subprocess, sys, threading, time
 from pathlib import Path
-import carry, eyes, own, pick, redmi, signs, throw
+import carry, eyes, mine, own, pick, redmi, signs, throw
 from diary import note
 
 IDLE, LONGEST = 45, throw.HARD_LIMIT - 20   # seconds without a hand; in all. The camera phone stops by itself after HARD_LIMIT
-WORDS = {"next": "Next", "previous": "Back", "louder": "Louder", "quieter": "Quieter", "scroll up": "Up", "scroll down": "Down", "screenshot": "Screenshot", "play": "Play or pause"}
+WORDS = {"next": "Next", "previous": "Back", "louder": "Louder", "quieter": "Quieter", "scroll up": "Up", "scroll down": "Down", "screenshot": "Screenshot", "play": "Play or pause", "mirror": "The phone's screen"}
 REST = "Hand control"
 
 class Desk:
@@ -26,9 +26,9 @@ class Desk:
     def rest(self, t):
         if t > self.until: self.show(REST)
 
-def follow(look, read, desk, clock=time.time):
-    """Watches until it is time to stop and returns why. read: the next picture or None; look: finds the hand in it."""
-    judge, began = signs.Signs(), clock(); hand, bad, did = began, 0, {}
+def follow(look, read, desk, clock=time.time, hands=None, every=lambda: ()):
+    """Watches until it is time to stop and returns why. read: the next picture or None; look: finds the hand in it; every: all the hands it saw there."""
+    hands = hands or mine.Own(); judge, began = signs.Signs(hands.does), clock(); hand, bad, did, two = began, 0, {}, 0
     while True:
         t = clock()
         if t - began > LONGEST: return "long enough", did
@@ -40,7 +40,10 @@ def follow(look, read, desk, clock=time.time):
             time.sleep(.02); continue
         bad, t = 0, clock(); seen = look(frame, int((t - began) * 1000))
         if seen: hand = t
-        what = judge.feed(signs.read(*seen, frame.shape[1], frame.shape[0]) if seen else "", t)
+        size = frame.shape[1], frame.shape[0]; both = signs.pair(every(), *size)
+        if both is not None: two = t
+        elif judge.now == "mirror" and t - two <= .8: both = "frame"   # one hand was lost for a moment; the window must not close again for that
+        what = judge.feed(both or (hands.read(*seen, *size) if seen and t - two > .8 else ""), t)   # half a frame would say something of its own
         if what and desk.do(what, t): did[what] = did.get(what, 0) + 1
         desk.rest(t)
 
@@ -80,7 +83,7 @@ def finder(cv2):
     def make(mode, sure): return vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(throw.HERE / "hand_landmarker.task")), running_mode=mode, num_hands=2,
         min_hand_detection_confidence=sure, min_hand_presence_confidence=sure, min_tracking_confidence=sure))
     rgb = lambda f: mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB)); video = make(vision.RunningMode.VIDEO, .3)
-    return eyes.Eyes(lambda f, ms: video.detect_for_video(rgb(f), ms), [lambda f, c=c: c.detect(rgb(f)) for c in [make(vision.RunningMode.IMAGE, .12) for _ in range(4)]]).look
+    return eyes.Eyes(lambda f, ms: video.detect_for_video(rgb(f), ms), [lambda f, c=c: c.detect(rgb(f)) for c in [make(vision.RunningMode.IMAGE, .12) for _ in range(4)]])
 
 def main():
     pick.RUN.mkdir(mode=0o700, exist_ok=True); lock = open(pick.RUN / "lock", "a+")
@@ -100,7 +103,7 @@ def main():
         os.environ["OPENCV_LOG_LEVEL"] = "OFF"; os.environ["OPENCV_VIDEOIO_V4L_SELECT_TIMEOUT"] = "3"
         import cv2
         if wrong := camera.start(cv2): why = "no camera"; return throw.problem(wrong, False)
-        look = finder(cv2); desk.show(REST); why, did = follow(look, camera.read, desk)
+        sight = finder(cv2); sight.both = True; desk.show(REST); why, did = follow(sight.look, camera.read, desk, every=lambda: sight.all)
         if why == "no picture": return throw.problem(own.words("{camera} stopped."), False)
         return why
     except throw.Cancelled: why = "switched off by the shortcut"; return why
