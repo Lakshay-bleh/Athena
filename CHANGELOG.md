@@ -6,6 +6,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- The laptop side runs on GNOME 46 to 51, Plasma 6, Cinnamon, XFCE, Sway and Hyprland. `install.sh --check` says what is missing, `install.sh --remove` takes it out again. [What works where](docs/desktops.md).
+- When the hand leaves the picture, the card drifts to that edge and waits there, half out of sight, until the hand is back. When nobody holds it any more it flies home. Three dots show that the other side is slow. On the phone from version 3.20.
 - A running call in WhatsApp, Telegram or Instagram moves to the laptop over Bluetooth, without Wireless debugging and without a code. Pair once with "Calls on the laptop" in the phone app; the same button tries it without a call. A small window has the name, the picture, mute and hang up, and closing it gives the call back to the phone. Needs the phone app 3.19.
 - A call that runs on the laptop goes on at the phone, over Athena's own line. Needs the phone app 3.19.
 - What was copied on the phone a moment ago is thrown instead of the app: text, a link, a picture or a file. The phone says so before the grab, and "App instead" takes the app. Needs the phone app 3.19.

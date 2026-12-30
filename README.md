@@ -33,19 +33,18 @@ What lands is the real thing: the same web page, the same second of the video, t
 
 You need:
 
-- Ubuntu 24.04 with GNOME 46 on Wayland, Python 3.12 and Chrome
+- Linux with Python 3.12 or newer and Chrome. Desktop: GNOME 46 to 51, Plasma 6, Cinnamon (Mint), XFCE, Sway or Hyprland. [What works where](docs/desktops.md)
 - An Android 11+ phone, paired with the laptop in [KDE Connect](https://kdeconnect.kde.org/)
 - A webcam. No webcam? An [old Android phone](#use-an-old-phone-as-the-camera) can be the camera
 
 **1. The laptop**
 
 ```sh
-sudo apt install python3-venv python3-gi gir1.2-atspi-2.0 libglib2.0-bin kdeconnect
 git clone https://github.com/Lakshay-bleh/Athena
 cd Athena && ./install.sh
 ```
 
-Any folder works; run `./install.sh` again if you move it. Log out and in once, then run `gnome-extensions enable grab-throw@local`.
+It installs what is missing with your system's own package manager and shows the order first. `./install.sh --check` only looks, `./install.sh --remove` takes Athena out again and leaves your notes, settings and files alone. Any folder works; run it again if you move it. On GNOME, log out and in once, then run `gnome-extensions enable grab-throw@local`.
 
 **2. Chrome.** Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `chrome-addon` folder.
 
@@ -53,7 +52,7 @@ Any folder works; run `./install.sh` again if you move it. Log out and in once, 
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 
-**4. Your devices.** Run `gnome-extensions prefs grab-throw@local` and pick your phone and your camera from the lists. The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
+**4. Your devices.** On GNOME, run `gnome-extensions prefs grab-throw@local` and pick your phone and your camera from the lists. The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
 
 ```json
 {"phone": "your phone's id", "camera": "/dev/video0"}
@@ -107,6 +106,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |
 | `door.py` | Takes pages the phone sends without the shortcut |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
+| `desks/` | The same for every other Linux desktop: a small program that hears the shortcut and draws the window |
 | `headset.py`, `callcard.py` | Move a running call here: the laptop is the phone's Bluetooth headset, paired once with “Calls on the laptop” in the app. The second is the call's window |
 | `call.py`, `direct.py` | The other way for a call, only while Wireless debugging is on, and closing what was thrown on the phone |
 | `talk.py` | The other way: a call that runs on the laptop goes on at the phone |
@@ -119,7 +119,6 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 ## Where it's going
 
 - Any device to any device, without KDE Connect
-- KDE Plasma and newer GNOME versions
 
 The [open issues](https://github.com/Lakshay-bleh/Athena/issues) have the details.
 
