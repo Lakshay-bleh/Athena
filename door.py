@@ -67,6 +67,15 @@ def awake(ip):
     try: return ask(ip, "awake", 3).get("ok") is True
     except Exception: return False
 
+def find(ip):
+    """The app's port can change without the laptop hearing of it. Tries every open one; only the paired phone's app knows the key, so nothing else is taken for it."""
+    import asyncio, redmi
+    was = LINE.read_text() if LINE.exists() else ""
+    for p in sorted(asyncio.run(redmi.open_ports(ip, range(30000, 65536)))):
+        LINE.write_text(str(p))
+        if said := health(ip): return said
+    LINE.write_text(was) if was else LINE.unlink(missing_ok=True)
+
 def edit(w, jpeg=None):
     """What you did to a notebook on the phone. ok: also when there is nothing left to do."""
     import book, shelf

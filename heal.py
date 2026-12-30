@@ -116,7 +116,7 @@ def health():
     import door
     try: ip = phone.address()
     except Exception: ip = None
-    if ip: yield from door.health(ip) or [(TIP, own.words("Athena on {phone} didn't answer. Open it there once"))]
+    if ip: yield from door.health(ip) or door.find(ip) or [(TIP, own.words("Athena on {phone} didn't answer. Open it there once"))]
 
 def calls():
     """Only looks; nothing is connected for it."""

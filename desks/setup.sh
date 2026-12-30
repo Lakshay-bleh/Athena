@@ -56,6 +56,7 @@ look() {
   has gdbus && has gio || need libglib2.0-bin glib2 glib2 glib2-tools
   has kdeconnect-cli || need kdeconnect kde-connect kdeconnect kdeconnect-kde
   has notify-send || need libnotify-bin libnotify libnotify libnotify-tools
+  has pdftoppm || need poppler-utils poppler-utils poppler poppler-tools
   has xdg-open || need xdg-utils xdg-utils xdg-utils xdg-utils
   if [ "$desk" = gnome ]; then
     has glib-compile-schemas || need libglib2.0-bin glib2 glib2 glib2-tools
