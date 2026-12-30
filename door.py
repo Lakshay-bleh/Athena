@@ -209,14 +209,23 @@ def arrive(plane, w, show=None, load=None):
 def visit(c, key, add, there=None):
     """One visitor: a new key for this visit, then pages. Somebody without the key fails at the first message and hears nothing."""
     import asone
+    from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     with c:
-        c.settimeout(6); mine = secrets.token_bytes(16); c.sendall(mine); box = AESGCM(hmac.new(key, b"athena door" + mine + exact(c, 16), hashlib.sha256).digest()); got = sent = 0; w = plane = None
+        c.settimeout(6); mine = secrets.token_bytes(16); c.sendall(mine); theirs = exact(c, 16); box = AESGCM(hmac.new(key, b"athena door" + mine + theirs, hashlib.sha256).digest()); got = sent = 0; w = plane = None
         try:
           while True:
             n, = struct.unpack(">I", exact(c, 4))
             if not 17 <= n <= (1 << 23 if got else 1 << 20): raise OSError("bad size")
-            p = box.decrypt(struct.pack(">IQ", 1, got), exact(c, n), None); got += 1; c.settimeout(20)
+            sealed = exact(c, n)
+            try: p = box.decrypt(struct.pack(">IQ", 1, got), sealed, None)
+            except InvalidTag:
+                import mates
+                if got or not (who := mates.whose(mine, theirs, sealed)): raise
+                m, own_key, p = who; wire = mates.Wire(c, own_key, 0); wire.got = 1; c.settimeout(20)   # another computer: it may only throw
+                if c.family != socket.AF_UNIX: mates.alter(m["id"], host=c.getpeername()[0].removeprefix("::ffff:"))
+                mates.visit(m, wire, json.loads(p[1:])); return
+            got += 1; c.settimeout(20)
             if got == 1 and c.family != socket.AF_UNIX: asone.here(c.getpeername()[0].removeprefix("::ffff:"))
             if p[0] == 0:
                 w = json.loads(p[1:])

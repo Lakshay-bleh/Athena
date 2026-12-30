@@ -73,7 +73,7 @@ def kept(write=False):
             except BaseException: Path(new).unlink(missing_ok=True); raise
 
 def day(at): return time.strftime("%Y-%m-%d", time.localtime(at))
-def same(a, b): return all(a.get(k) == b.get(k) for k in ("way", "kind", "title", "open", "chat")) and day(a["at"]) == day(b["at"])
+def same(a, b): return all(a.get(k) == b.get(k) for k in ("way", "kind", "title", "open", "chat", "mate")) and day(a["at"]) == day(b["at"])
 
 def add(one):
     """The same thing again on the same day is one line, with the latest time."""
@@ -98,7 +98,14 @@ def app_of(url): return next((a["name"] for a in pick.KNOWN if site_in(url, a.ge
 def chat_name(c): return str(c.get("name") or "")[:80] if isinstance(c, dict) else ""
 
 def made(item, ctx):
-    """How it reads in the list, or None when nothing may be kept of it."""
+    """How it reads in the list, or None when nothing may be kept of it. mate: the other computer it went to."""
+    i = _made(item, ctx); m = i and item.get("to") and mate(item["to"]); return dict(i, mate=m) if m else i
+
+def mate(id):
+    import mates
+    return (mates.get(id) or {}).get("name") or "Another computer"
+
+def _made(item, ctx):
     if item["kind"] == "call": return one("sent", "call", item.get("label") or "Call")   # its address holds the key of that one call
     how = leaving(item, ctx); kind, send, v = item["kind"], item["send"], item["value"]
     if how == "no": return
@@ -122,6 +129,7 @@ def sent(item, ctx):
 
 @safely
 def received(w, found, picture=False):
+    add_ = lambda i: add(dict(i, mate=w["from"]) if w.get("from") else i)
     kind, what = found or ("", ""); app, label = w.get("app") or "", w.get("label") or ""; address = what if kind in ("page", "site", "front", "address") else ""
     m = w.get("media") if isinstance(w.get("media"), dict) else {}; m = m if m.get("app") == app else {}
     name = m.get("title") or w.get("title") or w.get("name") or ""
@@ -129,13 +137,14 @@ def received(w, found, picture=False):
     if how == "no": return
     if w.get("copied") and kind not in ("page", "file"):   # that something came, never what it said
         text = str(w.get("text") or "")
-        return None if not text or word(text) else add(one("received", "text", "Copied text"))
-    if w.get("call"): return add(one("received", "call", label or "Call"))
-    if how == "app": return add(one("received", "chat", label or app_of(address) or "Chat", address if kind in ("site", "front") else "", chat=chat_name(w.get("chat"))))
-    if kind == "paper": return add(one("received", "text" if what == "text" else "picture", "A page"))
-    if kind == "file": return add(one("received", "file", os.path.basename(str(what)), str(what)))
-    if kind == "page": return add(one("received", "link", name or urlsplit(address).hostname, address))
-    add(one("received", "picture" if picture else "app", label or name or "An app", str(what or "")))
+        return None if not text or word(text) else add_(one("received", "text", "Copied text"))
+    if w.get("call"): return add_(one("received", "call", label or "Call"))
+    if how == "app": return add_(one("received", "chat", label or app_of(address) or "Chat", address if kind in ("site", "front") else "", chat=chat_name(w.get("chat"))))
+    if kind == "paper": return add_(one("received", "text" if what == "text" else "picture", "A page"))
+    if kind == "tabs": return None if any(quiet(u) for u in what.split()) else add_(one("received", "tabs", w.get("title") or "Tabs", what))
+    if kind == "file": return add_(one("received", "file", os.path.basename(str(what)), str(what)))
+    if kind == "page": return add_(one("received", "link", name or urlsplit(address).hostname, address))
+    add_(one("received", "picture" if picture else "app", label or name or "An app", str(what or "")))
 
 def change(**switches):
     with kept(True) as d:
@@ -152,7 +161,9 @@ def remove(i):
 def when(at, now=None):
     t, n = time.localtime(at), time.localtime(now); ago = (time.mktime((*n[:3], 12, 0, 0, 0, 0, -1)) - time.mktime((*t[:3], 12, 0, 0, 0, 0, -1))) / 86400
     return "Today" if round(ago) <= 0 else "Yesterday" if round(ago) == 1 else time.strftime("%A", t) if ago < 6.5 else f"{t.tm_mday} " + time.strftime("%B" if t.tm_year == n.tm_year else "%B %Y", t)
-def line(i): return own.words("Waiting for {phone}") if i.get("waits") else ("Laptop to phone" if i.get("way") == "sent" else "Phone to laptop") + (f" · {i['n']} times" if i.get("n", 1) > 1 else "")
+def line(i):
+    if i.get("mate"): return f"Waiting for {i['mate']}" if i.get("waits") else ("To " if i.get("way") == "sent" else "From ") + i["mate"] + (f" · {i['n']} times" if i.get("n", 1) > 1 else "")
+    return own.words("Waiting for {phone}") if i.get("waits") else ("Laptop to phone" if i.get("way") == "sent" else "Phone to laptop") + (f" · {i['n']} times" if i.get("n", 1) > 1 else "")
 def title(i): return (i.get("title") or "Something") + (f" · {i['chat']}" if i.get("chat") else "")
 
 def order(i):
