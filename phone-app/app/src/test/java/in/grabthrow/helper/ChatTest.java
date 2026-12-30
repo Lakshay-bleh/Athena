@@ -40,6 +40,16 @@ public class ChatTest {
         assertNull(Chat.of(chat("+1 555 010 0100"), "com.discord"));
     }
 
+    @Test public void theRealScreenHasNoFieldToWriteIn() throws Exception {
+        Page p = chat("(555) 010-0100");
+        Page.Bit line = p.bits.get(p.bits.size() - 1);
+        line.field = false;
+        assertNull(Chat.of(p, Chat.MESSAGES));   // such as the page about one person
+        line.id = "ComposeRowIcon:Shortcuts";
+        assertEquals("5550100100", Chat.of(p, Chat.MESSAGES).getString("id"));
+        assertNull(Chat.of(p, "com.discord"));
+    }
+
     @Test public void aNameDoesNot() throws Exception {
         Page p = chat("Asha Example");
         p.title = "Asha Example";

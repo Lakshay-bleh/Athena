@@ -68,8 +68,8 @@ final class Chat {
     static JSONObject of(Page p, String app) throws JSONException {
         Page.Bit box = null, name = null;
         String number = null;
-        for (Page.Bit x : p.bits) if (x.field && x.b > p.t + (p.b - p.t) * (p.typing ? .35f : .7f) && (box == null || x.b > box.b)) box = x;
-        if (box == null) return null;
+        for (Page.Bit x : p.bits) if ((x.field || app.equals(MESSAGES) && x.id.startsWith("Compose")) && x.b > p.t + (p.b - p.t) * (p.typing ? .35f : .7f) && (box == null || x.b > box.b)) box = x;
+        if (box == null) return null;   // Google Messages doesn't say that its line is one to write in, only what the buttons beside it are
         Page.Bit back = app.equals(MESSAGES) ? p.back() : null;
         if (back != null) for (Page.Bit x : p.bits) {   // somebody who isn't in the contacts: the number stands beside the way back, where the name would. A code in a message stands lower
             String n = x.field || (x.t + x.b) / 2 < back.t || (x.t + x.b) / 2 > back.b ? null : number(x.text);
