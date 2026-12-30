@@ -50,7 +50,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.bump(.42)[0], "phone"); k = self.holders()[0]; self.assertGreater(k.x, .5)
         self.see("phone", .5, one("fist", .3)); self.assertEqual(self.says(), "other")   # the first one has lost it
     def test_what_is_no_fist_bump(self):
-        for how in (dict(near=.55), dict(near=.42, held=.05), dict(near=.42, still=True), dict(near=.42, size=.31)): self.setUp(); self.assertIsNone(self.bump(**how), how)
+        for how in (dict(near=.55), dict(near=.42, back=-1.6), dict(near=.42, size=.31)): self.setUp(); self.assertIsNone(self.bump(**how), how)
     def test_pinching_has_no_fist_bump(self):
         self.w = whose.Whose(True); self.assertIsNone(self.bump(.42))
         self.w = whose.Whose(True); self.grab(); self.see("phone", .4, one("fist")); self.assertEqual(self.says(), "same")   # its path, its side and the time
@@ -60,33 +60,24 @@ class Rules(unittest.TestCase):
 
 class Doubts(unittest.TestCase):
     """What carry.py does with an answer."""
-    def test_asked_and_answered(self):
-        """Doubtful openings are refused, then the phone itself asks. Only a yes lets it go."""
-        for answer, end in ((True, "phone"), (False, "back"), (None, "back")):
-            line, clock = throws.Line(), [1000.]
-            with mock.patch.object(carry.time, "time", lambda: clock[0]), mock.patch.object(carry.time, "sleep"), mock.patch.object(carry.threading, "Thread", mock.Mock()):
-                c = carry.Carry({"kind": "file", "send": "text", "value": "x"}, {}, .5, .5, line, carry.Judge("laptop"), throws.Card()); c.back = lambda why=None: "back"; c.land_phone = lambda: "phone"; w = c.whose = whose.Whose()
-                line.queue.append({"t": "ready"}); how = None
-                for i in range(20): clock[0] += .05; w.feed("laptop", [one("open" if i < 10 else "fist")], clock[0])
-                w.begin("laptop", clock[0]); clock[0] += 25
-                for shape, n in (("fist", 12), ("open", 12), ("fist", 12), ("open", 12), ("fist", 800)):
-                    for _ in range(n):
-                        if how: break
-                        clock[0] += .05; line.queue.append({"t": "see", "shape": shape, "score": .3, "x": .5, "y": .5, "size": .15, "side": .98, "k": [.5] * 8, "tall": 1.33})
-                        if c.asking and answer is not None: line.queue.append({"t": "sure", "ok": answer})
-                        how = c.hand("none", 9, .5, .5)
-                self.assertEqual(how, end); said = [m["t"] for m in line.said if m["t"] in ("whose", "sure", "open")]; self.assertEqual(said, ["whose", "sure"])
+    def test_nobody_is_asked(self):
+        """Half a minute later and in another room it still simply lands: no key, no lock, no second try."""
+        line, clock = throws.Line(), [1000.]
+        with mock.patch.object(carry.time, "time", lambda: clock[0]), mock.patch.object(carry.time, "sleep"), mock.patch.object(carry.threading, "Thread", mock.Mock()):
+            c = carry.Carry({"kind": "file", "send": "text", "value": "x"}, {}, .5, .5, line, carry.Judge("laptop"), throws.Card()); c.land_phone = lambda: "phone"; w = c.whose = whose.Whose()
+            line.queue.append({"t": "ready"}); how = None
+            for i in range(20): clock[0] += .05; w.feed("laptop", [one("open" if i < 10 else "fist")], clock[0])
+            w.begin("laptop", clock[0]); clock[0] += 25
+            for shape in ["fist"] * 12 + ["open"] * 12:
+                clock[0] += .05; line.queue.append({"t": "see", "shape": shape, "score": .3, "x": .5, "y": .5, "size": .15, "side": .98, "k": [.5] * 8, "tall": 1.33}); how = how or c.hand("none", 9, .5, .5)
+            self.assertEqual(how, "phone"); self.assertNotIn("sure", [m["t"] for m in line.said])
     def test_another_computer_is_not_home(self):
-        """Letting go on another computer's spot sends it there, so a doubt counts as much as it does on the phone."""
+        """Letting go on another computer's spot sends it there, so the right hand must not be somewhere else."""
         for on, unsure in ((None, True), ({"id": "0" * 16, "name": "Shelf"}, False)):
             c = carry.Carry({"kind": "file", "send": "text", "value": "x"}, {}, .5, .5, throws.Line(), carry.Judge("laptop"), throws.Card()); c.row = mock.Mock(); c.row.chosen.return_value = on
-            c.whose = mock.Mock(); c.whose.waits.return_value = False; c.judge = mock.Mock(); c.judge.opened.return_value = True
+            c.whose = mock.Mock(); c.whose.waits.return_value = c.whose.alone.return_value = False; c.judge = mock.Mock(); c.judge.opened.return_value = True
             c.whose.says.return_value = "unsure"; self.assertEqual(c.may_land("laptop", "phone", 1), unsure)
             c.whose.says.return_value = "same"; self.assertTrue(c.may_land("laptop", "phone", 1))
-            with mock.patch.object(own, "SURE", True), mock.patch.object(c, "ask") as ask, mock.patch.object(c, "land_laptop", return_value="landed"): self.assertEqual((c.land("laptop", 1), ask.called), ("landed", False) if unsure else (None, True))
-    def test_always_asking(self):
-        with mock.patch.object(own, "SURE", True):
-            for answer, end in ((True, "phone"), (False, "back")): self.assertEqual(throws.story("same hand", 4, sure=answer)[0][0], end)
 
 class Eyes(unittest.TestCase):
     def test_left_and_right(self):
