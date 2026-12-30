@@ -29,7 +29,8 @@ final class Several {
 
     // what is ticked or open in a file manager
 
-    private record Seen(String app, String title, List<String> ticked, List<String> names) {}
+    /** ticked: all the words on each ticked thing, its name among them. count: how many the bar at the top says there are, also those out of sight. */
+    private record Seen(String app, String title, List<Set<String>> ticked, int count, List<String> names) {}
     private static volatile Seen seen;
 
     static boolean manager(String app) { return app.matches("(?i).*(myfiles|documentsui|filemanager|fileexplorer|fileorganizer|files?|solidexplorer|amaze.*)$") || app.equals("com.google.android.apps.nbu.files"); }
@@ -39,31 +40,42 @@ final class Several {
         seen = null;
         if (!manager(app)) return;
         List<Page.Bit> marks = new ArrayList<>();
-        List<String> names = new ArrayList<>(), ticked = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        Map<Page.Bit, Set<String>> ticked = new LinkedHashMap<>();
+        int count = 0;
         for (Page.Bit x : page.bits) if (x.from instanceof AccessibilityNodeInfo o && (o.isCheckable() && o.isChecked() || o.isSelected())) marks.add(x);
         for (Page.Bit x : page.bits) {
             if (x.field || x.spoken || x.text.isEmpty() || x.text.length() > 255 || x.text.contains("\n")) continue;
             names.add(x.text);
-            if (marks.stream().anyMatch(m -> beside(m, x))) ticked.add(x.text);
+            for (Page.Bit m : marks) if (beside(m, x)) ticked.computeIfAbsent(m, k -> new LinkedHashSet<>()).add(x.text);
+            if (x.t - page.t < (page.b - page.t) * .15f) count = Math.max(count, count(x.text));
         }
-        seen = new Seen(app, title, ticked, names);
+        seen = new Seen(app, title, new ArrayList<>(ticked.values()), count, names);
     }
 
-    /** In the same row, or the row itself. */
+    /** "3 selected", in any language. */
+    static int count(String s) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("[^\\d]*(\\d{1,5})([^\\d.][^\\d]*)?").matcher(s);
+        return m.matches() && s.length() < 40 ? Integer.parseInt(m.group(1)) : 0;
+    }
+
+    /** In the same row, or the row or the tile itself. */
     static boolean beside(Page.Bit mark, Page.Bit name) {
-        int middle = (name.t + name.b) / 2;
-        return mark.t <= middle && middle <= mark.b && mark.b - mark.t < 6 * Math.max(1, name.b - name.t) && (mark.l <= name.l && name.r <= mark.r || mark.r <= name.l || mark.l >= name.r);
+        int middle = (name.t + name.b) / 2, line = Math.max(1, name.b - name.t), tall = mark.b - mark.t, wide = mark.r - mark.l;
+        if (mark.t > middle || middle > mark.b) return false;
+        boolean around = mark.l <= name.l && name.r <= mark.r, apart = mark.r <= name.l || mark.l >= name.r;
+        return tall < 6 * line && (around || apart && wide < 4 * line) || around && tall < 16 * line && wide < 14 * line;
     }
 
     /** What a throw from this app takes: the ticked ones, else the open folder. Null when it can't be told for certain. */
     static Several find(String app) {
         Seen s = seen;
         if (s == null || !s.app.equals(app) || !Shown.may()) return null;
-        return find(s.title, s.ticked, s.names, Environment.getExternalStorageDirectory(), System.nanoTime() / 1_000_000 + WALK);
+        return find(s.title, s.ticked, s.count, s.names, Environment.getExternalStorageDirectory(), System.nanoTime() / 1_000_000 + WALK);
     }
 
     /** The folder that holds what is on the screen. Several that would do: none, rather than the wrong one. */
-    static Several find(String title, List<String> ticked, List<String> names, File root, long end) {
+    static Several find(String title, List<Set<String>> ticked, int count, List<String> names, File root, long end) {
         List<File> fit = new ArrayList<>();
         int best = 0;
         Deque<File> line = new ArrayDeque<>(List.of(root));
@@ -80,7 +92,7 @@ final class Several {
             if (n == 0) continue;
             // the open folder's own name stands above its files. Never a whole Download or DCIM: nobody means that
             boolean open = (d.getName().equals(title) || names.contains(d.getName())) && !d.equals(root) && !root.equals(d.getParentFile());
-            if (ticked.isEmpty() ? !open : !has.containsAll(ticked)) continue;
+            if (ticked.isEmpty() ? !open : ticked.stream().anyMatch(t -> Collections.disjoint(t, has))) continue;
             if (n > best) fit.clear();
             if (n >= best) fit.add(d);
             best = Math.max(best, n);
@@ -88,9 +100,9 @@ final class Several {
         if (fit.size() != 1 || !line.isEmpty()) return null;
         File d = fit.get(0);
         if (ticked.isEmpty()) return of(List.of(d));
-        List<File> some = new ArrayList<>();
-        for (String s : new LinkedHashSet<>(ticked)) some.add(new File(d, s));
-        return of(some);
+        Set<File> some = new LinkedHashSet<>();
+        for (Set<String> t : ticked) for (String s : t) if (new File(d, s).exists()) some.add(new File(d, s));
+        return count > some.size() ? null : of(new ArrayList<>(some));   // more are ticked further down, and a part would look like everything
     }
 
     /** Null when there is nothing in them, or far too much. */

@@ -30,7 +30,7 @@ public class Grabber extends AccessibilityService {
         void pause() { try { if (own() && media.getPlaybackState() != null && media.getPlaybackState().getState() == PlaybackState.STATE_PLAYING) { paused = true; media.getTransportControls().pause(); } } catch (RuntimeException e) { /* it ended */ } }
         void play() { try { if (paused) media.getTransportControls().play(); paused = false; } catch (RuntimeException e) { /* it ended */ } }
     }
-    @Override protected void onServiceConnected() { on = this; Ring.asBefore(this); Line.start(this); new Thread(() -> Links.apps(this), "list").start(); }   // read once now, so no throw waits for it
+    @Override protected void onServiceConnected() { on = this; Board.listen(this); Ring.asBefore(this); Line.start(this); new Thread(() -> Links.apps(this), "list").start(); }   // read once now, so no throw waits for it
     /** Whether this app is only a small window over the others now. */
     boolean small(String app) {
         try { for (var w : getWindows()) if (w.isInPictureInPictureMode()) { var r = w.getRoot(); if (r != null && app.contentEquals(r.getPackageName())) return true; } } catch (RuntimeException e) { Log.w(Catch.TAG, "small", e); }
@@ -46,6 +46,7 @@ public class Grabber extends AccessibilityService {
     /** The home screen is never private, so if it seems to be, an app that hides itself is in front. Its name, or nothing when that isn't known: better no name than a wrong one. */
     static String[] hidden(String app) { Grabber g = on; if (g == null || !g.home(app)) return null; String s = g.shown; return s == null || g.home(s) ? new String[]{"", ""} : new String[]{s, g.label(s)}; }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (Board.heard(this, e)) return;
         CharSequence p = e.getPackageName(); if (p == null || over(p) || getPackageName().contentEquals(p)) return;
         String keys = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD); if (keys == null || !keys.startsWith(p + "/")) last = p.toString(); else return; if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { if (!last.equals(shown)) since = System.currentTimeMillis(); shown = last; }
         What w = seen; if (w == null || !w.read || w.lifted || w.said.has("app") || home(last)) return;   // it was still starting when the screen was read, so nothing was known

@@ -17,6 +17,7 @@ import org.json.JSONObject;
 /** The part of Athena's home for what phone and laptop share between throws. */
 final class Side extends LinearLayout {
     private final Typeface hand = getResources().getFont(R.font.patrick_hand);
+    private final java.util.Map<String, java.util.function.Consumer<Boolean>> toggles = new java.util.LinkedHashMap<>();
     private boolean rings;
 
     Side(Context c) {
@@ -39,6 +40,13 @@ final class Side extends LinearLayout {
             v.removeCallbacks(over);
             if (rings) v.postDelayed(over, 60_000);
         }));
+        row("Notifications", Ink.Is.ARROW).setOnClickListener(v -> c.startActivity(new android.content.Intent(c, News.class)));
+        toggle("One clipboard", "clip");
+        toggle("Lock when I leave", "leave");
+        new Thread(() -> {
+            JSONObject a = Together.ask(c.getApplicationContext(), question("switches"));
+            if (a != null && a.optBoolean("ok")) post(() -> switched(a));
+        }, "side").start();
     }
 
     static JSONObject question(String t) {
@@ -62,6 +70,28 @@ final class Side extends LinearLayout {
                 else then.of(a);
             });
         }, "side").start();
+    }
+
+    /** The laptop has the last word on how it stands; until it answers, nothing is ticked that may not be. */
+    private void toggle(String name, String key) {
+        TextView t = row(name, Ink.Is.BOX);
+        boolean[] is = {false};
+        java.util.function.Consumer<Boolean> show = on -> {
+            is[0] = on;
+            t.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, new Ink(getContext(), on ? Ink.Is.TICKED : Ink.Is.BOX, R.color.card), null);
+            t.setContentDescription(name + (on ? ", on" : ", off"));
+        };
+        toggles.put(key, show);
+        t.setOnClickListener(v -> {
+            try {
+                ask(question("switches").put("set", new JSONObject().put(key, !is[0])), this::switched);
+            } catch (JSONException e) { /* cannot be */ }
+        });
+    }
+
+    private void switched(JSONObject a) {
+        toggles.forEach((key, show) -> show.accept(a.optBoolean(key)));
+        if (a.has("clip")) Board.set(getContext(), a.optBoolean("clip"));
     }
 
     private void say(String s) { Toast.makeText(getContext(), s, Toast.LENGTH_LONG).show(); }

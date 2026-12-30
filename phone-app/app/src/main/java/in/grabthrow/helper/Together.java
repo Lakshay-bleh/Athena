@@ -18,6 +18,14 @@ final class Together {
                 return said("offered");
             case "away": return said(Grabber.on != null && Undo.away(Grabber.on) ? "away" : "stays");
             case "again": return said(Undo.again(c, asks) ? "again" : "failed");
+            case "reply": return News.reply(c, asks);
+            case "switches":
+                Board.set(c, asks.optBoolean("clip"));
+                return said("switched");
+            case "clip":   // the laptop sends this only while it is on there
+                if (!Board.on(c)) Board.set(c, true);
+                Board.paste(c, asks.optString("text"));
+                return said("copied");
             default: return null;
         }
     }

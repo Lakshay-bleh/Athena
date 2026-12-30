@@ -3,7 +3,7 @@ package in.grabthrow.helper;
 import static org.junit.Assert.*;
 import java.io.File;
 import java.nio.file.Files;
-import java.util.List;
+import java.util.*;
 import org.junit.*;
 import org.junit.rules.TemporaryFolder;
 
@@ -21,7 +21,13 @@ public class SeveralTest {
     }
 
     private Several find(List<String> ticked, String... names) {
-        return Several.find("My Files", ticked, List.of(names), root, Long.MAX_VALUE);
+        return find(ticked.size(), ticked, names);
+    }
+
+    private Several find(int count, List<String> ticked, String... names) {
+        List<Set<String>> each = new ArrayList<>();
+        for (String s : ticked) each.add(Set.of(s, "2 B 8:27 AM"));
+        return Several.find("My Files", each, count, List.of(names), root, Long.MAX_VALUE);
     }
 
     private static String told(Several s) {
@@ -45,6 +51,7 @@ public class SeveralTest {
         assertNull(find(List.of(), "Download", "bill.pdf", "Trip"));   // never everything there is
         assertNull(find(List.of("gone.txt", "plan.txt"), "plan.txt", "gone.txt"));
         assertNull(find(List.of(), "Recent", "sea.jpg"));
+        assertNull(find(5, List.of("sea.jpg", "sun.jpg"), "sea.jpg", "sun.jpg"));   // three more, out of sight
     }
 
     @Test public void staysInside() {
@@ -63,6 +70,19 @@ public class SeveralTest {
         assertTrue(Several.beside(bit(0, 90, 1080, 200), bit(100, 110, 500, 150)));
         assertFalse(Several.beside(bit(0, 300, 80, 380), bit(100, 110, 500, 150)));
         assertFalse(Several.beside(bit(0, 0, 1080, 2000), bit(100, 110, 500, 150)));
+    }
+
+    @Test public void tile() {
+        assertTrue(Several.beside(bit(64, 760, 528, 1360), bit(196, 1250, 268, 1295)));
+        assertFalse(Several.beside(bit(64, 760, 528, 1360), bit(683, 1250, 777, 1295)));
+        assertFalse(Several.beside(bit(604, 253, 696, 290), bit(63, 250, 203, 290)) && Several.beside(bit(64, 760, 528, 1360), bit(196, 250, 268, 295)));
+    }
+
+    @Test public void howMany() {
+        assertEquals(12, Several.count("12 selected"));
+        assertEquals(3, Several.count("Ausgewählt: 3"));
+        assertEquals(0, Several.count("Trip"));
+        assertEquals(0, Several.count("2 B 8:27 AM"));
     }
 
     private static Page.Bit bit(int l, int t, int r, int b) {
