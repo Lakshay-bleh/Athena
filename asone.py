@@ -1,7 +1,10 @@
 """Phone and laptop as one: each finds the other. Everything goes over the lines they already have, see door.py here, Line.java and Door.java there.
 
 asone.py find     rings the phone, also when it is silent. "Stop" in the message, or a touch on the phone, ends it.
-asone.py sound    rings this laptop until somebody touches it. The phone asks for this."""
+asone.py sound    rings this laptop until somebody touches it. The phone asks for this.
+asone.py switch clip|leave on|off    one clipboard; lock when the phone leaves. Both are off until you switch them on.
+
+The desktop add-on uses these: clip (copied text on stdin goes to the phone), away (is the phone gone?), reply (see news.py)."""
 import fcntl, hashlib, hmac, json, os, signal, socket, struct, subprocess, sys, time
 from pathlib import Path
 import door, own, phone
@@ -48,7 +51,7 @@ def ask(question, patience=10, wait=4):
     end = time.monotonic() + patience
     while True:
         for ip in places():
-            try: return once(ip, question, wait)
+            try: a = once(ip, question, wait); here(ip); return a
             except (OSError, ValueError, KeyError) as e: print("not there", type(e).__name__, flush=True)
             except Exception as e: print("not understood", type(e).__name__, flush=True)
         if time.monotonic() > end: return None
@@ -138,6 +141,72 @@ def ringing():
     except (OSError, ValueError): return None
 
 
+# the switches, the same on both sides: this laptop's settings file has the last word
+
+SWITCHES = {"clip": "one_clipboard", "leave": "lock_when_away"}
+
+
+def config(): return Path(os.environ.get("ATHENA_CONFIG") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "grab-throw/config.json")
+
+
+def switches():
+    try: c = json.loads(config().read_text())
+    except (OSError, ValueError): c = {}
+    return {k: c.get(name) is True for k, name in SWITCHES.items()}
+
+
+def switch(**change):
+    """Changes only these. A settings file with a mistake in it is left alone."""
+    f = config()
+    try: c = json.loads(f.read_text())
+    except FileNotFoundError: c = {}
+    for k, on in change.items():
+        if k in SWITCHES: c[SWITCHES[k]] = bool(on)
+    f.parent.mkdir(parents=True, exist_ok=True); new = f.with_suffix(f".{os.getpid()}")
+    with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as o: json.dump(c, o, indent=2); o.write("\n")
+    os.replace(new, f); return switches()
+
+
+# one clipboard: plain text only
+
+LONGEST = 30_000
+
+
+def clip(text):
+    """Copied here, so it can be pasted there."""
+    if not text.strip() or len(text) > LONGEST or not switches()["clip"]: return None
+    return ask({"ask": "clip", "text": text}, 3)
+
+
+def pasted(w):
+    """Copied there. The desktop takes it without calling it a fresh copy of its own, so the next throw doesn't take it."""
+    if not switches()["clip"]: return {"ok": False, "off": True, "why": "One clipboard is off on the laptop."}
+    text = str(w.get("text") or "")
+    if not text.strip() or len(text) > LONGEST: return {"ok": False}
+    s, a = door.tell("card.sock", 3, do="copy", text=text)
+    if s: s.close()
+    return {"ok": bool(a.get("ok"))}
+
+
+# has the phone left?
+
+def away(patience=25):
+    """0: it is here. 1: it is gone. 2: nobody can tell, because this laptop has no network itself or never saw it."""
+    ips = places()
+    if not ips: return 2
+    end = time.monotonic() + patience
+    while True:
+        for ip in ips:
+            if "bytes from" in run("ping", "-c2", "-i0.3", "-W2", ip): return 0
+            try: socket.create_connection((ip, int(door.LINE.read_text())), 2).close(); return 0
+            except (OSError, ValueError): pass
+        if time.monotonic() > end: break
+        time.sleep(2)
+    way = json.loads(run("ip", "-j", "route", "get", ips[0]) or "[]")
+    gate = (json.loads(run("ip", "-j", "route", "show", "default") or "[]") or [{}])[0].get("gateway")
+    return 1 if way and gate and "bytes from" in run("ping", "-c3", "-i0.3", "-W2", gate) else 2
+
+
 # what the phone asks at the door
 
 def ring(w):
@@ -159,7 +228,18 @@ def undo(w):
     return {"ok": bool(a.get("ok")), "why": "" if a.get("ok") else "That's too late now."}
 
 
-DOES = {"ring": ring, "hush": hush, "undo": undo}
+def switched(w):
+    """Tells how the switches are, after changing those it names."""
+    change = {k: v for k, v in (w.get("set") or {}).items() if k in SWITCHES and isinstance(v, bool)} if isinstance(w.get("set"), dict) else {}
+    return {"ok": True, **(switch(**change) if change else switches())}
+
+
+def told(w):
+    import news
+    return news.visit(w)
+
+
+DOES = {"ring": ring, "hush": hush, "undo": undo, "switches": switched, "clip": pasted, "news": told, "newsgone": told}
 
 
 def visit(w):
@@ -174,4 +254,9 @@ if __name__ == "__main__":
     what = sys.argv[1] if sys.argv[1:] else ""
     if what == "find": sys.exit(find())
     elif what == "sound": sound()
+    elif what == "clip": clip(sys.stdin.read(LONGEST + 1))
+    elif what == "away": sys.exit(away())
+    elif what == "switch" and sys.argv[2:3] and sys.argv[2] in SWITCHES and sys.argv[3:] in (["on"], ["off"]):
+        now = switch(**{sys.argv[2]: sys.argv[3] == "on"}); print(now); ask({"ask": "switches", **now}, 4)
+    elif what == "reply": print((ask({"ask": "reply", **json.loads(sys.stdin.read())}, 8, 8) or {}).get("t"))
     else: print(__doc__); sys.exit(2)

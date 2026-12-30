@@ -207,4 +207,55 @@ class Undoing(Near):
             with mock.patch.object(door, "tell", lambda *a, **k: (None, {"ok": on})): self.assertEqual(self.knock({"t": "undo"})["ok"], on)
 
 
+class Switches(Near):
+    def setUp(self):
+        super().setUp(); self.conf = self.dir / "config.json"; p = mock.patch.dict(os.environ, {"ATHENA_CONFIG": str(self.conf)}); p.start(); self.addCleanup(p.stop)
+
+    def test_off_at_first(self):
+        self.conf.write_text('{"phone": "abc", "one_clipboard": "yes"}'); self.assertEqual(self.knock({"t": "switches"}), {"t": "begun", "ok": True, "clip": False, "leave": False})
+        self.assertEqual(self.knock({"t": "switches", "set": {"clip": True, "phone": True, "leave": "x"}})["clip"], True)
+        self.assertEqual(json.loads(self.conf.read_text()), {"phone": "abc", "one_clipboard": True}); self.assertEqual(self.conf.stat().st_mode & 0o777, 0o600)
+
+    def test_settings_with_a_mistake(self):
+        self.conf.write_text("{oops"); self.assertFalse(self.knock({"t": "switches", "set": {"clip": True}})["ok"]); self.assertEqual(self.conf.read_text(), "{oops")
+
+    def test_clipboard(self):
+        """Nothing moves while it is off, and only so much text at once."""
+        sent, got = [], []
+        with mock.patch.object(asone, "ask", lambda q, *a: sent.append(q["text"]) or {}), mock.patch.object(door, "tell", lambda sock, t, **m: (None, got.append(m) or {"ok": True})):
+            asone.clip("a"); self.assertTrue(self.knock({"t": "clip", "text": "a"})["off"]); self.assertEqual((sent, got), ([], []))
+            asone.switch(clip=True); asone.clip("a"); asone.clip("  "); asone.clip("x" * 30_001); self.assertEqual(sent, ["a"])
+            self.assertTrue(self.knock({"t": "clip", "text": "b"})["ok"]); self.assertFalse(self.knock({"t": "clip", "text": ""})["ok"]); self.assertEqual(got, [{"do": "copy", "text": "b"}])
+
+    def test_has_it_left(self):
+        def run(answers):
+            def f(*cmd): return '[{"gateway": "g"}]' if cmd[0] == "ip" else "2 bytes from" if cmd[-1] in answers else ""
+            return f
+        with mock.patch.object(asone, "places", lambda: ["192.0.2.1"]), mock.patch.object(asone.socket, "create_connection", side_effect=OSError):
+            for answers, want in ((["192.0.2.1", "g"], 0), (["g"], 1), ([], 2)):
+                with mock.patch.object(asone, "run", run(answers)): self.assertEqual(asone.away(0), want)
+        with mock.patch.object(asone, "places", lambda: []): self.assertEqual(asone.away(0), 2)
+
+
+class News(Near):
+    ONE = {"t": "news", "id": "7", "app": "Chat", "title": "Asha", "text": "Tea?", "reply": True, "more": "x"}
+
+    def test_passed_on(self):
+        import news
+        got = []
+        with mock.patch.object(door, "tell", lambda sock, wait, **m: got.append((sock, m)) or (mock.Mock(), {"ok": True})), mock.patch.object(news, "locked", lambda: False): self.assertTrue(self.knock(self.ONE)["shown"])
+        self.assertEqual(got, [("news.sock", {k: v for k, v in self.ONE.items() if k != "more"})])
+
+    def test_not_over_a_locked_screen(self):
+        import news
+        with mock.patch.object(door, "tell", side_effect=AssertionError), mock.patch.object(news, "locked", lambda: True): self.assertFalse(self.knock(self.ONE)["shown"])
+
+    def test_reply(self):
+        """It says so when nothing was sent."""
+        import news
+        for said, want in (("not there\nreplied\n", None), ("gone\n", "gone on the phone"), ("None\n", "Not sent"), ("", "Not sent")):
+            with mock.patch.object(news.subprocess, "run", lambda *a, **k: mock.Mock(stdout=said)) as _: wrong = news.send("7", "yes")
+            self.assertIsNone(wrong) if want is None else self.assertIn(want, wrong)
+
+
 if __name__ == "__main__": unittest.main()

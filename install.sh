@@ -72,6 +72,15 @@ Icon=$here/docs/athena.svg
 Categories=Utility;
 J
 
+cat > "$apps/in.grabthrow.News.desktop" <<J
+[Desktop Entry]
+Type=Application
+Name=Athena: My phone
+Exec=/usr/bin/python3 "$here/news.py"
+Icon=$here/docs/athena.svg
+NoDisplay=true
+J
+
 cat > "$apps/in.grabthrow.Find.desktop" <<J
 [Desktop Entry]
 Type=Application
