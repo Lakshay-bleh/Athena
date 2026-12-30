@@ -25,6 +25,8 @@ Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../
 | `install` | Its official package for Linux: `{"snap": "...", "flatpak": "..."}`. The laptop offers it when the app is missing. Only packages from the app's own maker or the store's verified team. |
 | `private` | `true` for banks, payments, identity and passwords: only the app or its front page opens, and no picture is kept or offered. No `find`. |
 | `picture` | `true` when a picture of the screen says more than the website's front page, as with photos |
+| `books` | `true` for trips and tickets: a step of booking or paying stays on the device it is on, and no picture of it is kept |
+| `hides` | `true` for chat apps that tell no other app which chat is open: the app opens, and Athena says so |
 | `store` | `false` when the app isn't in the Play Store |
 | `local` | `true` when the laptop's own app of this kind shows something else, like the camera |
 
@@ -89,5 +91,8 @@ These were not seen showing results when added (December 2026):
 - Behind a sign-in: the SmartThings, Google Ads and Google Cloud consoles (front pages only).
 - Taken from the site's search form or `opensearch.xml`: IMDb, Goodreads, Vimeo, IKEA, BigBasket, Tata CLiQ, Spotify.
 - The site turns robots away, and the address is the one in DuckDuckGo's public list of site searches: Reddit, Quora, eBay, Etsy, Udemy, TikTok, Tripadvisor, The New York Times, The Times of India, Letterboxd, Booking.com, Crunchyroll, AliExpress, Trello, Bluesky, Yahoo Mail, Walmart, Target, PlayStation.
+- Behind a sign-in, taken from the site's own public source (ProtonMail/WebClients, `mailboxUrl.ts`): Proton Mail.
+
+[docs/depth.md](depth.md) says for each big app how much goes along in each direction.
 
 For these no search address could be confirmed, so only the front page opens: Nykaa Fashion, SHEIN India, Bewakoof, H&M, Uber Eats, DoorDash, Instamart, LeetCode, Codecademy, Roblox, Epic Games, Samsung Shop.
