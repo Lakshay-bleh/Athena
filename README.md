@@ -122,6 +122,8 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `recent.py` | The list of recent throws, kept only on this laptop, and its window |
 | `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |
 | `meet.py` | One picture code that makes the laptop and the phone know each other |
+| `iphone.py`, `iphone/` | A page for Safari on an iPhone or iPad, without an app: [how it works](docs/iphone.md) |
+| `webcam.py` | The phone as this laptop's webcam and microphone: [what it needs](docs/webcam.md) |
 | `door.py` | Takes pages the phone sends without the shortcut |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
 | `desks/` | The same for every other Linux desktop: a small program that hears the shortcut and draws the window |

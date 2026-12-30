@@ -152,6 +152,14 @@ def wait_for(going):
     while (how := going.hand("none", 0, .5, .5)) is None: time.sleep(.02)
     return how
 
+def line_to(**more):
+    """The line to the phone. When none is linked but Athena's page is open on an iPhone, the line to that."""
+    ip = phone.address()
+    if not ip:
+        import iphone
+        if iphone.here(): return iphone.Line()
+    return carry.Phone(S26, ip, **more)
+
 def by_key(way, ctx, items, note):
     """Without a hand and without a camera: "send" throws what is in front to the phone, "fetch" brings what the phone shows."""
     if not carry or not carry.CARD_SOCK.exists(): return problem("Log out of the laptop and back in once, then this works."), None
@@ -162,7 +170,7 @@ def by_key(way, ctx, items, note):
         held = found[0]
         if held["send"] == "none": return problem(held["why"], False), None
         if held["send"] == "app": held["shot"] = ctx.get("shot")
-    try: line = carry.Phone(S26, phone.address(), keys=True)
+    try: line = line_to(keys=True)
     except OSError: return or_later(own.words("The laptop has no connection to {phone}. Check that both are on the same Wi-Fi."), held, ctx, way == "send"), None
     line.start(); judge = carry.Judge()
     try: going = carry.Carry(held, ctx, .5, .45, line, judge) if way == "send" else carry.Bring(line, judge)
@@ -264,7 +272,7 @@ def main():
         first_in_line(True); link = {}; sound("wait")
         if not own.CAMERA: threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True).start()
         def call():   # the S26 opens its eyes too, so the hand can also start there
-            p = carry.Phone(S26, phone.address()); p.start(); return p
+            p = line_to(); p.start(); return p
         if carry and carry.CARD_SOCK.exists():
             try: line = call()
             except OSError as e: note("no line", why=repr(e))
@@ -313,7 +321,7 @@ def main():
             good, f = cap.read(); some = [*some, f][-6:] if good else some
             if dark_there() and may_light() and eyes.too_dark(some, True) and not lit("phone"): return stuck()   # its word came while waiting for it
         sound("on"); beeped.append(1); note("ready", laptop=round(mine - T0, 2), phone=round(line.eyes - T0, 2) if line and line.eyes else None, beep=round(time.time() - T0, 2), call=getattr(line, "steps", None), blind=bool(line and line.blind), room=eyes.room(some), light=night() and bool(cam))
-        if line and line.blind: carry.sign(own.words("{phone}'s camera is busy. Carry it out of this picture to send, or bring your fist here to fetch."))
+        if line and line.blind: carry.sign(getattr(line, "hint", None) or own.words("{phone}'s camera is busy. Carry it out of this picture to send, or bring your fist here to fetch."))
         print(f"watching after {time.time() - T0:.2f}s", flush=True)
         g = Gesture(); shape = Shape(); going = None; at = (.5, .5); held = None; end = time.time() + WAIT; judge = carry.Judge(usual=carry.usual()) if carry else None; there = Gesture(1); state = ""; count = collections.Counter(); prev = "show"; marks = {}; sx, sy = hand.Smooth(), hand.Smooth(); fx, fy, true = hand.Follow(.5), hand.Follow(.42), hand.Real(); raw = .5; you = 0; n = 0; closed = card = None; both = []; looks = [0, 0, 1]
         came = None   # since when there is a fist that was never an open hand here

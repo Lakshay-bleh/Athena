@@ -55,6 +55,7 @@ def windows():
 def services():
     did = False
     if there("athena-door.socket") and not unit("athena-door.socket"): run("systemctl", "--user", "restart", "athena-door.socket"); did = True
+    if there("athena-iphone.socket") and not unit("athena-iphone.socket"): run("systemctl", "--user", "restart", "athena-iphone.socket"); did = True
     if there("phones-ready.service") and not unit("phones-ready"): run("systemctl", "--user", "restart", "phones-ready"); did = True
     if did: return (FIXED, "Started Athena's helpers again") if unit("athena-door.socket") else (YOU, "Run install.sh on the laptop once more: a helper doesn't start")
     return OK, "Athena's helpers are running"
