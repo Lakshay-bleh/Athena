@@ -65,25 +65,82 @@ final class Spot {
         return String.join(" ", java.util.Arrays.copyOf(w, Math.min(WORDS, w.length)));
     }
 
-    /** Start, stops, destination and way of travel from the page of Google Maps that shows a way, or null. Read only in English; with another language the destination goes along as before. */
+    /** Start, stops, destination and way of travel from the page of Google Maps that shows a way, or null. In every language the rows are read out as "what it is, the place", next to a picked way of travel with its time.
+     *  Which way of travel it is, and that a start means "where I am", is known only in English. Elsewhere only a start that looks like an address goes along; else the way is marked as unsure. */
     static JSONObject way(Page p) throws JSONException {
         List<Page.Bit> rows = new ArrayList<>();
         String mode = null;
+        boolean picked = false;
         for (Page.Bit x : p.bits) {
-            if (!x.spoken && x.says.endsWith(", " + x.text)) rows.add(x);
+            if (!x.spoken && row(x) != null) rows.add(x);
+            picked |= x.picked && x.spoken && x.says.matches(".*\\p{Nd}.*");
             Matcher m = MODE.matcher(x.says);
             if (x.picked && m.matches()) mode = m.group(1).toLowerCase(Locale.ROOT).replaceFirst("^cycling", "bicycling");
         }
         rows.sort((a, b) -> a.t - b.t);
         int n = rows.size();
-        if (n < 2 || !rows.get(0).says.startsWith("Start location, ") || !rows.get(n - 1).says.startsWith("Destination, ")) return null;
+        if (n < 2 || n > 12) return null;
+        String start = row(rows.get(0)), end = row(rows.get(n - 1));
+        boolean english = start.equals("Start location") && end.equals("Destination");
+        if (!english && (!picked || !together(rows, p))) return null;
         JSONArray over = new JSONArray();
         for (Page.Bit x : rows.subList(1, n - 1)) over.put(x.text);
         JSONObject way = new JSONObject().put("to", rows.get(n - 1).text);
-        if (!rows.get(0).text.equals("Your location")) way.put("from", rows.get(0).text);   // left out, it is wherever the other device is
+        String from = rows.get(0).text;
+        if (english ? !from.equals("Your location") : from.matches(".*[\\p{Nd},\u060c\u3001].*")) way.put("from", from);   // left out, it is wherever the other device is
+        else if (!english) way.put("unsure", true);
         if (over.length() > 0) way.put("over", over);
         if (mode != null) way.put("mode", mode);
         return way;
+    }
+
+    /** What this row is, when it is read out as "what it is, the place". Else null. */
+    private static String row(Page.Bit x) {
+        if (x.text.isEmpty() || !x.says.endsWith(x.text)) return null;
+        Matcher m = Pattern.compile("(\\S.*?)\\s*[,:\u060c\u3001\uff0c]\\s*").matcher(x.says.substring(0, x.says.length() - x.text.length()));
+        return m.matches() ? m.group(1) : null;
+    }
+
+    /** One under the other in the upper part of the screen, and each something else. */
+    private static boolean together(List<Page.Bit> rows, Page p) {
+        java.util.Set<String> all = new java.util.HashSet<>();
+        for (int i = 0; i < rows.size(); i++) {
+            Page.Bit x = rows.get(i);
+            if (!all.add(row(x)) || x.t > p.t + (p.b - p.t) * .4f || Math.abs(x.l - rows.get(0).l) > 24 * p.dp || i > 0 && x.t - rows.get(i - 1).t > 90 * p.dp) return false;
+        }
+        return true;
+    }
+
+    private static final Pattern ASIN = Pattern.compile("(?:ASIN\\s*:?\\s*)?(B0[A-Z0-9]{8})"), STYLE = Pattern.compile("(?i)(?:product code|style id)\\s*:?\\s*(\\d{5,9})"),
+        ISSUE = Pattern.compile("([\\w-]{1,39}) ?/ ?([\\w.-]{1,100}) ?#(\\d{1,9})");
+
+    /** The address of a thing whose app shows its number: a product on Amazon or Myntra, an issue or pull request on GitHub. Null when none stands there, or several.
+     *  amazon.in/dp/ and myntra.com/ with the number are the shops' own short addresses; GitHub leads from pull to issues by itself. */
+    static String number(Page p, String app) {
+        java.util.Set<String> all = new java.util.HashSet<>();
+        boolean asin = false;
+        for (Page.Bit x : p.bits) asin |= x.text.trim().matches("ASIN\\s*:?|ASIN\\s*:?\\s*B0[A-Z0-9]{8}");
+        for (Page.Bit x : p.bits) {
+            if (x.field) continue;
+            String s = x.text.trim();
+            Matcher m;
+            if (app.equals("in.amazon.mShop.android.shopping") && asin && (m = ASIN.matcher(s)).matches()) all.add("https://www.amazon.in/dp/" + m.group(1));
+            if (app.equals("com.myntra.android") && (m = STYLE.matcher(s)).matches()) all.add("https://www.myntra.com/" + m.group(1));
+            if (app.equals("com.github.android") && x.t < p.t + (p.b - p.t) * .3f && (m = ISSUE.matcher(s)).matches()) all.add("https://github.com/" + m.group(1) + "/" + m.group(2) + "/pull/" + m.group(3));
+        }
+        return all.size() == 1 ? all.iterator().next() : null;
+    }
+
+    private static final Pattern CARD = Pattern.compile("(?i).*(\\bcvv\\b|\\bcvc\\b|card[ _-]?(number|no\\b)|name on (the )?card|\\bupi id\\b).*"),
+        STEP = Pattern.compile("(?i)(pay|pay now|payments?|payment (options|methods?)|make payment|proceed to pay.*|pay (\u20b9|rs\\.?|inr) ?[\\d,.]+|review (your )?booking|confirm and pay|request to book|(traveller|traveler|passenger) details|add (traveller|traveler|passenger)s?)");
+
+    /** A step of paying, or in an app for trips and tickets also of booking. books: this is such an app. */
+    static boolean pays(Page p, boolean books) {
+        for (Page.Bit x : p.bits) {
+            if (x.field && (CARD.matcher(x.hint).matches() || CARD.matcher(x.says).matches() || CARD.matcher(x.id.replace('_', ' ')).matches())) return true;
+            if (books && !x.field && STEP.matcher(x.text.trim()).matches()) return true;
+        }
+        return false;
     }
 
     /** The address that opens this way on any device. */

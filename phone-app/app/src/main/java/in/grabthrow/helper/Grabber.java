@@ -181,6 +181,8 @@ public class Grabber extends AccessibilityService {
         if (!said.optBoolean("call")) { if (page.search != null && !said.has("url")) said.put("search", page.search); if (page.title != null && !said.has("title") && !settings(app)) said.put("title", page.title); } else said.remove("title");
         if (Spot.subject(page) != null && app.equals(GMAIL)) { said.put("writes", true); said.remove("title"); said.remove("name"); }   // what stands in it is read only when the hand takes it
         if (app.equals("com.google.android.apps.maps")) { JSONObject way = Spot.way(page); if (way != null) said.put("way", way).put("route", true).put("title", way.getString("to")); }
+        if (!said.has("url") && !said.has("link")) { String it = Spot.number(page, app); if (it != null) said.put("link", it); }
+        if (Spot.pays(page, Links.books(this, app))) { for (String k : new String[]{"name", "title", "search", "url", "link", "window", "subject", "way"}) said.remove(k); return said.put("private", true).optString("app"); }   // a card, or who travels: only which app it is
         if (down && browser(app)) { if (!said.has("url")) said.put("scrolled", true); String s = Spot.middle(page); if (s != null) said.put("words", s); }
         if (!said.optBoolean("call") && !said.optBoolean("private") && Links.chats(this, app)) { JSONObject chat = Chat.of(page, app); if (chat != null) said.put("chat", chat); }
         if (!said.has("url") && !said.optBoolean("private")) { String s = browser(app) ? Links.page(this, title) : Links.site(this, app); if (s != null) said.put("site", s); }

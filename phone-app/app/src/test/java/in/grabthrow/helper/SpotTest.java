@@ -72,9 +72,73 @@ public class SpotTest {
         assertEquals("https://www.google.com/maps/dir/?api=1&origin=Old%20Harbour&destination=North%20Gate&travelmode=walking", Spot.route(Spot.way(directions("Old Harbour", null, "North Gate"))));
         assertEquals("https://www.google.com/maps/dir/?api=1&destination=North%20Gate&waypoints=Mill&travelmode=walking", Spot.route(Spot.way(directions("Your location", "Mill", "North Gate"))));
         Page other = directions("Old Harbour", null, "North Gate");
-        other.bits.get(3).says = "Départ, Old Harbour";
+        other.bits.get(3).says = "Old Harbour";
         assertNull(Spot.way(other));
         assertNull(Spot.way(page()));
+    }
+
+    /** Rows as the phone would read them out in another language. The words are made up from the English screen, not copied from a real one. */
+    private static Page elsewhere(String start, String end) {
+        Page p = directions(start, "Mill", end);
+        for (Page.Bit x : p.bits) x.says = x.says.replace("Start location, ", "Startort, ").replace("Stop 1, ", "Halt 1: ").replace("Destination, ", "Ziel\u060c ").replaceFirst("mode: ", ": ");
+        return p;
+    }
+
+    @Test public void aWayInAnyLanguage() throws Exception {
+        assertEquals("{\"to\":\"Nordtor\",\"unsure\":true,\"over\":[\"Mill\"]}", ordered(Spot.way(elsewhere("Mein Standort", "Nordtor"))));
+        assertEquals("Hafen 5, Musterstadt", Spot.way(elsewhere("Hafen 5, Musterstadt", "Nordtor")).getString("from"));
+        Page p = elsewhere("Mein Standort", "Nordtor");
+        for (Page.Bit x : p.bits) x.picked = false;
+        assertNull(Spot.way(p));   // no way of travel is picked: some other list
+        p = elsewhere("Mein Standort", "Nordtor");
+        for (Page.Bit x : p.bits) if (!x.spoken) x.t += 1000;
+        assertNull(Spot.way(p));   // too far down
+    }
+
+    private static String ordered(JSONObject way) throws Exception {
+        JSONObject o = new JSONObject(way.toString());
+        assertFalse(o.has("from"));
+        return "{\"to\":" + JSONObject.quote(o.getString("to")) + ",\"unsure\":" + o.getBoolean("unsure") + ",\"over\":" + o.getJSONArray("over") + "}";
+    }
+
+    @Test public void aThingByItsNumber() {
+        Page p = page();
+        bit(p, "Blue shoes", 300, "");
+        assertNull(Spot.number(p, "com.myntra.android"));
+        bit(p, "Product Code: 1234567", 1500, "");
+        assertEquals("https://www.myntra.com/1234567", Spot.number(p, "com.myntra.android"));
+        assertNull(Spot.number(p, "com.example.shop"));
+        bit(p, "Product Code: 7654321", 1700, "");
+        assertNull(Spot.number(p, "com.myntra.android"));   // two: which one?
+        p = page();
+        bit(p, "B0EXAMPLE1", 1500, "");
+        assertNull(Spot.number(p, "in.amazon.mShop.android.shopping"));   // could be anything
+        bit(p, "ASIN", 1500, "");
+        assertEquals("https://www.amazon.in/dp/B0EXAMPLE1", Spot.number(p, "in.amazon.mShop.android.shopping"));
+        p = page();
+        bit(p, "example / boats #12", 200, "");
+        bit(p, "See example/other #13", 1200, "");
+        assertEquals("https://github.com/example/boats/pull/12", Spot.number(p, "com.github.android"));
+    }
+
+    @Test public void payingStays() {
+        Page p = page();
+        bit(p, "Hotel by the harbour", 300, "");
+        assertFalse(Spot.pays(p, true));
+        bit(p, "Traveller details", 200, "");
+        assertTrue(Spot.pays(p, true));
+        assertFalse(Spot.pays(p, false));   // the words alone count only in an app for trips
+        Page.Bit card = bit(p, "", 600, "");
+        card.field = true;
+        card.hint = "Card number";
+        assertTrue(Spot.pays(p, false));
+        card.hint = "Discard changes?";
+        assertFalse(Spot.pays(p, false));
+    }
+
+    @Test public void theFrontOfAWebsite() {
+        for (String u : new String[]{"https://app.notion.com/", "https://mail.google.com/mail/u/0/#inbox", "https://outlook.live.com/mail/0/", "https://web.snapchat.com", "https://www.figma.com/files"}) assertTrue(u, Thing.front(u));
+        for (String u : new String[]{"https://app.notion.com/p/boats-1", "https://mail.proton.me/u/0/inbox/abc", "https://mail.google.com/mail/u/0/#inbox/abc", "https://example.com/?a=1", "https://example.com/a b"}) assertFalse(u, Thing.front(u));
     }
 
     @Test public void aMailBeingWritten() throws Exception {
