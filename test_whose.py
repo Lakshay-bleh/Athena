@@ -29,6 +29,10 @@ class Rules(unittest.TestCase):
         self.see("phone", 1, one("open", .3), one("fist", .52, side=-.98)); self.assertIsNone(self.w.gave)
         self.setUp(); self.grab(); self.see("phone", .8, mine); self.see("phone", 1, mine, one("open", .9, side=-.98)); self.assertIsNone(self.w.gave)   # far from it: no
         self.setUp(); self.grab(); self.see("phone", .8, mine); self.see("phone", 2, mine, one("open", .52, side=.6)); self.assertIsNone(self.w.gave)   # imagined
+        self.setUp(); self.grab(); self.see("phone", 1, mine); self.see("phone", 2, mine, dict(one("open", .57, side=-.98), sure=True)); self.assertIsNone(self.w.gave)   # hung there all the time, found late
+        self.setUp(); self.grab(); self.see("phone", 1, mine); self.w.brushed["phone"] = self.t; self.see("phone", 1, mine, one("open", .57, side=-.98)); self.assertEqual(self.w.gave[0], "phone")   # something came up to the first one just before
+        self.setUp(); self.grab(); self.see("phone", .8, mine); self.see("phone", 1, mine, dict(one("fist", .52, side=.6))); self.see("phone", 1, mine, dict(one("open", .52, side=.6), sure=True)); self.assertEqual(self.w.gave[0], "phone")   # looked at twice
+        self.setUp(); self.grab(); self.see("phone", .8, mine); self.see("phone", 1, mine, dict(one("open", .52, side=-.98), sure=False)); self.assertIsNone(self.w.gave)
     def test_the_other_hand(self):
         self.grab(); self.see("phone", .4, one("fist", side=-.98)); self.assertEqual(self.says(), "other"); self.assertFalse(self.w.lets("phone", self.t))
     def test_when_left_or_right_is_not_clear(self): self.grab(); self.see("phone", .4, one("fist", side=-.8)); self.assertEqual(self.says(), "unsure")   # .8 is hardly better than a guess

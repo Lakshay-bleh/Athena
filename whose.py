@@ -21,12 +21,12 @@ class Track:
         self.born = self.t = t; self.x, self.y, self.size, self.shape = o["x"], o["y"], o["size"], o["shape"]; self.low = self.high = (o["x"], o["y"])
         self.known, self.now, self.weak = Known(), 0., -9   # now: left or right just lately; weak: when it was last hard to follow
         self.fists, self.palms, self.shut, self.opened, self.told = 0, 0, None, 0, False   # shut: when the open hand last closed, as this camera saw it
-        self.met = None; self.opens = 0; self.wide = self.clear = 0; self.gave = False; self.ok = self.out = self.both = False   # it is the hand that has it; it surely isn't; it closed in the same moment as that one
+        self.met = self.came = None; self.near = False; self.opens = 0; self.asked, self.wide, self.clear = False, 0, 0; self.gave = False; self.ok = self.out = self.both = False   # it is the hand that has it; it surely isn't; it closed in the same moment as that one
         self.late, self.clash, self.at, self.n = 0, 0, t, 0
     def feed(self, o, t):
         dt = min(.3, t - self.t); far = math.hypot(o["x"] - self.x, o["y"] - self.y)
         if t - self.t > .2 or far > .12: self.weak = t
-        if o["shape"] == "open": self.wide += 1; self.clear += abs(o["side"]) >= .9   # wide: looks that saw it open; clear: those in which left or right was plain
+        if o["shape"] == "open": self.look(o)
         self.n += 1; self.x, self.y, self.t = o["x"], o["y"], t; self.size += (o["size"] - self.size) * .3
         self.low, self.high = (min(self.low[0], self.x), min(self.low[1], self.y)), (max(self.high[0], self.x), max(self.high[1], self.y))
         s = o["shape"]
@@ -36,6 +36,11 @@ class Track:
         elif s == "open":
             self.opened = self.opened + dt if self.shape == "open" else 0; self.palms += 1; self.opens = self.opens or t
         self.shape = s; side = o.get("side") or 0; self.now += (side - self.now) * .3 if side else 0; self.known.add(side)
+    def look(self, o):
+        """Is it a real open hand? wide: how often that was asked, clear: how often it was. Where nobody looked twice, it goes by whether left or right was plain."""
+        if o.get("sure") is not None and not self.asked: self.asked, self.wide, self.clear = True, 0, 0
+        if self.asked and o.get("sure") is None: return
+        self.wide += 1; self.clear += o["sure"] if self.asked else abs(o.get("side") or 0) >= .9
     def moved(self): return math.dist(self.low, self.high) > .5 * self.size
 
 class Whose:
@@ -49,7 +54,7 @@ class Whose:
     def __init__(self, plain=False):
         """plain: a pinch instead of a fist, so there is no fist bump."""
         self.plain, self.old = plain, set(); self.wipe()   # old: cameras of an app that can't tell hands apart
-    def wipe(self): self.tracks, self.main, self.known, self.former, self.shut, self.last, self.held, self.meet, self.gave = {"laptop": [], "phone": []}, {}, {}, None, None, None, False, {}, None; self.begun = self.handed = 0; self.place, self.seen = {}, {}   # seen, for the diary: pictures with a second hand, how close it came in palms, and in how many it was open
+    def wipe(self): self.tracks, self.main, self.known, self.former, self.shut, self.last, self.held, self.meet, self.gave = {"laptop": [], "phone": []}, {}, {}, None, None, None, False, {}, None; self.begun = self.handed = 0; self.place, self.seen, self.brushed = {}, {}, {}   # seen, for the diary: pictures with a second hand, how close it came in palms, and in how many it was open
     def feed(self, camera, hands, t, old=False, first=True, choose=False):
         """hands: what the camera sees now, the one it follows first: shape, x, y (both as a share of the picture's long side), size, side (1 right, -1 left, in between when not sure), knuckles.
         first: whether it follows one at all; the others are only kept in mind.
@@ -76,8 +81,9 @@ class Whose:
                 if k.ok: self.last = t; self.known[camera] = k.known
                 if self.shut and k.shut and abs(self.shut - k.shut) < self.AT_ONCE: k.both = True
                 self.clashes(camera, k, t)
-            if not self.plain: self.bumps(camera, hands, mine, t)
-            self.meets(camera, mine, t)
+            if max((k.size for k in mine), default=0) > self.FARAWAY:
+                if not self.plain: self.bumps(camera, hands, mine, t)
+                self.meets(camera, mine, t)
         if not hands or not first: return None
         i = next((i for i, k in enumerate(mine) if k.ok), 0) if choose else 0; k = self.main[camera] = mine[i]
         if self.held and not k.ok and t - k.born > .5 and k.known.hand() and self.says(camera, t) == "same" and not k.clash: self.take(camera, k, t)
@@ -143,7 +149,11 @@ class Whose:
         k = self.main.get(camera); said = self.says(camera, t); return said != "other" and not (said == "new" and k.shape == "open" and not self.late(camera, t))
     def near(self, t): return any(k.ok and t - k.t < .5 for l in self.tracks.values() for k in l)
 
-    BESIDE, CAME, AFTER, OPEN = 2., (3.1, 3.7), 1.5, .25   # palms from the middle of one hand to the other's; the same for one that comes into view there, open or closed; seconds since the first was last seen; and that the second is open
+    FARAWAY = .045   # palm against the longer side of the picture, about 1.7 metres away. Hands further off are too small to say what two of them do
+    BESIDE, CAME, FAR, AFTER, OPEN = 2., (3.1, 3.7), 5.5, 1.5, .25   # palms from the middle of one hand to the other's; the same for one that comes into view there, open or closed; and for an open one right after something came up to the first; seconds since the first was last seen; and that the second is open
+    def felt(self, camera, moved, t):
+        """Whether something moved right beside the hand that carries. A camera that never tells is not in the list."""
+        self.brushed[camera] = t if moved else self.brushed.get(camera, -9)
     def meets(self, camera, mine, t):
         """A fist bump is easily missed: the finder loses fists seen from the side. But whoever brings a second hand to the one that has the thing and opens it there means just that.
         So a hand that was right beside it, or came into view there, may let go as well, without another fist. Until then the first one keeps it.
@@ -158,8 +168,11 @@ class Whose:
             if k is one or k is was or k.ok or k.gave or not .5 < k.size / (size or 1) < 2: continue
             far = math.hypot(k.x - x, k.y - y) / max(k.size, size)
             w = self.seen.setdefault(camera, [0, 9., 0]); w[0] += 1; w[1] = min(w[1], round(far, 1)); w[2] += k.shape == "open"
-            if far < self.BESIDE and k.n > 1 or far < self.CAME[k.shape != "open"] and k.born > self.begun + .5 and t - k.born < .12: k.met = k.met or t
-            if k.met and k.palms > 2 and k.clear * 2 >= k.wide and k.opens and t - k.opens >= self.OPEN and t - k.met < 8: self.give(camera, one or k, k, t); return
+            touched = t - self.brushed.get(camera, -9) < 1.5; k.came = k.came or (k.x - x, k.y - y)
+            here = touched or math.dist(k.came, (k.x - x, k.y - y)) > .5 * k.size   # a hand that hung there all the time and was only found now stays where it is
+            if k.born > self.begun + .5 and t - k.born < .12 and far < (self.FAR if k.shape == "open" and touched else self.CAME[k.shape != "open"]): k.near = True
+            if far < self.BESIDE and k.n > 1 and (here or k.fists or not k.asked) or k.near and here: k.met = k.met or t
+            if k.met and k.palms > 2 and k.wide and k.clear * 2 >= k.wide and k.opens and t - k.opens >= self.OPEN and t - k.met < 8: self.give(camera, one or k, k, t); return
     def bumps(self, camera, hands, mine, t):
         """Two fists in one picture come together, touch and part again: the other one has it now.
         While they touch, the finder often sees only one of them. So a fist that came in fast, was gone right in front of the other and came back out from there has touched it as well."""
@@ -183,7 +196,7 @@ class Whose:
             if not b["first"]: self.meet[camera] = None; return
         size = math.log(long(hands[i]) / (long(hands[j]) or 1))
         if not b:
-            out = d <= self.PART + .1 and k.born > self.begun + 1 and t - k.born < .15   # it was never seen coming, but comes out from right in front of the other one
+            out = d <= self.PART + .1 and k.born > self.begun + 1 and t - k.born < .15 and t - self.brushed.get(camera, t) < 2   # it was never seen coming, but comes out from right in front of the other one
             if k.shape == "fist" and (d > self.CLOSE or out): self.meet[camera] = dict(way=way if out else None, seen=way, first=None, last=None, began=t, t=t, d=d, speed=0., least=9, sizes=[size], fists=1, opens=0, out=out)
             return
         gap = max(.001, t - b["t"]); speed = (d - b["d"]) / gap; hidden = gap > .09 and b["speed"] < -1 and b["d"] + b["speed"] * min(gap / 2, .2) < self.TOUCH   # it was on its way right into the other one when it was last seen
@@ -196,6 +209,7 @@ class Whose:
             if not b["out"]: b.update(seen=way, began=t); return
             if d < 2: return
         elif d <= self.PART: return
+        if k.n < 2: return   # one look is no hand yet
         straight = b["way"][0] * way[0] + b["way"][1] * way[1] > 0; self.meet[camera] = None   # each went back to where it came from
         touched = b["least"] <= self.TOUCH and b["last"] - b["first"] >= self.HELD - .02 if b["first"] else True
         if touched and straight and b["fists"] > 2 and m.fists > 1 and abs(statistics.median(b["sizes"])) < .55: k.fists = max(2, k.fists); self.give(camera, m, k, t)   # sizes: neither was far behind the other

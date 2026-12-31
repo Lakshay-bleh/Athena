@@ -6,6 +6,12 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- 203 more apps are known by name, 562 in all. [How each was checked](docs/apps.md#the-whole-list-asked-on-31-december-2026).
+- Webcams are found by themselves, whatever their size, shape or speed. Infrared cameras and entries without pictures are left out. Tested with stand-ins only; please report how yours does.
+- `python3 lens.py` lists the cameras and chooses one, which is then found again when its number changes. The settings window has the same list.
+- `camera_turn` for a camera that is upside down or on its side, `camera_zoom` for a very wide lens, and network cameras by their address. `mirrored` now also puts the movement right, not only left and right hands.
+- Cameras of recent Intel laptops through PipeWire. Never tried on such a laptop.
+- When a camera doesn't work, Athena says why: missing, in use and by which program, not allowed, or covered.
 - "Ask my laptop" on the phone's touchpad: a tap on "Allow" on the laptop switches it on. "Athena: Phone" on the laptop has the same switch, and both have a new look. Needs the phone app 3.23.
 - The phone app says when the laptop doesn't know it any more, and a tap there scans the code again. Needs the phone app 3.23.
 - Only the hand that grabbed can put it down, or the one it was given to with a fist bump. Nobody is ever asked for a key or a fingerprint. A camera can't prove whose hand it is, so this is a safeguard and not a lock. Needs the phone app 3.22.
@@ -117,6 +123,10 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- Searching OLX for more than one word opens the results. Threads, Zoom, OneNote, Cricinfo, NotebookLM and Copilot are known at their new addresses.
+- When the camera that watches the hand loses its connection in the middle of a throw, Athena gets it back by itself, and what is in the hand stays there meanwhile. Before, the throw ended.
+- A second hand is looked at twice, close up, before it may let go. Arms and necks are no longer taken for one, and a real hand that can't be told left from right now counts.
+- A fist bump is also noticed by its movement when the second fist is too blurred to be found.
 - A second hand that comes to the one that has something, and opens there, lets go of it, also when the fist bump itself was not seen. Nobody is told to make a fist again.
 - A hand that opens just before a camera finds it counts, once the hand that grabbed is in no picture any more.
 - A throw is one movement again: no Enter on the laptop and no fingerprint on the phone when Athena isn't sure whose hand it is.

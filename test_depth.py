@@ -81,5 +81,17 @@ class ToTheLaptop(unittest.TestCase):
 
 class TheList(unittest.TestCase):
     def test_it_is_well(self): self.assertEqual(check_apps.check(pick.PUBLIC), [])
+    def app(self, name): return next(a for a in pick.PUBLIC if a["name"] == name)
+
+    def test_words_after_a_dash_are_joined_with_dashes(self):
+        self.assertEqual(bring.fill(self.app("OLX")["find"], "blue shoes"), "https://www.olx.in/items/q-blue-shoes")
+        self.assertEqual(bring.fill("https://shop.example/?q=a-%s", "blue shoes"), "https://shop.example/?q=a-blue%20shoes")
+
+    def test_websites_that_moved_are_still_known(self):
+        for name, site in (("Threads", "threads.com"), ("Zoom", "zoom.com"), ("OneNote", "onenote.cloud.microsoft"), ("ESPNcricinfo", "cricinfo.com"), ("NotebookLM", "notebook.google.com"), ("Microsoft Copilot", "copilot.com")):
+            self.assertIn(site, self.app(name)["sites"], name)
+        self.assertIn("//www.threads.com/", self.app("Threads")["find"])
+
+    def test_the_newer_package_comes_first(self): self.assertEqual(self.app("5paisa")["android"][0], "com.fivepaisa.tradebetter")
 
 if __name__ == "__main__": unittest.main()

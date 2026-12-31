@@ -307,6 +307,7 @@ def hands_of(e):
         k, tall = o.get("k"), num(e.get("tall") or 4 / 3, .4, 3)
         wide = min(1, 1 / tall); high = min(1, tall)   # both as a share of the longer side
         return dict(shape=o.get("shape") if o.get("shape") in ("fist", "open") else "between", x=num(o.get("x")) * wide, y=num(o.get("y", .5)) * high, raw=num(o.get("x")), size=num(o.get("size") or .2, .001, 2), side=num(o.get("side"), -1, 1),
+                    sure=o.get("sure") if isinstance(o.get("sure"), bool) else None,
                     knuckles=[(num(a) * wide, num(b) * high) for a, b in zip(k[::2], k[1::2])] if isinstance(k, list) and len(k) == 8 else None)
     return [one(e), *(one(o) for o in (e.get("more") or [])[:3] if isinstance(o, dict))]
 
@@ -402,6 +403,7 @@ class Held:
         """What the phone's camera saw. An older app only tells the shape, so there a fist must come first and nothing more is known."""
         shape, score, x = e["shape"], e["score"], e.get("x")
         if self.whose:
+            if "near" in e: self.whose.felt("phone", e["near"] is True, now)
             hands = hands_of(e); i = self.whose.feed("phone", hands, now, old="side" not in e, choose=True)
             if i: shape, x, score = hands[i]["shape"], hands[i]["raw"], score * hands[i]["size"] / (hands[0]["size"] or 1)   # the phone followed another hand than the one that has it
             self.changed(now)
