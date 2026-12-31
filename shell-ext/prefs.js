@@ -19,7 +19,7 @@ const paired = () => { try { return /"phone": "[0-9a-f]/.test(new TextDecoder().
 
 /** The cameras that can see a hand, as [what to keep, name, path now]. lens.py knows infrared ones and entries without pictures; it switches nothing on. */
 const webcams = (home) => {
-  try { return JSON.parse(new TextDecoder().decode(GLib.spawn_sync(null, ['/usr/bin/python3', `${home}/lens.py`, 'list', '--json'], null, GLib.SpawnFlags.STDERR_TO_DEV_NULL, null)[1])).map((c) => [c.keep, c.name, c.path]); } catch { return []; }
+  try { return JSON.parse(new TextDecoder().decode(GLib.spawn_sync(null, ['/usr/bin/python3', `${home}/lens.py`, 'list', '--json'], null, GLib.SpawnFlags.DEFAULT, null)[1])).map((c) => [c.keep, c.name, c.path]); } catch { return []; }
 };
 /** The address of a network camera can hold a password, so it is never shown. */
 const known = (c) => (/^[a-z][a-z0-9+.-]*:\/\//i.test(c) ? 'A network camera' : c);

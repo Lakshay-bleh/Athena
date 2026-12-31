@@ -70,10 +70,10 @@ Firefox tells the address of its page once this is switched on, and Firefox star
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 
-**4. Your camera.** On GNOME, run `gnome-extensions prefs grab-throw@local` and pick your camera from the list. The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
+**4. Your camera.** A webcam is found by itself. To choose another, on GNOME run `gnome-extensions prefs grab-throw@local` and pick it from the list; elsewhere `python3 lens.py` lists them. [Which cameras work, and one that is upside down](docs/cameras.md). The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
 
 ```json
-{"camera": "/dev/video0"}
+{"camera": "auto"}
 ```
 
 ### Use an old phone as the camera
@@ -114,6 +114,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 |---|---|
 | `throw.py` | One throw from start to end on the laptop |
 | `eyes.py`, `hand.py` | Find the hand and turn its path into smooth movement |
+| `lens.py` | Finds and opens the webcam: [which ones work](docs/cameras.md) |
 | `mine.py` | Your own hand signs for hand control |
 | `keys.py` | This keyboard and mouse on the phone |
 | `keyed.py`, `locked.py` | What each key means there on desktops other than GNOME; whether this computer is locked |
