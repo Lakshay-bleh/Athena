@@ -98,7 +98,9 @@ def thing(s, names=(), letters=True):
 def fill(template, q):
     """The site's own search address. In the path of an address a slash would be another folder."""
     before = template.split("%s")[0]
-    if "?" not in before and "#" not in before: q = q.replace("/", " ")
+    if "?" not in before and "#" not in before:
+        q = q.replace("/", " ")
+        if before.endswith("-"): q = "-".join(q.split())   # OLX's /items/q-blue-shoes: with %20 it says the page is gone
     return template.replace("%s", quote(q, safe=""))
 
 def address(w):
