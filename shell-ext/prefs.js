@@ -17,16 +17,12 @@ const save = (change) => {
 /** Whether a phone was set up. Its key stays in that file. */
 const paired = () => { try { return /"phone": "[0-9a-f]/.test(new TextDecoder().decode(GLib.file_get_contents(GLib.build_filenamev([GLib.get_user_config_dir(), 'grab-throw', 'door.json']))[1])) || GLib.file_test(`${GLib.get_home_dir()}/.cache/grab-throw/phone-line`, GLib.FileTest.EXISTS); } catch { return false; } };
 
-/** Real webcams, as [path, name]. A camera has several entries; only its first gives pictures. */
-const webcams = () => {
-  const out = [], root = '/sys/class/video4linux', text = (f) => { try { return new TextDecoder().decode(GLib.file_get_contents(f)[1]).trim(); } catch { return ''; } };
-  let dir; try { dir = GLib.Dir.open(root, 0); } catch { return out; }
-  for (let n = dir.read_name(); n; n = dir.read_name()) {
-    let link = ''; try { link = GLib.file_read_link(`${root}/${n}`); } catch { /* a plain folder */ }
-    if (!link.includes('/virtual/') && text(`${root}/${n}/index`) === '0') out.push([`/dev/${n}`, text(`${root}/${n}/name`) || n]);
-  }
-  return out.sort();
+/** The cameras that can see a hand, as [what to keep, name, path now]. lens.py knows infrared ones and entries without pictures; it switches nothing on. */
+const webcams = (home) => {
+  try { return JSON.parse(new TextDecoder().decode(GLib.spawn_sync(null, ['/usr/bin/python3', `${home}/lens.py`, 'list', '--json'], null, GLib.SpawnFlags.STDERR_TO_DEV_NULL, null)[1])).map((c) => [c.keep, c.name, c.path]); } catch { return []; }
 };
+/** The address of a network camera can hold a password, so it is never shown. */
+const known = (c) => (/^[a-z][a-z0-9+.-]*:\/\//i.test(c) ? 'A network camera' : c);
 
 export default class Settings extends ExtensionPreferences {
   fillPreferencesWindow(window) {
@@ -57,9 +53,13 @@ export default class Settings extends ExtensionPreferences {
 
     const camera = new Adw.PreferencesGroup({title: 'Camera'}); page.add(camera);
     const eye = new Adw.ComboRow({title: 'Watch with'}), other = [entry('The camera phone’s address', 'camera_ip'), entry('Its Wi-Fi MAC address', 'camera_mac'), entry('Its name in messages', 'camera_name')];
-    const show = () => other.forEach((r) => { r.visible = !conf.camera; });
-    const eyes = [...webcams(), ['', 'Another phone']]; if (conf.camera && !eyes.some((x) => x[0] === conf.camera)) eyes.unshift([conf.camera, conf.camera]);
-    fill(eye, eyes, conf.camera ?? '', (c) => { keep({camera: c || undefined}); show(); }); camera.add(eye); other.forEach((r) => camera.add(r)); show();
+    const show = () => { other.forEach((r) => { r.visible = !conf.camera; }); turn.visible = !!conf.camera; };
+    const seen = webcams(home), eyes = [['auto', 'Any webcam'], ...seen, ['', 'Another phone']], chosen = seen.find((x) => x[2] === conf.camera)?.[0] ?? conf.camera ?? '';
+    if (chosen && !eyes.some((x) => x[0] === chosen)) eyes.unshift([chosen, known(chosen)]);
+    const turn = new Adw.ComboRow({title: 'Turn its picture'}), glass = new Adw.SwitchRow({title: 'It shows me like a mirror', active: conf.mirrored === true});
+    fill(turn, [[0, 'Not at all'], [90, 'To the right'], [180, 'Upside down'], [270, 'To the left']], conf.camera_turn ?? 0, (t) => keep({camera_turn: t || undefined}));
+    glass.connect('notify::active', () => keep({mirrored: glass.active || undefined}));
+    fill(eye, eyes, chosen, (c) => { keep({camera: c || undefined}); show(); }); camera.add(eye); camera.add(turn); camera.add(glass); other.forEach((r) => camera.add(r)); show();
 
     const more = new Adw.PreferencesGroup({title: 'Start and sound'}); page.add(more);
     more.add(this._shortcut(window, settings, 'grab-throw-start', 'Shortcut', 'Press it again to cancel'));
