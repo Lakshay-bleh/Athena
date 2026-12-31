@@ -402,7 +402,6 @@
  {"name": "DIKSHA", "android": ["in.gov.diksha.app"], "sites": ["diksha.gov.in"]},
  {"name": "SWAYAM", "android": ["in.gov.swayam.app"], "sites": ["swayam.gov.in"]},
  {"name": "mParivahan", "android": ["com.nic.mparivahan"], "sites": ["parivahan.gov.in"], "private": true},
- {"name": "CoWIN", "android": ["com.cowinapp.app"], "sites": ["cowin.gov.in"], "private": true},
  {"name": "Aarogya Setu", "android": ["nic.goi.aarogyasetu"], "private": true},
  {"name": "Tata Play", "android": ["com.ryzmedia.tatasky"], "sites": ["tataplay.com"]},
  {"name": "Tata Neu", "android": ["com.tatadigital.tcp"], "sites": ["tatadigital.com"], "private": true},

@@ -99,8 +99,8 @@ Every Play Store page (`gl=IN`, or another country when the app isn't offered th
 
 | | Entries |
 |---|---|
-| In the list | 563 |
-| Play Store page seen for at least one of the packages | 546 |
+| In the list | 562 |
+| Play Store page seen for at least one of the packages | 545 |
 | Not in the Play Store (`"store": false`) | 11 |
 | No Play Store page seen | 6 |
 | Website answered | 440 |
