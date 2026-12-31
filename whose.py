@@ -81,7 +81,7 @@ class Whose:
                 if k.ok: self.last = t; self.known[camera] = k.known
                 if self.shut and k.shut and abs(self.shut - k.shut) < self.AT_ONCE: k.both = True
                 self.clashes(camera, k, t)
-            if max(k.size for k in mine) > self.FARAWAY:
+            if max((k.size for k in mine), default=0) > self.FARAWAY:
                 if not self.plain: self.bumps(camera, hands, mine, t)
                 self.meets(camera, mine, t)
         if not hands or not first: return None
