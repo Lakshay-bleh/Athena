@@ -7,9 +7,11 @@ import org.junit.Test;
 public class PaceTest {
     @Test public void theQuickestTheCameraCan() {
         int[][] can = {{15, 15}, {15, 30}, {30, 30}, {7, 60}, {30, 60}, {60, 60}, {120, 120}};
-        assertArrayEquals(new int[]{30, 60}, Pace.speed(can, 16_666_666));
-        assertArrayEquals(new int[]{30, 30}, Pace.speed(can, 33_333_333));   // this size is slower
-        assertNull(Pace.speed(new int[0][], 0));
+        assertArrayEquals(new int[]{60, 60}, Pace.speed(can, 16_666_666, 60));
+        assertArrayEquals(new int[]{30, 30}, Pace.speed(can, 33_333_333, 60));   // this size is slower
+        assertArrayEquals(new int[]{30, 30}, Pace.speed(can, 16_666_666, 30));   // for a dark room
+        assertArrayEquals(new int[]{15, 60}, Pace.speed(new int[][]{{7, 30}, {15, 60}, {7, 60}}, 16_666_666, 60));
+        assertNull(Pace.speed(new int[0][], 0, 60));
     }
 
     @Test public void beginsWithAWholePicture() {

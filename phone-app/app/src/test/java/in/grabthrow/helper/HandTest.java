@@ -30,4 +30,12 @@ public class HandTest {
         }
         assertEquals(1, Hand.shown(flat, up, 1.33f), 1e-6); assertEquals(0, Hand.shown(flat, down, 1.33f), 1e-6);
     }
+
+    @Test public void theOutlineOfAHand() {
+        float[] h = Sight.hull(new float[]{0, 0, 4, 0, 4, 4, 0, 4, 2, 2, 1, 3, 2, 0});
+        assertEquals(8, h.length);
+        float all = 0;
+        for (int i = 0; i < 8; i += 2) all += h[i] * h[(i + 3) % 8] - h[(i + 2) % 8] * h[i + 1];
+        assertEquals(16, Math.abs(all) / 2, .001);
+    }
 }

@@ -44,16 +44,15 @@ final class Pace {
     /** Clockwise. The same sum as in Android's guide for the orientation of a photo. */
     static int upright(int sensor, int held, boolean front) { return ((sensor + (front ? -held : held)) % 360 + 360) % 360; }
 
-    /** can: slowest and quickest of each. least: nanoseconds one picture takes at this size. Of those up to 60 the quickest, and of these the steadiest that may still slow down to 30 in the dark. */
-    static int[] speed(int[][] can, long least) {
+    /** can: slowest and quickest of each. least: nanoseconds one picture takes at this size. Up to most a second, and of those the one that slows down the least: a camera that may take its time does so in any room with a lamp, and each picture is late then. */
+    static int[] speed(int[][] can, long least, int most) {
         int[] best = null;
         for (int[] r : can) {
-            if (r[1] > 60 || r[1] > 30 && least * r[1] > 1_010_000_000L) continue;
-            if (best == null || r[1] > best[1] || r[1] == best[1] && fit(r) > fit(best)) best = r;
+            if (r[1] > most || r[1] > 30 && least * r[1] > 1_010_000_000L) continue;
+            if (best == null || r[0] > best[0] || r[0] == best[0] && r[1] > best[1]) best = r;
         }
         return best;
     }
-    private static int fit(int[] r) { return r[0] <= 30 ? r[0] : 30 - r[0]; }
 
     /** 1280 by 720, else the largest of that shape below it, else the largest that isn't bigger. */
     static int[] size(int[][] can) {

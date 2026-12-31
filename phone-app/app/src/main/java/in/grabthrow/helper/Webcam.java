@@ -237,7 +237,7 @@ public class Webcam extends Service {
             MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, size.getWidth(), size.getHeight());
             f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
             f.setInteger(MediaFormat.KEY_BIT_RATE, pace.rate());
-            Range<Integer> speed = speed(about, size);
+            Range<Integer> speed = speed(about, size, 60), calm = speed(about, size, 30);
             f.setInteger(MediaFormat.KEY_FRAME_RATE, speed == null ? 30 : speed.getUpper());
             f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 4);   // the laptop asks for a whole picture when it needs one
             f.setInteger(MediaFormat.KEY_PRIORITY, 0);
@@ -256,21 +256,30 @@ public class Webcam extends Service {
             d.createCaptureSession(new SessionConfiguration(SessionConfiguration.SESSION_REGULAR, List.of(new OutputConfiguration(into)), camera::post, new CameraCaptureSession.StateCallback() {
                 @Override public void onConfigured(CameraCaptureSession s) {
                     if (turn != turnOfCamera || over) return;
-                    try { s.setRepeatingRequest(ask.build(), null, camera); } catch (CameraAccessException | IllegalStateException e) { again(turn); }
+                    try { s.setRepeatingRequest(ask.build(), speed == null || speed.equals(calm) ? null : new CameraCaptureSession.CaptureCallback() {
+                        private int dark;
+                        @Override public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult got) {
+                            Integer light = got.get(CaptureResult.CONTROL_AE_STATE);
+                            dark = light != null && light == CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED ? dark + 1 : 0;
+                            if (dark < 45 || turn != turnOfCamera || over) return;   // most of a second
+                            ask.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, calm);
+                            try { s.setRepeatingRequest(ask.build(), null, camera); } catch (CameraAccessException | IllegalStateException e) { again(turn); }
+                        }
+                    }, camera); } catch (CameraAccessException | IllegalStateException e) { again(turn); }
                 }
                 @Override public void onConfigureFailed(CameraCaptureSession s) { again(turn); }
             }));
         } catch (Exception e) { Log.w("Webcam", "film", e); again(turn); }
     }
 
-    /** 60 pictures a second where the camera can, because each is on its way sooner then; else 30. In a dark room it may take its time. */
-    private static Range<Integer> speed(CameraCharacteristics about, Size size) {
+    /** 60 pictures a second where the camera can, because each is on its way sooner then; else 30, also in a room too dark for 60. */
+    private static Range<Integer> speed(CameraCharacteristics about, Size size, int most) {
         Range<Integer>[] all = about.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
         if (all == null) return null;
         long least = about.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP).getOutputMinFrameDuration(SurfaceTexture.class, size);
         int[][] can = new int[all.length][];
         for (int i = 0; i < can.length; i++) can[i] = new int[]{all[i].getLower(), all[i].getUpper()};
-        int[] best = Pace.speed(can, least);
+        int[] best = Pace.speed(can, least, most);
         return best == null ? null : new Range<>(best[0], best[1]);
     }
 

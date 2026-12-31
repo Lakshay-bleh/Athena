@@ -86,7 +86,7 @@ public class Catch extends ComponentActivity {
         try {
             wire = Wire.reach(android.util.Base64.decode(key, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP), host, port, () -> done); Wire w = wire;
             boolean cam = getIntent().getBooleanExtra("keys", false) || (BuildConfig.DEBUG && (getIntent().hasExtra("demo") || pretends)) || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1,\"many\":1,\"sure\":1,\"line\":" + Line.port() + "}"); online = true; looking(); gloom(); blind();
+            tell("{\"t\":\"" + (getSystemService(KeyguardManager.class).isKeyguardLocked() ? "locked" : cam ? "ready" : "nocamera") + "\",\"tells\":1,\"many\":1,\"line\":" + Line.port() + "}"); online = true; looking(); gloom(); blind();
             while (!done) {
                 byte[] m = w.read();
                 if (m[0] == Wire.CARD) { drawn = true; Bitmap pic = BitmapFactory.decodeByteArray(m, 1, m.length - 1); ui.post(() -> card.set(pic, item == null ? "" : item.optString("label"))); continue; }
@@ -100,10 +100,9 @@ public class Catch extends ComponentActivity {
                     case "drop": have = false; pace(); boolean back = j.optString("side").equals("right"); ui.post(() -> card.leave(back)); break;
                     case "open": if (peer && !getIntent().getBooleanExtra("keys", false) && (!have || handAt == 0)) break; pace(); ui.post(this::openHand); break;
                     case "hello": pinch = "pinch".equals(j.optString("grab")); light = j.optBoolean("light", true); whose = !peer && j.optBoolean("whose"); teach = !peer && j.optBoolean("teach"); judged = true; if (!peer) { Door.learn(this, j, host); Newer.learn(this, j); apps(); } break;
-                    case "whose": if (peer) break; if (j.has("x")) { mainX = (float) j.optDouble("x", .5); mainY = (float) j.optDouble("y", .5); mainAt = SystemClock.uptimeMillis(); } boolean gave = "gave".equals(j.optString("say")); show(j.optString("text"), gave ? 60 : 25); if (gave) ui.postDelayed(() -> buzz(60), 160); break;   // it changed hands, or this wasn't the right one
+                    case "whose": if (peer) break; if (j.has("x")) { float gx = (float) j.optDouble("x", .5), gy = (float) j.optDouble("y", .5); if (!eyes.isShutdown()) eyes.execute(() -> { if (finder != null) finder.give(gx, gy, clock); }); } boolean gave = "gave".equals(j.optString("say")); show(j.optString("text"), gave ? 60 : 25); if (gave) ui.postDelayed(() -> buzz(60), 160); break;   // it changed hands, or this wasn't the right one
                     case "words": if (teach) show(j.optString("text"), 20); break;
                     case "hand": if (!teach) break; getSharedPreferences("hand", 0).edit().putFloat("up", (float) j.optDouble("up", 0)).putFloat("down", (float) j.optDouble("down", 0)).commit(); limits(j.optDouble("up", 0), j.optDouble("down", 0)); break;
-                    case "sure": if (peer) break; ui.post(() -> { if (done) return; if (sure != null) sure.stop(); sure = new Sure(this, (ok, why) -> { sure = null; tell("{\"t\":\"sure\",\"ok\":" + ok + ",\"why\":" + JSONObject.quote(why) + "}"); }); sure.ask(); }); break;
                     case "now": ui.post(() -> buzz(40)); break;   // both phones see: show your hand
                     case "grab": if (peer && SystemClock.uptimeMillis() - closedAt > 2500) { wire.send("{\"t\":\"failed\",\"why\":\"No hand was there.\"}"); break; } ui.post(this::lift); break;   // no other phone gets a look at this screen unless a fist is closed in front of it
                     case "stay": giving = false; pace(); why(j); if (!j.optBoolean("fault") && j.optString("why").isEmpty()) declined(); ui.post(() -> { have = false; stays = true; boolean wait = home; putBack(); card.open(() -> ui.postDelayed(this::end, wait ? 450 : 0)); }); break;
@@ -133,7 +132,7 @@ public class Catch extends ComponentActivity {
     private void forget() { for (Uri u : saved) try { getContentResolver().delete(u, null, null); } catch (Exception e) { Log.w(TAG, "cleanup", e); } saved.clear(); if (folder != null) Several.clear(folder); }
 
     private void look() {
-        eyes.execute(() -> { try { Warm w = Warm.get(this); model = w.hand; faces = w.face; warm = w; } catch (Exception e) { Log.e(TAG, "model", e); tell("{\"t\":\"nocamera\"}"); } });
+        eyes.execute(() -> { try { Warm w = Warm.get(this); faces = w.face; finder = new Sight(w.hand, w::one, () -> w.quick(this)); model = w.hand; } catch (Exception e) { Log.e(TAG, "model", e); tell("{\"t\":\"nocamera\"}"); } });
         cameras = getSystemService(android.hardware.camera2.CameraManager.class); cameras.registerAvailabilityCallback(free, ui); ui.postDelayed(() -> { if (!bound) { taken = true; blind(); } }, 450);
     }
     /** A video call keeps its camera: two apps that both want it take it from each other again and again. The laptop hears about it and goes on with its own camera alone. */
@@ -175,43 +174,20 @@ public class Catch extends ComponentActivity {
             long began = SystemClock.uptimeMillis();
             Bitmap raw = i.toBitmap(); if (light && !lit && shots++ > 12 && shots % 6 == 0 && dark(raw)) { lit = true; ui.post(this::glow); gloom(); } Matrix m = new Matrix(); m.postRotate(i.getImageInfo().getRotationDegrees()); m.postScale(-1, 1);   // upright, and mirrored so right is right
             clock = Math.max(clock + 1, SystemClock.uptimeMillis());
-            var pic = new BitmapImageBuilder(Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), m, true)).build(); int W = pic.getWidth(), H = pic.getHeight();
-            HandLandmarkerResult r = find(pic);
+            Bitmap upright = Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), m, true); var pic = new BitmapImageBuilder(upright).build(); int W = pic.getWidth(), H = pic.getHeight();
             if (looks++ % 4 == 0) {   // a face turns slowly, so now and then is enough
                 float best = 0, now = 0;
                 for (var d : faces.detectForVideo(pic, clock).detections()) { var k = d.keypoints().orElse(null); if (k == null || k.size() < 3 || d.boundingBox().width() <= best) continue;
                     best = d.boundingBox().width(); now = Hand.face(k.get(0).x() * W, k.get(0).y() * H, k.get(1).x() * W, k.get(1).y() * H, k.get(2).x() * W, k.get(2).y() * H); }
                 face += (now - face) * .5f;
             }
-            List<Hand> all = hands(r, W, H); hand(all.isEmpty() ? Hand.NOTHING : all.get(0), all.isEmpty() ? null : also(all, W, H)); busy += SystemClock.uptimeMillis() - began;
+            List<Hand> all = finder.look(upright, clock, have, whose, pinch); hand(all.isEmpty() ? Hand.NOTHING : all.get(0), all.isEmpty() ? null : also(all, W, H)); busy += SystemClock.uptimeMillis() - began;
         } catch (Exception e) { Log.w(TAG, "see", e); }
     }
     // Whose hand it is. The laptop decides; this phone tells which side it is and where its knuckles are, never a picture.
 
-    private volatile boolean whose, teach; private Warm warm; private volatile float mainX = .5f, mainY = .5f; private volatile long mainAt; private int count; private float cost; private volatile Sure sure;
+    private volatile boolean whose, teach; private volatile Sight finder;
     private static String name(int shape) { return shape == Hand.FIST ? "fist" : shape == Hand.OPEN ? "open" : "between"; }
-    private static final int DEAR = 32;   // ms for finding two hands; above this a whole look, with the face, takes more than about 40
-    /** Two hands are looked for in every picture. On a slow phone only in every third, unless there are two or the one is lost; in between its own hand is followed. */
-    private HandLandmarkerResult find(com.google.mediapipe.framework.image.MPImage pic) {
-        HandLandmarker one = cost > DEAR ? warm.one() : null;
-        if (one != null && count == 1 && looks % 3 != 0) {
-            HandLandmarkerResult r = one.detectForVideo(pic, clock);
-            if (!r.landmarks().isEmpty()) { var p = r.landmarks().get(0); float x = 0, y = 0; for (int i : new int[]{0, 5, 9, 13, 17}) { x += p.get(i).x() / 5; y += p.get(i).y() / 5; } if (Math.hypot(x - mainX, y - mainY) < .15) return r; }   // else it follows another one
-        }
-        long began = SystemClock.uptimeMillis(); HandLandmarkerResult r = model.detectForVideo(pic, clock); long took = SystemClock.uptimeMillis() - began;
-        cost += (took - cost) * (cost == 0 ? 1 : .15f); count = r.landmarks().size(); if (cost > DEAR) warm.quick(this); return r;
-    }
-    /** All hands of this picture, the one that is followed first. None when none of them can be it. */
-    private List<Hand> hands(HandLandmarkerResult r, int W, int H) {
-        List<Hand> all = new ArrayList<>();
-        for (int n = 0; n < r.landmarks().size(); n++) {
-            Hand h = Hand.of(r.worldLandmarks(), r.landmarks(), n, W, H, pinch); var said = n < r.handedness().size() ? r.handedness().get(n) : null;
-            if (said != null && !said.isEmpty()) h.side = said.get(0).score() * ("Right".equals(said.get(0).categoryName()) ? -1 : 1);   // this picture is a mirror's, and the finder names the hand as if it were not
-            all.add(h);
-        }
-        long t = SystemClock.uptimeMillis(); int n = Hand.pick(all, mainX, mainY, t - mainAt < 1500, have); if (n < 0) return List.of();
-        Collections.swap(all, 0, n); mainX = all.get(0).x; mainY = all.get(0).y; mainAt = t; return all;
-    }
     private JSONObject also(List<Hand> all, int W, int H) throws JSONException {
         JSONObject o = new JSONObject(); Hand h = all.get(0);
         if (teach) { JSONArray f = new JSONArray(); for (double v : Hand.fingers(h.world)) f.put(Math.round(v * 1000) / 1000.0); o.put("fingers", f); }
@@ -419,13 +395,13 @@ public class Catch extends ComponentActivity {
         b.setOnClickListener(v -> { try { go.run(); } catch (RuntimeException e) { Toast.makeText(this, "That didn't open", Toast.LENGTH_SHORT).show(); } end(); });
     }
     private void stopCamera() { if (cameras != null) { cameras.unregisterAvailabilityCallback(free); cameras = null; } if (camera != null) { camera.unbindAll(); camera = null; } }
-    private void end() { if (isFinishing()) return; done = true; if (sure != null) { sure.stop(); sure = null; } Grabber.seen = null; stopCamera(); finish(); overridePendingTransition(0, 0); }
+    private void end() { if (isFinishing()) return; done = true; Grabber.seen = null; stopCamera(); finish(); overridePendingTransition(0, 0); }
     private boolean away;
     @Override protected void onStart() { super.onStart(); away = false; }
     @Override protected void onStop() { super.onStop(); away = true; if (SystemClock.uptimeMillis() - moving < 4000) ui.postDelayed(this::gone, 2500); else gone(); }   // while the home screen slides in behind, it may be out of sight for a moment
-    private void gone() { if (!away || opening || sure != null) return; if (!done) tell("{\"t\":\"left\"}"); ui.postDelayed(this::end, 100); }
+    private void gone() { if (!away || opening) return; if (!done) tell("{\"t\":\"left\"}"); ui.postDelayed(this::end, 100); }
     @Override protected void onDestroy() {
         done = true; if (!isChangingConfigurations()) key = ""; if (withPhone == this) withPhone = null; stopCamera(); ui.removeCallbacksAndMessages(null); talk.execute(() -> { if (wire != null) wire.close(); }); talk.shutdown();
-        eyes.execute(Warm::rest); eyes.shutdown(); super.onDestroy();
+        eyes.execute(() -> { if (finder != null) finder.close(); Warm.rest(); }); eyes.shutdown(); super.onDestroy();
     }
 }
