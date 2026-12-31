@@ -33,7 +33,7 @@ def shown(p, w):
 
 class Find(tuple):
     """(landmarks, world), and beside that which hand it is: 1 right, -1 left, or less when the finder was not sure. spot: how it has moved, see Moving."""
-    side, spot = 0, None
+    side, spot, sure = 0, None, None   # sure: a second, stricter look found an open hand in the same place, or did not; None: nobody looked twice
 
 class Moving:
     """Tells the hand that carries something from things that only look like one: a fold of cloth, a handle, or the other hand resting on the desk. Those keep still."""
@@ -120,7 +120,8 @@ class Newest:
 class Eyes:
     """video: follows the hands it has found, quickly. stills: several close-up lookers that work at the same time. All take a BGR picture and give a MediaPipe result.
     one: follows a single hand in half the time, because it never searches for a second one. It is used while something is carried."""
-    def __init__(self, video, stills, one=None):
+    def __init__(self, video, stills, one=None, strict=None):
+        self.strict, self.near, self.brushed = strict, None, False   # strict: a looker that rarely imagines a hand; brushed: something came right up to the hand that carries
         self.one, self.on, self.holding, self.wide = one, False, False, None; self.other, self.met = None, -9   # the second hand as it was last found, and when
         self.all, self.both, self.pairs = [], False, False   # pairs: while one hand carries, a second one that moves is followed as well; every hand of the last picture; both: two hands can say something together
         self.video, self.stills, self.last, self.lost, self.turn, self.moving = video, stills, None, 99, 0, Moving(); self.cost, self.n, self.dim = 0, 0, True; self.pool = ThreadPoolExecutor(len(stills))
@@ -137,6 +138,7 @@ class Eyes:
         if self.holding and self.one and self.last and self.lost < 3 and not self.moving.resting():
             found = self.follow(im, ms, W, H)
             if found: return self.keep(found, W, H)
+        self.near, self.brushed = None, False
         if self.wide: self.wide.result(); self.wide = None   # its looker is needed below
         self.on = False   # another hand may be followed after this
         if slow and self.last and self.lost < 3 and self.n % 6 and not (self.both and len(self.all) > 1):   # first only where the hand just was; now and then everywhere, for the other hand
@@ -170,14 +172,34 @@ class Eyes:
         if fresh: self.other, self.met = max(fresh, key=lambda f: math.dist(f[0][0], f[0][9])), t
         if not self.wide and (self.n % 2 if self.pairs and not other else self.pairs or self.n % 6 == 0):
             self.wide = self.pool.submit(self.second, im, finds[0], other, self.n // 2 % 2, W, H) if self.pairs else self.pool.submit(self.close, self.stills[-1], im, 0, 0, W, H, 0)
-        self.all = finds + fresh; found = self.moving.pick(self.all, t)
+        self.brushed = self.pairs and self.brush(im, finds[0], W, H); self.all = finds + fresh; found = self.moving.pick(self.all, t)
         if found is not finds[0] and self.pairs and not self.moving.elsewhere and not finds[0].spot["rest"]: found = finds[0]; self.moving.mine = found.spot   # a second hand that comes in doesn't take it over
         self.on = self.on and found is finds[0] and not self.moving.resting()
         return found if found and not self.moving.resting() else None
     def second(self, im, first, other, near, W, H):
         """Every other hand: near the second one when it is known, else by turns around the first and in the whole picture, where a small fist is easily missed."""
         f = other or first; long = math.hypot((first[0][0][0] - first[0][9][0]) * W, (first[0][0][1] - first[0][9][1]) * H) or 1; side = int(max(150, long * (5 if other else 9))); (x, y) = self.middle(f)
-        box = (int(x * W - side / 2), int(y * H - side / 2), side, side) if other or near else (0, 0, W, H); return self.close(self.stills[-1], self.without(im, first, W, H, True), *box, 0)
+        box = (int(x * W - side / 2), int(y * H - side / 2), side, side) if other or near else (0, 0, W, H); im = self.without(im, first, W, H, True); finds = self.close(self.stills[-1], im, *box, 0)
+        for g in finds:
+            if self.strict and self.open(g[1]): g.sure = self.twice(g, im, W, H)
+        return finds
+    def twice(self, f, im, W, H):
+        """Is this open hand real? The finder has to find low, so it also imagines hands in arms, necks and cloth. Asked again, strictly and close up,
+        it found an open hand in the middle in 99 of 100 photos of real ones, and in 9 of 100 imagined ones, most of which were real hands half out of the picture."""
+        x, y = self.middle(f); s = int(max(90, 4.4 * math.hypot((f[0][0][0] - f[0][9][0]) * W, (f[0][0][1] - f[0][9][1]) * H)))
+        finds = self.read(self.strict(self.cut(im, int(x * W - s / 2), int(y * H - s / 2), s, s)), 0, 0, 1, 1, 1, 1)
+        return any(math.dist(self.middle(g), (.5, .5)) < .15 and self.open(g[1]) for g in finds)
+    @staticmethod
+    def open(w): d = lambda i: math.dist(w[i], w[0]); return sum(d(a) > 1.15 * d(b) for a, b in ((8, 6), (12, 10), (16, 14), (20, 18))) >= 3
+    AROUND = 1.5, 25, .06   # palms around the hand; how much a spot must change; and which share of them: 0 when nothing comes, up to .05 when something passes at a distance, more when it touches
+    def brush(self, im, f, W, H):
+        """Something moves right beside the hand that carries: a second fist, perhaps, that is too blurred to be found."""
+        k = 160 / W; small = cv2.cvtColor(cv2.resize(im, (160, int(H * k)), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY).astype(np.int16); p = np.array([(x * W * k, y * H * k) for x, y in f[0]], np.float32)
+        long = float(np.linalg.norm(p[0] - p[9])) or 1; mine = np.zeros(small.shape, np.uint8); cv2.fillConvexPoly(mine, cv2.convexHull(p).astype(np.int32), 1); cv2.polylines(mine, [cv2.convexHull(p).astype(np.int32)], True, 1, max(1, int(long * .6)))
+        cv2.line(mine, tuple(map(int, p[0])), tuple(map(int, p[0] + (p[0] - p[[5, 9, 13, 17]].mean(0)) * 4)), 1, max(1, int(long * 1.4))); ring = np.zeros(small.shape, np.uint8); cv2.circle(ring, tuple(map(int, p[[5, 9, 13, 17]].mean(0))), int(long * self.AROUND[0]), 1, -1)
+        was, self.near = self.near, (small, mine)
+        if was is None or was[0].shape != small.shape: return False
+        look = (ring == 1) & (mine == 0) & (was[1] == 0); return bool(look.sum() > 30 and (np.abs(small - was[0]) > self.AROUND[1])[look].mean() > self.AROUND[2])
     @staticmethod
     def middle(f): return sum(f[0][i][0] for i in (0, 5, 9, 13, 17)) / 5, sum(f[0][i][1] for i in (0, 5, 9, 13, 17)) / 5
     @staticmethod

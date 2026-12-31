@@ -58,7 +58,7 @@ def every_hand(all, main, W, H):
         p, w = f; x, y = palm(p); size = math.hypot((p[0][0] - p[9][0]) * W, (p[0][1] - p[9][1]) * H) / long; x, y, raw = x * W / long, y * H / long, x
         if any(math.hypot(o["x"] - x, o["y"] - y) < .5 * max(size, o["size"]) for o in out): continue   # the same hand, found twice
         shape, spot = classify(w), getattr(f, "spot", None)
-        out.append(dict(shape=shape, x=x, y=y, raw=raw, size=size, side=getattr(f, "side", 0) * (-1 if own.MIRRORED else 1),
+        out.append(dict(shape=shape, x=x, y=y, raw=raw, size=size, side=getattr(f, "side", 0) * (-1 if own.MIRRORED else 1), sure=getattr(f, "sure", None),
                         knuckles=[((1 - p[i][0]) * W / long, p[i][1] * H / long) for i in (5, 9, 13, 17)], still=bool(spot and (spot["rest"] or spot["parked"]))))
     return out
 
@@ -315,9 +315,9 @@ def main():
         options = lambda mode, sure=0.3, hands=2: vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(HERE / "hand_landmarker.task")), running_mode=mode,
             num_hands=hands, min_hand_detection_confidence=sure, min_hand_presence_confidence=sure, min_tracking_confidence=sure)
         rec = vision.HandLandmarker.create_from_options(options(vision.RunningMode.VIDEO)); close = [vision.HandLandmarker.create_from_options(options(vision.RunningMode.IMAGE, 0.12)) for _ in range(4)]
-        one = vision.HandLandmarker.create_from_options(options(vision.RunningMode.VIDEO, hands=1))
+        one, strict = vision.HandLandmarker.create_from_options(options(vision.RunningMode.VIDEO, hands=1)), vision.HandLandmarker.create_from_options(options(vision.RunningMode.IMAGE, .5, 1))
         rgb = lambda f: mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
-        sight = eyes.Eyes(lambda f, ms: rec.detect_for_video(rgb(f), ms), [lambda f, c=c: c.detect(rgb(f)) for c in close], lambda f, ms: one.detect_for_video(rgb(f), ms))
+        sight = eyes.Eyes(lambda f, ms: rec.detect_for_video(rgb(f), ms), [lambda f, c=c: c.detect(rgb(f)) for c in close], lambda f, ms: one.detect_for_video(rgb(f), ms), lambda f: strict.detect(rgb(f)))
         look = vision.FaceDetector.create_from_options(vision.FaceDetectorOptions(base_options=BaseOptions(model_asset_path=str(HERE / "face.tflite")), running_mode=vision.RunningMode.VIDEO))
         ok = False; retried = False; unstuck = False; began = time.time()
         told = False
@@ -388,6 +388,7 @@ def main():
             steady = shape.feed(seen_now)
             if who:
                 hands = every_hand(sight.all, seen, W, H)
+                if sight.brushed: who.brushed["laptop"] = time.time()
                 if going: going.saw(hands, time.time(), bool(seen))
                 else: who.feed("laptop", hands, time.time(), first=bool(seen))
             if going:
