@@ -272,9 +272,27 @@ def main():
             stop(); cam = start_camera(); began = time.time()
             while time.time() - began < 6 and not (light and cam.poll() is not None):
                 cap = open_camera(cv2)
-                if cap.isOpened() and cap.read()[0]: cap = eyes.Newest(cap); some.clear(); return True
+                if cap.isOpened() and cap.read()[0]: cap = eyes.Newest(cap, come_back); some.clear(); return True
                 cap.release(); time.sleep(.03)
         return False
+    def come_back(stopped):
+        """The camera gives no picture any more in the middle of a throw, as when the Wi-Fi is weak for a moment. What is in the hand stays there meanwhile."""
+        nonlocal cam
+        began = time.time(); note("camera came loose", at=round(began - T0, 1)); going and carry.sign(own.words("{camera} lost its connection. Getting it back"))
+        try:
+            while time.time() - began < 20 and not stopped():
+                if cam:
+                    if cam.poll() is None: cam.kill(); cam.wait()
+                    if not redmi.adb("-s", REDMI, "shell", "true", t=3)[0] and not redmi.relink() or stopped(): time.sleep(.3); continue
+                    redmi.wake(); fresh = start_camera()
+                    if stopped(): fresh.kill(); return None
+                    cam = fresh
+                tried = time.time()
+                while time.time() - tried < 6 and not stopped():
+                    new = open_camera(cv2)
+                    if new.isOpened() and new.read()[0]: note("camera is back", after=round(time.time() - began, 1)); return new
+                    new.release(); time.sleep(.05)
+        finally: going and carry.sign("")
     def dark_there(): return bool(line and line.dark)   # the phone's own word; an old app never says it
     def may_light(): return own.LIGHT and not own.CAMERA and cam and not lamp and not lately()   # an ordinary webcam has no light, and one that failed or is on already is left alone
     def too_long(): stop(); os._exit(3)
@@ -293,7 +311,7 @@ def main():
         way = next((a for a in sys.argv[1:] if a in ("send", "fetch")), None)
         if way: first_in_line(True); how, sent = by_key(way, ctx, items, note); return how
         if not camera_there() and mates.all_(): first_in_line(True); how, sent = by_key("send", ctx, items, note); return how   # a computer without a camera can still throw
-        if not camera_there(): return problem(f"There is no camera at {own.CAMERA}. Check \"camera\" in the settings file." if own.CAMERA else "Webcam driver is not loaded")
+        if not camera_there(): return problem(lens.why() if own.CAMERA else "Webcam driver is not loaded")
         if not webcam_on and not own.CAMERA: cam = start_camera()   # first, so it wakes while everything else loads
         first_in_line(True); link = {}; sound("wait")
         if not own.CAMERA: threading.Thread(target=lambda: link.update(ok=redmi.wake()), daemon=True).start()
@@ -335,8 +353,8 @@ def main():
                 redmi.unstick(); redmi.wake(); cam = start_camera(); began = time.time()
             cap = open_camera(cv2); ok = cap.isOpened() and cap.read()[0]
             if not ok: cap.release(); time.sleep(0.03)
-            else: cap = eyes.Newest(cap)
-        if not ok: return problem("The webcam gives no picture. Another app may be using it." if own.CAMERA else own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
+            else: cap = eyes.Newest(cap, come_back)
+        if not ok: return problem(lens.why() if own.CAMERA else own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
         stuck = lambda: problem(own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging."))
         if may_light(): time.sleep(.25)
         some = [p for good, p in (cap.read() for _ in range(6 if may_light() else 2)) if good]
@@ -406,6 +424,7 @@ def main():
                 while line and (e := line.event()):
                     state = e["t"] if e.get("t") in ("ready", "locked", "nocamera", "gone", "left") else state
                     if e.get("t") != "see": continue
+                    if who and e.get("near") is True: who.brushed["phone"] = t
                     if who: who.feed("phone", carry.hands_of(e), t, old="look" not in e)
                     judge.feed("phone", e["shape"], e["score"], t, e.get("x")); was = there.stage
                     if there.feed(e["shape"]) != was: end = t + WAIT; was == "show" and sound("seen")
@@ -447,6 +466,7 @@ def main():
                 if held["kind"] == "song": pick.pause_music()
                 return "thrown"
         note("no throw", stage=g.stage, pictures=dict(count), marks=marks, light=round(float(f.mean())))
+        if own.CAMERA and hasattr(cap.cap, "covered") and cap.cap.covered(): return problem(lens.COVERED, False)
         return problem(own.words("I couldn't see your hand. Hold it up in front of {camera} or {phone}, about an arm's length away.") if n - count["none"] < 6 else
                        "I saw your hand, but not open. Show an open palm first, then make a fist." if g.stage == "show" else "I saw your open hand, but no fist after it. Close your hand fully.", False)
     except Cancelled:

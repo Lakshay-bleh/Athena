@@ -122,6 +122,9 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- When the camera that watches the hand loses its connection in the middle of a throw, Athena gets it back by itself, and what is in the hand stays there meanwhile. Before, the throw ended.
+- A second hand is looked at twice, close up, before it may let go. Arms and necks are no longer taken for one, and a real hand that can't be told left from right now counts.
+- A fist bump is also noticed by its movement when the second fist is too blurred to be found.
 - A second hand that comes to the one that has something, and opens there, lets go of it, also when the fist bump itself was not seen. Nobody is told to make a fist again.
 - A hand that opens just before a camera finds it counts, once the hand that grabbed is in no picture any more.
 - A throw is one movement again: no Enter on the laptop and no fingerprint on the phone when Athena isn't sure whose hand it is.

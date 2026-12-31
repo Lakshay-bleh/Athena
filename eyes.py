@@ -100,17 +100,30 @@ class Moving:
 
 class Newest:
     """Always the newest camera picture. A camera keeps a few in a queue, so a busy laptop would otherwise follow where the hand was most of a second ago."""
-    def __init__(self, cap):
-        self.cap, self.n, self.seen, self.now, self.off, self.new = cap, 0, 0, (True, None), False, threading.Condition()
+    def __init__(self, cap, again=None):
+        """again(stopped): opens a camera that came loose once more, or gives None. Until it is back the pictures are grey, so that the other camera can go on alone."""
+        self.cap, self.n, self.seen, self.now, self.off, self.new = cap, 0, 0, (True, None), False, threading.Condition(); self.again, self.loose, self.shape, self.times = again, 0, None, 0
         self.thread = threading.Thread(target=self._run, daemon=True); self.thread.start()
     def _run(self):
         while not self.off:
             got = self.cap.read()
+            if got[0]: self.loose, self.shape = 0, got[1].shape
+            elif self.again and self.shape and not self.off:
+                self.loose = self.loose or time.time()
+                if time.time() - self.loose > .5: self.come_back()
+                time.sleep(.02); continue
             with self.new: self.now = got; self.n += 1; self.new.notify_all()
             if not got[0]: time.sleep(.02)
+    def come_back(self):
+        """Tries it up to three times in one throw."""
+        self.cap.release(); self.times += 1; cap = None
+        try: cap = self.again(lambda: self.off) if self.times < 4 else None
+        except Exception: pass
+        if cap: self.cap, self.loose = cap, 0
+        else: self.again = None
     def read(self):
         with self.new:
-            if not self.new.wait_for(lambda: self.n > self.seen or self.off, 1.5): return False, None
+            if not self.new.wait_for(lambda: self.n > self.seen or self.off, .25 if self.again and self.shape else 1.5): return (True, np.full(self.shape, 110, np.uint8)) if self.again and self.shape else (False, None)
             self.seen = self.n; return self.now
     def release(self):
         self.off = True; self.thread.join(1.5)
