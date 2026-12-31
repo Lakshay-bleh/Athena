@@ -6,6 +6,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- 203 more apps are known by name, 562 in all. [How each was checked](docs/apps.md#the-whole-list-asked-on-31-december-2026).
 - Webcams are found by themselves, whatever their size, shape or speed. Infrared cameras and entries without pictures are left out. Tested with stand-ins only; please report how yours does.
 - `python3 lens.py` lists the cameras and chooses one, which is then found again when its number changes. The settings window has the same list.
 - `camera_turn` for a camera that is upside down or on its side, `camera_zoom` for a very wide lens, and network cameras by their address. `mirrored` now also puts the movement right, not only left and right hands.
@@ -122,6 +123,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- Searching OLX for more than one word opens the results. Threads, Zoom, OneNote, Cricinfo, NotebookLM and Copilot are known at their new addresses.
 - When the camera that watches the hand loses its connection in the middle of a throw, Athena gets it back by itself, and what is in the hand stays there meanwhile. Before, the throw ended.
 - A second hand is looked at twice, close up, before it may let go. Arms and necks are no longer taken for one, and a real hand that can't be told left from right now counts.
 - A fist bump is also noticed by its movement when the second fist is too blurred to be found.
