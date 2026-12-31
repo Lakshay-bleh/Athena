@@ -2,7 +2,7 @@
 The camera runs only while the small card says so: until the shortcut is pressed again, until no hand was there for a while, or four minutes at most."""
 import json, os, signal, socket, subprocess, sys, threading, time
 from pathlib import Path
-import carry, eyes, mine, own, pick, redmi, signs, throw
+import carry, eyes, lens, mine, own, pick, redmi, signs, throw
 from diary import note
 
 IDLE, LONGEST = 45, throw.HARD_LIMIT - 20   # seconds without a hand; in all. The camera phone stops by itself after HARD_LIMIT
@@ -52,7 +52,7 @@ class Camera:
     def __init__(self): self.phone = self.cap = None
     def start(self, cv2):
         """Returns what went wrong, or None."""
-        if not os.path.exists(own.CAMERA or "/dev/video10"): return f"There is no camera at {own.CAMERA}." if own.CAMERA else "Webcam driver is not loaded"
+        if not throw.camera_there(): return lens.why() if own.CAMERA else "Webcam driver is not loaded"
         shared = not own.CAMERA and subprocess.run(["systemctl", "--user", "-q", "is-active", "redmi-cam"]).returncode == 0
         if not own.CAMERA and not shared: self.phone = throw.start_camera()
         began = tried = time.time(); again = 0
@@ -65,8 +65,9 @@ class Camera:
                 if again == 1 and not redmi.wake() and not redmi.relink(): return own.words("Can't reach {camera}. Turn on its Wireless debugging once.")
                 if again == 2: redmi.unstick()
                 redmi.wake(); self.phone = throw.start_camera(); tried = time.time()
-        return "The webcam gives no picture. Another app may be using it." if own.CAMERA else own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging.")
+        return lens.why() if own.CAMERA else own.words("The camera of {camera} is stuck. Restart {camera}, then turn on its Wireless debugging.")
     def read(self): ok, frame = self.cap.read(); return frame if ok else None
+    def covered(self): return own.CAMERA != "" and self.cap.cap.covered()
     def stop_phone(self):
         if not self.phone or self.phone.poll() is not None: return
         self.phone.terminate()
@@ -105,6 +106,7 @@ def main():
         if wrong := camera.start(cv2): why = "no camera"; return throw.problem(wrong, False)
         sight = finder(cv2); sight.both = True; desk.show(REST); why, did = follow(sight.look, camera.read, desk, every=lambda: sight.all)
         if why == "no picture": return throw.problem(own.words("{camera} stopped."), False)
+        if why == "no hand" and camera.covered(): why = "covered"; return throw.problem(lens.COVERED, False)
         return why
     except throw.Cancelled: why = "switched off by the shortcut"; return why
     finally:
