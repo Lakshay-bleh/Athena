@@ -1,7 +1,7 @@
 """Grab and throw to the S26. No window: a rising sound means the camera is on, a falling one means it is off. No video is saved."""
 import collections, fcntl, json, math, os, signal, subprocess, sys, threading, time
 from pathlib import Path
-import eyes, hand, mates, old_way, phone, pick, post, recent, redmi, own, undo, whose
+import eyes, hand, lens, mates, old_way, phone, pick, post, recent, redmi, own, undo, whose
 try: import carry
 except ImportError: carry = None   # then it throws the old way, without the floating window
 
@@ -96,13 +96,10 @@ def or_later(text, item, ctx, away=True):
     except Exception as e: note("not kept for later", why=repr(e)); return problem(text)
     used(item, ctx); note("waits", kind=item["kind"]); subprocess.run(["notify-send", "-e", "-a", "Athena", "Athena", own.words("Waiting for {phone}")]); return "waits"
 
-def camera_there(): return os.path.exists(own.CAMERA or "/dev/video10")
+def camera_there(): return lens.there() if own.CAMERA else os.path.exists("/dev/video10")
 def open_camera(cv2):
-    """The webcam from config.json, or the camera phone's picture on /dev/video10."""
-    if not own.CAMERA: return cv2.VideoCapture(10, cv2.CAP_V4L2)
-    cap = cv2.VideoCapture(own.CAMERA, cv2.CAP_V4L2 if own.CAMERA.startswith("/dev/") else cv2.CAP_ANY)
-    for k, v in ((cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG")), (cv2.CAP_PROP_FRAME_WIDTH, 640), (cv2.CAP_PROP_FRAME_HEIGHT, 480), (cv2.CAP_PROP_FPS, 30)): cap.set(k, v)
-    return cap
+    """The webcam from config.json, see lens.py, or the camera phone's picture on /dev/video10."""
+    return lens.open(cv2) if own.CAMERA else cv2.VideoCapture(10, cv2.CAP_V4L2)
 
 NIGHT = Path.home() / ".cache/grab-throw/night"   # its time says when the room was last dark, or, with a word in it, when the light last failed
 def lately():
