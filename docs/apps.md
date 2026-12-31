@@ -12,7 +12,7 @@ Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../
 | `name` | The app's name |
 | `android` | Its Android package names, best first. It is the `id=` in the app's Play Store address. |
 | `sites` | Its websites, without `https://`. A path is allowed: `docs.google.com/document` |
-| `find` | The website's own search address, with `%s` where the words go. It is how a product, post, article, place or song opens on the laptop. Leave it out for chat apps: they open the app. |
+| `find` | The website's own search address, with `%s` where the words go. After a dash in the path (`/q-%s`) the words are joined with dashes. It is how a product, post, article, place or song opens on the laptop. Leave it out for chat apps: they open the app. |
 | `exact` | `true` for shops and music: only the very product or song opens. `find` is then used only for what was typed into the app's own search box, never for a title. When the thing's address isn't known, the front page opens. |
 | `route` | Like `find`, for the way to a place. Used while the phone is navigating. |
 | `laptop` | Part of its window class on Linux, in small letters |
@@ -73,7 +73,7 @@ A private screen or a `private` app skips 1 to 6. For an app that isn't in the l
 
 ```sh
 python check_apps.py                  # the list, no network
-python check_apps.py online Flipkart  # also asks the search address and the Play Store
+python check_apps.py online Flipkart  # also asks the search address and the Play Store page of each package
 python -m unittest test_judge
 python bring.py coverage              # what each app on your phone reaches
 python bring.py sites                 # asks websites which of your other apps are theirs, see above
@@ -92,6 +92,30 @@ These were not seen showing results when added (December 2026):
 - Taken from the site's search form or `opensearch.xml`: IMDb, Goodreads, Vimeo, IKEA, BigBasket, Tata CLiQ, Spotify.
 - The site turns robots away, and the address is the one in DuckDuckGo's public list of site searches: Reddit, Quora, eBay, Etsy, Udemy, TikTok, Tripadvisor, The New York Times, The Times of India, Letterboxd, Booking.com, Crunchyroll, AliExpress, Trello, Bluesky, Yahoo Mail, Walmart, Target, PlayStation.
 - Behind a sign-in, taken from the site's own public source (ProtonMail/WebClients, `mailboxUrl.ts`): Proton Mail.
+
+### The whole list, asked on 31 December 2026
+
+Every Play Store page (`gl=IN`, or another country when the app isn't offered there) and the websites were asked with plain requests, without signing in. A site that turned them away was not asked again.
+
+| | Entries |
+|---|---|
+| In the list | 562 |
+| Play Store page seen for at least one of the packages | 545 |
+| Not in the Play Store (`"store": false`) | 11 |
+| No Play Store page seen | 6 |
+| Website answered | 440 |
+| Website turned robots away or didn't answer | 82 |
+| No website in the entry | 41 |
+| With a search address | 159 |
+| … results seen in the page | 47 |
+| … the address the site itself names (`opensearch.xml`, search form, `SearchAction`) | 45 |
+| … not checkable: behind a sign-in | 13 |
+| … not checkable: robots turned away, or no answer | 21 |
+| … not confirmed: the page is built by script, so the results can't be seen this way | 33 |
+
+No Play Store page: Google Play itself, Fi Money, bob World, Epic Games, Microsoft Copilot and JioCinema. They stay, because phones that have them still report these packages (the bank's own page still links bob World's). A page seen shows that the package exists and who publishes it, not that a link opens in the app.
+
+New entries got a search address only where the results were seen or the site names the address itself. "Seen" means the words came up many times in the page's text, far more than on the front page.
 
 [docs/depth.md](depth.md) says for each big app how much goes along in each direction.
 
