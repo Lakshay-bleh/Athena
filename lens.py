@@ -311,7 +311,7 @@ def use(what):
     elif what in ("auto", "off"): name = {"auto": "whichever camera is there", "off": "an old Android phone"}[what]
     elif far(what) or what.startswith(("/", "pipewire:")): name = shown(what)
     else: return "Say a number from the list, a path, an address, “auto” or “off”."
-    f = own.FILE
+    f = own.file()
     try: conf = json.loads(f.read_text()) if f.exists() else {}
     except ValueError: return f"There is a mistake in {f}, so nothing was changed."
     if what == "off": conf.pop("camera", None)

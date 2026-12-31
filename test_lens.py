@@ -216,10 +216,10 @@ class Piped(unittest.TestCase):
 class Settings(unittest.TestCase):
     def test_use(self):
         Desk(self, {0: LAPTOP, 2: STICK})
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(own, "FILE", Path(d) / "a/config.json"):
-            self.assertIn("C270", lens.use("2")); c = json.loads(own.FILE.read_text()); self.assertTrue(c["camera"].endswith("usb-046d_C270-video-index0")); self.assertEqual(own.FILE.stat().st_mode & 0o777, 0o600)
-            own.FILE.write_text('{"camera": "x", "sounds": false}'); lens.use("off"); self.assertEqual(json.loads(own.FILE.read_text()), {"sounds": False}); self.assertIn("no number 7", lens.use("7")); self.assertNotIn("hush", lens.use("rtsp://a:hush@h/1"))
-            own.FILE.write_text("{oops"); self.assertIn("mistake", lens.use("auto")); self.assertEqual(own.FILE.read_text(), "{oops")
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, ATHENA_CONFIG=f"{d}/a/config.json"):
+            self.assertIn("C270", lens.use("2")); c = json.loads(own.file().read_text()); self.assertTrue(c["camera"].endswith("usb-046d_C270-video-index0")); self.assertEqual(own.file().stat().st_mode & 0o777, 0o600)
+            own.file().write_text('{"camera": "x", "sounds": false}'); lens.use("off"); self.assertEqual(json.loads(own.file().read_text()), {"sounds": False}); self.assertIn("no number 7", lens.use("7")); self.assertNotIn("hush", lens.use("rtsp://a:hush@h/1"))
+            own.file().write_text("{oops"); self.assertIn("mistake", lens.use("auto")); self.assertEqual(own.file().read_text(), "{oops")
     def test_listed_by_hand(self):
         Desk(self, {0: FACE, 2: LAPTOP, 4: STICK}); out = io.StringIO()
         with setting("auto"), contextlib.redirect_stdout(out): lens.main([])
