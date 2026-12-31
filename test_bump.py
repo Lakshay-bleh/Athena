@@ -3,6 +3,10 @@ import unittest
 import numpy as np
 import eyes
 from test_hold import hand_at
+import json
+from pathlib import Path
+
+OPEN = json.loads((Path(__file__).parent / "hands-test/hands.json").read_text())["hands"][0]["world"]
 
 class Result:
     def __init__(self, *at):
@@ -28,5 +32,22 @@ class Two(unittest.TestCase):
         self.assertTrue(self.e.give(*eyes.Eyes.middle(self.e.other))); self.mine, self.other = self.other, self.mine; self.see(); self.assertAlmostEqual(self.see(), self.mine[0], delta=.03)
     def test_painted_over(self):
         im = np.full((480, 640, 3), 10, np.uint8); out = eyes.Eyes.without(im, hand_at(.4, .5), 640, 480, True); self.assertEqual(tuple(out[240, 256]), (110, 110, 110)); self.assertEqual(im.max(), 10); self.assertEqual(out[20, 20, 0], 10)
+    def test_movement_beside_the_hand(self):
+        """A second fist too blurred to be found is still seen moving, but only right beside the first."""
+        f = hand_at(.4, .5); x, y = eyes.Eyes.middle(f); p = np.array(f[0]) * (640, 480); long = float(np.linalg.norm(p[0] - p[9]))
+        def moved(far):
+            self.e.near = None; a = np.full((480, 640, 3), 90, np.uint8); b = a.copy(); c = int(x * 640 + far * long); b[int(y * 480) - 40:int(y * 480) + 40, c:c + 80] = 200
+            self.assertFalse(self.e.brush(a, f, 640, 480)); return self.e.brush(b, f, 640, 480)
+        self.assertTrue(moved(.9)); self.assertFalse(moved(2.5))
+        self.e.near = None; still = np.full((480, 640, 3), 90, np.uint8); self.assertFalse(self.e.brush(still, f, 640, 480)); self.assertFalse(self.e.brush(still, f, 640, 480))
+    def test_looked_at_twice(self):
+        """Only an open hand in the middle of the close-up makes it a real one."""
+        f = hand_at(.4, .5); mx, my = eyes.Eyes.middle(f); near = lambda dx: hand_at(.4 + .5 - mx + dx, .5 + .5 - my)
+        for what, right in ((near(0), True), (near(.3), False), (None, False)):
+            r = Result(); r.hand_landmarks, r.hand_world_landmarks, r.handedness = [], [], []
+            if what:
+                from types import SimpleNamespace as N
+                r.hand_landmarks, r.hand_world_landmarks = [[N(x=a, y=b, z=0) for a, b in what[0]]], [[N(x=a, y=b, z=c) for a, b, c in OPEN]]
+            self.e.strict = lambda im, r=r: r; self.assertEqual(self.e.twice(f, self.im, 640, 480), right, what and right)
 
 if __name__ == "__main__": unittest.main()
