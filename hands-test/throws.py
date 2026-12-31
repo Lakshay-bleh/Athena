@@ -143,6 +143,7 @@ def story(kind, seed, **how):
     grab = close + shut + .15; end = there + 4; own_hand = kind in ("same hand", "hides while it opens")
     if own_hand:
         gap = r.uniform(.1, .6); a = [mine((let, quick, .05), hidden=("phone", let, let + gap) if kind != "same hand" else None)]; right = let
+    elif kind == "opens before it is seen": a = [mine((let, quick, .05), hidden=("phone", 0, let + .3))]; right = let
     elif kind == "stays here":   # it wanders a little and opens where it grabbed; the other camera sees it too, from further off
         home, away = path(r, 99, 1, side), path(r, go, take, side); far = r.uniform(.05, .11); near = r.uniform(.6, 1)
         def here(c, t):
@@ -158,15 +159,15 @@ def story(kind, seed, **how):
     elif kind == "a hand rests at the laptop": a = [mine((let, quick, .05)), Fake(me, -left, still("laptop", .2, .75, .1), lambda t: .4)]; right = let
     elif kind == "two people in view": a = [mine((let, quick, .05)), Fake(you, int(r.choice([-1, 1])), lambda c, t: (.15 + .1 * math.sin(1.5 * t), .4, .09) if c == "laptop" else None, lambda t: .5 + .5 * math.sin(1.1 * t))]; right = let
     else:   # fist bumps at the phone: the giver waits there, the other comes, they touch and part, then the other opens (or, after a near miss, does the same)
-        near = kind != "near miss of a fist bump"; other = r.random() < .5; b0 = there + .5; touch = r.uniform(.25, .5); b1 = b0 + .4; b2 = b1 + touch; size = .15; wide = r.uniform(.55, .85) if near else r.uniform(1.3, 1.9); home = path(r, go, take, 0, big=.68)
+        near = kind != "near miss of a fist bump"; blind = kind == "a bump nobody saw"; other = r.random() < .5; b0 = there + .5; touch = r.uniform(.25, .5); b1 = b0 + .4; b2 = b1 + touch; size = .15; wide = r.uniform(.55, .85) if near else r.uniform(1.3, 1.9); home = path(r, go, take, 0, big=.68)
         x = lambda t: 2.9 - (2.9 - wide) * ease(t, b0, b1) + (2.9 - wide) * ease(t, b2, b2 + .4)
         giver = lambda c, t: (q := home(c, t)) and (q[0] - (.2 * ease(t, b0 - .4, b0) if c == "phone" else 0), q[1], q[2])
-        def taker(c, t): return (.3 + size * x(t) * 1., .5, size) if c == "phone" and t > b0 - .3 else None
+        def taker(c, t): return (.3 + size * x(t) * 1., .5, size) if c == "phone" and t > (b2 + .15 if blind else b0 - .3) else None   # blind: the finder doesn't see the second one until they part
         a = [Fake(me, left, giver, bends((close, shut, .92)), 1), Fake(me if other else you, -left if other else int(r.choice([-1, 1])), taker, bends((b0 - .3, .15, .92), (b2 + 1.1, quick, .05)), -1)]; end = b2 + 4; right = b2 + 1.1 if near else None
         if kind == "giver opens after the bump": a[0].bend, a[1].bend = bends((close, shut, .92), (b2 + 1.1, quick, .05)), bends((b0 - .3, .15, .92)); right = None
     return play(seed, a, grab, end, **how, start="phone" if kind == "to the laptop" else "laptop"), right
 
-GOOD = ("same hand", "stays here", "hides while it opens", "to the laptop", "a hand rests at the laptop", "two people in view", "fist bump")
+GOOD = ("same hand", "a bump nobody saw", "opens before it is seen", "stays here", "hides while it opens", "to the laptop", "a hand rests at the laptop", "two people in view", "fist bump")
 BAD = ("stranger opens there", "stranger makes a fist there", "stranger, my hand out of view", "my other hand", "my other hand, the first gone", "near miss of a fist bump", "giver opens after the bump")
 def count(kind, n, first=0, **how):
     c, late = collections.Counter(), []; goal = "laptop" if kind in ("to the laptop", "stays here") else "phone"

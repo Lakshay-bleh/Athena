@@ -117,6 +117,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- A second hand that comes to the one that has something, and opens there, lets go of it, also when the fist bump itself was not seen. Nobody is told to make a fist again.
+- A hand that opens just before a camera finds it counts, once the hand that grabbed is in no picture any more.
 - A throw is one movement again: no Enter on the laptop and no fingerprint on the phone when Athena isn't sure whose hand it is.
 - Fist bumps on the laptop's camera. Two fists that touch look like one hand to the finder; now one follows the carrying hand in every picture while another looks for the second hand with the first painted over. With cut-out photos 51 of 60 bumps are seen instead of none.
 - What you carry no longer stutters or jumps to the other hand when a second one comes close.

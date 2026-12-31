@@ -18,8 +18,17 @@ class Rules(unittest.TestCase):
     def says(self, camera="phone"): return self.w.says(camera, self.t)
     def holders(self): return [k for l in self.w.tracks.values() for k in l if k.ok and self.t - k.t < .1]
     def test_the_same_hand(self): self.grab(); self.see("phone", .4, one("fist")); self.assertEqual(self.says(), "same")
-    def test_an_open_hand_that_shows_up_never_counts(self):
-        self.grab(); self.see("phone", 5, one("open")); self.assertEqual(self.says(), "new"); self.assertFalse(self.w.lets("phone", self.t))
+    def test_an_open_hand_that_shows_up(self):
+        """Not while the right one is in a picture, nor when it is the other side. Else it is the right one, seen too late."""
+        self.grab(); self.see("phone", .2, one("open")); self.assertEqual(self.says(), "new"); self.assertFalse(self.w.lets("phone", self.t))
+        self.see("phone", 1.2, one("open")); self.assertTrue(self.w.lets("phone", self.t))
+        self.setUp(); self.grab(); self.see("phone", 2, one("open", side=-.98)); self.assertFalse(self.w.lets("phone", self.t))
+    def test_beside_the_one_that_has_it(self):
+        """No proper bump, but the second hand was right there and opens: that is what it came for. The first can't take it back."""
+        self.grab(); mine = one("fist", .3); self.see("phone", .8, mine); self.see("phone", .4, mine, one("open", .52, side=-.98)); self.assertEqual(self.w.gave[0], "phone"); self.w.gave = None
+        self.see("phone", 1, one("open", .3), one("fist", .52, side=-.98)); self.assertIsNone(self.w.gave)
+        self.setUp(); self.grab(); self.see("phone", .8, mine); self.see("phone", 1, mine, one("open", .9, side=-.98)); self.assertIsNone(self.w.gave)   # far from it: no
+        self.setUp(); self.grab(); self.see("phone", .8, mine); self.see("phone", 2, mine, one("open", .52, side=.6)); self.assertIsNone(self.w.gave)   # imagined
     def test_the_other_hand(self):
         self.grab(); self.see("phone", .4, one("fist", side=-.98)); self.assertEqual(self.says(), "other"); self.assertFalse(self.w.lets("phone", self.t))
     def test_when_left_or_right_is_not_clear(self): self.grab(); self.see("phone", .4, one("fist", side=-.8)); self.assertEqual(self.says(), "unsure")   # .8 is hardly better than a guess
