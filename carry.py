@@ -416,7 +416,7 @@ class Held:
         """A fist bump: said on both screens, and heard."""
         if self.whose.gave: at, x, y = self.whose.gave; self.whose.gave = None; self.tell("gave", at, x, y); self.given(at, x, y)
     def given(self, camera, x, y): pass   # throw.py turns the laptop's eyes to that hand
-    SAID = {"gave": "It's in the other hand now", "other": "That isn't the hand that grabbed it", "fist": "Make a fist first, then open it"}
+    SAID = {"gave": "It's in the other hand now", "other": "That isn't the hand that grabbed it"}
     def tell(self, what, camera, x=None, y=None):
         self.refused += what == "other"
         if self.phone.state == "ready": self.phone.say(t="whose", say=what, text=self.SAID[what], **({"x": round(x, 3), "y": round(y, 3)} if x is not None and camera == "phone" else {}))
@@ -426,6 +426,7 @@ class Held:
         """The hand is open. Is it the one that has it? Going back to where it came from needs less: nothing leaves then."""
         if not self.whose: return True
         there = self.judge.opened(who, now); said = self.whose.says(who if there else other, now)
+        if said == "new": return self.whose.late(who if there else other, now)
         if not there and self.whose.says(who, now) in ("other", "new"): return False
         if said == "unsure": return self.stays(who) or self.whose.alone(who if there else other, now)   # nothing speaks against it, and nobody is ever asked: a throw is one movement
         return said == "same" and (self.stays(who) or not self.whose.waits(who if there else other))
@@ -436,9 +437,7 @@ class Held:
         for camera in ("laptop", "phone"):
             k = self.whose.main.get(camera); said = self.whose.says(camera, now)
             if camera in self.whose.old or not k or k.told or k.shape != "open" or said == "none": continue
-            if said == "new":
-                if k.opened > 1 and self.at == camera and not self.whose.near(now): k.told = True; self.tell("fist", camera)
-                continue
+            if said == "new": continue
             if self.stays(camera) and said != "other" or said == "same" and k.clash < self.CLASH or k.opened < .35: continue
             if said == "unsure" and self.whose.alone(camera, now): continue   # it is about to land
             k.told = True
