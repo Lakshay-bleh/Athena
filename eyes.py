@@ -21,6 +21,19 @@ def room(pictures):
     a, b = pictures[-1], pictures[-2] if len(pictures) > 1 else pictures[-1]; d = cv2.absdiff(a, b).mean(2); h, w = d.shape[0] // 16 * 16, d.shape[1] // 16 * 16
     return [round(float(a.mean())), round(lighter(a)), round(float(np.percentile(d[:h, :w].reshape(h // 16, 16, w // 16, 16).mean((1, 3)), 40)), 1)]
 
+FINE = np.array([[1, -2, 1], [-2, 4, -2], [1, -2, 1]], np.float32)
+GRAINY = 1.5   # clean photos measure at most .7, those with the noise of a cheap webcam in the evening 2.2 and more
+
+def grain(im):
+    """How grainy a picture is. Taken from its calmest quarter, so that hair and cloth don't count as noise."""
+    d = np.abs(cv2.filter2D(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), cv2.CV_32F, FINE)); h, w = d.shape[0] // 24, d.shape[1] // 24
+    b = d[:h * 24, :w * 24].reshape(h, 24, w, 24).mean((1, 3)); b = b[b > 0]   # bars beside the picture are perfectly flat
+    return float(np.percentile(b, 25)) * .2089 if b.size else 0.
+
+def calm(im):
+    """Without the grain, but with its edges. The finder loses one hand in three to grain."""
+    return cv2.bilateralFilter(cv2.GaussianBlur(im, (0, 0), 1.2), 7, 40, 5)
+
 def crisp(im):
     """Harder edges. This finds other fists than the plain picture does, so the two take turns."""
     soft = cv2.GaussianBlur(im, (0, 0), 3); return cv2.addWeighted(im, 1.8, soft, -.8, 0)
@@ -146,6 +159,8 @@ class Eyes:
     CRISP = True
     SLOW = .05   # seconds a picture; above this the laptop is busy or saving power, and looking often beats looking everywhere
     def _look(self, frame, ms):
+        if self.n % 15 == 0: self.grainy = grain(frame) > GRAINY
+        if self.grainy: frame = calm(frame)   # before it is brightened, which would brighten the grain too
         if self.n % 15 == 0: self.dim = lighter(frame) < LIT   # in a light room the brighter picture hides more fists than it shows
         im = cv2.LUT(frame, SHADOWS) if self.dim else frame; H, W = self.shape = im.shape[:2]; self.n += 1; slow = self.cost > self.SLOW
         if self.holding and self.one and self.last and self.lost < 3 and not self.moving.resting():
