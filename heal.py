@@ -87,7 +87,7 @@ def chrome():
 # The camera
 def picture():
     """Whether the webcam gives pictures now."""
-    return run("ffmpeg", "-v", "error", "-f", "v4l2", "-i", own.CAMERA or "/dev/video10", "-frames:v", "3", "-f", "null", "-", t=5).returncode == 0
+    return run("ffmpeg", "-v", "error", "-f", "v4l2", "-i", "/dev/video10", "-frames:v", "3", "-f", "null", "-", t=5).returncode == 0
 
 def frozen():
     """The camera phone can be left on as a webcam. When its picture stands still, it is started afresh and stays on."""
@@ -98,7 +98,9 @@ def frozen():
     return good
 
 def camera():
-    if own.CAMERA: return (OK, "The camera is there") if os.path.exists(own.CAMERA) else (YOU, own.words("Plug {camera} in, or choose another in Athena's settings"))
+    if own.CAMERA:
+        import lens
+        said = lens.trouble(); return (YOU, said) if said else (OK, "The camera is there")
     if not own.CAMERA_IP: return YOU, "Choose a camera in Athena's settings"
     if not os.path.exists("/dev/video10"): return YOU, "The laptop's webcam driver isn't loaded. It needs your password, see the README"
     linked = ready.redmi_ok()

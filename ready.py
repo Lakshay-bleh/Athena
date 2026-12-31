@@ -50,8 +50,8 @@ def link_s26(hard):
 
 def camera_ok():
     """Takes a short look through the camera, so a jam is found now and not in a meeting."""
-    if not os.path.exists(own.CAMERA or "/dev/video10"): return False
-    if own.CAMERA: return True
+    if own.CAMERA: import lens; return lens.there()
+    if not os.path.exists("/dev/video10"): return False
     if busy(): return True
     for _ in range(3):
         if not redmi.wake(12): return False

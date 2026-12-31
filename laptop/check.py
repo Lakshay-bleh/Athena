@@ -23,7 +23,7 @@ def camera():
     try:
         for _ in range(20):
             good, im = cap.read()
-            if good and im is not None and im.max() > 10: return OK, "The webcam sees"
+            if good and im is not None and cap.light: return OK, "The webcam sees"
         return YOU, "The webcam gives no picture. Close other programs that use it, and " + names.CAMERA_HELP
     finally: cap.release()
 

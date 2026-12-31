@@ -24,7 +24,8 @@ fix.first()
 import own
 from laptop import commands, desk, front, names, win
 
-own.CAMERA = str(own._all.get("camera", "") or "0")   # a number, or a film for the tests
+own.CAMERA = str(own._all.get("camera", "") or "0").replace("auto", "0")   # a number, or a film for the tests
+own.MIRRORED = False   # camera.py turns such a picture back
 own.NAMES["camera"] = own._all.get("camera_name") or "the webcam"
 
 import bring, chat, door, later, mates, page, parcel, phone, pick, post
