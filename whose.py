@@ -81,8 +81,9 @@ class Whose:
                 if k.ok: self.last = t; self.known[camera] = k.known
                 if self.shut and k.shut and abs(self.shut - k.shut) < self.AT_ONCE: k.both = True
                 self.clashes(camera, k, t)
-            if not self.plain: self.bumps(camera, hands, mine, t)
-            self.meets(camera, mine, t)
+            if max(k.size for k in mine) > self.FARAWAY:
+                if not self.plain: self.bumps(camera, hands, mine, t)
+                self.meets(camera, mine, t)
         if not hands or not first: return None
         i = next((i for i, k in enumerate(mine) if k.ok), 0) if choose else 0; k = self.main[camera] = mine[i]
         if self.held and not k.ok and t - k.born > .5 and k.known.hand() and self.says(camera, t) == "same" and not k.clash: self.take(camera, k, t)
@@ -148,7 +149,11 @@ class Whose:
         k = self.main.get(camera); said = self.says(camera, t); return said != "other" and not (said == "new" and k.shape == "open" and not self.late(camera, t))
     def near(self, t): return any(k.ok and t - k.t < .5 for l in self.tracks.values() for k in l)
 
+    FARAWAY = .045   # palm against the longer side of the picture, about 1.7 metres away. Hands further off are too small to say what two of them do
     BESIDE, CAME, FAR, AFTER, OPEN = 2., (3.1, 3.7), 5.5, 1.5, .25   # palms from the middle of one hand to the other's; the same for one that comes into view there, open or closed; and for an open one right after something came up to the first; seconds since the first was last seen; and that the second is open
+    def felt(self, camera, moved, t):
+        """Whether something moved right beside the hand that carries. A camera that never tells is not in the list."""
+        self.brushed[camera] = t if moved else self.brushed.get(camera, -9)
     def meets(self, camera, mine, t):
         """A fist bump is easily missed: the finder loses fists seen from the side. But whoever brings a second hand to the one that has the thing and opens it there means just that.
         So a hand that was right beside it, or came into view there, may let go as well, without another fist. Until then the first one keeps it.
@@ -191,7 +196,7 @@ class Whose:
             if not b["first"]: self.meet[camera] = None; return
         size = math.log(long(hands[i]) / (long(hands[j]) or 1))
         if not b:
-            out = d <= self.PART + .1 and k.born > self.begun + 1 and t - k.born < .15   # it was never seen coming, but comes out from right in front of the other one
+            out = d <= self.PART + .1 and k.born > self.begun + 1 and t - k.born < .15 and t - self.brushed.get(camera, t) < 2   # it was never seen coming, but comes out from right in front of the other one
             if k.shape == "fist" and (d > self.CLOSE or out): self.meet[camera] = dict(way=way if out else None, seen=way, first=None, last=None, began=t, t=t, d=d, speed=0., least=9, sizes=[size], fists=1, opens=0, out=out)
             return
         gap = max(.001, t - b["t"]); speed = (d - b["d"]) / gap; hidden = gap > .09 and b["speed"] < -1 and b["d"] + b["speed"] * min(gap / 2, .2) < self.TOUCH   # it was on its way right into the other one when it was last seen

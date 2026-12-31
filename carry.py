@@ -403,7 +403,7 @@ class Held:
         """What the phone's camera saw. An older app only tells the shape, so there a fist must come first and nothing more is known."""
         shape, score, x = e["shape"], e["score"], e.get("x")
         if self.whose:
-            if e.get("near") is True: self.whose.brushed["phone"] = now
+            if "near" in e: self.whose.felt("phone", e["near"] is True, now)
             hands = hands_of(e); i = self.whose.feed("phone", hands, now, old="side" not in e, choose=True)
             if i: shape, x, score = hands[i]["shape"], hands[i]["raw"], score * hands[i]["size"] / (hands[0]["size"] or 1)   # the phone followed another hand than the one that has it
             self.changed(now)

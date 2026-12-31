@@ -403,7 +403,7 @@ def main():
             steady = shape.feed(seen_now)
             if who:
                 hands = every_hand(sight.all, seen, W, H)
-                if sight.brushed: who.brushed["laptop"] = time.time()
+                if who and sight.pairs: who.felt("laptop", sight.brushed, time.time())
                 if going: going.saw(hands, time.time(), bool(seen))
                 else: who.feed("laptop", hands, time.time(), first=bool(seen))
             if going:
@@ -424,7 +424,7 @@ def main():
                 while line and (e := line.event()):
                     state = e["t"] if e.get("t") in ("ready", "locked", "nocamera", "gone", "left") else state
                     if e.get("t") != "see": continue
-                    if who and e.get("near") is True: who.brushed["phone"] = t
+                    if who and "near" in e: who.felt("phone", e["near"] is True, t)
                     if who: who.feed("phone", carry.hands_of(e), t, old="look" not in e)
                     judge.feed("phone", e["shape"], e["score"], t, e.get("x")); was = there.stage
                     if there.feed(e["shape"]) != was: end = t + WAIT; was == "show" and sound("seen")
