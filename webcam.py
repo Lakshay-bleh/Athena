@@ -38,8 +38,8 @@ def loopbacks():
 
 def hands_camera():
     """The camera that watches the hand. It is never taken for this."""
-    import own
-    return os.path.realpath(own.CAMERA or "/dev/video10")
+    import lens, own
+    return lens.path() if own.CAMERA and not own.CAMERA.startswith("/dev/") else os.path.realpath(own.CAMERA or "/dev/video10")
 
 
 def parts():

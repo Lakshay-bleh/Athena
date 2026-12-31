@@ -42,7 +42,7 @@ def check(apps):
     return bad
 
 def online(apps, only):
-    from urllib.parse import quote
+    import bring
     def get(url):
         q = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36", "Accept": "text/html", "Accept-Language": "en"})
         try:
@@ -51,8 +51,8 @@ def online(apps, only):
         except OSError as e: return "no answer", url
     for a in apps:
         if only and a["name"] not in only: continue
-        asks = [a["find"].replace("%s", quote("blue shoes", safe=""))] if "find" in a else []
-        if a.get("store", True): asks.append(f"https://play.google.com/store/apps/details?id={a['android'][0]}&gl=IN")
+        asks = [bring.fill(a["find"], "blue shoes")] if "find" in a else []   # as Athena would ask
+        if a.get("store", True): asks += [f"https://play.google.com/store/apps/details?id={p}&gl=IN" for p in a["android"]]
         for url in asks:
             code, end = get(url); print(f"{a['name']}: {code} {url}" + (f" -> {end[:100]}" if end != url else ""), flush=True); time.sleep(.5)
 

@@ -24,7 +24,7 @@ What lands is the real thing: the same web page at the same place, the same seco
 
 **Type on the phone.** **Super+K** (on GNOME; [elsewhere](docs/desktops.md) you choose the keys) gives this keyboard and mouse to the phone: click to tap, turn the wheel to scroll, and type into the box you tapped. Both screens show it. Esc is "back" there; hold Esc, or press **Super+K** again, to have the keyboard back. It works only while the phone is unlocked, never in password fields or banking apps, ends after three minutes without use, and nothing you type is kept.
 
-**Without a throw.** "Send to your laptop" is in every phone app's share menu, and "Athena: Phone" on the laptop sends files the other way. On GNOME the phone can be the laptop's touchpad and keyboard too; that is off until you switch it on in Athena's settings.
+**Without a throw.** "Send to your laptop" is in every phone app's share menu, and "Athena: Phone" on the laptop sends files the other way. On GNOME the phone can be the laptop's touchpad and keyboard too; that is off until you switch it on in "Athena: Phone" there, or tap "Allow" when the phone asks.
 
 **A TV.** The same app has a small receiving screen for Android TV. Open Athena there, scan its code from the phone app (Phone to phone, then Scan), and choose the TV when you throw. Videos, pictures, PDFs and web pages open on it, without a hand, while Athena is open there; **Super+Shift+G** reaches it from the laptop. The arrows turn pages, OK brings a PDF closer. Most TVs are 32-bit and need an app built with `gradle assembleRelease -Ptv`.
 
@@ -70,10 +70,10 @@ Firefox tells the address of its page once this is switched on, and Firefox star
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 
-**4. Your camera.** On GNOME, run `gnome-extensions prefs grab-throw@local` and pick your camera from the list. The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
+**4. Your camera.** A webcam is found by itself. To choose another, on GNOME run `gnome-extensions prefs grab-throw@local` and pick it from the list; elsewhere `python3 lens.py` lists them. [Which cameras work, and one that is upside down](docs/cameras.md). The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
 
 ```json
-{"camera": "/dev/video0"}
+{"camera": "auto"}
 ```
 
 ### Use an old phone as the camera
@@ -114,6 +114,7 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 |---|---|
 | `throw.py` | One throw from start to end on the laptop |
 | `eyes.py`, `hand.py` | Find the hand and turn its path into smooth movement |
+| `lens.py` | Finds and opens the webcam: [which ones work](docs/cameras.md) |
 | `mine.py` | Your own hand signs for hand control |
 | `keys.py` | This keyboard and mouse on the phone |
 | `keyed.py`, `locked.py` | What each key means there on desktops other than GNOME; whether this computer is locked |

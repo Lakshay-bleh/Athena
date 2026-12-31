@@ -71,8 +71,8 @@ class Line:
     def event(self): return self.queue.pop(0) if self.queue else None
     def stop(self, cancel=False): pass
 
-def play(seed, actors, grab, until, start="laptop", rules=True, worse=1., old=False, sure=None):
-    """Returns how it ended, when, which hands had it, and what was said. grab: when the first of the actors has closed. sure: what the person answers when asked."""
+def play(seed, actors, grab, until, start="laptop", rules=True, worse=1., old=False):
+    """Returns how it ended, when, which hands had it, and what was said. grab: when the first of the actors has closed."""
     w = World(seed, worse); clock = [1000.]; own.WHOSE = rules; said = []; line = Line(); going = None; who = whose.Whose() if rules else None
     j = carry.Judge(usual={"laptop": .1, "phone": .2}); moving = eyes.Moving(); shape = throw.Shape(); true = hand.Real(); there = throw.Shape(); last = None; due = {c: w.r.uniform(0, .1) for c in w.fps}; n = 0
     with mock.patch.object(carry.time, "time", lambda: clock[0]), mock.patch.object(carry.time, "sleep", lambda s: None), mock.patch.object(carry.threading, "Thread", mock.Mock()):
@@ -109,9 +109,8 @@ def play(seed, actors, grab, until, start="laptop", rules=True, worse=1., old=Fa
                     j.now = start; going = carry.Carry({"kind": "file", "send": "text", "value": "x"}, {}, .5, .5, line, j, Card()) if start == "laptop" else carry.Bring(line, j, Card()); moving.grabbed()
                     if start == "phone": going.shot = going.card_pic = "x"; going.ready.set()
                     line.queue.append({"t": "ready"}); going.land_laptop = lambda: "laptop"; going.land_phone = lambda: "phone"; going.back = lambda why=None: "back"
-                    if who: who.begin(start, now); going.whose = who; going.tell = lambda what, c, x=None, y=None: (said.append((round(t, 2), what, c)), setattr(going, "refused", going.refused + (what in ("other", "palm")))); going.given = lambda c, x, y: moving.give(1 - x, y * 4 / 3) if c == "laptop" else None
+                    if who: who.begin(start, now); going.whose = who; going.tell = lambda what, c, x=None, y=None: (said.append((round(t, 2), what, c)), setattr(going, "refused", going.refused + (what == "other"))); going.given = lambda c, x, y: moving.give(1 - x, y * 4 / 3) if c == "laptop" else None
                 continue
-            if going.asking and going.answer is None and not any(s[1] == "ask" for s in said): said.append((round(t, 2), "ask", going.asking[0])); going.answer = sure
             if camera == "laptop":
                 how = going.hand(steady, shape.gone, h["raw"] if h else .5, .5, score, h["raw"] if h else None)
                 if how: return how, t, said, going
@@ -144,6 +143,7 @@ def story(kind, seed, **how):
     grab = close + shut + .15; end = there + 4; own_hand = kind in ("same hand", "hides while it opens")
     if own_hand:
         gap = r.uniform(.1, .6); a = [mine((let, quick, .05), hidden=("phone", let, let + gap) if kind != "same hand" else None)]; right = let
+    elif kind == "opens before it is seen": a = [mine((let, quick, .05), hidden=("phone", 0, let + .3))]; right = let
     elif kind == "stays here":   # it wanders a little and opens where it grabbed; the other camera sees it too, from further off
         home, away = path(r, 99, 1, side), path(r, go, take, side); far = r.uniform(.05, .11); near = r.uniform(.6, 1)
         def here(c, t):
@@ -155,32 +155,32 @@ def story(kind, seed, **how):
     elif kind in ("stranger opens there", "stranger makes a fist there", "stranger, my hand out of view"):
         seen = kind != "stranger, my hand out of view"; stay = lambda c, t: (.5 + .01 * math.sin(4 * t), .5, .1) if c == "laptop" and (seen or t < go) else None; s = int(r.choice([-1, 1]))
         a = [Fake(me, left, stay, bends((close, shut, .92))), Fake(you, s, comes("phone", .5, .22, there - .4), bends((there, .15, .92), (let + .3, quick, .05)) if kind != "stranger opens there" else bends())]; right = None
-    elif kind == "my other hand": a = [Fake(me, left, lambda c, t: (.5, .5, .1) if c == "laptop" else None, bends((close, shut, .92))), Fake(me, -left, comes("phone", .5, .22, there - .4), bends((there, .15, .92), (let + .3, quick, .05)))]; right = None
+    elif kind in ("my other hand", "my other hand, the first gone"): a = [Fake(me, left, lambda c, t: (.5, .5, .1) if c == "laptop" and (t < go or kind == "my other hand") else None, bends((close, shut, .92))), Fake(me, -left, comes("phone", .5, .22, there - .4), bends((there, .15, .92), (let + .3, quick, .05)))]; right = None
     elif kind == "a hand rests at the laptop": a = [mine((let, quick, .05)), Fake(me, -left, still("laptop", .2, .75, .1), lambda t: .4)]; right = let
     elif kind == "two people in view": a = [mine((let, quick, .05)), Fake(you, int(r.choice([-1, 1])), lambda c, t: (.15 + .1 * math.sin(1.5 * t), .4, .09) if c == "laptop" else None, lambda t: .5 + .5 * math.sin(1.1 * t))]; right = let
     else:   # fist bumps at the phone: the giver waits there, the other comes, they touch and part, then the other opens (or, after a near miss, does the same)
-        near = kind != "near miss of a fist bump"; other = r.random() < .5; b0 = there + .5; touch = r.uniform(.25, .5); b1 = b0 + .4; b2 = b1 + touch; size = .15; wide = r.uniform(.55, .85) if near else r.uniform(1.3, 1.9); home = path(r, go, take, 0, big=.68)
+        near = kind != "near miss of a fist bump"; blind = kind == "a bump nobody saw"; other = r.random() < .5; b0 = there + .5; touch = r.uniform(.25, .5); b1 = b0 + .4; b2 = b1 + touch; size = .15; wide = r.uniform(.55, .85) if near else r.uniform(1.3, 1.9); home = path(r, go, take, 0, big=.68)
         x = lambda t: 2.9 - (2.9 - wide) * ease(t, b0, b1) + (2.9 - wide) * ease(t, b2, b2 + .4)
         giver = lambda c, t: (q := home(c, t)) and (q[0] - (.2 * ease(t, b0 - .4, b0) if c == "phone" else 0), q[1], q[2])
-        def taker(c, t): return (.3 + size * x(t) * 1., .5, size) if c == "phone" and t > b0 - .3 else None
+        def taker(c, t): return (.3 + size * x(t) * 1., .5, size) if c == "phone" and t > (b2 + .15 if blind else b0 - .3) else None   # blind: the finder doesn't see the second one until they part
         a = [Fake(me, left, giver, bends((close, shut, .92)), 1), Fake(me if other else you, -left if other else int(r.choice([-1, 1])), taker, bends((b0 - .3, .15, .92), (b2 + 1.1, quick, .05)), -1)]; end = b2 + 4; right = b2 + 1.1 if near else None
         if kind == "giver opens after the bump": a[0].bend, a[1].bend = bends((close, shut, .92), (b2 + 1.1, quick, .05)), bends((b0 - .3, .15, .92)); right = None
     return play(seed, a, grab, end, **how, start="phone" if kind == "to the laptop" else "laptop"), right
 
-GOOD = ("same hand", "stays here", "hides while it opens", "to the laptop", "a hand rests at the laptop", "two people in view", "fist bump")
-BAD = ("stranger opens there", "stranger makes a fist there", "stranger, my hand out of view", "my other hand", "near miss of a fist bump", "giver opens after the bump")
+GOOD = ("same hand", "a bump nobody saw", "opens before it is seen", "stays here", "hides while it opens", "to the laptop", "a hand rests at the laptop", "two people in view", "fist bump")
+BAD = ("stranger opens there", "stranger makes a fist there", "stranger, my hand out of view", "my other hand", "my other hand, the first gone", "near miss of a fist bump", "giver opens after the bump")
 def count(kind, n, first=0, **how):
     c, late = collections.Counter(), []; goal = "laptop" if kind in ("to the laptop", "stays here") else "phone"
     for s in range(first, first + n):
         (end, t, said, g), right = story(kind, s, **how); gave = any(x[1] == "gave" for x in said)
         if kind == "giver opens after the bump" and not gave and how.get("rules", True): end = "void"   # then it is still the giver's
-        c["void" if end == "void" else "landed" if end == goal else "stayed"] += 1; c["refused once or more"] += bool(g and g.refused); c["asked"] += any(x[1] == "ask" for x in said); c["bumped"] += gave
+        c["void" if end == "void" else "landed" if end == goal else "stayed"] += 1; c["refused once or more"] += bool(g and g.refused); c["bumped"] += gave
         if end == goal and right: late.append(t - right)
     return c, sorted(late)
 
 if __name__ == "__main__":
     n, worse = int((sys.argv[1:] or ["100"])[0]), float((sys.argv[2:] or ["1"])[0]); per = lambda v, of: f"{100 * v / max(1, n - of['void']):5.1f}%"
-    print(f"{n} throws of each kind; every number is a share of these\n{'':32}{'lands, before':>14}{'lands, now':>12}{'told no':>9}{'asked':>8}{'bump':>8}   seconds from opening to landing, middle and slowest twentieth, before / now")
+    print(f"{n} throws of each kind; every number is a share of these\n{'':32}{'lands, before':>14}{'lands, now':>12}{'told no':>9}{'bump':>8}   seconds from opening to landing, middle and slowest twentieth, before / now")
     for kind in GOOD + BAD:
         (b, bl), (c, cl) = count(kind, n, rules=False, worse=worse), count(kind, n, worse=worse); q = lambda l: f"{l[len(l) // 2]:.2f} {l[len(l) * 19 // 20]:.2f}" if l else "-"
-        print(f"{kind:32}{per(b['landed'], b):>14}{per(c['landed'], c):>12}{per(c['refused once or more'], c):>9}{per(c['asked'], c):>8}{per(c['bumped'], c):>8}   {q(bl)} / {q(cl)}", flush=True)
+        print(f"{kind:32}{per(b['landed'], b):>14}{per(c['landed'], c):>12}{per(c['refused once or more'], c):>9}{per(c['bumped'], c):>8}   {q(bl)} / {q(cl)}", flush=True)
