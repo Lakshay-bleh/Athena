@@ -18,7 +18,7 @@ final class Sight {
     private static final int DEAR = 32;   // ms for finding two hands; above this a whole look, with the face, takes more than about 40
     private static final int MET = 500, GREY = 0xFF6E6E6E;   // ms the second hand is still known after it was last found
     private final HandLandmarker two;
-    private final Supplier<HandLandmarker> one;
+    private final Supplier<HandLandmarker> one, strict;
     private final Runnable load;   // brings the finder for one hand
     private final ExecutorService beside = Executors.newSingleThreadExecutor();
     private Future<List<Hand>> job;
@@ -28,7 +28,13 @@ final class Sight {
     private int looks, count;
     private boolean on;   // the finder for one hand is on the right one
 
-    Sight(HandLandmarker two, Supplier<HandLandmarker> one, Runnable load) { this.two = two; this.one = one; this.load = load; }
+    /** Something moved right beside the hand that carries in this picture: a second fist, perhaps, that is too blurred to be found. */
+    boolean brushed;
+    private int[] was;       // the last picture, small and grey; where the hand itself is, below 0
+    private static final int SMALL = 120, CHANGED = 25;
+    private static final double AROUND = 1.5, SHARE = .06;   // palms around the hand; and how much of that must change. The same as in eyes.py
+
+    Sight(HandLandmarker two, Supplier<HandLandmarker> one, Supplier<HandLandmarker> strict, Runnable load) { this.two = two; this.one = one; this.strict = strict; this.load = load; }
 
     /** t: milliseconds, always growing. held: something is in the hand, and it matters whose hand that is. All hands of this picture, the followed one first; none when none can be it. */
     synchronized List<Hand> look(Bitmap pic, long t, boolean held, boolean matters, boolean pinch) {
@@ -38,7 +44,8 @@ final class Sight {
             List<Hand> l = follow(pic, t, pinch);
             if (l != null) return l;
         }
-        on = false;
+        on = brushed = false;
+        was = null;
         HandLandmarker quick = cost > DEAR && !held ? one.get() : null;   // on a slow phone the second hand is looked for only in every third picture
         List<Hand> all = null;
         if (quick != null && count == 1 && looks % 3 != 0) {
@@ -79,8 +86,14 @@ final class Sight {
         if (job == null) {
             Bitmap b = without(pic, f, true);
             long when = clockTwo = Math.max(clockTwo + 1, t);
-            job = beside.submit(() -> hands(two, b, when, pinch));
+            job = beside.submit(() -> {
+                List<Hand> l = hands(two, b, when, pinch);
+                HandLandmarker s = strict.get();
+                if (s != null && !pinch) for (Hand h : l) if (h.shape == Hand.OPEN) h.sure = twice(s, b, h);
+                return l;
+            });
         }
+        brush(pic, f);
         is(f, t);
         return all;
     }
@@ -120,6 +133,46 @@ final class Sight {
         return all;
     }
 
+    /** Is this open hand real? Asked again, strictly and close up, the finder sees an open hand in the middle, or it was an arm, a neck or cloth. */
+    private static boolean twice(HandLandmarker strict, Bitmap pic, Hand h) {
+        float s = Math.max(90, h.size * Math.max(h.wide, h.tall) * 4.4f);
+        Bitmap b = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.drawColor(GREY);
+        c.scale(256 / s, 256 / s);
+        c.translate(s / 2 - h.x * h.wide, s / 2 - h.y * h.tall);
+        c.drawBitmap(pic, 0, 0, new Paint(Paint.FILTER_BITMAP_FLAG));
+        HandLandmarkerResult r = strict.detect(new BitmapImageBuilder(b).build());
+        for (int n = 0; n < r.landmarks().size(); n++) {
+            Hand q = Hand.of(r.worldLandmarks(), r.landmarks(), n, 256, 256, false);
+            if (q.shape == Hand.OPEN && Math.hypot(q.x - .5, q.y - .5) < .15) return true;
+        }
+        return false;
+    }
+
+    private void brush(Bitmap pic, Hand h) {
+        int W = SMALL, H = Math.max(1, Math.round(SMALL * h.tall / h.wide));
+        float k = W / h.wide, size = h.size * Math.max(h.wide, h.tall) * k;
+        float[] p = h.points;
+        Bitmap small = Bitmap.createScaledBitmap(pic, W, H, true), mask = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(mask);
+        c.scale(k, k);
+        paint(c, h, .6f, 1.4f, 4);
+        int[] a = new int[W * H], m = new int[W * H];
+        small.getPixels(a, 0, W, 0, 0, W, H);
+        mask.getPixels(m, 0, W, 0, 0, W, H);
+        float mx = (p[10] + p[18] + p[26] + p[34]) / 4 * k, my = (p[11] + p[19] + p[27] + p[35]) / 4 * k;
+        int look = 0, changed = 0;
+        for (int i = 0; i < a.length; i++) {
+            a[i] = m[i] != 0 ? -1 : (((a[i] >> 16) & 255) * 3 + ((a[i] >> 8) & 255) * 6 + (a[i] & 255)) / 10;
+            if (a[i] < 0 || was == null || was.length != a.length || was[i] < 0 || Math.hypot(i % W - mx, i / W - my) > size * AROUND) continue;
+            look++;
+            if (Math.abs(a[i] - was[i]) > CHANGED) changed++;
+        }
+        was = a;
+        brushed = look > 30 && changed > look * SHARE;
+    }
+
     // pictures with something painted over
 
     /** Only the place where this hand was. */
@@ -143,23 +196,24 @@ final class Sight {
     }
 
     /** arm: the arm it hangs on as well, which is taken for one more hand otherwise. */
-    private static void paint(Canvas c, Hand h, boolean arm) {
+    private static void paint(Canvas c, Hand h, boolean arm) { paint(c, h, .16f, arm ? .95f : 0, 2.5f); }
+    private static void paint(Canvas c, Hand h, float edge, float arm, float far) {
         float[] p = h.points;
         float size = h.size * Math.max(h.wide, h.tall);
         Paint grey = new Paint();
         grey.setColor(GREY);
         grey.setStyle(Paint.Style.FILL_AND_STROKE);
         grey.setStrokeJoin(Paint.Join.ROUND);
-        grey.setStrokeWidth(size * .16f);
+        grey.setStrokeWidth(size * edge);
         Path shape = new Path();
         float[] hull = hull(p);
         for (int i = 0; i < hull.length; i += 2) { if (i == 0) shape.moveTo(hull[0], hull[1]); else shape.lineTo(hull[i], hull[i + 1]); }
         shape.close();
         c.drawPath(shape, grey);
-        if (!arm) return;
+        if (arm == 0) return;
         float mx = (p[10] + p[18] + p[26] + p[34]) / 4, my = (p[11] + p[19] + p[27] + p[35]) / 4;
-        grey.setStrokeWidth(size * .95f);
-        c.drawLine(p[0], p[1], p[0] + (p[0] - mx) * 2.5f, p[1] + (p[1] - my) * 2.5f, grey);
+        grey.setStrokeWidth(size * arm);
+        c.drawLine(p[0], p[1], p[0] + (p[0] - mx) * far, p[1] + (p[1] - my) * far, grey);
     }
 
     /** The outline around these points, x and y after each other. */

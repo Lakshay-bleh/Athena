@@ -16,10 +16,10 @@ public class Reel extends BroadcastReceiver {
             try {
                 Warm w = Warm.get(c);
                 w.quick(c);
-                while (w.one() == null) Thread.sleep(50);
+                while (w.strict() == null) Thread.sleep(50);
                 long t = android.os.SystemClock.uptimeMillis();
                 for (File one : Objects.requireNonNull(dir.listFiles(File::isDirectory))) {
-                    Sight s = new Sight(w.hand, w::one, () -> w.quick(c));
+                    Sight s = new Sight(w.hand, w::one, w::strict, () -> w.quick(c));
                     JSONArray out = new JSONArray();
                     File[] all = one.listFiles((d, n) -> n.endsWith(".jpg"));
                     Arrays.sort(all);
@@ -34,9 +34,9 @@ public class Reel extends BroadcastReceiver {
                         for (Hand h : l) {
                             JSONArray k = new JSONArray();
                             for (float v : h.knuckles) k.put(v);
-                            hands.put(new JSONObject().put("shape", h.shape == Hand.FIST ? "fist" : h.shape == Hand.OPEN ? "open" : "between").put("x", h.x).put("y", h.y).put("size", h.size).put("side", h.side).put("k", k));
+                            hands.put(new JSONObject().put("shape", h.shape == Hand.FIST ? "fist" : h.shape == Hand.OPEN ? "open" : "between").put("x", h.x).put("y", h.y).put("size", h.size).put("side", h.side).put("sure", h.sure).put("k", k));
                         }
-                        out.put(new JSONObject().put("ms", took).put("hands", hands));
+                        out.put(new JSONObject().put("ms", took).put("near", s.brushed).put("hands", hands));
                         Thread.sleep(Math.max(1, 33 - took));
                     }
                     s.close();

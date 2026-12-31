@@ -132,7 +132,7 @@ public class Catch extends ComponentActivity {
     private void forget() { for (Uri u : saved) try { getContentResolver().delete(u, null, null); } catch (Exception e) { Log.w(TAG, "cleanup", e); } saved.clear(); if (folder != null) Several.clear(folder); }
 
     private void look() {
-        eyes.execute(() -> { try { Warm w = Warm.get(this); faces = w.face; finder = new Sight(w.hand, w::one, () -> w.quick(this)); model = w.hand; } catch (Exception e) { Log.e(TAG, "model", e); tell("{\"t\":\"nocamera\"}"); } });
+        eyes.execute(() -> { try { Warm w = Warm.get(this); faces = w.face; finder = new Sight(w.hand, w::one, w::strict, () -> w.quick(this)); model = w.hand; } catch (Exception e) { Log.e(TAG, "model", e); tell("{\"t\":\"nocamera\"}"); } });
         cameras = getSystemService(android.hardware.camera2.CameraManager.class); cameras.registerAvailabilityCallback(free, ui); ui.postDelayed(() -> { if (!bound) { taken = true; blind(); } }, 450);
     }
     /** A video call keeps its camera: two apps that both want it take it from each other again and again. The laptop hears about it and goes on with its own camera alone. */
@@ -192,7 +192,7 @@ public class Catch extends ComponentActivity {
         JSONObject o = new JSONObject(); Hand h = all.get(0);
         if (teach) { JSONArray f = new JSONArray(); for (double v : Hand.fingers(h.world)) f.put(Math.round(v * 1000) / 1000.0); o.put("fingers", f); }
         if (!whose) return o;
-        about(o, h); o.remove("x"); o.put("tall", Math.round(H * 1000f / W) / 1000.0); JSONArray more = new JSONArray();
+        about(o, h); o.remove("x"); o.put("tall", Math.round(H * 1000f / W) / 1000.0); o.put("near", finder.brushed); JSONArray more = new JSONArray();
         for (Hand q : all.subList(1, all.size())) { JSONObject m = new JSONObject().put("shape", name(q.shape)); about(m, q); more.put(m); }
         return more.length() == 0 ? o : o.put("more", more);
     }
@@ -201,6 +201,7 @@ public class Catch extends ComponentActivity {
         JSONArray k = new JSONArray();
         for (float v : h.knuckles) k.put(three(v));
         o.put("x", three(h.x)).put("y", three(h.y)).put("size", three(h.size)).put("side", three(h.side)).put("k", k);
+        if (h.sure != null) o.put("sure", h.sure.booleanValue());
     }
     private Toast words;
     private void show(String text, int buzz) { ui.post(() -> { if (done) return; if (words != null) words.cancel(); words = Toast.makeText(getApplicationContext(), Thing.brief(text, 160), Toast.LENGTH_SHORT); words.show(); if (buzz > 0) buzz(buzz); }); }
