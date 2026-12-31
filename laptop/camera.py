@@ -4,6 +4,7 @@ import time
 
 import cv2
 
+import lens
 import own
 from laptop import eyes
 
@@ -26,10 +27,10 @@ def there(): return own.CAMERA.isdigit() or os.path.isfile(own.CAMERA)
 
 
 def open(_=None):
-    if not own.CAMERA.isdigit(): return Film(own.CAMERA)
+    if not own.CAMERA.isdigit(): return lens.Straight(Film(own.CAMERA))
     for way in eyes.WAYS:
         cap = cv2.VideoCapture(int(own.CAMERA), way)
         if cap.isOpened(): break
         cap.release()
     for k, v in ((cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG")), (cv2.CAP_PROP_FRAME_WIDTH, 640), (cv2.CAP_PROP_FRAME_HEIGHT, 480), (cv2.CAP_PROP_FPS, 30)): cap.set(k, v)
-    return cap
+    return lens.Straight(cap)
