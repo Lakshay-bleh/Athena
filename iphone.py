@@ -731,7 +731,7 @@ def setup():
     (door.UNITS / UNITS[1]).write_text(
         f'[Unit]\nDescription=Athena: the page for an iPhone\n[Service]\nExecStart="{py if py.exists() else sys.executable}" "{HERE / "iphone.py"}" serve\nKillMode=process\n'
     )
-    for c in (["daemon-reload"], ["enable", "-q", UNITS[0]], ["restart", UNITS[0]]):
+    for c in (["daemon-reload"], ["enable", "-q", UNITS[0]], *door.afresh("athena-iphone")):
         subprocess.run(["systemctl", "--user", *c], check=True)
     return port
 

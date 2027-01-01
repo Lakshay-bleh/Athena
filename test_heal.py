@@ -67,6 +67,26 @@ class Heal(unittest.TestCase):
             self.assertEqual(heal.stuck()[0], heal.OK)
             kill.assert_not_called()
 
+    def test_the_port_is_held_again(self):
+        """systemd refuses it while the service still runs, so that has to end first."""
+        up, did = {"athena-door.service"}, []
+
+        def systemctl(*a, **k):
+            what, names = a[2], a[3:]
+            did.append(what)
+            if what == "stop":
+                up.difference_update(names)
+            elif names[0].replace(".socket", ".service") not in up:
+                up.add(names[0])
+
+        with (
+            mock.patch.object(heal, "run", systemctl),
+            mock.patch.object(heal, "there", lambda n: n.startswith("athena-door")),
+            mock.patch.object(heal, "unit", lambda n: n in up),
+        ):
+            self.assertEqual(heal.services()[0], heal.FIXED)
+        self.assertEqual((did, up), (["stop", "start"], {"athena-door.socket"}))
+
     def test_dead_socket_is_cleared(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "chrome-1.sock"

@@ -8,6 +8,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 - 203 more apps are known by name, 562 in all. [How each was checked](docs/apps.md#the-whole-list-asked-on-31-december-2026).
 - All Python code is laid out the usual way, one statement a line and at most 100 letters wide. Each file was compared with the one before: the same program, every remark kept.
+- Running install.sh while the phone was just talking to the laptop could leave nobody listening for it. "Check & fix" couldn't repair that either; now it does.
 - Picture codes have the full white edge scanners expect. 299 of 300 random codes were read at the first look, 295 before.
 - The README says how to connect the phone app that can be downloaded now, 3.2. It described the scanner of the next one.
 - The hand finder is loaded in less than half the time, .3 instead of .7 seconds on the laptop it was measured on. With a webcam at the laptop a throw can start that much sooner; a camera phone on the Wi-Fi still needs its own 3 seconds.

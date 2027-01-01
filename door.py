@@ -63,9 +63,16 @@ def setup():
     for c in (
         ["daemon-reload"],
         ["enable", "-q", "athena-door.socket"],
-        ["restart", "athena-door.socket"],
+        *afresh("athena-door"),
     ):
         subprocess.run(["systemctl", "--user", *c], check=True)
+
+
+def afresh(name):
+    """What to tell systemctl so that the port is held again. Nobody may hold it while its service
+    still runs, as when the phone is just talking to it: systemd refuses, and nothing would listen
+    any more once that service has gone to sleep."""
+    return ["stop", f"{name}.socket", f"{name}.service"], ["start", f"{name}.socket"]
 
 
 def note():
