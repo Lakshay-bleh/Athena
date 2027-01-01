@@ -33,7 +33,10 @@ def main():
             assert ask(do="touch", move=[5, 5]) and ask(do="touch", scroll=[0, 10]) and ask(do="touch", text="a"), "the phone can't be the touchpad"
             for act in ("next", "scroll down"): assert ask(do="hand", act=act), f"hand control: no {act}"
         for end in ("back", "close"):
-            assert ask(do="grab", title=TITLE, x=.3, y=.5), "it can't be grabbed"
+            since = time.monotonic()
+            while not ask(do="grab", title=TITLE, x=.3, y=.5):   # the first window after a new installation takes its time
+                assert time.monotonic() - since < 15, "it can't be grabbed"
+                time.sleep(.5)
             for i in range(20): ask(do="move", x=.3 + i * .02, y=.5); time.sleep(.03)
             assert ask(do="busy"), "nothing is in the hand"
             if "kde" in sys.argv and end == "back":

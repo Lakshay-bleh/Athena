@@ -17,12 +17,12 @@ put() {
     zypper) zypper -q --non-interactive install --no-recommends "$@" ;;
   esac >/tmp/put.log 2>&1 || { tail -5 /tmp/put.log; return 1; }
 }
-known() {   # a package of exactly this name, not only something that provides it
+known() {   # on openSUSE python3-gobject is a name that python313-gobject answers to
   case $family in
     apt) apt-cache show "$1" 2>/dev/null | grep -q "^Package: $1\$" ;;
     dnf) [ -n "$(dnf -q repoquery "$1" 2>/dev/null)" ] ;;
     pacman) pacman -Si "$1" >/dev/null 2>&1 ;;
-    zypper) zypper -q --non-interactive search -x -t package "$1" >/dev/null 2>&1 ;;
+    zypper) zypper -q --non-interactive search --provides -x "$1" >/dev/null 2>&1 ;;
   esac
 }
 good=0; bad=0
