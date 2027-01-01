@@ -18,7 +18,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.ArrayList;
 
-/** Home. Everything Athena can do, one tap away, and whatever is still missing before she can. */
+/** Home: four pages with a bar below. Each of them fits a phone's screen without scrolling. */
 public class Main extends Activity {
     private static final int FILES = 2, CALLS = 3;
     private static final int LEFT = Gravity.START | Gravity.CENTER_VERTICAL;
@@ -31,8 +31,14 @@ public class Main extends Activity {
     private ScrollView all;
     private int top;
 
-    /** One box of the page: how far below the last one, and on which side when there are two. */
-    private record Piece(View view, int gap, boolean right) { }
+    private static final int THROW = 0, LAPTOP = 1, NOTES = 2, HELP = 3;
+    private static final String[] TABS = {"Throw", "Laptop", "Notes", "Help"};
+    private static final int[] SIGNS = {R.drawable.hand_grab, R.drawable.laptop, R.drawable.camera, R.drawable.icon_face};
+    private final View[] tabs = new View[TABS.length];
+    private int tab = THROW;
+
+    /** One box: on which page, how far below the last one, and on which side when there are two. */
+    private record Piece(int tab, View view, int gap, boolean right) { }
     private final java.util.List<Piece> pieces = new ArrayList<>();
 
     @Override protected void onCreate(Bundle b) {
@@ -50,9 +56,10 @@ public class Main extends Activity {
         all.setOnApplyWindowInsetsListener((v, i) -> {
             top = i.getSystemWindowInsetTop();
             if (cloth != null) lay();
-            v.setPadding(i.getSystemWindowInsetLeft(), 0, i.getSystemWindowInsetRight(), dp(26) + i.getSystemWindowInsetBottom());
+            v.setPadding(i.getSystemWindowInsetLeft(), 0, i.getSystemWindowInsetRight(), dp(16));
             return i;
         });
+        if (b != null) tab = b.getInt("tab");
         FrameLayout whole = new FrameLayout(this);
         View bar = new View(this);   // so that the clock stays readable over what scrolls below it
         bar.setAlpha(0);
@@ -66,8 +73,53 @@ public class Main extends Activity {
             bar.setBackgroundColor(getColor(y > cloth.getHeight() - top - dp(16) ? R.color.paper : R.color.cloth));
             bar.setAlpha(y > dp(6) ? .94f : 0);
         });
-        setContentView(whole);
+        LinearLayout both = column();
+        both.addView(whole, new LinearLayout.LayoutParams(-1, 0, 1));
+        both.addView(bar(), new LinearLayout.LayoutParams(-1, -2));
+        setContentView(both);
         if (b == null) Setup.first(this);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putInt("tab", tab);
+    }
+
+    /** Back leads to the first page before it leads out. */
+    @Override public void onBackPressed() {
+        if (tab == THROW) super.onBackPressed();
+        else turn(THROW);
+    }
+
+    /** The four pages, always in reach of the thumb. */
+    private View bar() {
+        LinearLayout row = new LinearLayout(this);
+        row.setBackgroundColor(getColor(R.color.cloth));
+        row.setOnApplyWindowInsetsListener((v, i) -> {
+            int side = Room.side(this, Room.LINE);
+            v.setPadding(side + dp(8) + i.getSystemWindowInsetLeft(), dp(6), side + dp(8) + i.getSystemWindowInsetRight(), dp(6) + i.getSystemWindowInsetBottom());
+            return i;
+        });
+        for (int n = 0; n < TABS.length; n++) {
+            int to = n;
+            LinearLayout one = column();
+            one.setPadding(0, dp(6), 0, dp(9));
+            one.addView(sticker(SIGNS[n], 0), size(-1, 34));
+            TextView name = words(TABS[n], 16, R.color.ink);
+            name.setGravity(Gravity.CENTER);
+            name.setMaxLines(1);
+            one.addView(name);
+            tabs[n] = button(one, TABS[n], v -> turn(to));
+            row.addView(one, third());
+        }
+        return row;
+    }
+
+    private void turn(int to) {
+        boolean other = tab != to;
+        tab = to;
+        if (other) arrange();
+        all.scrollTo(0, 0);
     }
 
     @Override protected void onPause() { super.onPause(); Headset.watch(null); Newer.watch(null); }
@@ -76,23 +128,23 @@ public class Main extends Activity {
         super.onResume();
         Share.offer(getApplicationContext());
         pieces.clear();
-        put(Setup.card(this), 14, false);   // what this phone still needs. Once it is all there, never seen again
-        if (Newer.name(this) != null) put(newer(), 14, false);
-        put(moves(), 16, false);
-        put(phones(), 20, false);
-        if (Door.known(this)) put(new Side(this), 20, false);
-        put(snap(), 26, true);
-        put(webcam(), 18, true);
-        put(notebooks(), 12, true);
-        put(recent(), 12, true);
-        put(sending(), 22, true);
-        put(calls(), 22, false);
-        put(care(), 24, false);
-        put(more(), 34, true);
+        put(THROW, Setup.card(this), 14, false);   // what this phone still needs. Once it is all there, never seen again
+        if (Newer.name(this) != null) put(THROW, newer(), 14, false);
+        put(THROW, moves(), 16, false);
+        put(THROW, phones(), 16, true);
+        put(LAPTOP, sending(), 12, false);
+        put(LAPTOP, webcam(), 16, true);
+        put(LAPTOP, more(), 26, true);
+        put(LAPTOP, calls(), 16, true);
+        put(NOTES, snap(), 40, false);
+        put(NOTES, notebooks(), 18, true);
+        put(NOTES, recent(), 18, true);
+        put(HELP, care(), 14, false);
+        if (Door.known(this)) put(HELP, new Side(this), 18, true);
         arrange();
     }
 
-    private void put(View v, int gap, boolean right) { if (v != null) pieces.add(new Piece(v, gap, right)); }
+    private void put(int tab, View v, int gap, boolean right) { if (v != null) pieces.add(new Piece(tab, v, gap, right)); }
 
     /** Turned, unfolded, or next to another app: the same boxes are laid out anew, so what stands on them stays. */
     @Override public void onConfigurationChanged(android.content.res.Configuration c) {
@@ -105,10 +157,15 @@ public class Main extends Activity {
         page.removeAllViews();
         page.addView(hello());
         lookForLaptop();
+        for (int n = 0; n < tabs.length; n++) {
+            tabs[n].setSelected(n == tab);
+            tabs[n].setBackground(n == tab ? new Ink(this, Ink.Is.PANEL, R.color.blush) : null);
+        }
         boolean two = Room.two(this);
         LinearLayout left = two ? column() : page, right = two ? column() : page;
         for (Piece p : pieces) {
             if (p.view.getParent() instanceof ViewGroup old) old.removeView(p.view);
+            if (p.tab != tab) continue;
             (p.right ? right : left).addView(p.view, below(p.gap));
         }
         if (two) {
@@ -128,22 +185,22 @@ public class Main extends Activity {
     /** The cloth goes from edge to edge, and she sits in its middle. */
     private void lay() {
         int side = Room.side(this, Room.LINE);
-        cloth.setPadding(side + dp(10), top + dp(6), side + dp(16), dp(34));
+        cloth.setPadding(side + dp(10), top + dp(6), side + dp(16), dp(small() ? 26 : 34));
     }
 
     /** Athena on her tablecloth, telling how the laptop is. */
     private View hello() {
-        boolean tight = tight();
+        boolean small = small(), tight = tight() && !small;
         cloth = tight ? column() : new LinearLayout(this);
         cloth.setGravity(tight ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
         cloth.setBackground(new Ink(this, Ink.Is.CLOTH, R.color.check));
         lay();
-        cloth.addView(new Face(this), size(164, 172));
+        cloth.addView(new Face(this), small ? size(84, 88) : size(164, 172));
 
         LinearLayout says = column();
         says.setBackground(new Ink(this, tight ? Ink.Is.BUBBLE_UP : Ink.Is.BUBBLE, R.color.card));
-        says.setPadding(dp(tight ? 20 : 30), dp(tight ? 26 : 14), dp(18), dp(16));
-        says.addView(words("Hi, I'm Athena!", 25, R.color.ink));
+        says.setPadding(dp(tight ? 20 : 30), dp(tight ? 26 : small ? 6 : 14), dp(18), dp(small ? 8 : 16));
+        if (!small) says.addView(words("Hi, I'm Athena!", 25, R.color.ink));
         LinearLayout row = new LinearLayout(this);
         row.setGravity(LEFT);
         pc = sticker(R.drawable.laptop, 0);
@@ -155,6 +212,9 @@ public class Main extends Activity {
         cloth.addView(says, tight ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         return cloth;
     }
+
+    /** She makes room where there is more to show: on the other pages, and while this phone still needs something. */
+    private boolean small() { return tab != THROW || Room.flat(this) || Setup.needs(this); }
 
     /** Large letters or a narrow phone: things go below each other. */
     private boolean tight() {
@@ -424,7 +484,7 @@ public class Main extends Activity {
                 try {
                     org.json.JSONArray mine = Care.look(getApplicationContext());
                     for (int i = 0; i < mine.length(); i++) heard.step(mine.getJSONObject(i));
-                    if (!Door.known(this)) heard.step(new org.json.JSONObject().put("state", "you").put("text", "Open \"Athena: Set up phone\" on your laptop and scan its code"));
+                    if (!Door.known(this)) heard.step(new org.json.JSONObject().put("state", "you").put("text", "Open Athena on your laptop, choose \"Connect a device\" and scan the code"));
                     else if (!Door.check(this, heard)) heard.step(new org.json.JSONObject().put("state", "you").put("text", "Your laptop didn't answer. Wake it and join the same Wi-Fi"));
                 } catch (Exception e) {
                     android.util.Log.w(Catch.TAG, "care", e);

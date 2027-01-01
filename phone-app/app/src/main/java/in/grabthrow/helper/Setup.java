@@ -53,7 +53,7 @@ public class Setup extends Activity {
         ComponentName eyes = new ComponentName(c, Grabber.class), ears = new ComponentName(c, Opener.class);
         Uri me = Uri.parse("package:" + c.getPackageName());
 
-        must(l, "laptop", "Meet your laptop", "Open \"Athena: Set up phone\" there and scan its code", null, R.drawable.laptop, Door.known(c) || !Friends.all(c).isEmpty(), List.of());
+        must(l, "laptop", "Meet your laptop", "Open Athena there, choose \"Connect a device\" and scan the code", null, R.drawable.laptop, Door.known(c) || !Friends.all(c).isEmpty(), List.of());
         must(l, "eyes", "Grab from this screen", b.apps(), null, R.drawable.hand_grab, Grabber.on != null, List.of(lit(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), eyes)));
         Intent all = lit(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), ears);
         must(l, "ears", "Hear your notifications", "Switch Athena on", null, R.drawable.laptop, c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(ears),
@@ -120,8 +120,9 @@ public class Setup extends Activity {
         LinearLayout card = l.column();
         card.setBackground(new Ink(a, Ink.Is.NOTE, R.color.card));
         card.setPadding(l.dp(18), l.dp(28), l.dp(18), l.dp(18));
-        card.addView(l.words(left.size() == 1 ? "One last thing" : left.size() + " little things first", 23, R.color.ink));
-        for (Step s : left) card.addView(l.row(s.name, false, v -> a.startActivity(new Intent(a, Setup.class).putExtra("step", s.id))));
+        card.addView(l.words(left.size() == 1 ? "One last thing" : left.size() + " little things first. Next:", 23, R.color.ink));
+        Step s = left.get(0);   // one at a time; each leads on to the next
+        card.addView(l.row(s.name, false, v -> a.startActivity(new Intent(a, Setup.class).putExtra("step", s.id))));
         return card;
     }
 

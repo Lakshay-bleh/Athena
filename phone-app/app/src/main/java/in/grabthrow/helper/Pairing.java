@@ -174,7 +174,7 @@ public class Pairing extends ComponentActivity {
     private void scan() {
         scanning = true;
         title.setText(laptop ? "Scan the laptop's code" : "Scan the other phone");
-        says.setText(laptop ? "On the laptop, open \"Athena: Set up phone\" and point the camera at the code there." : "Point the camera at the code on the other phone.");
+        says.setText(laptop ? "On the laptop, open Athena, choose \"Connect a device\" and point the camera at the code there." : "Point the camera at the code on the other phone.");
         other.setText(laptop ? "Not now" : "Show my code instead");
         picture.setImageDrawable(null);
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
@@ -237,7 +237,7 @@ public class Pairing extends ComponentActivity {
     private void join(String text) {
         Invite i = Invite.read(text);
         if (i == null || i.id.equals(mine.id)) {
-            say(i != null ? "That's this phone's own code." : laptop ? "That's another kind of code. Open \"Athena: Set up phone\" on the laptop." : "That's another kind of code. Open Phone to phone in Athena on the other phone.");
+            say(i != null ? "That's this phone's own code." : laptop ? "That's another kind of code. Open Athena on the laptop and choose \"Connect a device\"." : "That's another kind of code. Open Phone to phone in Athena on the other phone.");
             return;
         }
         if (Friends.isBlocked(this, i.id)) {

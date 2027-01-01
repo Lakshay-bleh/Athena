@@ -110,7 +110,7 @@ final class Side extends LinearLayout {
         TextView t = words(name, 19);
         t.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         t.setMinHeight(dp(48));
-        t.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, new Ink(getContext(), end, R.color.tomato), null);
+        t.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, new Ink(getContext(), end, end == Ink.Is.BOX ? R.color.card : R.color.tomato), null);
         GradientDrawable edge = new GradientDrawable();
         edge.setColor(-1);
         edge.setCornerRadius(dp(10));
