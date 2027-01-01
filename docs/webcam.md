@@ -8,7 +8,7 @@ Picture and sound go over Athena's own encrypted line. Wireless debugging is not
 
 ## Which apps see it
 
-Run `python3 webcam.py check`, or Check & fix. It says in one sentence what works on this laptop.
+Run `athena webcam check`, or Check & fix. It says in one sentence what works on this laptop.
 
 - **With a free v4l2loopback camera**, it is an ordinary camera, which is what Zoom, Meet in Chrome and most others look for.
 - **Without one**, it is a PipeWire camera called Athena. Firefox can show those when `media.webrtc.camera.allow-pipewire` is on in `about:config`. Chrome has `chrome://flags/#enable-webrtc-pipewire-camera`. Apps that only know ordinary cameras don't list it.

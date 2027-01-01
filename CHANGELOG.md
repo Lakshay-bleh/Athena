@@ -6,6 +6,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- One command for the terminal, `athena`: `athena setup`, `athena check`, `athena notes`, `athena cameras` and more. `athena --help` lists them. install.sh puts it into `~/.local/bin`, and `--remove` takes it out again.
+- All Python code is one package, `athena/`, and the tests are in `tests/`. Other programs can use the hand tracking: `from athena import eyes, hand`. `pip install .` works too. An installation from before goes on working until its next update has run.
 - 203 more apps are known by name, 562 in all. [How each was checked](docs/apps.md#the-whole-list-asked-on-31-december-2026).
 - All Python code is laid out the usual way, one statement a line and at most 100 letters wide. Each file was compared with the one before: the same program, every remark kept.
 - Running install.sh while the phone was just talking to the laptop could leave nobody listening for it. "Check & fix" couldn't repair that either; now it does.

@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
+ROOT = HERE.parents[2]
 DIST = ROOT / "dist"
 README = """Athena
 
@@ -26,7 +26,7 @@ To remove Athena: click it beside the clock, Quit, then delete this folder.
 def pictures(to):
     from PIL import Image
 
-    face = Image.open(ROOT / "laptop/athena.png").convert("RGBA")
+    face = Image.open(ROOT / "athena/data/athena.png").convert("RGBA")
     to.mkdir(parents=True, exist_ok=True)
     for name, wide, high in (
         ("StoreLogo", 50, 50),
