@@ -13,6 +13,9 @@ const NAMED = Object.fromEntries(['BackSpace', 'Delete', 'Return', 'Left', 'Righ
 NAMED[Clutter.KEY_KP_Enter] = 'Return'; NAMED[Clutter.KEY_ISO_Left_Tab] = 'Tab';
 const EDIT = {a: 'all', c: 'copy', v: 'paste', x: 'cut', z: 'undo'};
 
+// does the grab have the keyboard? Since GNOME 51 it has all or nothing, and GrabState is gone
+const holds = (grab) => Clutter.GrabState ? (grab.get_seat_state?.() & Clutter.GrabState.KEYBOARD) !== 0 : !grab.is_revoked?.();
+
 export class Keys {
   /** start: runs keys.py with these flags; sign: the small line at the top. */
   constructor(start, sign) { this._start = start; this._sign = sign; this.on = false; }
@@ -53,7 +56,7 @@ export class Keys {
     [this._phone, top, low].forEach((c) => all.add_child(c)); Main.uiGroup.add_child(all);
     for (const [l, y] of [[top, this._phone.y - 62], [low, this._phone.y + high + 22]]) { const put = () => l.set_position(Math.round(a.x + (a.width - l.width) / 2), y); l.connect('notify::width', put); put(); }
     this._grab = Main.pushModal(all, {actionMode: Shell.ActionMode.POPUP});
-    if (!this._grab || (this._grab.get_seat_state?.() & Clutter.GrabState.KEYBOARD) === 0) return false;
+    if (!this._grab || !holds(this._grab)) return false;
     all.grab_key_focus(); all.connect('event', (_a, e) => this._event(e));
     global.stage.set_key_focus(all); this.on = true; return true;
   }

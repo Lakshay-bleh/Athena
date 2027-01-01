@@ -9,6 +9,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Photo from 'resource:///org/gnome/shell/ui/screenshot.js';
 
 const CLIP = St.ClipboardType.CLIPBOARD;
+const backend = () => Clutter.get_default_backend?.() ?? global.stage.context.get_backend();   // the first is gone since GNOME 51
 const now = () => GLib.get_monotonic_time() / 1e6;
 
 /** What a sign in hand mode presses. Page Up and Page Down are what a presenter's clicker sends, so every slide show knows them. */
@@ -94,7 +95,7 @@ export default class GrabThrow {
   /** One sign in hand mode. False when nothing in front could take it. */
   _hand(act) {
     if (Main.actionMode !== Shell.ActionMode.NORMAL) return false;
-    const seat = Clutter.get_default_backend().get_default_seat(), time = GLib.get_monotonic_time();
+    const seat = backend().get_default_seat(), time = GLib.get_monotonic_time();
     if (act in PRESS) {
       this._keyboard ??= seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
       this._keyboard.notify_keyval(time, PRESS[act], Clutter.KeyState.PRESSED); this._keyboard.notify_keyval(time + 1000, PRESS[act], Clutter.KeyState.RELEASED); return true;
@@ -112,7 +113,7 @@ export default class GrabThrow {
 
   /** The phone's finger and its keys, already looked through by remote.py. False when nothing could take it. */
   _touch(m) {
-    const seat = Clutter.get_default_backend().get_default_seat(), time = GLib.get_monotonic_time(), {PRESSED, RELEASED} = Clutter.KeyState;
+    const seat = backend().get_default_seat(), time = GLib.get_monotonic_time(), {PRESSED, RELEASED} = Clutter.KeyState;
     this._wheel ??= seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
     this._keyboard ??= seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
     const button = (which, down) => { this._wheel.notify_button(time, which, down ? Clutter.ButtonState.PRESSED : Clutter.ButtonState.RELEASED); this._holds = down ? which : null; };
