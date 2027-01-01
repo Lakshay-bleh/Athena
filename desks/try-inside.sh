@@ -11,7 +11,7 @@ case " $ID ${ID_LIKE:-} " in *" debian "*) family=apt ;; *" fedora "*) family=dn
 
 put() {
   case $family in
-    apt) DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$@" ;;
+    apt) apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$@" ;;
     dnf) dnf install -y -q --setopt=install_weak_deps=False "$@" ;;
     pacman) pacman -S --needed --noconfirm --noprogressbar "$@" ;;
     zypper) zypper -q --non-interactive install --no-recommends "$@" ;;
@@ -33,12 +33,12 @@ wait_for() { n=0; while ! eval "$1" >/dev/null 2>&1 && [ $n -lt 150 ]; do sleep 
 case ${1:-} in
 prepare)
   case $family in
-    apt) apt-get update -qq; put sudo git ca-certificates python3 dbus procps ;;
+    apt) put sudo git ca-certificates python3 dbus procps ;;
     dnf) put sudo git python3 dbus-daemon procps-ng diffutils util-linux ;;
     pacman) pacman -Syu --noconfirm --noprogressbar >/tmp/put.log 2>&1 || tail -5 /tmp/put.log; put sudo git python dbus procps-ng diffutils ;;
     zypper) zypper -q --non-interactive --gpg-auto-import-keys refresh >/dev/null; put sudo git python3 dbus-1 dbus-1-daemon procps gawk diffutils util-linux ;;
   esac || exit 1
-  useradd -m -s /bin/sh newcomer; echo 'newcomer ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/newcomer
+  useradd -m -s /bin/sh newcomer; echo 'newcomer ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/newcomer; chmod 440 /etc/sudoers.d/newcomer
   mkdir -p /run/user/"$(id -u newcomer)" /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
   chown newcomer: /run/user/"$(id -u newcomer)"; chmod 700 /run/user/"$(id -u newcomer)"; chown -R newcomer: /home/newcomer
   echo "$PRETTY_NAME, $(/usr/bin/python3 --version)" ;;
@@ -49,7 +49,8 @@ desktop)
     sway:*) put sway ;;
     kde:apt) put kwin-wayland ;; kde:zypper) put kwin6 ;; kde:*) put kwin ;;
     *) echo "not known: $2"; exit 1 ;;
-  esac ;;
+  esac || exit 1
+  [ "$family" != apt ] || rm -rf /var/lib/apt/lists/* ;;   # as on a system that was just put on the disk from a stick
 names)
   # every "need" line has one name for each of apt, dnf, pacman and zypper
   case $family in apt) n=1 ;; dnf) n=2 ;; pacman) n=3 ;; zypper) n=4 ;; esac

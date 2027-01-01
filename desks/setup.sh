@@ -87,7 +87,9 @@ fetch() {   # what is missing, in one go
   esac
   # shellcheck disable=SC2086
   set -- "$@" $lack
-  [ "$(id -u)" = 0 ] || set -- sudo "$@"
-  echo "Still missing. This installs it:"; echo "  $*"
-  "$@"
+  root=sudo; [ "$(id -u)" != 0 ] || root=""
+  echo "Still missing. This installs it:"
+  if [ "$family" = apt ]; then echo "  ${root:+$root }apt-get update"; $root apt-get update -q || true; fi   # a list that is old or was never fetched names files that aren't there
+  echo "  ${root:+$root }$*"
+  $root "$@" || { [ "$family" != pacman ] || echo "If files weren't found, the system is behind its package list. Bring it up to date with \"sudo pacman -Syu\", then run this again."; return 1; }
 }
