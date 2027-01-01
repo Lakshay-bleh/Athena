@@ -47,6 +47,8 @@ What lands is the real thing: the same web page at the same place, the same seco
 
 ## Set it up
 
+New here? The [step-by-step tutorial](https://athena.escanor.in/docs/tutorial) shows what you should see after every step.
+
 You need:
 
 - Linux with Python 3.12 or newer and Chrome. Desktop: GNOME 46 to 51, Plasma 6, Cinnamon (Mint), XFCE, Sway or Hyprland. [What works where](docs/desktops.md), [what goes along from which program](docs/programs.md)

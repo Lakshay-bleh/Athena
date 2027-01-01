@@ -2,7 +2,7 @@ plugins { id "com.android.application" version "9.1.0" }
 android {
   namespace "in.grabthrow.helper"
   compileSdk 36
-  defaultConfig { applicationId "in.grabthrow.helper"; minSdk 29; targetSdk 35; versionCode 15; versionName "3.8.1"; ndk { abiFilters "arm64-v8a" } }
+  defaultConfig { applicationId "in.grabthrow.helper"; minSdk 29; targetSdk 35; versionCode 33; versionName "3.26"; ndk { abiFilters project.hasProperty("tv") ? "armeabi-v7a" : "arm64-v8a" } }   // -Ptv: for TVs, most of which are 32-bit
   // Your own signing key: phone-helper/key.jks and its password in key.pass. Neither is in the repository; without them the debug key is used.
   def key = file("../../phone-helper/key.jks"), pass = file("../../phone-helper/key.pass")
   if (key.exists()) signingConfigs { own { storeFile key; storePassword pass.text.trim(); keyPassword pass.text.trim()
@@ -19,4 +19,7 @@ dependencies {
   implementation "androidx.camera:camera-lifecycle:1.6.1"
   implementation "androidx.activity:activity:1.10.1"
   implementation "com.google.mlkit:text-recognition:16.0.1"
+  implementation "com.google.zxing:core:3.5.3"
+  testImplementation "junit:junit:4.13.2"
+  testImplementation "org.json:json:20240303"
 }

@@ -7,7 +7,9 @@ final class Hand {
     static final int NONE = 0, BETWEEN = 1, FIST = 2, OPEN = 3;
     final int shape; final float x, y, size, facing;
     /** For the laptop, which decides whose hand it is: 1 right, -1 left, less when not sure; and the four knuckles, x and y after each other. */
-    float side, show; float[] knuckles; List<Landmark> world;
+    float side, show, wide = 1, tall = 1; float[] knuckles, points;   // points: all 21, in pixels
+    List<Landmark> world;
+    Boolean sure;   // a second, stricter look found an open hand in the same place, or did not; null: nobody looked twice
     /** A finger this far out is open, one no further out than the second is closed. Someone's own hand can have other limits, see teach.py. */
     static volatile double up = 1.15, down = 1.15;
     static double[] fingers(List<Landmark> w) { double[] f = new double[4]; int n = 0; for (int[] j : new int[][]{{8, 6}, {12, 10}, {16, 14}, {20, 18}}) f[n++] = far(w, j[0]) / Math.max(1e-6, far(w, j[1])); return f; }
@@ -23,7 +25,7 @@ final class Hand {
         int shape = out >= 3 ? OPEN : shut ? FIST : BETWEEN;
         if (pinch) { double palm = far(w, 9), gap = apart(w, 4, 8) / (palm == 0 ? 1 : palm); shape = gap < .28 ? FIST : gap > .42 ? OPEN : BETWEEN; }   // thumb tip to finger tip, against the length of the palm
         Hand h = new Hand(shape, x, y, (float) Math.hypot((p.get(0).x() - p.get(9).x()) * wide, (p.get(0).y() - p.get(9).y()) * tall) / Math.max(wide, tall), facing(w));
-        h.show = shown(w, p, tall / wide); h.world = w; h.knuckles = new float[8]; int n = 0; for (int i : new int[]{5, 9, 13, 17}) { h.knuckles[n++] = p.get(i).x(); h.knuckles[n++] = p.get(i).y(); }
+        h.show = shown(w, p, tall / wide); h.world = w; h.wide = wide; h.tall = tall; h.points = new float[42]; for (int i = 0; i < 21; i++) { h.points[i * 2] = p.get(i).x() * wide; h.points[i * 2 + 1] = p.get(i).y() * tall; } h.knuckles = new float[8]; int n = 0; for (int i : new int[]{5, 9, 13, 17}) { h.knuckles[n++] = p.get(i).x(); h.knuckles[n++] = p.get(i).y(); }
         return h;
     }
     /** 0 to 1: how much a hand is held up to the camera, fingers above the wrist and its flat side to us. The same rule as shown() in eyes.py. tall: how high the picture is for its width. */
