@@ -11,6 +11,26 @@ from athena import HERE, ROOT
 # ---- what runs inside each copy
 
 
+class Pictures:
+    """The time for carry.py: picture after picture 1/30 s apart, however long the computer really
+    took for one. In between it goes on, so nothing that waits for it waits for ever."""
+
+    def __init__(self):
+        self.start = time.time()
+        self.at, self.real = self.start, time.monotonic()
+        self.count = 0
+
+    def next(self):
+        self.at, self.real = self.start + self.count / 30, time.monotonic()
+        self.count += 1
+
+    def time(self):
+        return self.at + time.monotonic() - self.real
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+
 def desktop():
     """In the place of the desktop's add-on: answers yes, and writes down every word."""
     from athena import door
@@ -109,10 +129,13 @@ def role(what, *more):
         from athena import carry, mates
 
         item, card, phone = json.loads(more[0]), carry.Card(), mates.Nobody()
+        # each picture comes 1/30 s after the one before, also on a computer that is busy
+        carry.time = clock = Pictures()
         c = carry.Carry(item, {}, 0.5, 0.5, phone, carry.Judge(), card)
         end = None
         for shape, x, secs in json.loads(more[1]):
             for _ in range(int(secs * 30)):
+                clock.next()
                 if end := c.hand(shape, 0, x, 0.5, 0.3):
                     break
                 time.sleep(1 / 30)
@@ -593,7 +616,8 @@ class Two(unittest.TestCase):
 
     def test_a_quick_opening_stays(self):
         self.pair()
-        self.a.do("hands", json.dumps(LINK), json.dumps([["fist", 0.5, 0.3], ["open", 0.5, 3]]))
+        # open for 0.2 s counts, and the names come after 0.5 s: 0.3 s of fist would be just at the edge
+        self.a.do("hands", json.dumps(LINK), json.dumps([["fist", 0.5, 0.25], ["open", 0.5, 3]]))
         self.assertEqual(
             (self.b.lines("opened"), [m for m in self.a.card() if m["do"] == "names"]), ([], [])
         )
