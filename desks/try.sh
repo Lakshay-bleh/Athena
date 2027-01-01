@@ -7,7 +7,7 @@ set -eu
 image=${1:?Which image? For example ubuntu:24.04}; shift
 [ $# -gt 0 ] || set -- gnome xfce
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-name=athena-try-$(printf %s "$image" | tr -c 'a-z0-9\n' -)
+name=athena-try-$(printf %s "$image" | tr -c 'a-z0-9\n' -)-$(date +%d%H%M)
 hide=""; [ ! -d /sys/class/video4linux ] || hide="--tmpfs /sys/class/video4linux"   # the names of this computer's cameras are nobody's business in there
 docker run -d --init --cap-add SYS_NICE $hide --name "$name" --memory 3g --cpus 4 "$image" sleep 7200 >/dev/null
 docker exec "$name" mkdir -p /home/newcomer/Athena
