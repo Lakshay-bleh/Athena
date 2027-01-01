@@ -6,7 +6,7 @@ home.py --page NAME   opens one of its pages, in the window that is open already
 
 import argparse, importlib, subprocess, sys, threading, time
 from pathlib import Path
-import asone, door
+from athena import asone, door
 
 HERE = Path(__file__).resolve().parent
 ID = "in.grabthrow.Athena"
@@ -42,7 +42,7 @@ STALE = 60  # seconds until the phone is asked again when somebody comes back
 def battery(root=Path("/sys/class/power_supply")):
     """This laptop's own, in the same words as the phone's. Empty without one. A mouse has one too,
     but says that it is only a device's."""
-    import remote
+    from athena import remote
 
     def says(d, k):
         try:
@@ -62,21 +62,21 @@ def battery(root=Path("/sys/class/power_supply")):
 
 def linked():
     """Whether an Android phone was ever set up here."""
-    import own
+    from athena import own
 
     return bool((door.note() or {}).get("phone") or door.LINE.exists() or own.PHONE)
 
 
 def pages():
     """The names of the iPhones and iPads that have a page here."""
-    import iphone
+    from athena import iphone
 
     return [d.get("name") or "iPhone" for d in iphone.devices().values()]
 
 
 def state():
     """What is there, without asking the phone."""
-    import direct, own
+    from athena import direct, own
 
     s, a = door.tell("card.sock", 2, do="awake")
     if s:
@@ -187,7 +187,7 @@ def later(ask, then):
 def front(Page, open_):
     """The first page."""
     from gi.repository import Adw, Gtk, Pango
-    import remote
+    from athena import remote
 
     page = Page("Athena", STYLE, ["athena"])
     page.asked, page.now, page.answer = -STALE, None, None
@@ -307,7 +307,7 @@ def front(Page, open_):
 def window(Page, open_):
     """Connect a device: which one?"""
     from gi.repository import Gtk
-    import direct
+    from athena import direct
 
     page = Page("Connect a device", STYLE, ["athena"])
     box = Gtk.Box(
@@ -347,7 +347,7 @@ def window(Page, open_):
 
 def app():
     from gi.repository import Adw, Gio, GLib
-    import frame
+    from athena import frame
 
     class Window(Adw.ApplicationWindow):
         def __init__(self, app):
@@ -425,7 +425,7 @@ def app():
             self.start("/usr/bin/python3", HERE / "booklet.py", folder)
 
         def do(self, name):
-            import direct
+            from athena import direct
 
             if name == "mirror" and not direct.KNOWN.exists():
                 return self.open("wireless")

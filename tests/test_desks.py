@@ -3,8 +3,8 @@ from pathlib import Path
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
-import home
-from desks import ask, hypr, kwin_keys, sway
+from athena import home
+from athena.desks import ask, hypr, kwin_keys, sway
 
 
 def leaf(id, **more):

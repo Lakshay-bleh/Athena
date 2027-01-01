@@ -1081,7 +1081,7 @@ if __name__ == "__main__":
     elif what == ["send"] and sys.argv[2:]:
         sys.exit(send(sys.argv[2:]))
     elif not what:
-        import home
+        from athena import home
 
         sys.exit(home.main(["--page", "iphone"]))
     else:

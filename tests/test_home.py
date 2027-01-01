@@ -3,7 +3,7 @@
 import contextlib, io, json, os, runpy, shutil, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
-import checkup, home
+from athena import checkup, home
 
 HERE = Path(__file__).resolve().parent
 ALL = {"linked": True, "pages": [], "name": "Pixel", "helper": True, "screen": True}
@@ -127,7 +127,7 @@ if name in ("meet.py", "iphone.py", "mine.py"):
 BEGIN = """
 import os, subprocess, sys, time
 sys.path.insert(0, sys.argv[1])
-import direct, home
+from athena import direct, home
 from pathlib import Path
 asked = []
 direct.seen = lambda kind: asked.append(kind) or time.sleep(.05) or {}

@@ -460,6 +460,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["serve"]:
         serve(lambda m: print(json.dumps(m), flush=True), sys.stdin)
     else:
-        import home
+        from athena import home
 
         sys.exit(home.main(["--page", "android"]))

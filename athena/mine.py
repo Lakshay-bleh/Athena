@@ -444,6 +444,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["learn"]:
         watch()
     else:
-        import home
+        from athena import home
 
         sys.exit(home.main(["--page", "signs"]))

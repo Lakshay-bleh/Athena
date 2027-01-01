@@ -795,6 +795,6 @@ def window(Page):
 
 
 if __name__ == "__main__":
-    import home
+    from athena import home
 
     sys.exit(home.main(["--page", "recent"]))

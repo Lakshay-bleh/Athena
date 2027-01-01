@@ -327,11 +327,11 @@ def window(Page):
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["pair"]:
-        import home
+        from athena import home
 
         sys.exit(home.main(["--page", "wireless"]))
     elif sys.argv[1:] == ["drawn"]:
-        import meet
+        from athena import meet
 
         sys.stdout.buffer.write(meet.drawn(sys.stdin.read()))
     elif sys.argv[1:2] == ["seen"]:

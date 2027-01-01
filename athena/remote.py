@@ -340,7 +340,7 @@ def python():
 def window(Page):
     """Fills a page of Athena's window, see frame.py."""
     from gi.repository import Adw, GLib, Gtk
-    import own
+    from athena import own
 
     class Window(Page):
         def __init__(self):
@@ -552,7 +552,7 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["allow"]:
         allow()
     elif not sys.argv[1:]:
-        import home
+        from athena import home
 
         sys.exit(home.main(["--page", "phone"]))
     else:

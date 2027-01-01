@@ -1453,7 +1453,7 @@ def main(args):
         print("No booklet found.")
         return 1
     if not folder:
-        import home
+        from athena import home
 
         return home.main(["--page", "notes"])
     if (a := say(do="page", folder=str(folder), page=page, front=True)) and a.get("ok"):
