@@ -6,13 +6,13 @@ All addresses, keys and ids on this page are made up.
 
 ## Overview
 
-There are four connections:
+These are the main connections:
 
 | Name | Who listens | When | Used for |
 |---|---|---|---|
 | The throw line | Laptop, on a new port each time | From the shortcut to the landing | Hands, pictures, files, everything in a throw |
-| The phone's line | Phone, on a port it keeps | While the app's accessibility service is on | One short call: "a throw begins" |
-| The door | Laptop, on a port chosen at setup | Always, by systemd | Pages sent with "Send to laptop" |
+| The phone's line | Phone, on a port it keeps | While the app's accessibility service is on | The call "a throw begins", and what the laptop asks or sends between throws |
+| The door | Laptop, on a port chosen at setup | Always, by systemd | Everything the phone starts: pages, files, a throw, calls |
 | Native messaging | Chrome starts `host.py` | While Chrome runs | Asking for tabs, closing one |
 
 ```mermaid
@@ -21,7 +21,7 @@ sequenceDiagram
   participant K as KDE Connect
   participant P as Phone
   L->>P: phone's line: "GT1 address port key"
-  Note over L,K: if nobody answers
+  Note over L,K: only for apps from before the phone's line
   L->>K: ping with the same text
   K->>P: notification
   P->>L: connects to the throw line
@@ -37,9 +37,11 @@ sequenceDiagram
 ## What KDE Connect does
 
 - **Pairing.** You trust the phone once, there.
-- **Finding the phone.** The laptop reads the phone's address from KDE Connect's own open connection: `address()` in `phone.py`.
-- **The first call.** Before the phone knows the laptop's key, the call goes as a KDE Connect ping. The same way is used when the direct call isn't heard.
-- **The simple way.** If the floating window isn't there, links, text and files go over KDE Connect itself. The phone fetches files from the laptop on ports 1739 to 1764.
+- **Finding the phone.** For such an app, the laptop can read the phone's address from KDE Connect's own open connection.
+- **The call, for older apps.** An app that isn't reached on the phone's line, such as the one in release 0.2.0 before its first throw, is called with a KDE Connect ping.
+- **Files between throws, for older apps.** They go over KDE Connect itself.
+
+For a newer app none of this is used. The laptop keeps the phone's last address and looks for it in the network they share: `where.py`.
 
 Everything else goes over Athena's own lines.
 
@@ -79,7 +81,7 @@ AES-GCM is a cipher that hides a message and also shows if it was changed. It ne
 
 The laptop accepts frames up to 8 MiB, the phone up to 2 MiB.
 
-The code is `Phone` in [`carry.py`](../../carry.py) and `Wire` in `Wire.java`.
+The code is `Phone` in `carry.py` and `Wire` in `Wire.java`.
 
 ## The throw line: phone to laptop
 
@@ -92,7 +94,7 @@ The phone speaks first.
 | `looking` | Its camera sees now | `{"t": "looking"}` |
 | `blindfold` | Another app has the camera | `{"t": "blindfold"}` |
 | `dark` | The room is dark | `{"t": "dark"}` |
-| `see` | A hand. `score` is explained in [Hand tracking](hand-tracking.md#which-screen-the-score); `x` is its place, 0 to 1. | `{"t": "see", "shape": "fist", "score": 0.21, "x": 0.48}` |
+| `see` | A hand. `score` is explained in [Hand tracking](hand-tracking.md#which-screen-the-score); `x` is its place, 0 to 1. Newer apps add `y`, `size`, `side`, `sure`, `k`, `tall`, `near`, and `more` for other hands, so that the laptop can tell [whose hand](hand-tracking.md#whose-hand) it is. | `{"t": "see", "shape": "fist", "score": 0.21, "x": 0.48}` |
 | `apps` | Which apps the phone has, at most once a day | `{"t": "apps", "list": [{"package": "org.example.club", "label": "Club"}]}` |
 | `opened` | It opened. `how` is `itself`, or `missing` when the phone asks you what to do instead. | `{"t": "opened", "how": "itself"}` |
 | `failed` | It didn't open | `{"t": "failed", "why": "This phone could not open it."}` |
@@ -140,7 +142,7 @@ When something is grabbed at the phone:
 
 | `t` | Meaning | Example |
 |---|---|---|
-| `hello` | The answer to the first word: how you grab, whether light is allowed, and the [door](#the-door) | `{"t": "hello", "grab": "fist", "light": true, "door": {"key": "00ff…", "port": 45678, "name": "laptop.local"}}` |
+| `hello` | The answer to the first word: how you grab, whether light is allowed, and the [door](#the-door). `whose`, `teach` and the version of a newer app may follow. | `{"t": "hello", "grab": "fist", "light": true, "door": {"key": "00ff…", "port": 45678, "name": "laptop.local"}}` |
 | `item` | What is being thrown, see below | |
 | (kind 1) | Its picture, for the floating window | |
 | `file` | A file begins | `{"t": "file", "name": "notes.pdf"}` |
@@ -153,7 +155,7 @@ When something is grabbed at the phone:
 | `landed` | It opened on the laptop | `{"t": "landed"}` |
 | `stay` | It stays on the phone | `{"t": "stay"}` |
 | `cancel` | The throw is over | `{"t": "cancel"}` |
-| `callscreen` | A call's screen moves. The phone app in the source doesn't know this message yet. | `{"t": "callscreen"}` |
+| `callscreen` | A call's screen moves | `{"t": "callscreen"}` |
 
 A message the phone doesn't know is skipped.
 
@@ -170,6 +172,7 @@ A message the phone doesn't know is skipped.
 | `files` | None. The files follow. |
 | `app` | `app` (package names with a space between), `name`, `store` |
 | `text` | `text` |
+| `tabs` | The pages. Only to an app that said `many` in `ready`. |
 
 `size` is all bytes that follow, `at` the second in a video, `page` the page in a PDF. `judge` tells the app that the laptop decides about the hand.
 
@@ -187,13 +190,17 @@ The phone listens on a port that it told in `ready`. It lets the laptop start a 
 | Phone, at once | `{"t": "heard"}` |
 | Phone, within 3 seconds | `{"t": "up"}`, or `{"t": "covered"}` when something there lets no other screen in front |
 
-If the laptop hears nothing for 0.6 seconds, it also sends the ping over KDE Connect. The phone starts only once for the same text.
+If the laptop hears nothing for 0.6 seconds, it calls again and looks for the phone at other addresses, up to 10 seconds. The phone starts only once for the same text.
 
-"Check & fix" also asks `{"ask": "health"}` here and expects `{"steps": [{"state": "ok", "text": "…"}]}`. The phone app in the source doesn't answer this yet.
+"Check & fix" also asks `{"ask": "health"}` here and expects `{"t": "health", "steps": [{"state": "ok", "text": "…"}]}`.
+
+Other things the laptop asks here, each with `ask`: `awake` (may a waiting throw land?), `post` (files, a link or text follow), `call`, `keys` (keyboard and mouse), `straight` (Wireless debugging), and short ones such as `ring`, `clip`, `battery` and `media`. They are in `Line.java` and `Together.java`.
+
+Paired phones call each other on this line too. Each pair has its own key.
 
 ## The door
 
-The door is how a page gets to the laptop without the shortcut. `install.sh` picks a free port and makes a key. systemd, the program that starts services on Linux, holds the port and starts [`door.py`](../../door.py) when somebody knocks. It ends after 60 quiet seconds.
+The door is how a page gets to the laptop without the shortcut. `install.sh` picks a free port and makes a key. systemd, the program that starts services on Linux, holds the port and starts `door.py` when somebody knocks. It ends after 60 quiet seconds.
 
 The phone learns key, port and name from `hello`. It tries the last address first, then the name.
 
@@ -210,12 +217,14 @@ The phone learns key, port and name from `hello`. It tries the last address firs
 
 `book` is 16 hexadecimal digits that the phone makes up for each booklet. `boxes` and `texts` say where the paragraphs and the text pieces are: left, top, right, bottom, from 0 to 1.
 
-The door also knows two messages that a newer phone app will use:
+Two messages that start something:
 
 | Phone asks | Laptop answers |
 |---|---|
 | `{"t": "check"}` | One `{"t": "step", "device": "laptop", "state": "ok", "text": "…"}` for each finding, then `{"t": "done", "whole": true}` |
 | `{"t": "throw"}` | `{"t": "begun", "ok": true, "why": ""}` |
+
+A newer app also sends `later` (a throw that waited), `scan` (pages for the window in front), `post` (files, a link or text), `webcam`, `headset` (setting up calls), `edit` (a page of a notebook), `app` (a newer phone app, please), and what `asone.py` answers, such as the clipboard. `visit()` in `door.py` is the list. The program serves at most 8 visitors at once.
 
 ## Timeouts
 
@@ -231,7 +240,7 @@ The door also knows two messages that a newer phone app will use:
 
 ## Chrome
 
-The add-on in `chrome-addon/` and the laptop talk over [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging), Chrome's own way for an add-on to speak with a program. Chrome starts [`host.py`](../../host.py), which waits on a local socket, `chrome-<number>.sock`. `pick.py` asks there.
+The add-on in `chrome-addon/` and the laptop talk over [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging), Chrome's own way for an add-on to speak with a program. Chrome starts `host.py`, which waits on a local socket, `chrome-<number>.sock`. `pick.py` asks there.
 
 Each message is 4 bytes of length, in the computer's own byte order, and JSON.
 
@@ -242,6 +251,8 @@ Each message is 4 bytes of length, in the computer's own byte order, and JSON.
 | `{"do": "back", "id": 12}` | Shows it again: `{"ok": true}` |
 | `{"do": "close", "id": 12, "url": "https://example.com/"}` | Closes it, but only if it still has that address: `{"ok": true}` |
 | `{"do": "open", "url": "https://example.com/"}` | Opens a tab: `{"ok": true}` |
+| `{"do": "spot", "id": 12, "url": "…"}` | The exact place on that page: `{"ok": true, "spot": …}` |
+| `chat`, `join`, `write` | Finds a chat, joins a WhatsApp call, puts a draft back: `{"ok": true, "state": …}` |
 
 A tab looks like this:
 
@@ -254,7 +265,7 @@ A tab looks like this:
 
 ## The floating window
 
-`throw.py` and the GNOME extension talk over another local socket, `card.sock`: one JSON message a line. `carry.py` sends them through its class `Card`.
+`throw.py` and the desktop part (the GNOME extension, or `desks/`) talk over another local socket, `card.sock`: one JSON message a line. `carry.py` sends them through its class `Card`.
 
 | Message | Meaning |
 |---|---|
@@ -263,6 +274,8 @@ A tab looks like this:
 | `{"do": "move", "x": 0.6, "y": 0.4}` | It follows the hand. No answer. |
 | `{"do": "off", "side": "right"}` | It flies off the screen |
 | `{"do": "on"}` | It comes back into view |
+| `{"do": "rest", "side": "right"}` | It waits at the edge while no camera sees the hand |
+| `{"do": "names", "names": ["Desk"], "on": 0}` | The names of other computers below it |
 | `{"do": "back"}` | It returns to its place |
 | `{"do": "land"}` | It grows, because the thing opens here |
 | `{"do": "close", "window": true}` | The thrown window closes |
@@ -270,4 +283,4 @@ A tab looks like this:
 | `{"do": "sign", "text": "Show your open hand"}` | A small sign |
 | `{"do": "press"}` | The same as pressing the shortcut |
 
-If the program that asked dies, the extension puts the window back by itself.
+If the program that asked dies, the desktop part puts the window back by itself.

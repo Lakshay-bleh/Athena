@@ -24,9 +24,9 @@ A second small model, `face.tflite`, finds the eyes and nose. It runs on every f
 
 `Eyes` in `eyes.py` looks for the hand in each picture:
 
-1. Dark parts are brightened (`SHADOWS`).
+1. A grainy picture is smoothed (`GRAINY`). In a dim room, dark parts are brightened (`SHADOWS`, only below `LIT`).
 2. The whole picture is searched for up to two hands.
-3. Nothing found? Four close-up searches look at parts of the picture at the same time, first where the hand was last. One of them turns the picture on its side. They accept weaker finds.
+3. Nothing found? Four close-up searches look at parts of the picture at the same time, first where the hand was last. One of them turns the picture on its side. They accept weaker finds, and a second, stricter look checks these.
 4. While you carry something, only that one hand is followed. This takes half the time.
 
 A laptop that needs more than `Eyes.SLOW` (0.05 seconds) for a picture does less of this.
@@ -37,7 +37,7 @@ A laptop that needs more than `Eyes.SLOW` (0.05 seconds) for a picture does less
 
 ## Open, fist or pinch
 
-`classify()` in [`throw.py`](../../throw.py) names the shape.
+`classify()` in `throw.py` names the shape. The limits below are the usual ones. "Teach my hand" can replace those for a fist and an open hand with your own.
 
 **Fist and open hand.** For each finger except the thumb, it compares two distances from the wrist: to the fingertip and to the middle joint. The finger is out when the tip is more than 1.15 times as far.
 
@@ -140,6 +140,10 @@ While both cameras see the hand, an open hand never changes the screen. Otherwis
 | `PLAIN` | 0.45 s | Without a clear fist before, this long |
 | `RUSH` | 0.8 | Picture widths per second. A faster fist is a blur and can look open, so it doesn't count. |
 
+### Whose hand
+
+`whose.py` lets only the hand that grabbed put the window down, or one that it was given to with a fist bump. It compares left and right, the path of each hand, and when each closed. What it knows is forgotten after the throw. This is a safeguard, not a proof of who somebody is. `"same_hand": false` turns it off.
+
 ### When nobody sees the hand
 
 The window waits where it is. `Held` in `carry.py` has the limits: `WAIT` is 12 seconds at the laptop and 90 at the phone. `WHOLE`, 200 seconds, is the limit for one carry.
@@ -155,7 +159,8 @@ The window waits where it is. `Held` in `carry.py` has the limits: `WAIT` is 12 
 | `classify()` in `throw.py` | `Hand.of()` in `Hand.java` |
 | `facing()`, `face()`, `score()` in `hand.py` | The same names in `Hand.java` |
 | `Real`, `Smooth`, `Follow` in `hand.py` | Also in `Hand.java` |
-| `Judge` | None. The phone sends shape, score and place; the laptop decides. |
+| `Eyes` in `eyes.py` | `Sight.java` |
+| `Judge` in `carry.py` | `Judge.java`, only for throws between two phones. With a laptop, the phone sends shape, score and place, and the laptop decides. |
 
 If you change one side, change the other. `test_phone_has_the_same_rules` compares their answers on the hands in `hands-test/hands.json`. It needs `javac`, from a Java development kit; without it the test is skipped.
 
@@ -166,7 +171,7 @@ If you change one side, change the other. `test_phone_has_the_same_rules` compar
 3. Run the tests:
 
    ```sh
-   .venv/bin/python -m unittest test_judge
+   .venv/bin/python -m unittest test_judge test_whose test_grain
    ```
 
 4. Try it with your real hand, ten times, in both directions. Say in the pull request which devices you used.

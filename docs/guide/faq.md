@@ -6,19 +6,31 @@ After this page you know whether Athena fits you, and what it does with your dat
 
 ### Does it work on KDE Plasma?
 
-Not yet. The floating window is made for GNOME. Without it only a plain throw to the phone over KDE Connect is left, and there is no shortcut to start it. KDE Plasma is on the list of plans.
+Yes, Plasma 6, on Wayland and on X11. The shortcut is **Super+Shift+G**, because Super+G already shows Plasma's grid of desktops. It was tried with Plasma's real window manager without a screen, and not yet with a real phone. So please [tell us](https://github.com/Lakshay-bleh/Athena/issues/new/choose) how it goes. Plasma 5 works at most in its X11 session.
 
 ### Which Linux do I need?
 
-Ubuntu 24.04 with GNOME 46 on Wayland and Python 3.12. Others may work if the versions are the same, but nobody has reported it. Newer GNOME versions don't load the desktop part yet.
+One with Python 3.12 or newer and one of these desktops. Only the first one is used every day with a real phone.
+
+| Desktop | State |
+|---|---|
+| GNOME 46 on Ubuntu 24.04 | In daily use with a phone |
+| GNOME 48 to 51 | Tried on a real GNOME without a screen, not with a phone |
+| GNOME 47 | Should work. Not tried. |
+| Plasma 6, Cinnamon and XFCE on X11, Plasma 6 and Sway on Wayland | Tried with the real window manager, without a real screen or phone |
+| Hyprland | The same with `hyprland.lua`. With `hyprland.conf` it was not tried. |
+| MATE, LXQt, i3 and others on X11 | Not tried |
+| GNOME 45 and older, Cinnamon or XFCE on Wayland | Don't work |
+
+[Desktops](../desktops.md) has the details. The processor must be a 64-bit one from Intel, AMD or ARM.
 
 ### Does it work on Windows or a Mac?
 
-No. Both are [open wishes](https://github.com/Lakshay-bleh/Athena/issues), and help is welcome.
+Not ready for daily use. The code for both is there, but it was only tried on a stand-in, never on a real Windows computer or a real Mac. There is no download yet, so you start it from the source: [Windows](../windows.md) 10 and 11, [Mac](../mac.md) with macOS 13 or later. If you try it, you would be the first, and your report helps a lot.
 
 ### Does it work with an iPhone?
 
-No. The phone side is an Android app.
+There is no app for it. Instead the laptop, if it runs Linux, offers a page that Safari opens. You can throw links, text and files to it, and send some back with a button. The iPhone's camera doesn't watch your hand, and nothing can be grabbed from its screen. No real iPhone or iPad has tried it yet: [how it works](../iphone.md).
 
 ### Which phones work?
 
@@ -26,7 +38,7 @@ Android 11 or newer with a 64-bit ARM processor. It was built with one Galaxy S2
 
 ### Which browsers work?
 
-Chrome is the one that is tested. Chromium, Brave, Edge and Vivaldi can use the same add-on; the installer sets them up, but Brave, Edge and Vivaldi were not tried. Firefox works without an add-on: Athena asks the window for its address.
+Chrome is the one that is tested. Chromium, Brave, Edge and Vivaldi can use the same add-on; the installer sets them up, but Brave, Edge and Vivaldi were not tried. Firefox tells its page's address once you [switch that on](../../README.md#set-it-up). To close the thrown tab and find the exact chat it needs the add-on too, and forgets it when it closes.
 
 ### Do I need a special camera?
 
@@ -36,25 +48,27 @@ No. An ordinary webcam is enough, or [an old phone](old-phone-camera.md). Webcam
 
 ### Is the camera always on?
 
-No. It runs only after you press the shortcut, and stops when the throw ends. You hear or see it each time. The camera for a page on paper runs only while you have it open.
+No. It runs only after you press a shortcut, and stops when the throw or hand control ends. Using the phone as a webcam, and capturing a page, you start yourself. You hear or see it each time. The camera for a page on paper runs only while you have it open.
 
 ### Are pictures of me saved or sent?
 
-No. Hands are found on your own laptop and phone, in memory. What travels is the shape of the hand and where it is, as a few numbers.
+No. Hands are found on your own laptop and phone, in memory. What travels is the shape of the hand and where it is, as a few numbers. If an [old phone](old-phone-camera.md) is the laptop's camera, its picture goes over your own Wi-Fi to the laptop. The same is true when you use the phone as a webcam.
 
 ### Does anything go to the internet?
 
 There is no Athena server and no account. But to open the same thing, the laptop may look something up:
 
 - A video's title and channel on YouTube, to find the exact video.
+- A song's title on JioSaavn, to find the exact song.
 - An app's own website, to see whether the app belongs to it.
+- Once a day GitHub, to see whether there is a new version. "Look for updates" in the settings turns this off.
 - Whatever your browser opens in the end.
 
 Handwriting is read on your laptop. KDE Connect works inside your Wi-Fi.
 
 ### Can someone in my Wi-Fi listen?
 
-What the two devices say to each other is encrypted, with a new key for each throw. The key reaches the phone over a line that is already encrypted. The details are in [Protocol](protocol.md).
+Not what you throw. What the two devices say to each other is encrypted, with a new key for each throw. The key reaches the phone over a line that is already encrypted. The details are in [Protocol](protocol.md).
 
 ### Why does the phone app want so many permissions?
 
@@ -70,7 +84,7 @@ The code is open, so anyone can check it. It is young and has had no outside sec
 
 ### Can a throw lose my file?
 
-Athena sends a copy. It never moves or deletes files. A window closes only after the phone said that it opened the thing.
+Athena sends a copy. It never moves or deletes files. A window closes only after the phone said that it opened the thing. If you didn't mean it, you can undo a throw for 10 seconds.
 
 ## Everyday use
 
@@ -84,11 +98,11 @@ It already knows how to pair devices and find them in your Wi-Fi. Athena uses it
 
 ### Do both devices need the same Wi-Fi?
 
-Yes. They talk to each other directly.
+They must be in the same network, because they talk to each other directly. That can be any Wi-Fi, or the hotspot of the phone or the laptop. Some guest networks keep devices apart; then use a hotspot.
 
 ### Can I throw to a second laptop or a tablet?
 
-One laptop and one phone at a time. An Android tablet may work like a phone; it was not tried. Any device to any device is planned.
+Yes to a [second computer](../computers.md) with Athena: you choose it with your hand. It was tried with two copies on one computer, not yet between two real ones. A laptop has one phone at a time. An Android tablet should work like a phone; it was not tried.
 
 ### Why does it look at my face?
 
@@ -100,7 +114,7 @@ Yes. Choose the pinch, or the keys, in the [settings window](settings.md#the-set
 
 ### How do I turn it off?
 
-`gnome-extensions disable grab-throw@local`. To take it off completely, see [Remove Athena](settings.md#remove-athena).
+On GNOME, `gnome-extensions disable grab-throw@local`. To take it off completely, see [Remove Athena](settings.md#remove-athena).
 
 ## The project
 

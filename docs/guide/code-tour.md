@@ -8,8 +8,11 @@ You don't need to read everything. Read the first part once, then use the tables
 
 | Part | Language | Runs |
 |---|---|---|
-| Laptop programs, the `.py` files | Python 3.12 | Only during a throw, or when asked |
+| Laptop programs, the `.py` files | Python 3.12 or newer | Only during a throw, or when asked |
 | `shell-ext/` | JavaScript, inside GNOME | Always. It owns the shortcut and draws the floating window. |
+| `desks/` | Python | The same for Plasma, Cinnamon, XFCE, Sway and Hyprland |
+| `windows/`, `mac/`, `laptop/` | Python | The same for Windows and the Mac. `laptop/` is what those two share. Only tried on stand-ins. |
+| `iphone/` and `iphone.py` | JavaScript and Python | A page for Safari |
 | `chrome-addon/` and `host.py` | JavaScript and Python | While Chrome runs. Sleeps until asked. |
 | `phone-app/` | Java | Its services wait for a call. The camera only runs in a throw. |
 | `redmi-wake/` | Java | Only on an [old phone used as the camera](old-phone-camera.md) |
@@ -28,7 +31,7 @@ flowchart TD
   B --> E["What is in front?<br/>pick.choices"]
   D --> F["Opener.answer<br/>Catch opens"]
   C --> G["Find the hand<br/>eyes.Eyes.look, classify"]
-  F --> H["Find the hand<br/>Hand.of"]
+  F --> H["Find the hand<br/>Sight, Hand.of"]
   H -- see --> I
   G --> I["Who may grab?<br/>carry.Judge.grab"]
   I --> J["Window lifts off<br/>carry.Carry, card.js: grab"]
@@ -44,14 +47,14 @@ flowchart TD
 
 GNOME calls `_press()` in `shell-ext/start.js`. It starts `throw.py` and tells it, in up to three JSON lines, what is in front: the window's class and title (`_front`), the clipboard (`_copied`), and a picture of the window (`_shot`).
 
-If a throw is already running, `cancel_other()` in [`throw.py`](../../throw.py) stops it. That is how the second press cancels.
+If a throw is already running, `cancel_other()` in `throw.py` stops it. That is how the second press cancels.
 
 ### 2. Everything starts at once
 
 `main()` in `throw.py` does several things side by side, so that you wait as little as possible:
 
 - `open_camera()` opens the webcam. For a camera phone, `start_camera()` runs scrcpy first.
-- `carry.Phone` opens a port, makes a key for this throw and calls the phone. `door.ring()` calls it directly; if that isn't heard, KDE Connect does.
+- `carry.Phone` opens a port, makes a key for this throw and calls the phone. `door.ring()` calls it directly. If that isn't heard, `where.py` looks for the phone at other addresses. Only for an app from before all this, `old_way.py` calls through KDE Connect.
 - `pick.choices()` works out what to throw, in its own thread.
 - The hand models load.
 
@@ -65,7 +68,7 @@ For other apps, `front.py` asks the window through the accessibility interface, 
 
 ### 4. The phone wakes up
 
-On the phone, `Line.java` hears the direct call, or `Opener.java` sees KDE Connect's notification. Both end in `Opener.answer()`. `Grabber.look()` notes what the phone is showing, in case you grab there. Then `Catch` opens: a see-through screen. It connects to the laptop with `Wire.reach()`, starts the front camera, and sends each hand it finds as a `see` message.
+On the phone, `Line.java` hears the direct call, which ends in `Opener.answer()`. `Grabber.look()` notes what the phone is showing, in case you grab there. Then `Catch` opens: a see-through screen. It connects to the laptop with `Wire.reach()`, starts the front camera, and sends each hand it finds as a `see` message.
 
 ### 5. The grab
 
@@ -81,7 +84,7 @@ At the same time `Phone.give()` starts to send the page, its picture and any fil
 
 ### 7. From screen to screen
 
-For each picture, `Held.hand()` in `carry.py` takes both cameras' finds and asks `Judge.owner()` who has the window. When that changes from laptop to phone, the card flies off (`off`) and the phone gets `hold`. `CardView` then draws it there.
+For each picture, `Held.hand()` in `carry.py` takes both cameras' finds and asks `Judge.owner()` who has the window. `whose.py` has checked before that it is still the same hand. When the owner changes from laptop to phone, the card flies off (`off`) and the phone gets `hold`. `CardView` then draws it there.
 
 ### 8. The hand opens
 
@@ -115,8 +118,15 @@ From phone to laptop, the first five steps are the same. Then:
 | `throw.py` | One throw from start to end | `main`, `classify`, `Gesture`, `by_key`, `problem`, `note` |
 | `carry.py` | The window in the hand, the line to the phone, the judge | `Phone`, `Judge`, `Held`, `Carry`, `Bring`, `Card` |
 | `eyes.py` | Finds the hand in a picture, also a dark or small one | `Eyes`, `Moving`, `Newest`, `too_dark` |
+| `whose.py` | Whether it is the hand that grabbed, and the fist bump | |
+| `teach.py` | Learns your own limits for open and fist | |
+| `lens.py` | Finds and opens the webcam | `trouble`, `why` |
+| `aim.py` | Choosing another computer below the window | |
 | `hand.py` | How directly a hand faces the camera, and its smooth path | `score`, `Smooth`, `Follow`, `Real` |
 | `own.py` | Reads the settings, puts names into messages | `words` |
+| `later.py` | Keeps a throw for a phone that is away | `can`, `put` |
+| `undo.py` | Takes the last throw back | |
+| `diary.py`, `recent.py` | What happened, for finding faults; the last throws, for looking one up | |
 
 ### What to send, what to open
 
@@ -127,7 +137,21 @@ From phone to laptop, the first five steps are the same. Then:
 | `selected.py` | Asks Files what is selected | `main`, `scan` |
 | `bring.py` | Finds and opens what the phone was showing | `find`, `show`, `ask_later`, `coverage`, `sites` |
 | `parcel.py` | A file on its way from the phone | `Parcel`, `safe`, `order` |
-| `phone.py` | Files over KDE Connect, and the phone's address | `address`, `send`, `follow` |
+| `bundle.py` | Several files, or a folder, in one throw | |
+| `programs.py` | What programs say about the place you are at in a file | |
+| `spot.py`, `leaf.py` | The exact place: the second, the words, the page of a PDF | |
+| `chat.py`, `box.py` | The same chat; whether you are typing in a box | |
+
+### The way to other devices
+
+| File | What it does | Look at |
+|---|---|---|
+| `meet.py` | The window with the code | |
+| `where.py`, `phone.py` | Where the phone is now | `find`, `address` |
+| `post.py`, `scan.py`, `news.py` | What comes and goes between throws: files, pages, notifications | |
+| `asone.py`, `remote.py`, `webcam.py` | One clipboard, finding each other, the laptop from the phone, the phone as webcam | |
+| `mates.py` | Other computers | |
+| `old_way.py` | KDE Connect, for phone apps from before all this | `send`, `follow` |
 
 ### Paper
 
@@ -140,11 +164,22 @@ From phone to laptop, the first five steps are the same. Then:
 | `booklet.py` | The open book on the screen | `app`, `Draw`, `bend`, `main` |
 | `shelf.py` | All booklets on one shelf | `booklets`, `window` |
 
+### Hand control
+
+| File | What it does | Look at |
+|---|---|---|
+| `control.py`, `signs.py`, `mine.py` | Hand control, what each sign means, and your own signs | |
+| `keys.py`, `keyed.py`, `locked.py` | This keyboard and mouse on the phone | |
+| `mirror.py` | The phone's screen in a window | |
+
 ### Calls and care
 
 | File | What it does | Look at |
 |---|---|---|
-| `call.py` | Moves a running call to the laptop | `move`, `Sound`, `Screen` |
+| `headset.py`, `callcard.py` | A running call comes here over Bluetooth, and its window | |
+| `talk.py` | A call that runs here goes on at the phone | |
+| `update.py` | Looks for a new version | |
+| `call.py` | The other way for a call, over Wireless debugging, when that is open | `move`, `Sound`, `Screen` |
 | `direct.py` | Wireless debugging: pairing, and closing the thrown app | `window`, `serial`, `close` |
 | `heal.py` | "Check & fix" | `check`, `DEVICES`, `begin` |
 | `ready.py` | Keeps the phones connected | `main`, `link_redmi`, `camera_ok` |
@@ -167,11 +202,12 @@ From phone to laptop, the first five steps are the same. Then:
 
 | File | What it does | Look at |
 |---|---|---|
-| `shell-ext/extension.js` | Loads the other two fresh each time, so a new version needs no new login | `Loader` |
+| `shell-ext/extension.js` | Loads the others fresh each time, so a new version needs no new login | `Loader` |
 | `shell-ext/start.js` | Shortcuts, and what is in front | `_press`, `_front`, `_copied`, `_shot` |
 | `shell-ext/card.js` | The floating window, the sign, the paper plane, the parcel | `Card`, `Plane`, `Parcel` |
+| `shell-ext/keys.js`, `board.js`, `undo.js`, `away.js` | Keyboard for the phone, one clipboard, the Undo button, locking when the phone leaves | |
 | `shell-ext/prefs.js` | The settings window | `fillPreferencesWindow`, `_shortcut` |
-| `shell-ext/schemas/` | The three shortcuts, as GNOME settings | |
+| `shell-ext/schemas/` | The shortcuts, as GNOME settings | |
 | `shell-ext/update.sh` | Puts your changes in place without a new login | |
 
 ## Chrome add-on
@@ -179,6 +215,8 @@ From phone to laptop, the first five steps are the same. Then:
 | File | What it does | Look at |
 |---|---|---|
 | `chrome-addon/worker.js` | Tells which tabs are in front, shows a neighbour, closes the thrown one | `tabs`, `lift`, `putBack`, `close` |
+| `chrome-addon/spot.js` | The exact place on the page you grab | |
+| `chrome-addon/chats.js` and one file for each chat site | Which chat is open, and opening it again | |
 | `chrome-addon/manifest.json` | Its name and rights | |
 | `host.py` | Stands between Chrome and the laptop programs | `message`, `answer` |
 
@@ -190,10 +228,11 @@ All in `phone-app/app/src/main/java/in/grabthrow/helper/`.
 
 | File | What it does | Look at |
 |---|---|---|
-| `Opener.java` | Hears KDE Connect's notification, starts the catch | `onNotificationPosted`, `answer` |
+| `Opener.java` | Starts the catch. Also hears the phone's notifications. | `answer` |
 | `Line.java` | Hears the laptop's direct call | `start`, `answer` |
 | `Catch.java` | The see-through screen of a throw: camera, line, opening | `listen`, `look`, `lift`, `give`, `openNow` |
 | `Wire.java` | The encrypted line | `reach`, `send`, `read` |
+| `Sight.java` | Finds the hands in the camera's picture | |
 | `Hand.java` | The same hand rules as on the laptop | `of`, `score`, `Follow`, `Smooth` |
 | `Warm.java` | Keeps the models loaded for a few minutes | `up`, `get`, `rest` |
 | `CardView.java` | The floating window on the phone | `enter`, `hold`, `leave`, `open` |
@@ -210,18 +249,30 @@ All in `phone-app/app/src/main/java/in/grabthrow/helper/`.
 | `Film.java` | A small player that starts at a second | `onCreate` |
 | `Pages.java` | A small PDF reader that starts at a page | `onCreate` |
 
+### Two phones, a TV, calls
+
+| File | What it does |
+|---|---|
+| `Pairing.java`, `Friends.java`, `Let.java` | The code, the paired phones, and who may throw here |
+| `Between.java`, `Judge.java` | Leads a throw between two phones. The judge is the laptop's, in Java. |
+| `Tv.java` | The receiving screen on a TV |
+| `Headset.java`, `Talk.java`, `Voice.java` | Calls |
+| `Later.java`, `Undo.java`, `Start.java` | Waiting throws, undo, and starting from the phone |
+| `Arrived.java`, `Post.java`, `Posting.java`, `Share.java` | Files, links and text between throws |
+
 ### Paper and home
 
 | File | What it does | Look at |
 |---|---|---|
-| `Main.java` | The home screen and its list of permissions | `getReady`, `tile`, `lookForLaptop` |
+| `Main.java` | The home screen, in four pages | |
+| `Setup.java`, `Brand.java` | What this phone still needs, and the switches each maker adds | `steps` |
+| `Care.java` | The phone's part of "Check & fix" | `look` |
 | `Capture.java` | Takes a picture of a page and reads its print | `take`, `read`, `send` |
 | `Paper.java` | Puts the pieces of text in reading order | `order`, `text`, `corners` |
 | `Plane.java` | Folds the page into a paper plane | `fly`, `comeBack` |
 | `Door.java` | Sends a page to the laptop | `learn`, `bring` |
 | `Tile.java` | "Capture a page" in the quick settings | `onStartListening` |
-| `Kde.java` | Hands files and text to KDE Connect | `send`, `open` |
-| `Face.java`, `Buddy.java` | The drawn faces | `onDraw`, `draw` |
+| `Face.java` | The drawn face | `onDraw` |
 
 Beside the code: `assets/apps.json` is the list of apps, also read by the laptop. `phone-app/app/src/debug/` holds `Look.java`, which plays the laptop's part in test builds.
 
@@ -245,12 +296,14 @@ In `redmi-wake/app/src/main/java/in/grabthrow/wake/`.
 | `hands-test/` | Example hands. Laptop and phone must judge them alike. | `javac` |
 | `screen-test/` | 30 phone screens as text, and what `Page.java` should find on them. `PaperTest.java` checks reading order and is run by hand. | `javac` |
 | `check_apps.py` | The list of apps | Python |
+| The other `test_*.py` | One part each, named after it: `test_whose.py`, `test_lens.py`, `test_later.py` … | Python. Some need more, and say so. |
+| `phone-app/app/src/test/` | Parts of the app that need no Android | Gradle |
 
 ```sh
-.venv/bin/python -m unittest test_judge test_heal test_direct
+.venv/bin/python -m unittest test_judge test_whose test_heal test_direct
 ```
 
-For each pull request, GitHub runs `test_judge`, and checks that `install.sh` and the add-on have no typing mistakes: `.github/workflows/tests.yml`.
+For each pull request, GitHub runs only `test_judge`, and checks that `install.sh` and the add-on have no typing mistakes: `.github/workflows/tests.yml`.
 
 ## Try your change
 
@@ -258,6 +311,7 @@ For each pull request, GitHub runs `test_judge`, and checks that `install.sh` an
 |---|---|
 | A `.py` file | Nothing. The next throw uses it. |
 | `shell-ext/` | `./shell-ext/update.sh` |
+| `desks/` | Log out and in, or run `./install.sh` again |
 | `chrome-addon/` | Click the round arrow on its card in `chrome://extensions` |
 | `phone-app/` | Build and install it again: see [the tutorial](tutorial.md#step-5-install-the-phone-app) |
 | `apps.json` | The laptop uses it at once. The phone needs a new build. |

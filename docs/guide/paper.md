@@ -17,7 +17,9 @@ Now you can choose:
 
 | Button | What it does |
 |---|---|
-| **Send to laptop** | The page goes to the laptop and the camera comes back for the next one |
+| **To my notebook** | The page goes into a [booklet](#booklets) on the laptop, and the camera comes back for the next one |
+| **To the laptop** | The pages go into the document, mail, chat or folder that is in front on the laptop. If it takes none, they open. A copy is always in `~/Downloads/Athena`. |
+| **One more page** | Adds a page before you send |
 | **Again** | Take the picture once more |
 | **Picture** / **Text** | Send the whole page as a picture, or as text |
 | **New booklet** | The next page starts another booklet |
@@ -27,7 +29,7 @@ Now you can choose:
 Tap a paragraph to leave it out. Flick the page upwards to send it as a paper plane: it leaves the phone at the top and unfolds on the laptop.
 
 > [!NOTE]
-> **Send to laptop** works without the shortcut. The phone must know the laptop first: press **Super+G** once and let the phone answer. If you see "Press Super+G on the laptop once, so that the two know each other. Then send again.", do just that.
+> Both work without the shortcut. The phone must know the laptop first: press **Super+G** once and let the phone answer. If you see "Press Super+G on the laptop once, so that the two know each other. Then send again.", do just that.
 
 ## Throw a page instead
 
@@ -48,11 +50,7 @@ All of them are on a shelf: open **Athena Notes** in the laptop's app list. Or r
 
 Each booklet is a folder in `~/Athena/Notes`. In it you find the pages as `01.jpg`, `02.jpg` and so on, a PDF, and a text document once the pages were read.
 
-The book is drawn with GTK 4.14, libadwaita and OpenGL ES 3. Ubuntu 24.04 has the first two. It also needs two small packages:
-
-```sh
-sudo apt install python3-numpy python3-gi-cairo
-```
+The book is drawn with GTK 4.14, libadwaita and OpenGL ES 3. `install.sh` gets what is missing.
 
 If the book can't open, the PDF opens instead.
 

@@ -4,6 +4,8 @@ After this page you can change how Athena works, and you know every file it keep
 
 ## The settings window
 
+This window is GNOME's. On other desktops, change [config.json](#every-key-of-configjson) by hand and the shortcuts in [`desk.json`](../desktops.md#what-is-different-from-gnome).
+
 ```sh
 gnome-extensions prefs grab-throw@local
 ```
@@ -12,26 +14,35 @@ gnome-extensions prefs grab-throw@local
 |---|---|---|
 | Phone | Throw to | Your phone, from the ones paired in KDE Connect |
 | Phone | Its name in messages | Such as "the Pixel" |
-| Camera | Watch with | Your webcam, or "Another phone" |
+| Phone | One clipboard | What you copy on one can be pasted on the other. Off at first. |
+| Phone | Lock when my phone leaves | Locks the laptop when the phone goes away. Off at first. |
+| Phone | Phone as touchpad and keyboard | Off at first |
+| Camera | Watch with | "Any webcam", one by name, or "Another phone" |
+| Camera | Turn its picture, It shows me like a mirror | For a camera that is upside down, on its side or mirrored |
 | Camera | The camera phone's address, Its Wi-Fi MAC address, Its name in messages | Only for [an old phone as the camera](old-phone-camera.md) |
 | Start and sound | Shortcut | Starts a throw. Press it again to cancel. `Super+G` at first. |
 | Start and sound | Grab with | A fist or a pinch |
 | Start and sound | Sounds | Off shows a small sign on the screen instead |
 | Start and sound | Light in the dark | Flash and bright screen in a dark room |
+| Start and sound | Look for updates | Asks GitHub once a day |
 | Without a hand | Throw to the phone, Fetch from the phone | One key press for the whole throw. Not set at first. |
+| Hand control | Shortcut, My own signs | `Super+J` at first. Signs of your own. |
+| This keyboard and mouse on the phone | Shortcut | `Super+K` at first |
+| The phone's screen here | Shortcut | `Super+Shift+M` at first |
+| Whose hand | Only the hand that grabbed can put it down | On at first. A hand can also get it with a fist bump. |
 
 A shortcut needs `Super`, `Ctrl` or `Alt` in it, or an F key. Press `Esc` to leave it as it was.
 
 A change counts from the next throw.
 
-The three shortcuts are kept by GNOME. You can also set them in a terminal:
+The shortcuts are kept by GNOME. You can also set them in a terminal:
 
 ```sh
 gsettings --schemadir ~/.local/share/gnome-shell/extensions/grab-throw@local/schemas \
   set org.gnome.shell.extensions.grab-throw grab-throw-start "['<Super>g']"
 ```
 
-The other two are `grab-throw-send` and `grab-throw-fetch`.
+The others are `grab-throw-all` (every device, `Super+Shift+G`), `grab-throw-send`, `grab-throw-fetch`, `grab-throw-hands`, `grab-throw-keys`, `grab-throw-mirror` and `grab-throw-undo` (`Super+Z`).
 
 ## Every key of config.json
 
@@ -41,7 +52,7 @@ Everything else is in `~/.config/grab-throw/config.json`. It is JSON: names and 
 {
   "phone": "your phone's id",
   "phone_name": "the Pixel",
-  "camera": "/dev/video0",
+  "camera": "auto",
   "grab": "fist",
   "sounds": true,
   "light": true
@@ -54,7 +65,13 @@ Every key can be left out.
 |---|---|---|
 | `phone` | The phone's id in KDE Connect. `kdeconnect-cli --list-devices --id-name-only` shows it. | Nothing can be thrown |
 | `phone_name` | What messages call the phone | `your phone` |
-| `camera` | The webcam, such as `/dev/video0`. The address of a camera stream that OpenCV can open is passed on too, but that is not tested. | A second phone is the camera. `install.sh` writes `/dev/video0`. |
+| `camera` | `"auto"` takes the best webcam. Or one of them, such as `/dev/video0`, or the address of a network camera: see [Cameras](../cameras.md). | A second phone is the camera. `install.sh` writes `"auto"`. |
+| `camera_turn` | `90`, `180` or `270` turns its picture | Not turned |
+| `camera_zoom` | From `1` to `3`, makes the picture larger | `1` |
+| `mirrored` | `true` if the camera shows you like a mirror | It doesn't |
+| `same_hand` | `false` lets any hand put the window down | Only the hand that grabbed, or got it |
+| `updates` | `false` never asks for a new version | Once a day |
+| `one_clipboard`, `lock_when_away`, `phone_mouse` | `true` switches them on. Use the window for the first two: it also tells the phone. | Off |
 | `camera_name` | What messages call the camera | `the webcam`, or `the camera phone` without `camera` |
 | `grab` | `"pinch"` grabs with thumb and finger | A fist |
 | `sounds` | `false` shows signs instead of sounds | Sounds are on |
@@ -62,7 +79,7 @@ Every key can be left out.
 | `reader` | The Ollama model that reads [handwriting](paper.md#handwriting), such as `"qwen3.5:4b"` | The best one found by itself |
 | `camera_ip` | The camera phone's Wi-Fi address | No camera phone |
 | `camera_mac` | The camera phone's hardware address, in small letters. It finds the phone again when its address changes. | It can't be found again |
-| `home` | How your home network's addresses begin, such as `"192.168.1."` | `ready.py` does nothing, because it thinks you are away |
+| `home` | How your home network's addresses begin, such as `"192.168.1."` | `ready.py` doesn't look after the camera phone, because it thinks you are away |
 | `scrcpy` | Where scrcpy is | `/usr/bin/scrcpy` |
 
 If the file has a mistake in it, Athena behaves as if it were empty. The settings window then says "The settings file has a mistake in it". To check it yourself:
@@ -71,7 +88,7 @@ If the file has a mistake in it, Athena behaves as if it were empty. The setting
 python3 -m json.tool ~/.config/grab-throw/config.json
 ```
 
-These keys are read in one place, [`own.py`](../../own.py).
+Most of these keys are read in one place, `own.py`.
 
 ### Other places for the files
 
@@ -112,7 +129,14 @@ Athena never deletes these.
 | `config.json` | The settings above |
 | `apps.json` | Your own apps, if you made it |
 | `folder` | Where Athena is installed |
-| `door.json` | The key and port for "Send to laptop". Keep it to yourself. |
+| `door.json` | The key that phone and laptop share, and the port for the phone. Keep it to yourself: who has this key can pretend to be your phone. |
+| `computers.json`, `me` | Other computers and their keys, and this computer's own number |
+| `iphone.json` | The same for an iPhone or iPad |
+| `headset.json` | That calls were set up |
+| `my-hand.json` | Your own limits for open and fist, if you taught them |
+| `desk.json` | Shortcuts on other desktops than GNOME |
+
+`~/.local/share/athena` holds the list of recent throws and what still [waits for the phone](usage.md#when-the-phone-is-away).
 
 `~/.config/systemd/user/` also holds `athena-door.socket` and `athena-door.service`, which wait for pages from the phone.
 
@@ -129,7 +153,9 @@ These are in `~/.cache/grab-throw/`. You can delete them; Athena then learns or 
 | `phone-apps.json` | Which apps the phone has |
 | `sites.json` | Which websites belong to which of your apps |
 | `offered.json` | Apps you didn't want to install |
-| `phone-line` | The port where the phone app listens |
+| `phone-line`, `phone-at`, `phone-places` | The port where the phone app listens, and where the phone was last found |
+| `fingers.log` | The last 10 throws as numbers, without pictures |
+| `update.json` | When it last asked for a new version |
 | `direct` | That Wireless debugging was allowed |
 | `told` | What "Check & fix" asked you last |
 | `early` | When a throw was last given up before the sound |
@@ -142,8 +168,7 @@ Pictures of the window that is thrown are kept in memory only, in `$XDG_RUNTIME_
 ## Remove Athena
 
 ```sh
-gnome-extensions uninstall grab-throw@local
-systemctl --user disable --now athena-door.socket
+./install.sh --remove
 ```
 
-Then delete the Athena folder, the add-on in `chrome://extensions`, the phone app, and the folders listed above if you want nothing left. The two entries in the app list are `in.grabthrow.Book.desktop` and `in.grabthrow.Check.desktop` in `~/.local/share/applications`.
+Run it in the Athena folder. It takes out the shortcut, the helpers and the entries in the app list. Your notes, settings and files stay. Then remove the add-on in `chrome://extensions`, the phone app, and the folders listed above if you want nothing left.

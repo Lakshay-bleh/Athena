@@ -90,7 +90,7 @@ What it does: a Bandcamp page thrown from the laptop opens in the Bandcamp app. 
 **You should see** a line that starts like this, with a number one higher than before:
 
 ```text
-360 apps, all well.
+563 apps, all well.
 ```
 
 Then ask the internet too, whether the search address and the store page are there:
@@ -186,11 +186,13 @@ git switch -c my-next-change
 | change how it looks on the phone | `CardView.java` |
 | change the settings window | `shell-ext/prefs.js` |
 | add a setting | `own.py`, then `shell-ext/prefs.js` |
-| change the phone app's home screen | `Main.java` |
+| change the phone app's home screen | `Main.java`; what it still needs is in `Setup.java` |
 | change how a page on paper is read | `Capture.java` and `Paper.java` on the phone, `page.py` on the laptop |
 | change the booklet | `booklet.py`; its shelf is in `shelf.py` |
 | change cute notes | `neat.py` |
 | add a check to "Check & fix" | `heal.py`, with a test in `test_heal.py` |
+| decide whose hand may let go | `whose.py`, with a test in `test_whose.py` |
+| support another desktop | a new file in `desks/`: see [Adding a desktop](../desktops.md#adding-a-desktop) |
 | support another browser | `install.sh` and `pick.py` |
 | change a sound | `sounds/` |
 | improve these pages | `docs/guide/` |

@@ -11,11 +11,14 @@ Go through the steps in order. Each step ends with what you should see. If you s
 
 | You need | Why |
 |---|---|
-| A laptop with Ubuntu 24.04, GNOME 46 on Wayland and Python 3.12 | GNOME is the desktop. Wayland is the part that draws windows. Athena is made for these versions. |
-| Google Chrome | A small add-on tells Athena which tab is open |
+| A laptop with Linux and Python 3.12 or newer | The desktop can be GNOME 46 to 51, Plasma 6, Cinnamon, XFCE, Sway or Hyprland |
+| Google Chrome | A small add-on tells Athena which tab is open. [Other browsers](faq.md#which-browsers-work) work too. |
 | A webcam | It sees your hand. An [old Android phone](old-phone-camera.md) works too. |
 | An Android 11 or newer phone with a 64-bit ARM processor | Most phones of the last years have one |
 | Both on the same Wi-Fi | They talk to each other directly |
+
+> [!NOTE]
+> The steps show Ubuntu 24.04 with GNOME 46, the one system that is used every day with a real phone. The installer knows the other desktops and says what is different there. Only the shortcut and the settings differ: see [Desktops](../desktops.md), which also says how far each one was tried. For Windows, a Mac or an iPhone, read [what works with it](faq.md#what-works-with-it) first.
 
 ## Step 1: Check the laptop
 
@@ -39,13 +42,14 @@ Python 3.12.3
 /dev/video0  /dev/video1
 ```
 
-The last number of a version may differ. A webcam often shows up as two names. The first one is usually the right one.
+Your numbers may differ. Python must be 3.12 or newer, and GNOME 46 to 51. A webcam often shows up as two names. The first one is usually the right one.
 
 **If this didn't happen**
 
-- `x11` instead of `wayland`: log out. On the login screen click your name, then the gear in the corner, and choose "Ubuntu". Log in again.
+- `x11` instead of `wayland`: on GNOME, log out. On the login screen click your name, then the gear in the corner, and choose "Ubuntu". Log in again. On Cinnamon and XFCE it must be `x11`; on Plasma 6 both work.
 - `No such file or directory` for `/dev/video*`: the laptop finds no camera. Plug one in, or use an [old phone](old-phone-camera.md).
-- Another GNOME version: the desktop part is made for GNOME 46 and will not load.
+- `gnome-shell: command not found`: you use another desktop. `echo $XDG_CURRENT_DESKTOP` says which one.
+- GNOME 45 or older: it isn't supported.
 
 ## Step 2: Pair the phone in KDE Connect
 
@@ -78,22 +82,24 @@ kdeconnect-cli --list-available
 Start Chrome once before this step, if you never did. The installer only sets up browsers that have been started.
 
 ```sh
-sudo apt install git adb python3-venv python3-gi python3-gi-cairo python3-numpy gir1.2-atspi-2.0 libglib2.0-bin
+sudo apt install git
 git clone https://github.com/Lakshay-bleh/Athena
 cd Athena
 ./install.sh
 ```
 
-It downloads the hand-finding library, so it can take a few minutes. It needs no password. `python3-gi-cairo` and `python3-numpy` draw the [booklets](paper.md#booklets). `adb` is used to install an app you built yourself, for [calls](usage.md#calls), and for a camera phone.
+It looks for what is missing on your system, shows the command that installs it, and runs it. Your password is asked for only then. After that it downloads the hand-finding library, so it can take a few minutes. `./install.sh --check` only looks and changes nothing.
 
 **You should see** at the end:
 
 ```text
 Done. Log out and in once, then run: gnome-extensions enable grab-throw@local
-Pick your phone and camera with: gnome-extensions prefs grab-throw@local
+The phone is set up with the code on the screen. Camera and shortcuts: gnome-extensions prefs grab-throw@local
 ```
 
-Log out of the laptop and log in again. Then:
+On another desktop the last lines name your shortcut instead, and Sway and Hyprland show one line to add to their settings. Then skip the rest of this step.
+
+On GNOME, log out of the laptop and log in again. Then:
 
 ```sh
 gnome-extensions enable grab-throw@local
@@ -104,10 +110,11 @@ gnome-extensions info grab-throw@local
 
 **If this didn't happen**
 
-- `ensurepip is not available`: `python3-venv` is missing. Run the `apt` line again, then `./install.sh`.
-- `glib-compile-schemas: not found`: `libglib2.0-bin` is missing. Same cure.
+- `Still not there:` and some names: these packages could not be installed. Install them with your system's own tool, then run `./install.sh` again.
+- `Athena needs Python 3.12 or newer.`: your system is too old.
+- `GNOME 45 isn't supported. …`, or the same about another desktop: the message says what would work.
 - `Extension "grab-throw@local" does not exist`: you have not logged out and in yet.
-- `State: OUT OF DATE`: your GNOME version is not 46.
+- `State: OUT OF DATE`: your GNOME is newer or older than 46 to 51.
 
 > [!TIP]
 > Did you move the folder later? Run `./install.sh` again from its new place. It is safe to run as often as you like.
@@ -131,7 +138,7 @@ ls $XDG_RUNTIME_DIR/grab-throw/
 **If this didn't happen**
 
 - No `chrome-….sock`: wait half a minute, the add-on tries again by itself. Still nothing? Run `./install.sh` once more, because Chrome may not have been started before the first time. Then restart Chrome.
-- No `card.sock`: go back to the end of step 3.
+- No `card.sock`: go back to the end of step 3. On another desktop than GNOME, `python3 desks check` in the Athena folder says what is missing.
 
 ## Step 5: Install the phone app
 
@@ -147,18 +154,22 @@ gradle :app:assembleRelease
 adb install app/build/outputs/apk/release/app-release.apk
 ```
 
+`adb` needs a cable and USB debugging. On Ubuntu, `sudo apt install adb` gets it.
+
 > [!NOTE]
-> The app in release 0.2.0 (app version 3.2) is older than this guide. It can grab and catch, which is all this tutorial needs. Paper, key-only throws, continuing videos and the new home screen are only in the newer source. The two apps can have different signatures. If Android refuses to replace one with the other, uninstall the old one first.
+> The app in release 0.2.0 (app version 3.2) is older than this guide. It can grab and catch, which is all this tutorial needs. Paper, key-only throws, starting from the phone, continuing videos, calls and the new home screen are only in the newer source (app version 3.26). The two apps can have different signatures. If Android refuses to replace one with the other, uninstall the old one first.
 
 Open Athena on the phone. It lists what it still needs. Tap each line and allow it:
 
 | Newer app | App in release 0.2.0 | What it is for |
 |---|---|---|
-| Hear the laptop calling | 1. Notification access | Notices when the laptop starts a throw |
+| Hear your notifications | 1. Notification access | The older app notices a throw this way. The newer one uses it to know when a call is on, and to show notifications on the laptop if you ask for that. |
 | Float on top | 2. Appear on top | Shows the thrown window over other apps |
 | See your hand | 3. Camera | Finds your hand with the front camera |
 | Grab from this screen | 4. Read this screen | Knows what is open, so you can grab it |
 | Find the PDF you're reading | not there | Finds the real file behind a PDF on the screen |
+
+Some phone makers add switches of their own, such as "Stay awake" or "Start by herself". The newer app lists them when your phone has them.
 
 **You should see** the list disappear when everything is on. The older app says "Ready. Press Win+G on the laptop, then grab on either screen." Win is the Super key.
 
@@ -173,7 +184,7 @@ Open Athena on the phone. It lists what it still needs. Tap each line and allow 
 gnome-extensions prefs grab-throw@local
 ```
 
-A window opens. Under **Phone**, choose your phone at "Throw to". Under **Camera**, choose your webcam at "Watch with". It saves by itself.
+A window opens. Under **Phone**, choose your phone at "Throw to". Under **Camera**, "Watch with" says "Any webcam", which takes the best one it finds. You can choose one by name. It saves by itself. On another desktop, `python3 lens.py` in the Athena folder lists the cameras and chooses one.
 
 **You should see** both names in the lists. To be sure, look at the file it wrote:
 
@@ -182,7 +193,7 @@ cat ~/.config/grab-throw/config.json
 ```
 
 ```json
-{"phone": "your phone's id", "camera": "/dev/video0"}
+{"phone": "your phone's id", "camera": "auto"}
 ```
 
 **If this didn't happen**
@@ -226,7 +237,7 @@ Changed your mind on the way? Open your hand at the laptop and the window goes b
 3. Show your open palm to the phone, then make a fist.
    **You see** the phone's screen shrink into your hand.
 4. Carry the fist to the laptop and open your hand.
-   **You see** the same page open in a new browser window on the laptop.
+   **You see** the same page open in your browser on the laptop.
 
 **If this didn't happen**
 

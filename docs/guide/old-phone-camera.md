@@ -108,9 +108,9 @@ It also switches Wireless debugging on again after a restart, once `ready.py` in
 
 ## Step 6: Tell Athena
 
-Open the settings window (`gnome-extensions prefs grab-throw@local`), choose "Another phone" at **Watch with**, and fill in the address, the hardware address and a name.
+On GNOME, open the settings window (`gnome-extensions prefs grab-throw@local`), choose "Another phone" at **Watch with**, and fill in the address, the hardware address and a name. On another desktop, write them into the file below.
 
-Then add the last two by hand in `~/.config/grab-throw/config.json`. It should look like this in the end, with your own values and without `camera`:
+Then add the last two by hand in `~/.config/grab-throw/config.json`. `install.sh` wrote `"camera": "auto"` there. Choosing "Another phone" takes it out; if it is still there, take it out yourself. It should look like this in the end, with your own values:
 
 ```json
 {
@@ -173,4 +173,4 @@ If it goes wrong, look up the message in [Fix a problem](fix.md#the-camera).
 - **The phone often looks offline.** Some phones offer the laptop a direct Wi-Fi link that dies silently. `sudo ./no-direct-wifi.sh` makes the laptop refuse such links. The script's first lines say how to undo it.
 
 > [!WARNING]
-> With port 5555 open, a computer in your Wi-Fi can ask the old phone for access. The phone asks you before it lets a new one in. Refuse what you don't know, and don't use this on a Wi-Fi you share with strangers.
+> The camera's picture goes over your Wi-Fi through `adb` on port 5555, not over Athena's own encrypted line. With this port open, a computer in your Wi-Fi can ask the old phone for access. The phone asks you before it lets a new one in. Refuse what you don't know, and don't use this on a Wi-Fi you share with strangers.
