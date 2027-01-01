@@ -68,7 +68,7 @@ in-session)
     gnome) gnome-shell --version   # it starts after the installation, as on the day somebody logs in again
       DBUS_SYSTEM_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address 2>/dev/null); export DBUS_SYSTEM_BUS_ADDRESS ;;   # GNOME needs a system bus. This one is empty: no logind behind it
     xfce) export DISPLAY=:7 XDG_SESSION_TYPE=x11; Xvfb :7 -screen 0 1280x800x24 >/tmp/x.log 2>&1 & sleep 2; xfwm4 >/tmp/wm.log 2>&1 & sleep 2 ;;
-    sway) export XDG_SESSION_TYPE=wayland; rm -f "$XDG_RUNTIME_DIR"/sway-ipc.*; WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -c /dev/null >/tmp/wm.log 2>&1 &
+    sway) export XDG_SESSION_TYPE=wayland; rm -f "$XDG_RUNTIME_DIR"/sway-ipc.*; WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway --unsupported-gpu -c /dev/null >/tmp/wm.log 2>&1 &
       wait_for 'ls "$XDG_RUNTIME_DIR"/sway-ipc.*'; SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1); WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls -t | grep -x 'wayland-[0-9]*' | head -1); export SWAYSOCK WAYLAND_DISPLAY ;;
     kde) export XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-kde; kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen --socket wayland-kde >/tmp/wm.log 2>&1 &
       wait_for '[ -S "$XDG_RUNTIME_DIR/wayland-kde" ]' ;;
@@ -90,7 +90,7 @@ in-session)
   for f in "$HOME/.config/google-chrome/NativeMessagingHosts/in.grabthrow.host.json" "$HOME/.mozilla/native-messaging-hosts/in.grabthrow.host.json"; do try "$(basename "$(dirname "$(dirname "$f")")"): the add-on's helper" /usr/bin/python3 -c 'import json, os, sys; assert os.access(json.load(open(sys.argv[1]))["path"], os.X_OK)' "$f"; done
 
   if [ "$desk" = gnome ]; then
-    try "GNOME starts" shell_on; sleep 3
+    sh desks/try-names.sh; try "GNOME starts" shell_on; sleep 3
     try "gnome-extensions enable" gnome-extensions enable grab-throw@local; sleep 4
     gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.gnome.Shell.Extensions.GetExtensionInfo grab-throw@local > /tmp/info.log 2>&1
     grep -q "'state': <1.0>" /tmp/info.log; say $? "the extension runs $(grep -o "'error': <[^>]*>" /tmp/info.log)"
@@ -99,7 +99,10 @@ in-session)
     /usr/bin/python3 desks check 2>&1 | sed 's/^/          /'
   fi
   try "a window is carried, goes back, is carried again and closes" /usr/bin/python3 desks/try-carry.py "$XDG_RUNTIME_DIR/grab-throw/card.sock"
-  if [ "$desk" = gnome ]; then ! grep -A6 -E 'grab-throw|athena' /tmp/shell.log > /tmp/complaints.log; say $? "GNOME has no complaint about the extension"; head -20 /tmp/complaints.log; fi
+  if [ "$desk" = gnome ]; then
+    gnome-extensions enable names@try; sleep 3; [ -e "$HOME/missing-names" ] && [ ! -s "$HOME/missing-names" ]; say $? "this GNOME knows every name the extension uses $(tr '\n' ' ' < "$HOME/missing-names")"
+    ! grep -A6 -E 'grab-throw|athena' /tmp/shell.log > /tmp/complaints.log; say $? "GNOME has no complaint about the extension"; head -20 /tmp/complaints.log
+  fi
 
   try "README's test" .venv/bin/python -m unittest test_judge
   LINES_SHOWN=60 try "the modules load" .venv/bin/python -c 'import throw, carry, eyes, hand, lens, control, signs, mine, pick, bring, spot, page, book, door, mates, iphone, webcam, heal, update, where, asone, leaf'
