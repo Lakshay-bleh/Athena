@@ -8,14 +8,16 @@ You don't need to read everything. Read the first part once, then use the tables
 
 | Part | Language | Runs |
 |---|---|---|
-| Laptop programs, the `.py` files | Python 3.12 or newer | Only during a throw, or when asked |
+| Laptop programs, the `.py` files in `athena/` | Python 3.12 or newer | Only during a throw, or when asked |
 | `shell-ext/` | JavaScript, inside GNOME | Always. It owns the shortcut and draws the floating window. |
-| `desks/` | Python | The same for Plasma, Cinnamon, XFCE, Sway and Hyprland |
-| `windows/`, `mac/`, `laptop/` | Python | The same for Windows and the Mac. `laptop/` is what those two share. Only tried on stand-ins. |
+| `athena/desks/` | Python | The same for Plasma, Cinnamon, XFCE, Sway and Hyprland |
+| `athena/windows/`, `athena/mac/`, `athena/laptop/` | Python | The same for Windows and the Mac. `athena/laptop/` is what those two share. Only tried on stand-ins. |
 | `iphone/` and `iphone.py` | JavaScript and Python | A page for Safari |
 | `chrome-addon/` and `host.py` | JavaScript and Python | While Chrome runs. Sleeps until asked. |
 | `phone-app/` | Java | Its services wait for a call. The camera only runs in a throw. |
 | `redmi-wake/` | Java | Only on an [old phone used as the camera](old-phone-camera.md) |
+
+The laptop programs are in the folder `athena/`, and their tests are in `tests/`. This page names a program without its folder: `throw.py` is `athena/throw.py`. Files with the same names at the top of the repository only point there, for installations from before the move. `athena --help` lists the parts you can start yourself.
 
 Some names in the code are older than the project's name. `grab-throw` is Athena. `S26` is the phone you throw to. `Redmi` is the phone used as the camera.
 
@@ -190,9 +192,9 @@ From phone to laptop, the first five steps are the same. Then:
 | File | What it does |
 |---|---|
 | `install.sh` | Sets up the laptop side |
-| `webcam-driver.sh` | Loads the virtual webcam, for a camera phone |
-| `redmi-cam.sh` | Turns the camera phone into a webcam for meetings |
-| `no-direct-wifi.sh` | Refuses direct Wi-Fi links that die silently |
+| `athena/data/webcam-driver.sh` | Loads the virtual webcam, for a camera phone |
+| `athena/data/redmi-cam.sh` | Turns the camera phone into a webcam for meetings |
+| `athena/data/no-direct-wifi.sh` | Refuses direct Wi-Fi links that die silently |
 | `check_apps.py` | Checks the list of apps: `check`, `online` |
 | `requirements.txt` | The Python libraries |
 | `hand_landmarker.task`, `face.tflite` | The models for hand and face |
@@ -293,14 +295,14 @@ In `redmi-wake/app/src/main/java/in/grabthrow/wake/`.
 | `test_judge.py` | Almost everything: who holds the window, what is picked, what is opened, files, paper. With made-up hands, a stand-in card and a stand-in phone. | Python. Some parts need `javac`. |
 | `test_heal.py` | "Check & fix" | Python |
 | `test_direct.py` | Wireless debugging: pairing, closing the right app | Python |
-| `hands-test/` | Example hands. Laptop and phone must judge them alike. | `javac` |
-| `screen-test/` | 30 phone screens as text, and what `Page.java` should find on them. `PaperTest.java` checks reading order and is run by hand. | `javac` |
+| `tests/hands-test/` | Example hands. Laptop and phone must judge them alike. | `javac` |
+| `tests/screen-test/` | 30 phone screens as text, and what `Page.java` should find on them. `PaperTest.java` checks reading order and is run by hand. | `javac` |
 | `check_apps.py` | The list of apps | Python |
 | The other `test_*.py` | One part each, named after it: `test_whose.py`, `test_lens.py`, `test_later.py` … | Python. Some need more, and say so. |
 | `phone-app/app/src/test/` | Parts of the app that need no Android | Gradle |
 
 ```sh
-.venv/bin/python -m unittest test_judge test_whose test_heal test_direct
+.venv/bin/python -m unittest tests.test_judge tests.test_whose tests.test_heal tests.test_direct
 ```
 
 For each pull request, GitHub runs only `test_judge`, and checks that `install.sh` and the add-on have no typing mistakes: `.github/workflows/tests.yml`.
@@ -311,7 +313,7 @@ For each pull request, GitHub runs only `test_judge`, and checks that `install.s
 |---|---|
 | A `.py` file | Nothing. The next throw uses it. |
 | `shell-ext/` | `./shell-ext/update.sh` |
-| `desks/` | Log out and in, or run `./install.sh` again |
+| `athena/desks/` | Log out and in, or run `./install.sh` again |
 | `chrome-addon/` | Click the round arrow on its card in `chrome://extensions` |
 | `phone-app/` | Build and install it again: see [the tutorial](tutorial.md#step-5-install-the-phone-app) |
 | `apps.json` | The laptop uses it at once. The phone needs a new build. |

@@ -6,10 +6,10 @@ In the messages below, "your phone" and "the webcam" stand for the names you cho
 
 ## Start here: Check & fix
 
-Open **Athena: Check & fix** in the laptop's app list. Or run this in the Athena folder:
+Open **Athena: Check & fix** in the laptop's app list. Or run this in a terminal:
 
 ```sh
-.venv/bin/python heal.py --show
+athena check
 ```
 
 It looks at the laptop, the camera and the phone, repairs what it can, and tells you what only you can do. It takes from a few seconds to a minute. It never touches your files or windows.
@@ -34,7 +34,7 @@ After a throw that failed, the same check runs by itself. It speaks up only when
 | "Choose a camera in Athena's settings" | No camera is chosen |
 | "Choose your phone in Athena's settings" | No phone is chosen |
 | "Can't reach your phone. See that it is on and on the same Wi-Fi or hotspot, and open Athena there once" | Do that |
-| "The laptop's webcam driver isn't loaded. It needs your password, see the README" | Run `sudo ./webcam-driver.sh`. Only for an [old phone as the camera](old-phone-camera.md). |
+| "The laptop's webcam driver isn't loaded. It needs your password, see the README" | Run `sudo athena/data/webcam-driver.sh`. Only for an [old phone as the camera](old-phone-camera.md). |
 | "Tap “Calls on the laptop” in Athena on your phone once, so that calls can move here" | Only a tip. See [Calls](usage.md#calls). |
 | "This laptop has no Bluetooth, which calls need to move here" | Only for calls |
 
@@ -44,15 +44,15 @@ After a throw that failed, the same check runs by itself. It speaks up only when
 
 | Cause | Check | Fix |
 |---|---|---|
-| The desktop part isn't running | On GNOME, `gnome-extensions info grab-throw@local` should say `State: ACTIVE` | `gnome-extensions enable grab-throw@local`, or log out and in once. On other desktops, `python3 desks check` says what is missing. |
+| The desktop part isn't running | On GNOME, `gnome-extensions info grab-throw@local` should say `State: ACTIVE` | `gnome-extensions enable grab-throw@local`, or log out and in once. On other desktops, `athena desk check` says what is missing. |
 | The folder was moved | `cat ~/.config/grab-throw/folder` should show where Athena is | Run `./install.sh` in the new place |
 | Another program uses the shortcut | Press it in different apps | Choose another: in the settings window on GNOME, [in a file](../desktops.md#what-is-different-from-gnome) elsewhere. On Plasma it is Super+Shift+G. |
 | You turned the sounds off | You should see a small sign | |
 
-You can also start a throw by hand and see what it prints. It then doesn't know which window is in front, so use this only to look for errors:
+You can also start a throw by hand, in the Athena folder, and see what it prints. It then doesn't know which window is in front, so use this only to look for errors:
 
 ```sh
-.venv/bin/python throw.py < /dev/null
+.venv/bin/python athena throw.py < /dev/null
 ```
 
 ### I hear the sound, but my hand isn't seen
@@ -108,7 +108,7 @@ systemctl --user status athena-door.socket
 
 | Message | Cause and fix |
 |---|---|
-| "There is no camera here. Plug in a webcam, or use an old phone as one" | No camera was found. `python3 lens.py` in the Athena folder lists what is there. |
+| "There is no camera here. Plug in a webcam, or use an old phone as one" | No camera was found. `athena cameras` lists what is there. |
 | "The camera you chose isn't plugged in. Plug it in, or choose another" | Plug it in, or choose "Any webcam" in the settings window |
 | "The camera is in use by “Zoom”. End it there and try again" | The name is that of the other program. Close it. |
 | "This account isn't allowed to use the camera. …" | Do what the message says, then log in again |
@@ -119,7 +119,7 @@ systemctl --user status athena-door.socket
 | "This camera needs GStreamer. …" | Run the command in the message |
 | "The network camera doesn't answer. …", "The network camera answers but gives no picture. …" | Check its address in the settings file |
 | "The webcam stopped. Press Win+G again." | The picture broke off. Check the cable. |
-| "Webcam driver is not loaded" | Run `sudo ./webcam-driver.sh`. If you have a webcam and see this, `camera` is missing in the settings. |
+| "Webcam driver is not loaded" | Run `sudo athena/data/webcam-driver.sh`. If you have a webcam and see this, `camera` is missing in the settings. |
 | "Can't reach the camera phone. Turn on its Wireless debugging once." | The old phone restarted or changed networks |
 | "The camera of the camera phone is restarting. Wait for the beep." | Wait up to 45 seconds |
 | "The camera of the camera phone is stuck. Restart the camera phone, then turn on its Wireless debugging." | Do that |

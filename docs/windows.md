@@ -34,7 +34,7 @@ Neither has been tried on a real Windows computer yet.
 
 ## Tests
 
-    python -m unittest test_windows
+    python -m unittest tests.test_windows
     python -m athena.laptop.stage <photos> <pictures>              any computer: real hand detection and messages, windows that are only numbers
     python -m athena.laptop.proof <photos> <pictures> [Athena.exe]   a Windows computer only for tests: real windows, opened and closed
 

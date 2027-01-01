@@ -45,7 +45,7 @@ Pages you send one after the other become one booklet. It opens after the first 
 All of them are on a shelf: open **Athena Notes** in the laptop's app list. Or run this in the Athena folder:
 
 ```sh
-/usr/bin/python3 booklet.py
+athena notes
 ```
 
 Each booklet is a folder in `~/Athena/Notes`. In it you find the pages as `01.jpg`, `02.jpg` and so on, a PDF, and a text document once the pages were read.

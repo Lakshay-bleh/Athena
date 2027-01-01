@@ -103,7 +103,7 @@ Athena knows apps from a public list. For an app that doesn't belong there, such
 ```
 
 - An entry for an app that is already in the public list changes only the fields it names.
-- A wrong entry is left out. To see why, run `python3 bring.py coverage` in the Athena folder. It also shows how far each app of your phone reaches, once the phone has told the laptop its apps.
+- A wrong entry is left out. To see why, run `python3 athena bring.py coverage` in the Athena folder. It also shows how far each app of your phone reaches, once the phone has told the laptop its apps.
 - The file stays on the laptop. The phone doesn't read it.
 
 All fields are explained in [Adding an app](../apps.md). An app that many people have belongs in the public list: [here is how](first-change.md).

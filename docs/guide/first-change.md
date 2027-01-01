@@ -33,7 +33,7 @@ Tests are small programs that check whether Athena still does what it should.
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m unittest test_judge
+.venv/bin/python -m unittest tests.test_judge
 ```
 
 The first line makes a folder `.venv`, so that nothing is installed anywhere else.
@@ -84,7 +84,7 @@ What it does: a Bandcamp page thrown from the laptop opens in the Bandcamp app. 
 ## Step 5: Check it
 
 ```sh
-.venv/bin/python check_apps.py
+.venv/bin/python -m athena.check_apps
 ```
 
 **You should see** a line that starts like this, with a number one higher than before:
@@ -96,7 +96,7 @@ What it does: a Bandcamp page thrown from the laptop opens in the Bandcamp app. 
 Then ask the internet too, whether the search address and the store page are there:
 
 ```sh
-.venv/bin/python check_apps.py online Bandcamp
+.venv/bin/python -m athena.check_apps online Bandcamp
 ```
 
 Read what it prints. Some websites turn programs away, so open the search address in your browser as well. You should see results for your words, not the front page.
@@ -104,7 +104,7 @@ Read what it prints. Some websites turn programs away, so open the search addres
 Now the tests again:
 
 ```sh
-.venv/bin/python -m unittest test_judge
+.venv/bin/python -m unittest tests.test_judge
 ```
 
 **If this didn't happen**
@@ -180,7 +180,7 @@ git switch -c my-next-change
 | change what the laptop picks to throw | `choices()` and `from_app()` in `pick.py` |
 | read more from a laptop app's window | `front.py` |
 | change what the laptop opens for something from the phone | `find()` in `bring.py` |
-| understand a phone screen better | `Page.java`, with an example in `screen-test/screens` |
+| understand a phone screen better | `Page.java`, with an example in `tests/screen-test/screens` |
 | change how the phone opens something | `Links.java` and `openNow()` in `Catch.java` |
 | change how the floating window looks on the laptop | `shell-ext/card.js` |
 | change how it looks on the phone | `CardView.java` |

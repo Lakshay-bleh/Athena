@@ -38,7 +38,7 @@ scrcpy --version
 In the Athena folder:
 
 ```sh
-sudo ./webcam-driver.sh
+sudo athena/data/webcam-driver.sh
 ```
 
 **You should see** `Webcam driver ready`. It is loaded again at every start of the laptop.
@@ -128,7 +128,7 @@ Write the hardware address in small letters. `home` is how all addresses in your
 ## Step 7: Keep it connected
 
 ```sh
-python3 ready.py
+python3 athena ready.py
 ```
 
 It connects both phones, looks through the camera once, and keeps them connected after sleep or a Wi-Fi drop. It runs until you stop it with `Ctrl+C`.
@@ -148,7 +148,7 @@ To start it at every login, you can make a user service with the name `phones-re
 Description=Keeps Athena's phones connected
 
 [Service]
-ExecStart=/usr/bin/python3 %h/Athena/ready.py
+ExecStart=/usr/bin/python3 %h/Athena/athena ready.py
 Restart=on-failure
 
 [Install]
@@ -169,8 +169,8 @@ If it goes wrong, look up the message in [Fix a problem](fix.md#the-camera).
 
 ## Extras
 
-- **Use it as a webcam in meetings.** `./redmi-cam.sh` turns the camera on. Run it again to turn it off. In your meeting, choose the camera named "Redmi". A throw works while it is on.
-- **The phone often looks offline.** Some phones offer the laptop a direct Wi-Fi link that dies silently. `sudo ./no-direct-wifi.sh` makes the laptop refuse such links. The script's first lines say how to undo it.
+- **Use it as a webcam in meetings.** `athena/data/redmi-cam.sh` turns the camera on. Run it again to turn it off. In your meeting, choose the camera named "Redmi". A throw works while it is on.
+- **The phone often looks offline.** Some phones offer the laptop a direct Wi-Fi link that dies silently. `sudo athena/data/no-direct-wifi.sh` makes the laptop refuse such links. The script's first lines say how to undo it.
 
 > [!WARNING]
 > The camera's picture goes over your Wi-Fi through `adb` on port 5555, not over Athena's own encrypted line. With this port open, a computer in your Wi-Fi can ask the old phone for access. The phone asks you before it lets a new one in. Refuse what you don't know, and don't use this on a Wi-Fi you share with strangers.
