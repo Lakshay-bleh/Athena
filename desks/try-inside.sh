@@ -62,12 +62,12 @@ session)
   export XDG_CURRENT_DESKTOP; cd "$here" && exec dbus-run-session -- sh "$me" in-session "$2" ;;
 in-session)
   desk=$2; conf=$HOME/.config/grab-throw
-  shell_on() { rm -f "$XDG_RUNTIME_DIR"/wayland-0*; timeout 1500 gnome-shell --headless --wayland --virtual-monitor 1280x800 >/tmp/gnome.log 2>&1 & export WAYLAND_DISPLAY=wayland-0; wait_for 'gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.freedesktop.DBus.Peer.Ping'; }
+  shell_on() { timeout 1500 gnome-shell --headless --wayland --wayland-display wayland-gnome --virtual-monitor 1280x800 >/tmp/gnome.log 2>&1 & export WAYLAND_DISPLAY=wayland-gnome; wait_for 'gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.freedesktop.DBus.Peer.Ping'; }
   case $desk in
     gnome) gnome-shell --version   # it starts after the installation, as on the day somebody logs in again
       DBUS_SYSTEM_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address 2>/dev/null); export DBUS_SYSTEM_BUS_ADDRESS ;;   # GNOME needs a system bus. This one is empty: no logind behind it
     xfce) export DISPLAY=:7 XDG_SESSION_TYPE=x11; timeout 1500 Xvfb :7 -screen 0 1280x800x24 >/tmp/x.log 2>&1 & sleep 2; xfwm4 >/tmp/$desk.log 2>&1 & sleep 2 ;;
-    sway) export XDG_SESSION_TYPE=wayland; rm -f "$XDG_RUNTIME_DIR"/sway-ipc.*; WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 timeout 1500 sway --unsupported-gpu -c /dev/null >/tmp/$desk.log 2>&1 &
+    sway) export XDG_SESSION_TYPE=wayland; WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 timeout 1500 sway --unsupported-gpu -c /dev/null >/tmp/$desk.log 2>&1 &
       wait_for 'ls "$XDG_RUNTIME_DIR"/sway-ipc.*'; SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1); WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls -t | grep -x 'wayland-[0-9]*' | head -1); export SWAYSOCK WAYLAND_DISPLAY ;;
     kde) export XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-kde; timeout 1500 kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen --socket wayland-kde >/tmp/$desk.log 2>&1 &
       wait_for '[ -S "$XDG_RUNTIME_DIR/wayland-kde" ]' ;;

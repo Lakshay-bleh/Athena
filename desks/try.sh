@@ -19,5 +19,5 @@ for d in "$@"; do
   echo "== $d"
   if inside root desktop "$d"; then inside newcomer session "$d" || failed=1; else echo "  not in this system's packages"; failed=1; fi
 done
-echo "The container $name is still there, to look around in. It stops by itself after two hours; \"docker rm $name\" then takes it away."
+echo "The container $name is still there, to look around in. It stops by itself after two hours. Taking it away is up to you."
 exit $failed
