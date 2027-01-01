@@ -325,15 +325,15 @@ def main():
             except Exception as e: box["items"] = []; box["error"] = repr(e)
         brain = threading.Thread(target=think, daemon=True); brain.start()
         os.environ["OPENCV_LOG_LEVEL"] = "OFF"; os.environ["OPENCV_VIDEOIO_V4L_SELECT_TIMEOUT"] = "3"   # a camera without a picture is noticed after 3 seconds, not 10
-        import cv2, mediapipe as mp
-        from mediapipe.tasks.python import BaseOptions, vision
+        import cv2
+        mp, BaseOptions, vision = eyes.finder()
         options = lambda mode, sure=0.3, hands=2: vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(HERE / "hand_landmarker.task")), running_mode=mode,
             num_hands=hands, min_hand_detection_confidence=sure, min_hand_presence_confidence=sure, min_tracking_confidence=sure)
-        rec = vision.HandLandmarker.create_from_options(options(vision.RunningMode.VIDEO)); close = [vision.HandLandmarker.create_from_options(options(vision.RunningMode.IMAGE, 0.12)) for _ in range(4)]
-        one, strict = vision.HandLandmarker.create_from_options(options(vision.RunningMode.VIDEO, hands=1)), vision.HandLandmarker.create_from_options(options(vision.RunningMode.IMAGE, .5, 1))
+        V, I = vision.RunningMode.VIDEO, vision.RunningMode.IMAGE; hands_in = lambda *a: lambda: vision.HandLandmarker.create_from_options(options(*a))
+        face = lambda: vision.FaceDetector.create_from_options(vision.FaceDetectorOptions(base_options=BaseOptions(model_asset_path=str(HERE / "face.tflite")), running_mode=V))
+        rec, one, strict, look, *close = eyes.together(hands_in(V), hands_in(V, .3, 1), hands_in(I, .5, 1), face, *[hands_in(I, .12)] * 4)
         rgb = lambda f: mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
         sight = eyes.Eyes(lambda f, ms: rec.detect_for_video(rgb(f), ms), [lambda f, c=c: c.detect(rgb(f)) for c in close], lambda f, ms: one.detect_for_video(rgb(f), ms), lambda f: strict.detect(rgb(f)))
-        look = vision.FaceDetector.create_from_options(vision.FaceDetectorOptions(base_options=BaseOptions(model_asset_path=str(HERE / "face.tflite")), running_mode=vision.RunningMode.VIDEO))
         ok = False; retried = False; unstuck = False; began = time.time()
         told = False
         while not ok and time.time() - T0 < (8 if own.CAMERA else PATIENCE):

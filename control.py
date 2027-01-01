@@ -79,8 +79,7 @@ class Camera:
         self.stop_phone()
 
 def finder(cv2):
-    import mediapipe as mp
-    from mediapipe.tasks.python import BaseOptions, vision
+    mp, BaseOptions, vision = eyes.finder()
     def make(mode, sure): return vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(throw.HERE / "hand_landmarker.task")), running_mode=mode, num_hands=2,
         min_hand_detection_confidence=sure, min_hand_presence_confidence=sure, min_tracking_confidence=sure))
     rgb = lambda f: mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB)); video = make(vision.RunningMode.VIDEO, .3)

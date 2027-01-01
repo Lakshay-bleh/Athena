@@ -7,6 +7,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 ### Added
 
 - 203 more apps are known by name, 562 in all. [How each was checked](docs/apps.md#the-whole-list-asked-on-31-december-2026).
+- The hand finder is loaded in less than half the time, .3 instead of .7 seconds on the laptop it was measured on. With a webcam at the laptop a throw can start that much sooner; a camera phone on the Wi-Fi still needs its own 3 seconds.
 - "Athena: Set up phone" is also found by searching for "scan", "QR" or "connect".
 - Grainy pictures, as cheap webcams make them in the evening, are smoothed before the hand is looked for. On photos with added noise an open hand was found in 96% instead of 74%, a fist in 97% instead of 72%.
 - Webcams are found by themselves, whatever their size, shape or speed. Infrared cameras and entries without pictures are left out. Tested with stand-ins only; please report how yours does.
