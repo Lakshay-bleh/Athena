@@ -8,7 +8,7 @@ everything. --lines: one JSON line for each thing, for the phone."""
 
 import fcntl, json, os, re, signal, socket, subprocess, sys, threading, time
 from pathlib import Path
-import own, phone, ready, redmi
+import door, own, phone, ready, redmi
 
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "grab-throw"
 # what you were asked to do last, so that you are asked once
@@ -102,10 +102,12 @@ def windows():
 def services():
     did = False
     if there("athena-door.socket") and not unit("athena-door.socket"):
-        run("systemctl", "--user", "restart", "athena-door.socket")
+        for c in door.afresh("athena-door"):
+            run("systemctl", "--user", *c)
         did = True
     if there("athena-iphone.socket") and not unit("athena-iphone.socket"):
-        run("systemctl", "--user", "restart", "athena-iphone.socket")
+        for c in door.afresh("athena-iphone"):
+            run("systemctl", "--user", *c)
         did = True
     if there("phones-ready.service") and not unit("phones-ready"):
         run("systemctl", "--user", "restart", "phones-ready")
