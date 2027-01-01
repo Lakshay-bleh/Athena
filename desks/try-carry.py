@@ -37,8 +37,12 @@ def main():
             assert ask(do="busy"), "nothing is in the hand"
             if end == "back":
                 assert ask(do="back"), "it doesn't go back"
-                time.sleep(1.5); assert window.poll() is None, "the window is gone although it went back"
-                assert not ask(do="busy"), "it is still in the hand"
+                since = time.monotonic()
+                while ask(do="busy"):   # the way home is short, but without a graphics card slow
+                    assert time.monotonic() - since < 15, "it is still in the hand"
+                    time.sleep(.2)
+                print(f"back after {time.monotonic() - since:.1f} s")
+                assert window.poll() is None, "the window is gone although it went back"
         assert ask(do="close", window=True) is not False, "it can't be closed"
         window.wait(5)
 
