@@ -7,14 +7,14 @@ cd "$(dirname "$0")/../shell-ext"
 to="$HOME/.local/share/gnome-shell/extensions/names@try"; mkdir -p "$to"
 sed 's/"uuid":"[^"]*"/"uuid":"names@try"/; s/"settings-schema":"[^"]*",//' metadata.json > "$to/metadata.json"
 # left out: what the code itself asks for with "?." or a "?" before it uses it
-names=$(sed -E 's,//.*,,; s/[A-Za-z_.]+\?\.//g' extension.js start.js card.js undo.js board.js away.js keys.js | grep -vE 'Clutter\.GrabState \?' | grep -oE "\b(Main|Photo|Clutter|Cogl|Meta|Shell|St|Pango|PangoCairo|Graphene|GdkPixbuf)(\.[A-Za-z_][A-Za-z0-9_]*)+" | sort -u | sed "s/.*/'&',/" | tr -d '\n')
+names=$(sed -E 's,//.*,,; s/[A-Za-z_.]+\?\.//g; s/\?\? global[A-Za-z_.]+//g' extension.js start.js card.js undo.js board.js away.js keys.js | grep -vE 'Clutter\.GrabState \?' | grep -oE "\b(global|Main|Photo|Clutter|Cogl|Meta|Shell|St|Pango|PangoCairo|Graphene|GdkPixbuf)(\.[A-Za-z_][A-Za-z0-9_]*)+" | sort -u | sed "s/.*/'&',/" | tr -d '\n')
 cat > "$to/extension.js" <<J
 import GLib from 'gi://GLib';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 const from = {Main: 'resource:///org/gnome/shell/ui/main.js', Photo: 'resource:///org/gnome/shell/ui/screenshot.js'};
 export default class Names extends Extension {
   async enable() {
-    const gone = [], has = {};
+    const gone = [], has = {global};
     for (const name of [$names]) {
       const [first, ...rest] = name.split('.');
       try { has[first] ??= from[first] ? await import(from[first]) : (await import('gi://' + first)).default; } catch (e) { gone.push(first + ': ' + e.message); continue; }
