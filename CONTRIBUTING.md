@@ -30,6 +30,7 @@ After changing `shell-ext/`, run `./shell-ext/update.sh` to reload it without lo
 - `phone-app/.../Page.java` decides what one thing a phone screen is about. It has no rules for single apps. If it gets a screen wrong, add that screen to `screen-test/screens` without anything private in it, then change the general rule. A debug build writes each screen it reads to the phone's log, under `GrabPage`.
 - If it touches the camera, the hand or the animation, say which devices you tried it on.
 - Changes people will notice are added to `CHANGELOG.md` under "Unreleased".
+- A change people will notice also updates its page in `docs/guide/`, which is what the website shows.
 
 ## Rules that don't bend
 
