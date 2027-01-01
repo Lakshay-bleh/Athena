@@ -40,6 +40,11 @@
     <control>pointing</control>
   </recommends>
   <releases>
+    <release version="0.3.0" date="2027-01-01" type="development">
+      <description>
+        <p>One app for the laptop, a new phone app, and the two are connected by scanning a code once.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-28" type="development">
       <description>
         <p>An ordinary webcam works as the laptop's camera, and the phone app can be installed from the release page.</p>

@@ -14,6 +14,11 @@ KNOWN = {
     "tests/test_recent.py",  # leave its players alone: they are the phone's own videos
     "tests/test_old_way.py",
     "CHANGELOG.md",
+    # these explain the way for older phone apps
+    "docs/how-it-works.md",
+    "docs/guide/code-tour.md",
+    "docs/guide/protocol.md",
+    "docs/guide/faq.md",
     "phone-app/app/src/main/assets/apps.json",
 }
 
@@ -28,14 +33,11 @@ class OnePlace(unittest.TestCase):
         ]
         self.assertGreater(len(files), 100)
         # the phone's half has its own test and its own branch
-        # only how to connect the released app 3.2, which has no scanner. Empty this with the next
-        # release
-        told = {"README.md"}
         self.assertEqual(
             [
                 str(f.relative_to(ROOT))
                 for f in files
-                if str(f.relative_to(ROOT)) not in KNOWN | told
+                if str(f.relative_to(ROOT)) not in KNOWN
                 and "phone-app" not in f.parts
                 and re.search("kde.?connect", f.read_text(errors="ignore"), re.I)
             ],

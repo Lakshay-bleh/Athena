@@ -12,7 +12,7 @@ gnome-extensions prefs grab-throw@local
 
 | Group | Setting | What it does |
 |---|---|---|
-| Phone | Throw to | Your phone, from the ones paired in KDE Connect |
+| Phone | Throw to | Your phone's name, or "No phone yet". It only shows it; you connect one in Athena's window. |
 | Phone | Its name in messages | Such as "the Pixel" |
 | Phone | One clipboard | What you copy on one can be pasted on the other. Off at first. |
 | Phone | Lock when my phone leaves | Locks the laptop when the phone goes away. Off at first. |
@@ -63,7 +63,7 @@ Every key can be left out.
 
 | Key | Meaning | When left out |
 |---|---|---|
-| `phone` | The phone's id in KDE Connect. `kdeconnect-cli --list-devices --id-name-only` shows it. | Nothing can be thrown |
+| `phone` | The phone's id. It is written when the phone scans the code. | Nothing can be thrown |
 | `phone_name` | What messages call the phone | `your phone` |
 | `camera` | `"auto"` takes the best webcam. Or one of them, such as `/dev/video0`, or the address of a network camera: see [Cameras](../cameras.md). | A second phone is the camera. `install.sh` writes `"auto"`. |
 | `camera_turn` | `90`, `180` or `270` turns its picture | Not turned |

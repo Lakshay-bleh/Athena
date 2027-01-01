@@ -465,7 +465,9 @@ class Script(Home):
     def play(self, code, hash_=""):
         f = self.dir / "play.js"
         f.write_text(
-            SCREEN
+            # every browser has this; Node only since version 19, and Ubuntu 24.04 brings 18
+            "globalThis.crypto ??= require('crypto').webcrypto;\n"
+            + SCREEN
             + "(async () => { const {by, kept, went, blobs, El, out, till} = page;\n"
             + code
             + "\nprocess.exit(0); })().catch(e => { console.error(e); process.exit(1); });"

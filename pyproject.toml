@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 # and the entries among the apps come from install.sh.
 [project]
 name = "athena-throw"
-version = "0.2.0"
+version = "0.3.0"
 description = "Grab something on one screen with your hand, and it goes on at the other one"
 readme = "README.md"
 license = "MIT"

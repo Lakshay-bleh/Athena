@@ -4,6 +4,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
 ### Added
 
 - One app instead of twelve entries: "Athena" opens a window with everything in it, and each part is a page there. install.sh takes the old entries away; going back to the version before brings them back.
@@ -15,9 +17,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - A description for app stores (AppStream), and the checks KDE runs: licences, JSON, XML and YAML. All four pass.
 - Running install.sh while the phone was just talking to the laptop could leave nobody listening for it. "Check & fix" couldn't repair that either; now it does.
 - Picture codes have the full white edge scanners expect. 299 of 300 random codes were read at the first look, 295 before.
-- The README says how to connect the phone app that can be downloaded now, 3.2. It described the scanner of the next one.
 - The hand finder is loaded in less than half the time, .3 instead of .7 seconds on the laptop it was measured on. With a webcam at the laptop a throw can start that much sooner; a camera phone on the Wi-Fi still needs its own 3 seconds.
-- "Athena: Set up phone" is also found by searching for "scan", "QR" or "connect".
 - Grainy pictures, as cheap webcams make them in the evening, are smoothed before the hand is looked for. On photos with added noise an open hand was found in 96% instead of 74%, a fist in 97% instead of 72%.
 - Webcams are found by themselves, whatever their size, shape or speed. Infrared cameras and entries without pictures are left out. Tested with stand-ins only; please report how yours does.
 - `python3 lens.py` lists the cameras and chooses one, which is then found again when its number changes. The settings window has the same list.
@@ -234,6 +234,7 @@ First public version.
 - An encrypted line between laptop and phone, with a new key for each throw.
 - `install.sh` for the laptop side.
 
-[Unreleased]: https://github.com/Lakshay-bleh/Athena/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Lakshay-bleh/Athena/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Lakshay-bleh/Athena/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Lakshay-bleh/Athena/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Lakshay-bleh/Athena/releases/tag/v0.1.0

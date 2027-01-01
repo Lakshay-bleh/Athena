@@ -71,7 +71,7 @@ Athena sends the first of these that fits:
 | A YouTube video | The same video at the same second | The tab closes |
 | Several tabs, selected together | The same pages. Needs the newer phone app. | Those tabs close |
 | Selected files | Saved in `Downloads/Athena`; the first one opens | Nothing. Files stay. |
-| A folder | The folder with its files. The app in release 0.2.0 gets a zip file. | Nothing |
+| A folder | The folder with its files. The app from release 0.2.0 gets a zip file. | Nothing |
 | An open PDF or document | The file, a PDF at the page you were on | The window closes, unless something isn't saved or other tabs are open |
 | A video or song file in a player | The file, from the same second | The player closes, or stays open and pauses |
 | An app the list knows on both sides | The phone's app | The window closes |

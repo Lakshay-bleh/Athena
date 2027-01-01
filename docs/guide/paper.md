@@ -2,7 +2,7 @@
 
 After this page you can put a page of paper on your laptop as text, and turn many pages into a booklet.
 
-This needs the newer phone app. The one in release 0.2.0 doesn't have it. See [step 5 of the tutorial](tutorial.md#step-5-install-the-phone-app).
+This needs the phone app from release 0.3.0 or newer. See [step 5 of the tutorial](tutorial.md#step-5-install-the-phone-app).
 
 ## Capture a page
 

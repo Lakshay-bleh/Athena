@@ -64,7 +64,7 @@ There is no Athena server and no account. But to open the same thing, the laptop
 - Once a day GitHub, to see whether there is a new version. "Look for updates" in the settings turns this off.
 - Whatever your browser opens in the end.
 
-Handwriting is read on your laptop. KDE Connect works inside your Wi-Fi.
+Handwriting is read on your laptop.
 
 ### Can someone in my Wi-Fi listen?
 
@@ -92,9 +92,9 @@ Athena sends a copy. It never moves or deletes files. A window closes only after
 
 Between throws, no camera and no hand finding runs. The phone app waits for a call from the laptop. During a throw both cameras and processors work hard, for a few seconds. Nobody has measured it yet.
 
-### Why does it need KDE Connect?
+### Do I need KDE Connect?
 
-It already knows how to pair devices and find them in your Wi-Fi. Athena uses it to find your phone's address and to call the phone the first time. The throw itself goes over Athena's own line. Doing without KDE Connect is planned.
+No. Athena has its own connection: the phone scans a code once, and the two know each other. Only the phone app from release 0.2.0 or older still needs KDE Connect.
 
 ### Do both devices need the same Wi-Fi?
 

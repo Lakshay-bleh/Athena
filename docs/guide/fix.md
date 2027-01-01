@@ -19,7 +19,7 @@ It looks at the laptop, the camera and the phone, repairs what it can, and tells
 After a throw that failed, the same check runs by itself. It speaks up only when it repaired something or needs you.
 
 > [!NOTE]
-> With the app in release 0.2.0 the list always has "Athena on your phone didn't answer. Open it there once", because that app can't answer this question. You can ignore the line if throws work.
+> With the phone app from release 0.2.0 the list always has "Athena on your phone didn't answer. Open it there once", because that app can't answer this question. You can ignore the line if throws work.
 
 | It says | What to do |
 |---|---|
@@ -162,7 +162,7 @@ systemctl --user status athena-door.socket
 | "Waiting for your phone" | It isn't there now. What you threw [lands when it is back](usage.md#when-the-phone-is-away). |
 | "Your phone took too long." | It got everything but didn't say that it opened. Throw again. |
 | "Your phone could not open it." | See the messages of the phone below |
-| "The laptop has no connection to your phone. Check that both are on the same Wi-Fi." | `kdeconnect-cli --list-available` should show it |
+| "The laptop has no connection to your phone. Check that both are on the same Wi-Fi." | Guest networks often keep devices apart. If both are on the same one, open Athena on the phone once |
 | "Your phone's Wi-Fi kept cutting out, so the file didn't arrive. Move closer to the router and throw again." | Do that |
 
 On the phone itself:
