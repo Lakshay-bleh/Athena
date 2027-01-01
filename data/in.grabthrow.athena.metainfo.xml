@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>in.grabthrow.athena</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Athena</name>
+  <summary>Carry a window to your phone with your bare hand</summary>
+  <developer id="in.grabthrow">
+    <name>Lakshay Jain</name>
+  </developer>
+  <description>
+    <p>Athena lets you pick up what is on one screen with your hand and put it down on another. Press the shortcut, show an open palm, make a fist: the window shrinks into your hand. Carry it to the phone and open your hand, and it goes on there.</p>
+    <p>It is the same thing, not a copy of the screen: a web page at the place you were reading, a video at the same second, a file as a file, a chat as that chat. It works from the phone to the laptop as well.</p>
+    <ul>
+      <li>An ordinary webcam is enough</li>
+      <li>Only the hand that picked something up can put it down, or the one it was given to with a fist bump</li>
+      <li>Notes photographed with the phone arrive as a booklet</li>
+      <li>Pictures of your hand never leave your own devices, and there is no account and no server</li>
+    </ul>
+    <p>It needs the Athena app on an Android phone.</p>
+  </description>
+  <launchable type="desktop-id">in.grabthrow.Phone.desktop</launchable>
+  <url type="homepage">https://athena.escanor.in</url>
+  <url type="bugtracker">https://github.com/Lakshay-bleh/Athena/issues</url>
+  <url type="help">https://github.com/Lakshay-bleh/Athena#readme</url>
+  <url type="vcs-browser">https://github.com/Lakshay-bleh/Athena</url>
+  <url type="contribute">https://github.com/Lakshay-bleh/Athena/blob/main/CONTRIBUTING.md</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A window on its way from the laptop to the phone</caption>
+      <image>https://athena.escanor.in/cover.png</image>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <recommends>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </recommends>
+  <releases>
+    <release version="0.2.0" date="2026-12-28" type="development">
+      <description>
+        <p>An ordinary webcam works as the laptop's camera, and the phone app can be installed from the release page.</p>
+      </description>
+    </release>
+  </releases>
+</component>
