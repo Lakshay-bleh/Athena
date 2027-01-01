@@ -1,9 +1,27 @@
 """Finds the hand in a camera picture, also when it is dark, small or half out of view."""
-import math, threading, time
+import math, sys, threading, time, types
 from concurrent.futures import ThreadPoolExecutor
 import cv2, numpy as np
 import hand
 SHADOWS = (255 * (np.arange(256) / 255.0) ** .5).astype(np.uint8)   # brightens the dark parts, leaves the light ones
+
+def finder():
+    """MediaPipe, without the chart drawing and the sound recording it brings along: nothing here uses them, and they take more than half of its loading time."""
+    chart, plot = types.ModuleType("matplotlib"), types.ModuleType("matplotlib.pyplot"); chart.pyplot = plot
+    empty = {k: v for k, v in {"matplotlib": chart, "matplotlib.pyplot": plot, "sounddevice": None}.items() if "mediapipe" not in sys.modules and k not in sys.modules}
+    sys.modules.update(empty)
+    try: import mediapipe
+    except (ImportError, AttributeError):   # another version, which needs more of them
+        for k in [k for k in sys.modules if k.partition(".")[0] == "mediapipe"] + list(empty): sys.modules.pop(k, None)
+        import mediapipe
+    for k, v in empty.items():
+        if sys.modules.get(k, 0) is v: del sys.modules[k]   # whoever does need them gets the real ones
+    from mediapipe.tasks.python import BaseOptions, vision
+    return mediapipe, BaseOptions, vision
+
+def together(*make):
+    """Starts all lookers at the same time and gives them back in order."""
+    with ThreadPoolExecutor(len(make)) as p: return [f.result() for f in [p.submit(m) for m in make]]
 
 LIT = 105   # of 255: a room this light needs no brighter picture
 DARK = 32   # of 255: at night without a lamp, after the camera has done its best
