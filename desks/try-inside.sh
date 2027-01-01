@@ -94,7 +94,7 @@ in-session)
     gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.gnome.Shell.Extensions.GetExtensionInfo grab-throw@local > /tmp/info.log 2>&1
     grep -q "'state': <1.0>" /tmp/info.log; say $? "the extension runs $(grep -o "'error': <[^>]*>" /tmp/info.log)"
     [ -S "$XDG_RUNTIME_DIR/grab-throw/card.sock" ]; say $? "it listens for throw.py"
-    gnome-extensions enable names@try; sleep 3   # it also leaves the overview, where nothing is in front
+    gnome-extensions enable names@try; sleep 5   # it also leaves the overview, where nothing is in front
   else
     /usr/bin/python3 desks check 2>&1 | sed 's/^/          /'
   fi

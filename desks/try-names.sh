@@ -21,12 +21,12 @@ export default class Names extends Extension {
       let at = has[first];
       for (const part of rest) { if (at === null) break; if (at[part] === undefined) { gone.push(name); break; } at = at[part]; }
     }
+    main.overview.hide(); await new Promise((ok) => GLib.timeout_add(0, 2500, () => { ok(); return false; }));
     try {
       const {Keys} = await import('file://' + GLib.get_home_dir() + '/.local/share/gnome-shell/extensions/grab-throw@local/keys.js'), keys = new Keys(() => null, () => {});
       if (!keys._take({text: 'A trial', ratio: .46})) gone.push('typing on the phone: no keyboard');
       keys.end();
     } catch (e) { gone.push('typing on the phone: ' + e.message); }
-    main.overview.hide();
     GLib.file_set_contents(GLib.get_home_dir() + '/missing-names', [...new Set(gone)].join('\n'));
   }
   disable() {}

@@ -31,7 +31,7 @@ def main():
         if "gnome" in sys.argv:   # only there
             assert ask(do="front"), "it doesn't say what is in front"
             assert ask(do="touch", move=[5, 5]) and ask(do="touch", scroll=[0, 10]) and ask(do="touch", text="a"), "the phone can't be the touchpad"
-            assert ask(do="hand", act="scroll down") and ask(do="hand", act="next"), "hand control can't scroll or press"
+            for act in ("next", "scroll down"): assert ask(do="hand", act=act), f"hand control: no {act}"
         for end in ("back", "close"):
             assert ask(do="grab", title=TITLE, x=.3, y=.5), "it can't be grabbed"
             for i in range(20): ask(do="move", x=.3 + i * .02, y=.5); time.sleep(.03)
