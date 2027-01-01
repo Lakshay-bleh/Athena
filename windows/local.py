@@ -1,13 +1,16 @@
-"""Programs on one Linux desktop talk over sockets that are files. Python has none of these on Windows, so here such a file holds a port of
-this computer and a password. Only somebody who can read your files knows it, and nothing of it can be reached from the network."""
+"""Programs on one Linux desktop talk over sockets that are files. Python has none of these on
+Windows, so here such a file holds a port of
+this computer and a password. Only somebody who can read your files knows it, and nothing of it can
+be reached from the network."""
+
 import hmac
 import os
 import secrets
 import socket
 from pathlib import Path
 
-LOCAL = -77   # what socket.AF_UNIX is on Windows
-MARK = 32     # letters in the password
+LOCAL = -77  # what socket.AF_UNIX is on Windows
+MARK = 32  # letters in the password
 real = socket.socket
 
 

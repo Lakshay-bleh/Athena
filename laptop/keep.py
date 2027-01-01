@@ -1,10 +1,16 @@
 """The settings: one small file, the same as on Linux."""
+
 import json
 import os
 from pathlib import Path
 
 
-def settings(): return json.loads(Path(os.environ["ATHENA_CONFIG"]).read_text()) if os.path.exists(os.environ["ATHENA_CONFIG"]) else {}
+def settings():
+    return (
+        json.loads(Path(os.environ["ATHENA_CONFIG"]).read_text())
+        if os.path.exists(os.environ["ATHENA_CONFIG"])
+        else {}
+    )
 
 
 def change(**new):
