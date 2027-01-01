@@ -40,6 +40,7 @@ esac
 lack=""
 has() { command -v "$1" >/dev/null 2>&1; }
 gir() { /usr/bin/python3 -c "import gi; gi.require_version('$1', '$2'); from gi.repository import $1" >/dev/null 2>&1; }
+so() { /usr/bin/python3 -c "import ctypes; ctypes.CDLL('$1')" 2>/dev/null; }
 # need APT DNF PACMAN ZYPPER, after a check that failed
 need() {
   case $family in apt) p=$1 ;; dnf) p=$2 ;; pacman) p=$3 ;; zypper) p=$4 ;; *) p=$2 ;; esac
@@ -57,6 +58,9 @@ look() {
   has gdbus && has gio || need libglib2.0-bin glib2 glib2 glib2-tools
   has notify-send || need libnotify-bin libnotify libnotify libnotify-tools
   has pdftoppm || need poppler-utils poppler-utils poppler poppler-tools
+  # OpenCV wants these two and doesn't bring them along
+  so libgthread-2.0.so.0 || need libglib2.0-0t64 glib2 glib2 libgthread-2_0-0
+  so libGL.so.1 || need libgl1 libglvnd-glx libglvnd libglvnd
   has xdg-open || need xdg-utils xdg-utils xdg-utils xdg-utils
   if [ "$desk" = gnome ]; then
     has glib-compile-schemas || need libglib2.0-bin glib2 glib2 glib2-tools

@@ -23,6 +23,8 @@ fi
 [ -x .venv/bin/pip ] || /usr/bin/python3 -m venv .venv
 cmp -s requirements.txt .venv/requirements.txt || { .venv/bin/pip install -q -r requirements.txt && cp requirements.txt .venv/; }   # an update that needs nothing new asks nobody
 
+why=$(.venv/bin/python -c 'import cv2, mediapipe' 2>&1) || { echo "The hand can't be found on this computer, so nothing was set up:"; echo "$why" | tail -n 1; exit 1; }
+
 settings="$conf_home/grab-throw"
 ext="$HOME/.local/share/gnome-shell/extensions/grab-throw@local"
 mkdir -p "$settings"
