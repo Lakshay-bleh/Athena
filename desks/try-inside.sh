@@ -89,6 +89,7 @@ in-session)
   for f in "$HOME/.config/google-chrome/NativeMessagingHosts/in.grabthrow.host.json" "$HOME/.mozilla/native-messaging-hosts/in.grabthrow.host.json"; do try "$(basename "$(dirname "$(dirname "$f")")"): the add-on's helper" /usr/bin/python3 -c 'import json, os, sys; assert os.access(json.load(open(sys.argv[1]))["path"], os.X_OK)' "$f"; done
 
   if [ "$desk" = gnome ]; then
+    gsettings set org.gnome.desktop.interface enable-hot-corners false   # the pointer starts in that corner
     sh desks/try-names.sh; try "GNOME starts" shell_on; sleep 3
     try "gnome-extensions enable" gnome-extensions enable grab-throw@local; sleep 4
     gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.gnome.Shell.Extensions.GetExtensionInfo grab-throw@local > /tmp/info.log 2>&1
