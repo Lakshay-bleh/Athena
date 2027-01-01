@@ -212,7 +212,7 @@ class Where(unittest.TestCase):
         ):
             self.found = None
             self.assertEqual(heal.link()[0], heal.YOU)
-            self.assertIn("Set up phone", heal.link()[1])
+            self.assertIn("Connect a device", heal.link()[1])
             a = self.app()
             door.LINE.write_text(str(a.port))
             self.assertIn("Can't reach", heal.link()[1])

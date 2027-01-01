@@ -129,7 +129,7 @@ class Window(unittest.TestCase):
         ):
             mirror.main()
         s.assert_not_called()
-        self.assertIn("Connect phone", self.said[0])
+        self.assertIn("Connect a device", self.said[0])
 
     def test_it_says_when_nothing_opened(self):
         for code, words in ("1", 1), ("0", 0):
