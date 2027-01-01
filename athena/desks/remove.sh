@@ -3,7 +3,7 @@ gone() { for f in "$@"; do if [ -e "$f" ]; then rm -f -- "$f"; fi; done; }
 empty() { rmdir -- "$1" 2>/dev/null || true; }   # only if nothing is left in it
 
 command -v gnome-extensions >/dev/null 2>&1 && gnome-extensions disable grab-throw@local 2>/dev/null || true
-/usr/bin/python3 "$here/desks" quit 2>/dev/null || true
+/usr/bin/python3 "$here/athena" desk quit 2>/dev/null || true
 systemctl --user disable -q --now athena-door.socket athena-update.timer athena-iphone.socket 2>/dev/null || true
 for n in door.socket door.service update.timer update.service iphone.socket iphone.service; do gone "$HOME/.config/systemd/user/athena-$n"; done
 systemctl --user daemon-reload 2>/dev/null || true
@@ -15,6 +15,7 @@ empty "$ext/schemas"; empty "$ext"
 for b in google-chrome chromium BraveSoftware/Brave-Browser microsoft-edge vivaldi; do gone "$HOME/.config/$b/NativeMessagingHosts/in.grabthrow.host.json"; done
 gone "$HOME/.mozilla/native-messaging-hosts/in.grabthrow.host.json" "$HOME/.librewolf/native-messaging-hosts/in.grabthrow.host.json"
 for n in Book Check Recent Pair Meet IPhone Find News Keys Mine Mirror; do gone "$data_home/applications/in.grabthrow.$n.desktop"; done
+if grep -qs 'put here by the install.sh of Athena' "$HOME/.local/bin/athena"; then gone "$HOME/.local/bin/athena"; fi
 desktop=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
 gone "$desktop/Athena Notes.desktop" "$data_home/fonts/PatrickHand.ttf" "$conf_home/autostart/in.grabthrow.Desk.desktop" "$conf_home/grab-throw/folder"
 

@@ -6,14 +6,14 @@ The hands are the bones of hands.json, bent and turned. How often left is taken 
 measured on photos; noise, lost pictures and the ways hands go are guesses, written
 down in World below. So this finds mistakes in the rules; it can't say how often a real camera is
 wrong.
-Run: python hands-test/throws.py [throws of each kind] [how much worse than the guesses, 1 as they
+Run: python tests/hands-test/throws.py [throws of each kind] [how much worse than the guesses, 1 as they
 are]"""
 
 import collections, json, math, os, random, sys
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 os.environ["ATHENA_CONFIG"] = "/nonexistent"
 import numpy as np
@@ -40,7 +40,7 @@ SURE = {
 }
 
 FLAT = np.array(
-    json.loads((ROOT / "hands-test/hands.json").read_text())["hands"][0]["world"], float
+    json.loads((ROOT / "tests/hands-test/hands.json").read_text())["hands"][0]["world"], float
 )
 NAMES = {0: "none", 1: "between", 2: "fist", 3: "open"}
 

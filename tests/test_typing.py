@@ -5,8 +5,7 @@ import json, os, queue, subprocess, sys, tempfile, threading, time, unittest
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve().parent
-from athena import keyed, locked
+from athena import ROOT, keyed, locked
 
 
 class Keyed(unittest.TestCase):
@@ -124,7 +123,7 @@ class Other(unittest.TestCase):
     def run_(self, code):
         r = subprocess.run(
             [sys.executable, "-c", OTHER + code],
-            cwd=HERE,
+            cwd=ROOT,
             text=True,
             capture_output=True,
             timeout=60,
@@ -134,7 +133,7 @@ class Other(unittest.TestCase):
                 "ATHENA_HOME": str(self.d),
                 "ATHENA_SYSTEM": "mac",
                 "LANG": "C.UTF-8",
-                "PYTHONPATH": str(HERE),
+                "PYTHONPATH": str(ROOT),
             },
         )
         self.assertEqual(r.returncode, 0, r.stderr[-1500:])

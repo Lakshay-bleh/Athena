@@ -1,6 +1,6 @@
 """The whole program on a real desktop of Windows or the Mac, with a film in the place of the webcam
 and pretend.py in the place of the phone.
-proof.py <folder with the hand photos> <folder for screenshots> [the program]. Only for a computer
+python -m athena.laptop.proof <folder with the hand photos> <folder for screenshots> [the program]. Only for a computer
 that is there for tests: it opens and closes windows."""
 
 import http.server
@@ -14,7 +14,7 @@ import time
 import traceback
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 PHOTOS, SHOTS = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 SHOTS.mkdir(parents=True, exist_ok=True)

@@ -13,6 +13,7 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
+from athena import ROOT
 from athena.desks import kwin_keys
 from athena.desks.base import Desk, Guard, run
 
@@ -171,7 +172,7 @@ class KWin(Desk):
                 sys.executable,
                 "-c",
                 "import sys; sys.path.insert(0, sys.argv[1]); from athena.desks import kwin; kwin.show(sys.argv[2])",
-                str(Path(__file__).parent.parent),
+                str(ROOT),
                 win["key"],
             )
         ok = self.tell(win["key"], f"w.opacity = {0 if on else 1};")

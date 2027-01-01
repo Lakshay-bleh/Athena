@@ -1,7 +1,7 @@
 """Which camera watches the hand on Linux, and how it is opened. Built in or plugged in, whatever
 its size, shape or speed: what comes out is always a colour picture of 640x480.
-    python3 lens.py               the cameras of this laptop, and which one is used
-    python3 lens.py use 2         that one from now on; also "auto", or "off" for an old Android
+    athena cameras                the cameras of this laptop, and which one is used
+    athena cameras use 2          that one from now on; also "auto", or "off" for an old Android
     phone
 Nothing is switched on for the list: the driver is only asked what a camera could do.
 "camera" in the settings is "auto", a path such as /dev/video0 or /dev/v4l/by-id/...,

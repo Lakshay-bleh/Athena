@@ -4,8 +4,7 @@ The camera runs only while the small card says so: until the shortcut is pressed
 hand was there for a while, or four minutes at most."""
 
 import json, os, signal, socket, subprocess, sys, threading, time
-from pathlib import Path
-from athena import carry, eyes, lens, mine, own, pick, redmi, signs, throw
+from athena import carry, data, eyes, lens, mine, own, pick, redmi, signs, throw
 from athena.diary import note
 
 # seconds without a hand; in all. The camera phone stops by itself after HARD_LIMIT
@@ -176,7 +175,7 @@ def finder(cv2):
     def make(mode, sure):
         return vision.HandLandmarker.create_from_options(
             vision.HandLandmarkerOptions(
-                base_options=BaseOptions(model_asset_path=str(throw.HERE / "hand_landmarker.task")),
+                base_options=BaseOptions(model_asset_path=str(data("hand_landmarker.task"))),
                 running_mode=mode,
                 num_hands=2,
                 min_hand_detection_confidence=sure,

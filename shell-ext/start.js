@@ -61,7 +61,7 @@ export default class GrabThrow {
     if (!GLib.file_test(`${GLib.get_user_data_dir()}/athena/waiting.json`, GLib.FileTest.EXISTS)) return;
     let home = `${GLib.get_home_dir()}/code/grab-throw`;
     try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed before the folder was noted */ }
-    if (GLib.file_test(`${home}/later.py`, GLib.FileTest.EXISTS)) Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/later.py`], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
+    if (GLib.file_test(`${home}/athena/later.py`, GLib.FileTest.EXISTS)) Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/athena`, 'later.py'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
   }
 
   disable() {
@@ -82,7 +82,7 @@ export default class GrabThrow {
   _spawn(flags, file, ...args) {
     let home = `${GLib.get_home_dir()}/code/grab-throw`;
     try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed before the folder was noted */ }
-    const p = Gio.Subprocess.new([...this._first, `${home}/.venv/bin/python`, `${home}/${file}`, ...args],
+    const p = Gio.Subprocess.new([...this._first, `${home}/.venv/bin/python`, `${home}/athena`, file, ...args],
       flags);
     if (file === 'mirror.py') return p;   // it stays as long as its window, and has no camera
     this._running = (this._running ?? 0) + 1; p.wait_async(null, () => { if (--this._running === 0) this._card?.sign(''); });   // no program, no camera, no sign

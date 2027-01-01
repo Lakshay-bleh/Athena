@@ -4,8 +4,7 @@ The name comes from the top of the phone's screen. Of the messages only fingerpr
 they tell two people of the same name apart. Nothing of it is written down."""
 
 import json, re, socket, subprocess, sys, time
-from pathlib import Path
-from athena import diary, own, pick, spot
+from athena import HERE, diary, own, pick, spot
 
 
 def of(w):
@@ -140,7 +139,7 @@ def letter(w):
 def begin(c):
     """On its own, because the page may need longer than the throw."""
     p = subprocess.Popen(
-        [sys.executable, str(Path(__file__).resolve())],
+        [sys.executable, str(HERE), "chat.py"],
         stdin=subprocess.PIPE,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

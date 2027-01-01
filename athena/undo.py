@@ -5,7 +5,7 @@ deleted: what arrived stays in Downloads/Athena."""
 
 import json, os, shutil, subprocess, sys, time
 from pathlib import Path
-from athena import asone, bring, door, pick
+from athena import HERE, asone, bring, door, pick
 
 SECONDS = 10
 
@@ -22,7 +22,7 @@ def offer(d):
     with open(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as o:
         json.dump(d, o)
     subprocess.Popen(
-        [sys.executable, __file__],
+        [sys.executable, str(HERE), "undo.py"],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

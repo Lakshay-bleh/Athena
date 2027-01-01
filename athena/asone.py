@@ -1,10 +1,10 @@
 """Phone and laptop as one: each finds the other. Everything goes over the lines they already have,
 see door.py here, Line.java and Door.java there.
 
-asone.py find     rings the phone, also when it is silent. "Stop" in the message, or a touch on the
+athena find       rings the phone, also when it is silent. "Stop" in the message, or a touch on the
 phone, ends it.
-asone.py sound    rings this laptop until somebody touches it. The phone asks for this.
-asone.py switch clip|leave on|off    one clipboard; lock when the phone leaves. Both are off until
+athena asone.py sound    rings this laptop until somebody touches it. The phone asks for this.
+athena asone.py switch clip|leave on|off    one clipboard; lock when the phone leaves. Both are off until
 you switch them on.
 
 The desktop add-on uses these: clip (copied text on stdin goes to the phone), away (is the phone
@@ -12,9 +12,8 @@ gone?), reply (see news.py)."""
 
 import fcntl, hashlib, hmac, json, os, signal, socket, struct, subprocess, sys, time
 from pathlib import Path
-from athena import door, own, phone
+from athena import HERE, data, door, own, phone
 
-HERE = Path(__file__).resolve().parent
 AT = Path.home() / ".cache/grab-throw/phone-at"  # where the phone was last seen, see where.py
 
 
@@ -193,7 +192,7 @@ def sound(most=60):
             run("pactl", "set-sink-volume", s[0], "100%")
         while time.monotonic() - begun < most:
             p = subprocess.Popen(
-                ["pw-play", *(["--target", s[0]] if s else []), str(HERE / "sounds/here.wav")],
+                ["pw-play", *(["--target", s[0]] if s else []), str(data("sounds/here.wav"))],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
@@ -339,7 +338,7 @@ def away(patience=25):
 def ring(w):
     if ringing() is None:
         subprocess.Popen(
-            [sys.executable, str(HERE / "asone.py"), "sound"],
+            [sys.executable, str(HERE), "asone.py", "sound"],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

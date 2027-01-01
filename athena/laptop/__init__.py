@@ -27,4 +27,4 @@ THEIRS = {
 def __getattr__(name):
     if name not in THEIRS:
         raise AttributeError(name)
-    return importlib.import_module(f"{SYSTEM}.{name}")
+    return importlib.import_module(f"athena.{SYSTEM}.{name}")

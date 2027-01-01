@@ -3,12 +3,12 @@
 far the parts of the hand are from each other. No picture is saved, and nothing leaves this laptop.
 The signs that are built in always come first. One of your own is only looked for when the hand has
 none of their shapes.
-mine.py: the window. mine.py learn: watches for a new sign, one line of JSON for each thing it
+athena signs: the window. mine.py learn: watches for a new sign, one line of JSON for each thing it
 sees."""
 
 import collections, json, math, os, signal, subprocess, sys, threading, time
 from pathlib import Path
-from athena import signs
+from athena import HERE, python, signs
 
 FILE = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "grab-throw/signs.json"
 PAIRS = (
@@ -387,9 +387,9 @@ def window():
             now.update(at=[], share=0)
             p = run[0] = subprocess.Popen(
                 [
-                    os.environ.get("ATHENA_PYTHON")
-                    or str(Path(__file__).resolve().parent / ".venv/bin/python"),
-                    os.path.abspath(__file__),
+                    os.environ.get("ATHENA_PYTHON") or python(),
+                    str(HERE),
+                    "mine.py",
                     "learn",
                 ],
                 stdin=subprocess.PIPE,

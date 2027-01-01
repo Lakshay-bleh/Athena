@@ -11,8 +11,8 @@ headset.py test: tries the way without a call."""
 
 import json, math, os, queue, re, signal, socket, struct, subprocess, sys, threading, time
 from pathlib import Path
+from athena import HERE
 
-HERE = Path(__file__).resolve().parent
 NOTE = Path(os.environ.get("ATHENA_HEADSET") or Path.home() / ".config/grab-throw/headset.json")
 GATE = "0000111f-0000-1000-8000-00805f9b34fb"  # the phone's side of hands-free
 ONCE = "Set calls up once: in Athena on {phone}, tap “Calls on the laptop”. This call goes on at {phone}."
@@ -475,7 +475,8 @@ class Early:
         self.p = subprocess.Popen(
             [
                 sys.executable,
-                str(HERE / "headset.py"),
+                str(HERE),
+                "headset.py",
                 "keep",
                 json.dumps({k: w.get(k) for k in ("app", "label", "title", "video")}),
             ],
@@ -709,7 +710,7 @@ class Card:
         self.p = subprocess.Popen(
             [
                 "/usr/bin/python3",
-                os.environ.get("ATHENA_CALLCARD") or str(HERE / "callcard.py"),
+                *([c] if (c := os.environ.get("ATHENA_CALLCARD")) else [str(HERE), "callcard.py"]),
                 json.dumps(w),
             ],
             stdin=subprocess.PIPE,
@@ -784,7 +785,7 @@ def pair(bonded=False, wait=60):
         # the phone has forgotten it, so the old key would only be in the way
         bus(at, "org.bluez.Adapter1", "RemoveDevice", "o", old)
     p = subprocess.Popen(
-        ["/usr/bin/python3", str(HERE / "headset.py"), "agent", str(wait)],
+        ["/usr/bin/python3", str(HERE), "headset.py", "agent", str(wait)],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,

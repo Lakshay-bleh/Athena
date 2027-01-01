@@ -229,14 +229,14 @@ class First(unittest.TestCase):
         import subprocess, tempfile, time
         from pathlib import Path
 
-        text = (Path(__file__).resolve().parent / "install.sh").read_text()
+        text = (Path(__file__).resolve().parents[1] / "install.sh").read_text()
         i = text.index("# the first time, the code")
         part = text[i : text.index("\nfi\n", i) + 4]
 
         def opens(where=None, what=""):
             with tempfile.TemporaryDirectory() as d:
                 d = Path(d)
-                (d / "meet.py").write_text(
+                (d / "athena").write_text(
                     "import pathlib; pathlib.Path(__file__).with_name('came').write_text('x')"
                 )
                 if where:

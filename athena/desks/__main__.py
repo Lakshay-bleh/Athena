@@ -1,4 +1,4 @@
-"""python3 desks: hears the shortcut and draws. python3 desks check: says what this desktop can do
+"""athena desk: hears the shortcut and draws. athena desk check: says what this desktop can do
 and what is missing."""
 
 import fcntl
@@ -13,13 +13,21 @@ import threading
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent.parent
-sys.path[0] = str(HERE)
+from athena import HERE, python
 
 ENV = os.environ
 RUN = Path(ENV.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "grab-throw"
 SETTINGS = Path(ENV.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "grab-throw"
 NOT = "Athena can't run on this desktop yet: {}. It works on GNOME 46 or newer, Plasma 6, Cinnamon, XFCE, MATE and other X11 desktops, Sway and Hyprland."
+
+
+def able():
+    """How a part is started that needs the hand tracking: in the folder that install.sh noted."""
+    try:
+        at = Path((SETTINGS / "folder").read_text().strip())
+    except OSError:
+        return [python(), str(HERE)]
+    return [str(at / ".venv/bin/python"), str(at / "athena")]
 
 
 def which():
@@ -220,14 +228,9 @@ class Athena:
             Path(ENV.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "athena/waiting.json"
         ).exists():
             return
-        home = (
-            Path((SETTINGS / "folder").read_text().strip())
-            if (SETTINGS / "folder").exists()
-            else HERE
-        )
-        if (home / ".venv/bin/python").exists():
+        if os.path.exists((ours := able())[0]):
             subprocess.Popen(
-                [str(home / ".venv/bin/python"), str(home / "later.py")],
+                [*ours, "later.py"],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -261,7 +264,8 @@ class Athena:
                 subprocess.Popen(
                     [
                         sys.executable,
-                        str(HERE / ("desks/keys.py" if way == "keys" else "mirror.py")),
+                        str(HERE),
+                        "desks/keys.py" if way == "keys" else "mirror.py",
                     ],
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
@@ -277,16 +281,11 @@ class Athena:
             stamp = time.time_ns()
             if not self.cards.m:
                 self.cards.target = win
-            home = (
-                Path((SETTINGS / "folder").read_text().strip())
-                if (SETTINGS / "folder").exists()
-                else HERE
-            )
             try:
                 p = subprocess.Popen(
                     [
-                        str(home / ".venv/bin/python"),
-                        str(home / "throw.py"),
+                        *able(),
+                        "throw.py",
                         *([way] if way else []),
                     ],
                     stdin=subprocess.PIPE,

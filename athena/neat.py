@@ -7,9 +7,9 @@ else on the
        nothing goes missing."""
 
 import math, os, re, sys
-from pathlib import Path
+from athena import data
 
-FONT = Path(__file__).with_name("phone-app") / "app/src/main/res/font/patrick_hand.ttf"
+FONT = data("font/patrick_hand.ttf")
 # blue, green, red
 INK, HEAD, PAPER, DOT = (
     (107, 50, 38),

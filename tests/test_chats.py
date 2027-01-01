@@ -3,9 +3,7 @@
 import json, re, sqlite3, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
-from athena import chat, pick
-
-HERE = Path(__file__).resolve().parent
+from athena import HERE, ROOT, chat, pick
 
 
 def on_phone(name, url):
@@ -233,21 +231,21 @@ class Browsers(unittest.TestCase):
 
 
 class AddOn(unittest.TestCase):
-    MANIFEST = json.loads((HERE / "chrome-addon/manifest.json").read_text())
+    MANIFEST = json.loads((ROOT / "chrome-addon/manifest.json").read_text())
 
     def test_firefox_loads_the_same_files(self):
         """Firefox reads the list in the manifest, the others the line at the top of worker.js."""
-        line = re.search(r"importScripts\((.+?)\)", (HERE / "chrome-addon/worker.js").read_text())[
+        line = re.search(r"importScripts\((.+?)\)", (ROOT / "chrome-addon/worker.js").read_text())[
             1
         ]
         both = self.MANIFEST["background"]
         self.assertEqual(
             both["scripts"], re.findall(r'"([\w.]+)"', line) + [both["service_worker"]]
         )
-        self.assertTrue(all((HERE / "chrome-addon" / f).exists() for f in both["scripts"]))
+        self.assertTrue(all((ROOT / "chrome-addon" / f).exists() for f in both["scripts"]))
         self.assertIn(
             self.MANIFEST["browser_specific_settings"]["gecko"]["id"],
-            (HERE / "install.sh").read_text(),
+            (ROOT / "install.sh").read_text(),
         )
 
     def test_host_says_which_browser(self):

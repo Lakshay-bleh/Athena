@@ -5,8 +5,7 @@ Run: .venv/bin/python -m unittest test_mates"""
 
 import base64, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, unittest
 from pathlib import Path
-
-HERE = Path(__file__).resolve().parent
+from athena import HERE, ROOT
 
 
 # ---- what runs inside each copy
@@ -176,8 +175,8 @@ class Copy:
 
     def start(self, *a, **k):
         return subprocess.Popen(
-            [sys.executable, str(HERE / "test_mates.py"), *a],
-            env=self.env,
+            [sys.executable, "-m", "tests.test_mates", *a],
+            env={**self.env, "PYTHONPATH": str(ROOT)},
             cwd=self.home,
             text=True,
             stdout=subprocess.PIPE,
@@ -206,7 +205,7 @@ class Copy:
 
     def mates(self, *a):
         p = subprocess.run(
-            [sys.executable, str(HERE / "mates.py"), *a],
+            [sys.executable, str(HERE), "mates.py", *a],
             env=self.env,
             cwd=self.home,
             text=True,
@@ -609,11 +608,11 @@ class Two(unittest.TestCase):
         kept = kept["items"]
         self.assertEqual((kept[0]["mate"], kept[0]["way"]), ("Desk", "received"))
         self.assertTrue(any(m["do"] == "undo-offer" for m in self.b.card()))
-        s = "import json, mates; print(json.dumps(mates.undone(%r, mates.all_()[0]['id'])))"
+        s = "import json; from athena import mates; print(json.dumps(mates.undone(%r, mates.all_()[0]['id'])))"
         ask = lambda id: json.loads(
             subprocess.run(
                 [sys.executable, "-c", s % id],
-                env={**self.a.env, "PYTHONPATH": str(HERE)},
+                env={**self.a.env, "PYTHONPATH": str(ROOT)},
                 text=True,
                 capture_output=True,
             ).stdout.splitlines()[-1]

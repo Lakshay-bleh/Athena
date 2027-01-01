@@ -20,7 +20,7 @@ def icon(window, here):
     import tkinter
 
     try:
-        window.iconbitmap(str(here / "windows/athena.ico"))
+        window.iconbitmap(str(here / "data/athena.ico"))
     except tkinter.TclError:
         pass
 

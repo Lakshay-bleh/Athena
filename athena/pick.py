@@ -4,7 +4,7 @@ import json, os, re, shutil, socket, sqlite3, subprocess, sys, tempfile, threadi
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
-from athena import programs
+from athena import HERE, data, programs
 
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "grab-throw"
 MOST = 30  # files in one throw
@@ -316,9 +316,7 @@ def page(tab, players=(), shot=None):
 
 # One list for the laptop and the phone, in the phone app's folder: docs/apps.md says how to add
 # one.
-PUBLIC = json.loads(
-    (Path(__file__).resolve().parent / "phone-app/app/src/main/assets/apps.json").read_text()
-)
+PUBLIC = json.loads(data("apps/apps.json").read_text())
 MINE = Path(
     os.environ.get("ATHENA_APPS")
     or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "grab-throw/apps.json"
@@ -378,7 +376,8 @@ def inside(ctx, how=""):
             subprocess.run(
                 [
                     "/usr/bin/python3",
-                    str(Path(__file__).with_name("front.py")),
+                    str(HERE),
+                    "front.py",
                     str(int(ctx.get("pid") or 0)),
                     ctx.get("title") or "",
                     ctx.get("wm_class") or "",
@@ -695,7 +694,8 @@ def selected_item(ctx):
             subprocess.run(
                 [
                     "/usr/bin/python3",
-                    str(Path(__file__).with_name("selected.py")),
+                    str(HERE),
+                    "selected.py",
                     ctx.get("title") or "",
                     str(int(ctx.get("pid") or 0)),
                     cls,

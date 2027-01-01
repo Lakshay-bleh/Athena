@@ -20,7 +20,7 @@ class Join(unittest.TestCase):
                 "node",
                 "-e",
                 PAGE
-                + (Path(__file__).parent / "chrome-addon/whatsapp.js").read_text()
+                + (Path(__file__).parents[1] / "chrome-addon/whatsapp.js").read_text()
                 + "\n(async () => {"
                 + body
                 + "})().then((x) => console.log(JSON.stringify(x)))",

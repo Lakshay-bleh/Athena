@@ -12,15 +12,14 @@ are.
 
 systemd holds the port and starts this when somebody knocks, like door.py; it ends after a few quiet
 minutes.
-iphone.py                    the window with the code
-iphone.py send THING...      files, a link or text for the page"""
+athena iphone                the window with the code
+athena iphone send THING...  files, a link or text for the page"""
 
 import base64, contextlib, fcntl, hashlib, hmac, ipaddress, json, mimetypes, os, queue, re, secrets, shutil, socket, struct, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from athena import asone, door, meet, own, parcel, pick
+from athena import HERE, asone, data, door, meet, own, parcel, pick, python
 
-HERE = Path(__file__).resolve().parent
 NOTE = door.NOTE.with_name("iphone.json")  # the port, and the key of each device
 # what waits for the page
 HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "athena/iphone"
@@ -39,11 +38,11 @@ PIECE, BIGGEST, DAY = 1 << 19, 300_000_000, 86400  # the page holds a file in it
 SHARED = 64 << 20  # the most a Shortcut can send at once, written in letters
 QUIET = 300
 FILES = {
-    "/": ("index.html", "text/html; charset=utf-8"),
-    "/seal.js": ("seal.js", "text/javascript; charset=utf-8"),
-    "/line.js": ("line.js", "text/javascript; charset=utf-8"),
-    "/page.js": ("page.js", "text/javascript; charset=utf-8"),
-    "/icon.png": ("../laptop/athena.png", "image/png"),
+    "/": ("iphone/index.html", "text/html; charset=utf-8"),
+    "/seal.js": ("iphone/seal.js", "text/javascript; charset=utf-8"),
+    "/line.js": ("iphone/line.js", "text/javascript; charset=utf-8"),
+    "/page.js": ("iphone/page.js", "text/javascript; charset=utf-8"),
+    "/icon.png": ("athena.png", "image/png"),
 }
 RULES = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -631,7 +630,7 @@ class Visit(BaseHTTPRequestHandler):
         f = FILES.get("/icon.png" if self.path.startswith("/apple-touch-icon") else self.path)
         if not f:
             return self.give(404)
-        self.give(200, (HERE / "iphone" / f[0]).read_bytes(), f[1])
+        self.give(200, data(f[0]).read_bytes(), f[1])
 
     def do_POST(self):
         if not self.let():
@@ -724,12 +723,11 @@ def setup():
                 d["port"] = s.getsockname()[1]
         port = d["port"]
     door.UNITS.mkdir(parents=True, exist_ok=True)
-    py = HERE / ".venv/bin/python"
     (door.UNITS / UNITS[0]).write_text(
         f"[Unit]\nDescription=Athena: the page for an iPhone\n[Socket]\nListenStream=0.0.0.0:{port}\n[Install]\nWantedBy=sockets.target\n"
     )
     (door.UNITS / UNITS[1]).write_text(
-        f'[Unit]\nDescription=Athena: the page for an iPhone\n[Service]\nExecStart="{py if py.exists() else sys.executable}" "{HERE / "iphone.py"}" serve\nKillMode=process\n'
+        f'[Unit]\nDescription=Athena: the page for an iPhone\n[Service]\nExecStart="{python()}" "{HERE}" iphone.py serve\nKillMode=process\n'
     )
     for c in (["daemon-reload"], ["enable", "-q", UNITS[0]], *door.afresh("athena-iphone")):
         subprocess.run(["systemctl", "--user", *c], check=True)
@@ -1021,8 +1019,9 @@ def window():
         w.set_content(Gtk.WindowHandle(child=whole))
         p = subprocess.Popen(
             [
-                os.environ.get("ATHENA_PYTHON") or str(HERE / ".venv/bin/python"),
-                str(HERE / "iphone.py"),
+                os.environ.get("ATHENA_PYTHON") or python(),
+                str(HERE),
+                "iphone.py",
                 "behind",
             ],
             stdin=subprocess.PIPE,

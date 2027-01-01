@@ -6,14 +6,14 @@ choose that. Else it becomes a PipeWire camera. The microphone is a source of th
 are there only while the phone sends.
 Nothing waits in a line: what comes too late is dropped, so the picture is never behind.
 
-webcam.py check   says in one sentence whether it works here, and what is missing.
-webcam.py stop    ends it. The phone's camera goes off too."""
+athena webcam check   says in one sentence whether it works here, and what is missing.
+athena webcam stop    ends it. The phone's camera goes off too."""
 
 import fcntl, json, os, signal, struct, subprocess, sys, threading, time
 from collections import deque
 from pathlib import Path
+from athena import HERE
 
-HERE = Path(__file__).resolve()
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "grab-throw"
 SYSTEM = "/usr/bin/python3"  # GStreamer belongs to the system's own Python
 NAME, SINK, SOURCE = "Athena", "athena_phone", "athena_phone_microphone"
@@ -87,7 +87,10 @@ def look():
     try:
         return json.loads(
             subprocess.run(
-                [SYSTEM, str(HERE), "parts"], capture_output=True, text=True, timeout=15
+                [SYSTEM, str(HERE), "webcam.py", "parts"],
+                capture_output=True,
+                text=True,
+                timeout=15,
             ).stdout
         )
     except (OSError, ValueError, subprocess.TimeoutExpired):
@@ -448,7 +451,7 @@ def stop():
 def open_camera(kind, dev):
     """Starts the camera. None when it doesn't come up."""
     p = subprocess.Popen(
-        [SYSTEM, str(HERE), "show", kind, dev],
+        [SYSTEM, str(HERE), "webcam.py", "show", kind, dev],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         start_new_session=True,

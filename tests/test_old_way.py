@@ -5,15 +5,14 @@ import hashlib, hmac, json, os, re, socket, struct, subprocess, tempfile, thread
 from pathlib import Path
 from unittest import mock
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from athena import carry, door, old_way, post, throw
+from athena import HERE, ROOT, carry, door, old_way, post, throw
 
-HERE = Path(__file__).resolve().parent
 # this; what was; the names of apps
 KNOWN = {
-    "old_way.py",  # the fallback itself
-    "pick.py",
-    "test_recent.py",  # leave its players alone: they are the phone's own videos
-    "test_old_way.py",
+    "athena/old_way.py",  # the fallback itself
+    "athena/pick.py",
+    "tests/test_recent.py",  # leave its players alone: they are the phone's own videos
+    "tests/test_old_way.py",
     "CHANGELOG.md",
     "phone-app/app/src/main/assets/apps.json",
 }
@@ -23,9 +22,9 @@ class OnePlace(unittest.TestCase):
     def test_nothing_else_needs_it(self):
         files = [
             f
-            for f in HERE.rglob("*")
+            for f in ROOT.rglob("*")
             if f.suffix in (".py", ".js", ".sh", ".md", ".java", ".xml", ".json", ".yml")
-            and not {".git", ".venv", "node_modules", "build"} & set(f.relative_to(HERE).parts)
+            and not {".git", ".venv", "node_modules", "build"} & set(f.relative_to(ROOT).parts)
         ]
         self.assertGreater(len(files), 100)
         # the phone's half has its own test and its own branch
@@ -34,9 +33,9 @@ class OnePlace(unittest.TestCase):
         told = {"README.md"}
         self.assertEqual(
             [
-                str(f.relative_to(HERE))
+                str(f.relative_to(ROOT))
                 for f in files
-                if str(f.relative_to(HERE)) not in KNOWN | told
+                if str(f.relative_to(ROOT)) not in KNOWN | told
                 and "phone-app" not in f.parts
                 and re.search("kde.?connect", f.read_text(errors="ignore"), re.I)
             ],
@@ -91,7 +90,7 @@ class Fallback(unittest.TestCase):
         ):
             self.assertTrue(throw.deliver({"send": "files", "value": ["/a.pdf"]}))
         send.assert_called_once_with("id1", ["/a.pdf"])
-        self.assertEqual(follows.call_args[0][0][1:], [str(HERE / "old_way.py"), "id1", "/a.pdf"])
+        self.assertEqual(follows.call_args[0][0][1:], [str(HERE), "old_way.py", "id1", "/a.pdf"])
 
     def test_an_old_app_says_what_it_is(self):
         """A real line on this computer: the app from before answers "awake" without the new word,

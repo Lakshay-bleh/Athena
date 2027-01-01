@@ -2,8 +2,8 @@ import json, os, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve().parent
 from athena.desks import ask, hypr, kwin_keys, sway
+from athena import ROOT
 
 
 def leaf(id, **more):
@@ -82,7 +82,7 @@ class Install(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.home, True)
         base = {"PATH": "/usr/bin:/bin", "HOME": self.home, "XDG_RUNTIME_DIR": self.home}
         return subprocess.run(
-            [str(HERE / "install.sh"), *a],
+            [str(ROOT / "install.sh"), *a],
             env={**base, **env},
             capture_output=True,
             text=True,
@@ -116,12 +116,12 @@ class Install(unittest.TestCase):
         (h / "Desktop").mkdir()
         code = h / "code"
         shutil.copytree(
-            HERE,
+            ROOT,
             code,
             ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "build", ".gradle"),
         )
         (code / ".venv/bin").mkdir(parents=True)
-        (code / "desks/__main__.py").write_text(
+        (code / "athena/desks/__main__.py").write_text(
             "import os, socket, sys\nif 'keys' in sys.argv: print('Super+G')\nelse: d = os.environ['XDG_RUNTIME_DIR'] + '/grab-throw'; os.makedirs(d, exist_ok=True); socket.socket(socket.AF_UNIX).bind(d + '/card.sock')\n"
         )
         for p, says in (
@@ -250,7 +250,7 @@ c.do(me, {"do": "move", "x": .5, "y": .5}); wait(.5); assert c.mode == "carry" a
 c.do(me, {"do": "rest", "side": "left"}); c.do(me, {"do": "off", "side": "right"}); assert c.m.goal[0] < 0, "it goes on where it was"
 assert c.do(me, {"do": "busy"}); c.do(me, {"do": "gone"}); assert not c.waits
 """,
-                str(HERE),
+                str(ROOT),
             ],
             capture_output=True,
             text=True,

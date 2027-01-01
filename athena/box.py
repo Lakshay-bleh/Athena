@@ -5,6 +5,7 @@ Usage: box.py PID TITLE [wake]. wake: also ask apps made with Chromium, which an
 later."""
 
 import json, re, subprocess, sys, threading, time
+from athena import HERE
 
 WEB = r"(?i)chrom|webkit|gecko|firefox"
 SECRET = re.compile(
@@ -149,7 +150,8 @@ def asked(front, wake=False):
             subprocess.run(
                 [
                     "/usr/bin/python3",
-                    __file__,
+                    str(HERE),
+                    "box.py",
                     str(int(front.get("pid") or 0)),
                     front.get("title") or "",
                     *(["wake"] if wake else []),

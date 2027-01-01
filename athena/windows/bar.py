@@ -163,7 +163,7 @@ class Tray(tray.Tray):
             0, "Athena", "Athena", 0, 0, 0, 0, 0, None, None, surface.module(None), None
         )
         self.again = win.user.RegisterWindowMessageW("TaskbarCreated")
-        ico = str(fit.HERE / "windows/athena.ico")
+        ico = str(fit.HERE / "data/athena.ico")
         self.big, small = (load_image(None, ico, 1, n, n, 0x10) for n in (48, 0))
         (
             self.icon.hWnd,

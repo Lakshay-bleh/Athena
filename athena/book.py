@@ -4,7 +4,7 @@ The text of its pages is read afterwards, one page at a time, into one document.
 
 import collections, fcntl, json, os, re, struct, subprocess, sys, threading, time
 from pathlib import Path
-from athena import booklet, page, shelf
+from athena import HERE, booklet, page, shelf
 
 BOOKS = Path.home() / ".cache/grab-throw/books"
 QUIET = 60  # seconds without a new page: the booklet is finished for now
@@ -126,7 +126,7 @@ def _show_page(folder, n, wait):
     a = booklet.say(do="page", folder=str(folder), page=n)
     if not a:
         run = subprocess.Popen(
-            ["/usr/bin/python3", booklet.__file__, str(folder), str(n)],
+            ["/usr/bin/python3", str(HERE), "booklet.py", str(folder), str(n)],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -154,7 +154,8 @@ def later(book):
             "--collect",
             "--nice=10",
             sys.executable,
-            os.path.abspath(__file__),
+            str(HERE),
+            "book.py",
             "read",
             book,
         ],

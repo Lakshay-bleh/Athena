@@ -7,7 +7,7 @@ restart. Everything stays on this laptop, in files only you can read."""
 import fcntl, json, os, shutil, subprocess, sys, tempfile, time, uuid
 from contextlib import contextmanager
 from pathlib import Path
-from athena import own, pick, recent
+from athena import HERE, own, pick, recent
 
 HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "athena"
 FILE, BOX = HOME / "waiting.json", HOME / "waiting"
@@ -163,7 +163,7 @@ def tell(text):
 
 def start():
     subprocess.Popen(
-        [sys.executable, os.path.abspath(__file__)],
+        [sys.executable, str(HERE), "later.py"],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

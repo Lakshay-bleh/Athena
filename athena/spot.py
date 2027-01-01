@@ -4,9 +4,8 @@ What is written is read only when the hand takes it. It is never kept, never in 
 on a command line."""
 
 import json, re, subprocess, sys, time
-from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, unquote_plus, urlsplit
-from athena import pick
+from athena import HERE, pick
 
 clean = lambda s: re.sub(r"[^\w]+", " ", (s or "").lower()).strip()
 
@@ -384,7 +383,7 @@ def after(w, found):
 def begin(want):
     """On its own, because the page may need longer than the throw."""
     p = subprocess.Popen(
-        [sys.executable, str(Path(__file__).resolve())],
+        [sys.executable, str(HERE), "spot.py"],
         stdin=subprocess.PIPE,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

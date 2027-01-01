@@ -217,7 +217,7 @@ class Tray(tray.Tray):
         self.ear.tray = self
         app.setDelegate_(self.ear)
         self.item = NSStatusBar.systemStatusBar().statusItemWithLength_(-1)
-        im = NSImage.alloc().initWithContentsOfFile_(str(fit.HERE / "mac/bar.png"))
+        im = NSImage.alloc().initWithContentsOfFile_(str(fit.HERE / "data/bar.png"))
         im.setSize_((18, 18))
         im.setTemplate_(True)  # black in a light bar, white in a dark one
         self.item.button().setImage_(im)

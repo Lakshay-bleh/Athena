@@ -11,8 +11,9 @@ show <number>: the picture, on its own."""
 import json, os, re, signal, socket, struct, subprocess, sys, threading, time
 from collections import deque
 from pathlib import Path
+from athena import HERE
 
-HERE, OUT, MIC = Path(__file__).resolve(), "athena_there", "athena_from_there"
+OUT, MIC = "athena_there", "athena_from_there"
 WHERE = {
     "sink": ("sink-inputs", "move-sink-input", "@DEFAULT_SINK@"),
     "source": ("source-outputs", "move-source-output", "@DEFAULT_SOURCE@"),
@@ -102,6 +103,7 @@ def move(item, ctx):
         [
             sys.executable,
             str(HERE),
+            "talk.py",
             "go",
             str(srv.fileno()),
             str(ctx.get("pid") or 0),
@@ -348,7 +350,7 @@ def go(fd, pid, num):
             pass
         view = (
             subprocess.Popen(
-                ["/usr/bin/python3", str(HERE), "show", str(num)],
+                ["/usr/bin/python3", str(HERE), "talk.py", "show", str(num)],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,

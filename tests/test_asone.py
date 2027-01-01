@@ -1,7 +1,7 @@
 import json, os, socket, subprocess, sys, tempfile, threading, time, unittest
 from pathlib import Path
 from unittest import mock
-from athena import asone, door
+from athena import ROOT, asone, door
 
 
 class Near(unittest.TestCase):
@@ -589,7 +589,7 @@ class Ready(unittest.TestCase):
 
         if not shutil.which("glib-compile-schemas"):
             self.skipTest("nothing here to compile them")
-        at = Path(__file__).resolve().parent / "shell-ext/schemas"
+        at = ROOT / "shell-ext/schemas"
         with tempfile.TemporaryDirectory() as d:
             subprocess.run(
                 ["glib-compile-schemas", "--strict", f"--targetdir={d}", str(at)], check=True
