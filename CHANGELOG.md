@@ -6,6 +6,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Phone app 3.26: a new look, and a home in four pages (Throw, Laptop, Notes, Help) that fit a phone's screen without scrolling. It has everything marked below as needing a phone app between 3.9 and 3.25.
 - 203 more apps are known by name, 562 in all. [How each was checked](docs/apps.md#the-whole-list-asked-on-31-december-2026).
 - All Python code is laid out the usual way, one statement a line and at most 100 letters wide. Each file was compared with the one before: the same program, every remark kept.
 - A description for app stores (AppStream), and the checks KDE runs: licences, JSON, XML and YAML. All four pass.
