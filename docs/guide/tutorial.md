@@ -138,7 +138,7 @@ ls $XDG_RUNTIME_DIR/grab-throw/
 **If this didn't happen**
 
 - No `chrome-….sock`: wait half a minute, the add-on tries again by itself. Still nothing? Run `./install.sh` once more, because Chrome may not have been started before the first time. Then restart Chrome.
-- No `card.sock`: go back to the end of step 3. On another desktop than GNOME, `python3 desks check` in the Athena folder says what is missing.
+- No `card.sock`: go back to the end of step 3. On another desktop than GNOME, `athena desk check` says what is missing.
 
 ## Step 5: Install the phone app
 

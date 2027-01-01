@@ -162,7 +162,7 @@ The window waits where it is. `Held` in `carry.py` has the limits: `WAIT` is 12 
 | `Eyes` in `eyes.py` | `Sight.java` |
 | `Judge` in `carry.py` | `Judge.java`, only for throws between two phones. With a laptop, the phone sends shape, score and place, and the laptop decides. |
 
-If you change one side, change the other. `test_phone_has_the_same_rules` compares their answers on the hands in `hands-test/hands.json`. It needs `javac`, from a Java development kit; without it the test is skipped.
+If you change one side, change the other. `test_phone_has_the_same_rules` compares their answers on the hands in `tests/hands-test/hands.json`. It needs `javac`, from a Java development kit; without it the test is skipped.
 
 ## Change something
 
@@ -171,7 +171,7 @@ If you change one side, change the other. `test_phone_has_the_same_rules` compar
 3. Run the tests:
 
    ```sh
-   .venv/bin/python -m unittest test_judge test_whose test_grain
+   .venv/bin/python -m unittest tests.test_judge tests.test_whose tests.test_grain
    ```
 
 4. Try it with your real hand, ten times, in both directions. Say in the pull request which devices you used.

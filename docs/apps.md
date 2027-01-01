@@ -74,7 +74,7 @@ A private screen or a `private` app skips 1 to 6. For an app that isn't in the l
 ```sh
 python3 athena check_apps.py                  # the list, no network
 python3 athena check_apps.py online Flipkart  # also asks the search address and the Play Store page of each package
-python -m unittest test_judge
+python -m unittest tests.test_judge
 python3 athena bring.py coverage              # what each app on your phone reaches
 python3 athena bring.py sites                 # asks websites which of your other apps are theirs, see above
 ```

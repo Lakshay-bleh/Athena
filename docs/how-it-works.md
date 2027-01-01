@@ -222,5 +222,5 @@ Daily use is one desk: GNOME 46 on Ubuntu with one Galaxy S26. Other desktops we
 Most of the rules on this page have a test with made-up hands, in `test_judge` and `test_whose`. You need no camera and no phone to run them:
 
 ```sh
-.venv/bin/python -m unittest test_judge test_whose
+.venv/bin/python -m unittest tests.test_judge tests.test_whose
 ```

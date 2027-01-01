@@ -58,7 +58,7 @@ makes the disk image for the kind of Mac it runs on.
 
 ## Tests
 
-    python -m unittest test_mac
+    python -m unittest tests.test_mac
     ATHENA_SYSTEM=mac python -m athena.laptop.stage <photos> <pictures>    any computer: real hand detection and messages, windows that are only numbers
     python -m athena.laptop.proof <photos> <pictures> [Athena.app/Contents/MacOS/Athena]    a Mac only for tests: real windows, opened and closed
 
