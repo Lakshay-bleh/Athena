@@ -3,6 +3,10 @@
 #   ./install.sh            sets up      ./install.sh --check    only says what this computer has and lacks
 #   ./install.sh --remove   takes everything out again, but not your notes, settings and files
 set -e
+case "${1:-}" in
+  ''|--check|--remove) ;;
+  *) sed -n '2,4s/^# //p' "$0"; case "$1" in -h|--help) exit 0 ;; *) exit 2 ;; esac ;;   # a typing mistake installs nothing
+esac
 cd "$(dirname "$0")"; here=$(pwd -P)
 conf_home="${XDG_CONFIG_HOME:-$HOME/.config}"; data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 

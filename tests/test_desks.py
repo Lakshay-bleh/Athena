@@ -112,6 +112,18 @@ class Install(unittest.TestCase):
             self.assertIn(word, r.stdout)
         self.assertEqual(os.listdir(self.home), [])
 
+    def test_a_question_or_a_typing_mistake_installs_nothing(self):
+        with tempfile.TemporaryDirectory() as home:
+            for option, ends in (("--help", 0), ("-h", 0), ("--chekc", 2)):
+                r = subprocess.run(
+                    ["sh", str(ROOT / "install.sh"), option],
+                    env={"PATH": os.environ["PATH"], "HOME": home},
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual((r.returncode, os.listdir(home)), (ends, []), option)
+                self.assertIn("--remove", r.stdout)
+
     def test_each_desktop_gets_its_own_ending(self):
         """The whole installer in a home of its own. Downloads, systemd and the helper itself are
         stand-ins."""

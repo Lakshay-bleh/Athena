@@ -135,6 +135,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- `install.sh --help` says what it can do. Until now that, and every mistyped option, installed Athena.
 - Files sent to the phone without a hand could fail at once, and the laptop then said that the phone hadn't answered. The phone asked for the length of a file that wasn't written yet. Now it also says what went wrong, and so does the laptop. Needs the phone app 3.27; not yet tried on a real phone.
 - "Check & fix" sends a small file to the phone and one back, instead of only looking whether the phone is there. Both are thrown away again.
 - Searching OLX for more than one word opens the results. Threads, Zoom, OneNote, Cricinfo, NotebookLM and Copilot are known at their new addresses.
