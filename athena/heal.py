@@ -248,6 +248,15 @@ def link():
     )
 
 
+def sending():
+    """A connection says little: a few bytes really go there and back."""
+    from athena import post
+
+    r = post.trial()
+    if r:
+        return (OK if r[0] else YOU), r[1]
+
+
 def health():
     """The Athena app looks after itself when it is asked, and says what it found."""
     from athena import door
@@ -283,7 +292,7 @@ def calls():
 DEVICES = (
     ("laptop", (stuck, windows, services, sound, chrome, webcam)),
     ("camera", (camera,)),
-    ("phone", (link, health, calls)),
+    ("phone", (link, sending, health, calls)),
 )
 
 

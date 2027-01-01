@@ -13,7 +13,7 @@ broke continues where it stopped.
   sender    the bytes, then {"t": "end", "sha": what the whole file adds up to}
 "kept" is said only when every file has its length, adds up to the same, and lies in its place."""
 
-import hashlib, hmac, json, os, re, secrets, shutil, socket, struct, subprocess, sys, threading, time
+import hashlib, hmac, json, os, re, secrets, shutil, socket, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 from athena import HERE
 
@@ -259,6 +259,9 @@ def arrive(w, hear, say):
                 ends = receive(w, hear, say, tell=sign)
             finally:
                 sign.over()
+            if w.get("trial") is True:
+                os.unlink(ends)  # only Check & fix, see trial()
+                return say({"t": "kept"})
         with _lock:
             later.landed("post " + id_, True)
         say({"t": "kept"})
@@ -437,11 +440,12 @@ def spread(files):
     return folder, [(f, os.path.basename(f), place) for f, place in all_]
 
 
-def give(line, id_, folder, files, tell=lambda share: None):
+def give(line, id_, folder, files, tell=lambda share: None, more=None):
     """Everything the phone asks for, until it says that it has it all."""
     whole, before = max(1, sum(s for *_, s in files)), 0
     line.send(
         {
+            **(more or {}),
             "ask": "post",
             "id": id_,
             "folder": folder,
@@ -503,17 +507,18 @@ def go(what, files=(), folder="", tell=lambda share: None, patience=PATIENCE, at
         return "The file is not there any more, so nothing was sent."
     if len(files) > MOST:
         return f"More than {MOST} files at once. Put them into a folder and send that."
-    old = False
+    old, line, shut = False, None, 0
     while True:
         ip, can = at() if at else there()
         if can is False:
             old = True
             break
         if can:
+            line, was = None, high
             try:
                 with Line(ip, port(), bytes.fromhex(door.note()["key"])) as line:
                     if files:
-                        give(line, id_, folder, files, on)
+                        give(line, id_, folder, files, on, what)
                         return None
                     line.send({"ask": "post", "id": id_, **what})
                     while (m := line.hear()).get("t") == "wait":
@@ -526,6 +531,13 @@ def go(what, files=(), folder="", tell=lambda share: None, patience=PATIENCE, at
             except Exception as e:
                 # also a wrong answer: whoever that was, it hasn't got it
                 print("the line broke", type(e).__name__, flush=True)
+                # it answered and hung up at once: not the Wi-Fi, and it would do so again
+                hung = line and line.got and high == was and not isinstance(e, TimeoutError)
+                shut = shut + 1 if hung else 0
+                if shut == 4:
+                    return own.words(
+                        "{phone} answered, but Athena there couldn't take it. Update Athena on {phone}, then send it again."
+                    )
         if time.monotonic() - moved > patience:
             break
         time.sleep(0.4)
@@ -538,6 +550,36 @@ def go(what, files=(), folder="", tell=lambda share: None, patience=PATIENCE, at
             else "{phone}'s Wi-Fi kept cutting out, so not all of it arrived. Move closer to the router and send it again."
         )
     )
+
+
+def trial():
+    """Check & fix: a few bytes really go to the phone and some really come back; both sides throw
+    them away. (whether it worked, what a person is told), or None when nobody is there."""
+    from athena import door, own
+
+    ip, can = there(3)
+    if not ip:
+        return None
+    try:
+        knows = door.ask(ip, "awake", 3, port=port()).get("trial") == 1
+    except Exception:
+        return None
+    if not can or not knows:
+        return False, own.words("Update Athena on {phone}. This one can't check sending")
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "Athena test.txt"
+        f.write_text("Athena looks whether files arrive.")
+        wrong = go({"trial": True}, [(str(f), f.name, "")], patience=6)
+    if wrong:
+        return False, own.words("Files don't get to {phone}: ") + wrong
+    try:
+        wrong = door.ask(ip, "trial", 20, port=port()).get("why")
+    except Exception as e:
+        print("trial", type(e).__name__, file=sys.stderr, flush=True)
+        wrong = own.words("{phone} stopped answering.")
+    if wrong:
+        return False, own.words("Files don't get from {phone} to the laptop: ") + str(wrong)[:200]
+    return True, own.words("Files go to {phone} and back")
 
 
 def main(a):
