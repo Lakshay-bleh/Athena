@@ -8,7 +8,8 @@ image=${1:?Which image? For example ubuntu:24.04}; shift
 [ $# -gt 0 ] || set -- gnome xfce
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 name=athena-try-$(printf %s "$image" | tr -c 'a-z0-9\n' -)
-docker run -d --init --name "$name" --memory 3g --cpus 4 "$image" sleep infinity >/dev/null
+hide=""; [ ! -d /sys/class/video4linux ] || hide="--tmpfs /sys/class/video4linux"   # the names of this computer's cameras are nobody's business in there
+docker run -d --init $hide --name "$name" --memory 3g --cpus 4 "$image" sleep infinity >/dev/null
 [ -n "${KEEP:-}" ] || trap 'docker rm -f "$name" >/dev/null' EXIT
 docker exec "$name" mkdir -p /home/newcomer/Athena
 git archive HEAD | docker cp - "$name:/home/newcomer/Athena"

@@ -1,0 +1,43 @@
+"""For desks/try-inside.sh: carries a window of its own by the line that throw.py uses. No camera, no hand and no phone.
+/usr/bin/python3 desks/try-carry.py SOCKET"""
+import json
+import socket
+import subprocess
+import sys
+import time
+
+TITLE = "A window to carry"
+WINDOW = """import sys, gi
+gi.require_version('Gtk', '4.0')
+from gi.repository import Gtk
+app = Gtk.Application()
+app.connect('activate', lambda a: Gtk.ApplicationWindow(application=a, title=sys.argv[1], default_width=500, default_height=300).present())
+app.run([])"""
+
+
+def said(line, back, **m):
+    line.sendall((json.dumps(m) + "\n").encode())
+    return None if m["do"] == "move" else json.loads(back.readline())["ok"]
+
+
+def main():
+    window = subprocess.Popen(["/usr/bin/python3", "-c", WINDOW, TITLE])
+    time.sleep(4)
+    with socket.socket(socket.AF_UNIX) as line, line.makefile("r") as back:
+        line.settimeout(10); line.connect(sys.argv[1])
+        ask = lambda **m: said(line, back, **m)
+        ask(do="hello")   # GNOME has no such word and doesn't need it
+        for end in ("back", "close"):
+            assert ask(do="grab", title=TITLE, x=.3, y=.5), "it can't be grabbed"
+            for i in range(20): ask(do="move", x=.3 + i * .02, y=.5); time.sleep(.03)
+            assert ask(do="busy"), "nothing is in the hand"
+            if end == "back":
+                assert ask(do="back"), "it doesn't go back"
+                time.sleep(1.5); assert window.poll() is None, "the window is gone although it went back"
+                assert not ask(do="busy"), "it is still in the hand"
+        assert ask(do="close", window=True) is not False, "it can't be closed"
+        window.wait(5)
+
+
+try: main()
+except (AssertionError, OSError, ValueError, subprocess.TimeoutExpired) as e: sys.exit(f"{type(e).__name__}: {e}")

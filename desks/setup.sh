@@ -51,6 +51,7 @@ look() {
   /usr/bin/python3 -c 'import ensurepip, venv' 2>/dev/null || need python3-venv python3 python python3
   /usr/bin/python3 -c 'import gi' 2>/dev/null || need python3-gi python3-gobject python-gobject python3-gobject
   gir Atspi 2.0 || need gir1.2-atspi-2.0 at-spi2-core at-spi2-core typelib-1_0-Atspi-2_0
+  [ -e /usr/share/dbus-1/services/org.a11y.Bus.service ] || need at-spi2-core at-spi2-core at-spi2-core at-spi2-core   # answers what the line above asks
   gir Gtk 4.0 || need gir1.2-gtk-4.0 gtk4 gtk4 typelib-1_0-Gtk-4_0
   gir Adw 1 || need gir1.2-adw-1 libadwaita libadwaita typelib-1_0-Adw-1
   has gdbus && has gio || need libglib2.0-bin glib2 glib2 glib2-tools

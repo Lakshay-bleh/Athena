@@ -44,7 +44,7 @@ prepare)
   echo "$PRETTY_NAME, $(/usr/bin/python3 --version)" ;;
 desktop)
   case $2:$family in
-    gnome:*) put gnome-shell ;;
+    gnome:apt) put gnome-shell xwayland ;; gnome:*) put gnome-shell ;;
     xfce:apt) put xvfb xfwm4 ;; xfce:pacman) put xorg-server-xvfb xfwm4 ;; xfce:*) put xorg-x11-server-Xvfb xfwm4 ;;
     sway:*) put sway ;;
     kde:apt) put kwin-wayland ;; kde:zypper) put kwin6 ;; kde:*) put kwin ;;
@@ -63,9 +63,10 @@ session)
   export XDG_CURRENT_DESKTOP; cd "$here" && exec dbus-run-session -- sh "$me" in-session "$2" ;;
 in-session)
   desk=$2; conf=$HOME/.config/grab-throw
-  shell_on() { gnome-shell --headless --wayland --virtual-monitor 1280x800 >/tmp/shell.log 2>&1 & shell=$!; export WAYLAND_DISPLAY=wayland-0; wait_for 'gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.freedesktop.DBus.Peer.Ping'; }
+  shell_on() { rm -f "$XDG_RUNTIME_DIR"/wayland-0*; gnome-shell --headless --wayland --virtual-monitor 1280x800 >/tmp/shell.log 2>&1 & shell=$!; export WAYLAND_DISPLAY=wayland-0; wait_for 'gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.freedesktop.DBus.Peer.Ping'; }
   case $desk in
-    gnome) gnome-shell --version; try "GNOME starts" shell_on ;;
+    gnome) gnome-shell --version   # it starts after the installation, as on the day somebody logs in again
+      DBUS_SYSTEM_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address 2>/dev/null); export DBUS_SYSTEM_BUS_ADDRESS ;;   # GNOME needs a system bus. This one is empty: no logind behind it
     xfce) export DISPLAY=:7 XDG_SESSION_TYPE=x11; Xvfb :7 -screen 0 1280x800x24 >/tmp/x.log 2>&1 & sleep 2; xfwm4 >/tmp/wm.log 2>&1 & sleep 2 ;;
     sway) export XDG_SESSION_TYPE=wayland; rm -f "$XDG_RUNTIME_DIR"/sway-ipc.*; WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -c /dev/null >/tmp/wm.log 2>&1 &
       wait_for 'ls "$XDG_RUNTIME_DIR"/sway-ipc.*'; SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1); WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls -t | grep -x 'wayland-[0-9]*' | head -1); export SWAYSOCK WAYLAND_DISPLAY ;;
@@ -89,19 +90,20 @@ in-session)
   for f in "$HOME/.config/google-chrome/NativeMessagingHosts/in.grabthrow.host.json" "$HOME/.mozilla/native-messaging-hosts/in.grabthrow.host.json"; do try "$(basename "$(dirname "$(dirname "$f")")"): the add-on's helper" /usr/bin/python3 -c 'import json, os, sys; assert os.access(json.load(open(sys.argv[1]))["path"], os.X_OK)' "$f"; done
 
   if [ "$desk" = gnome ]; then
-    kill "$shell"; wait "$shell" 2>/dev/null; rm -f "$XDG_RUNTIME_DIR"/wayland-0*   # log out and in once
-    try "GNOME starts again" shell_on
-    try "gnome-extensions enable" gnome-extensions enable grab-throw@local; sleep 5
-    LC_ALL=C gnome-extensions info grab-throw@local > /tmp/info.log 2>&1; grep -qE 'State: (ACTIVE|ENABLED)' /tmp/info.log; say $? "the extension runs: $(grep -o 'State:.*' /tmp/info.log)"
+    try "GNOME starts" shell_on; sleep 3
+    try "gnome-extensions enable" gnome-extensions enable grab-throw@local; sleep 4
+    gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.gnome.Shell.Extensions.GetExtensionInfo grab-throw@local > /tmp/info.log 2>&1
+    grep -q "'state': <1.0>" /tmp/info.log; say $? "the extension runs $(grep -o "'error': <[^>]*>" /tmp/info.log)"
     [ -S "$XDG_RUNTIME_DIR/grab-throw/card.sock" ]; say $? "it listens for throw.py"
-    ! grep -E 'grab-throw|JS ERROR' /tmp/shell.log > /tmp/complaints.log; say $? "GNOME has no complaint about it"; head -8 /tmp/complaints.log
   else
     /usr/bin/python3 desks check 2>&1 | sed 's/^/          /'
   fi
+  try "a window is carried, goes back, is carried again and closes" /usr/bin/python3 desks/try-carry.py "$XDG_RUNTIME_DIR/grab-throw/card.sock"
+  if [ "$desk" = gnome ]; then ! grep -A6 -E 'grab-throw|athena' /tmp/shell.log > /tmp/complaints.log; say $? "GNOME has no complaint about the extension"; head -20 /tmp/complaints.log; fi
 
   try "README's test" .venv/bin/python -m unittest test_judge
-  LINES_SHOWN=60 try "the modules load" .venv/bin/python -c 'import throw, carry, eyes, hand, lens, control, signs, mine, pick, front, bring, spot, page, book, door, mates, iphone, webcam, heal, update, where, asone, leaf'
-  for m in booklet recent meet remote mirror news; do try "$m.py loads with the system's Python" /usr/bin/python3 -c "import $m"; done
+  LINES_SHOWN=60 try "the modules load" .venv/bin/python -c 'import throw, carry, eyes, hand, lens, control, signs, mine, pick, bring, spot, page, book, door, mates, iphone, webcam, heal, update, where, asone, leaf'
+  for m in front selected booklet recent meet remote mirror news; do try "$m.py loads with the system's Python" /usr/bin/python3 -c "import $m"; done
   LINES_SHOWN=60 try "MediaPipe finds no hand in an empty picture" .venv/bin/python -c 'import numpy as np, mediapipe as mp
 from mediapipe.tasks.python import BaseOptions, vision
 h = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path="hand_landmarker.task")))
