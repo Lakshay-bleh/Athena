@@ -6,7 +6,7 @@ In the messages below, "your phone" and "the webcam" stand for the names you cho
 
 ## Start here: Check & fix
 
-Open **Athena: Check & fix** in the laptop's app list. Or run this in a terminal:
+Open **Athena** in the laptop's app list, then **Check & fix**. Or run this in a terminal:
 
 ```sh
 athena check
@@ -14,7 +14,7 @@ athena check
 
 It looks at the laptop, the camera and the phone, repairs what it can, and tells you what only you can do. It takes from a few seconds to a minute. It never touches your files or windows.
 
-**You should see** "Checking the laptop and both phones…" and then a list, or "Everything works."
+**You should see** "Having a look…" and then a list, with "Everything works" above it when nothing is wrong.
 
 After a throw that failed, the same check runs by itself. It speaks up only when it repaired something or needs you.
 

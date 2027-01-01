@@ -148,7 +148,8 @@ From phone to laptop, the first five steps are the same. Then:
 
 | File | What it does | Look at |
 |---|---|---|
-| `meet.py` | The window with the code | |
+| `home.py`, `frame.py` | Athena's one window, and what a page in it is | `PAGES`, `missing`, `Page` |
+| `meet.py` | The page with the code | |
 | `where.py`, `phone.py` | Where the phone is now | `find`, `address` |
 | `post.py`, `scan.py`, `news.py` | What comes and goes between throws: files, pages, notifications | |
 | `asone.py`, `remote.py`, `webcam.py` | One clipboard, finding each other, the laptop from the phone, the phone as webcam | |
@@ -183,6 +184,7 @@ From phone to laptop, the first five steps are the same. Then:
 | `update.py` | Looks for a new version | |
 | `call.py` | The other way for a call, over Wireless debugging, when that is open | `move`, `Sound`, `Screen` |
 | `direct.py` | Wireless debugging: pairing, and closing the thrown app | `window`, `serial`, `close` |
+| `checkup.py` | "Check & fix" as a page in the window | `steps`, `summary` |
 | `heal.py` | "Check & fix" | `check`, `DEVICES`, `begin` |
 | `ready.py` | Keeps the phones connected | `main`, `link_redmi`, `camera_ok` |
 | `redmi.py` | Wakes the camera phone and repairs its link | `wake`, `relink`, `unstick` |
@@ -294,6 +296,7 @@ In `redmi-wake/app/src/main/java/in/grabthrow/wake/`.
 |---|---|---|
 | `test_judge.py` | Almost everything: who holds the window, what is picked, what is opened, files, paper. With made-up hands, a stand-in card and a stand-in phone. | Python. Some parts need `javac`. |
 | `test_heal.py` | "Check & fix" | Python |
+| `test_home.py` | The window and its pages | Python |
 | `test_direct.py` | Wireless debugging: pairing, closing the right app | Python |
 | `tests/hands-test/` | Example hands. Laptop and phone must judge them alike. | `javac` |
 | `tests/screen-test/` | 30 phone screens as text, and what `Page.java` should find on them. `PaperTest.java` checks reading order and is run by hand. | `javac` |

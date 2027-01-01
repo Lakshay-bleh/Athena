@@ -127,7 +127,7 @@ Which app reaches how far is in one list: [Apps](../apps.md).
 
 ## Send without a throw
 
-The newer phone app has buttons for this. **Snap a page** takes a picture of [a page on paper](paper.md). **Send a file**, **Send photos** and **Send what I copied** go over Athena's own encrypted line. "Send to your laptop" is also in the share menu of every app. On the laptop, **Athena: Phone** in the app list sends the other way.
+The newer phone app has buttons for this. **Snap a page** takes a picture of [a page on paper](paper.md). **Send a file**, **Send photos** and **Send what I copied** go over Athena's own encrypted line. "Send to your laptop" is also in the share menu of every app. On the laptop, **Athena**, then **Music & files** sends the other way.
 
 ## When the phone is away
 
@@ -172,12 +172,12 @@ Wireless debugging is Android's own way for a computer to work with the phone. Y
    sudo apt install adb python3-opencv
    ```
 
-2. Open **Athena: Connect phone** in the laptop's app list. A window with a picture code opens.
+2. Open **Athena** in the laptop's app list, then **Connect a device** and **Allow the phone's screen**. A picture code appears.
 3. On the phone, turn on Developer options: Settings, About phone, tap "Build number" seven times. On some phones it is under "Software information".
 4. Open Settings, Developer options, **Wireless debugging**, and turn it on.
 5. Tap **Pair device with QR code** and hold the phone in front of the picture code.
 
-**You should see** "Connected!" in the window. If it says "That didn't work", close the window and try again with both devices on the same Wi-Fi.
+**You should see** "Connected!" in the window. If it says "That didn't work", go back and try again with both devices on the same Wi-Fi.
 
 Android turns Wireless debugging off after a restart.
 

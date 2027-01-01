@@ -171,4 +171,4 @@ Pictures of the window that is thrown are kept in memory only, in `$XDG_RUNTIME_
 ./install.sh --remove
 ```
 
-Run it in the Athena folder. It takes out the shortcut, the helpers and the entries in the app list. Your notes, settings and files stay. Then remove the add-on in `chrome://extensions`, the phone app, and the folders listed above if you want nothing left.
+Run it in the Athena folder. It takes out the shortcut, the helpers and Athena in the app list. Your notes, settings and files stay. Then remove the add-on in `chrome://extensions`, the phone app, and the folders listed above if you want nothing left.

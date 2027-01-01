@@ -42,7 +42,7 @@ You can also throw a captured page like any other screen: press **Super+G**, mak
 
 Pages you send one after the other become one booklet. It opens after the first page and grows with each new one. On the phone, 15 minutes without a page start a new booklet; **New booklet** starts one at once.
 
-All of them are on a shelf: open **Athena Notes** in the laptop's app list. Or run this in the Athena folder:
+All of them are on a shelf: open **Athena** in the laptop's app list, then **Notes**. Or run this in a terminal:
 
 ```sh
 athena notes
