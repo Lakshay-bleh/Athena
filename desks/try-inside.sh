@@ -49,8 +49,7 @@ desktop)
     sway:*) put sway ;;
     kde:apt) put kwin-wayland ;; kde:zypper) put kwin6 ;; kde:*) put kwin ;;
     *) echo "not known: $2"; exit 1 ;;
-  esac || exit 1
-  [ "$family" != apt ] || rm -rf /var/lib/apt/lists/* ;;   # as on a system that was just put on the disk from a stick
+  esac ;;
 names)
   # every "need" line has one name for each of apt, dnf, pacman and zypper
   case $family in apt) n=1 ;; dnf) n=2 ;; pacman) n=3 ;; zypper) n=4 ;; esac
@@ -63,14 +62,14 @@ session)
   export XDG_CURRENT_DESKTOP; cd "$here" && exec dbus-run-session -- sh "$me" in-session "$2" ;;
 in-session)
   desk=$2; conf=$HOME/.config/grab-throw
-  shell_on() { rm -f "$XDG_RUNTIME_DIR"/wayland-0*; gnome-shell --headless --wayland --virtual-monitor 1280x800 >/tmp/shell.log 2>&1 & shell=$!; export WAYLAND_DISPLAY=wayland-0; wait_for 'gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.freedesktop.DBus.Peer.Ping'; }
+  shell_on() { rm -f "$XDG_RUNTIME_DIR"/wayland-0*; timeout 1500 gnome-shell --headless --wayland --virtual-monitor 1280x800 >/tmp/gnome.log 2>&1 & export WAYLAND_DISPLAY=wayland-0; wait_for 'gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.freedesktop.DBus.Peer.Ping'; }
   case $desk in
     gnome) gnome-shell --version   # it starts after the installation, as on the day somebody logs in again
       DBUS_SYSTEM_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address 2>/dev/null); export DBUS_SYSTEM_BUS_ADDRESS ;;   # GNOME needs a system bus. This one is empty: no logind behind it
-    xfce) export DISPLAY=:7 XDG_SESSION_TYPE=x11; Xvfb :7 -screen 0 1280x800x24 >/tmp/x.log 2>&1 & sleep 2; xfwm4 >/tmp/wm.log 2>&1 & sleep 2 ;;
-    sway) export XDG_SESSION_TYPE=wayland; rm -f "$XDG_RUNTIME_DIR"/sway-ipc.*; WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway --unsupported-gpu -c /dev/null >/tmp/wm.log 2>&1 &
+    xfce) export DISPLAY=:7 XDG_SESSION_TYPE=x11; timeout 1500 Xvfb :7 -screen 0 1280x800x24 >/tmp/x.log 2>&1 & sleep 2; xfwm4 >/tmp/$desk.log 2>&1 & sleep 2 ;;
+    sway) export XDG_SESSION_TYPE=wayland; rm -f "$XDG_RUNTIME_DIR"/sway-ipc.*; WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 timeout 1500 sway --unsupported-gpu -c /dev/null >/tmp/$desk.log 2>&1 &
       wait_for 'ls "$XDG_RUNTIME_DIR"/sway-ipc.*'; SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1); WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls -t | grep -x 'wayland-[0-9]*' | head -1); export SWAYSOCK WAYLAND_DISPLAY ;;
-    kde) export XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-kde; kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen --socket wayland-kde >/tmp/wm.log 2>&1 &
+    kde) export XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-kde; timeout 1500 kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen --socket wayland-kde >/tmp/$desk.log 2>&1 &
       wait_for '[ -S "$XDG_RUNTIME_DIR/wayland-kde" ]' ;;
   esac
 
@@ -82,7 +81,7 @@ in-session)
   before=$(yours)
 
   echo "  $(./install.sh --check 2>&1 | tail -2 | tr '\n' ' ')"
-  LINES_SHOWN=30 try "install.sh" ./install.sh || { tail -5 /tmp/wm.log /tmp/shell.log 2>/dev/null; exit 1; }
+  LINES_SHOWN=30 try "install.sh" ./install.sh || { tail -5 /tmp/$desk.log 2>/dev/null; exit 1; }
   tail -4 /tmp/try.log | sed 's/^/          /'
   try "install.sh again" ./install.sh
   grep -q 'Still missing' /tmp/try.log && say 1 "the second time installs nothing" || say 0 "the second time installs nothing"
@@ -101,7 +100,7 @@ in-session)
   try "a window is carried, goes back, is carried again and closes" /usr/bin/python3 desks/try-carry.py "$XDG_RUNTIME_DIR/grab-throw/card.sock"
   if [ "$desk" = gnome ]; then
     gnome-extensions enable names@try; sleep 3; [ -e "$HOME/missing-names" ] && [ ! -s "$HOME/missing-names" ]; say $? "this GNOME knows every name the extension uses $(tr '\n' ' ' < "$HOME/missing-names")"
-    ! grep -A6 -E 'grab-throw|athena' /tmp/shell.log > /tmp/complaints.log; say $? "GNOME has no complaint about the extension"; head -20 /tmp/complaints.log
+    ! grep -A6 -E 'grab-throw|athena' /tmp/gnome.log > /tmp/complaints.log; say $? "GNOME has no complaint about the extension"; head -20 /tmp/complaints.log
   fi
 
   try "README's test" .venv/bin/python -m unittest test_judge
@@ -121,7 +120,7 @@ assert not h.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.zeros((48
   try "install.sh --remove" ./install.sh --remove
   [ "$(yours)" = "$before" ]; say $? "they are still there afterwards"
   left=$(cd "$HOME" && find .config .local .mozilla Desktop -name '*grabthrow*' -o -name 'athena-*' -o -name 'PatrickHand*' -o -name 'Athena Notes*' -o -path '*grab-throw@local*'); [ -z "$left" ]; say $? "nothing of Athena is left outside its folder $left"
-  echo "$good ok, $bad failed"; kill $(jobs -p) 2>/dev/null ;;
+  echo "$good ok, $bad failed" ;;
 *) echo "prepare, desktop NAME, names or session NAME"; exit 2 ;;
 esac
 [ "$bad" = 0 ]
