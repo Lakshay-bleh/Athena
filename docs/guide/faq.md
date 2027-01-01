@@ -102,7 +102,7 @@ They must be in the same network, because they talk to each other directly. That
 
 ### Can I throw to a second laptop or a tablet?
 
-Yes to a [second computer](../computers.md) with Athena: you choose it with your hand. It was tried with two copies on one computer, not yet between two real ones. A laptop has one phone at a time. An Android tablet should work like a phone; it was not tried.
+Yes to a [second computer](../computers.md) with Athena: you choose it with your hand. It was tried with two copies on one computer, not yet between two real ones. Several phones can be connected to a laptop, but it throws to one at a time. An Android tablet should work like a phone; it was not tried.
 
 ### Why does it look at my face?
 

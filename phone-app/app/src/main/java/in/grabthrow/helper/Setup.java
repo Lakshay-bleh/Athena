@@ -53,7 +53,7 @@ public class Setup extends Activity {
         ComponentName eyes = new ComponentName(c, Grabber.class), ears = new ComponentName(c, Opener.class);
         Uri me = Uri.parse("package:" + c.getPackageName());
 
-        must(l, "laptop", "Meet your laptop", "Open Athena there, choose \"Connect a device\" and scan the code", null, R.drawable.laptop, Door.known(c) || !Friends.all(c).isEmpty(), List.of());
+        must(l, "laptop", "Meet your laptop", "Open Athena there or on another phone, choose \"Connect a device\" and scan the code", null, R.drawable.laptop, Door.known(c) || !Friends.all(c).isEmpty(), List.of());
         must(l, "eyes", "Grab from this screen", b.apps(), null, R.drawable.hand_grab, Grabber.on != null, List.of(lit(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), eyes)));
         Intent all = lit(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), ears);
         must(l, "ears", "Hear your notifications", "Switch Athena on", null, R.drawable.laptop, c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(ears),
@@ -264,7 +264,7 @@ public class Setup extends Activity {
                 card.addView(how, l.gap(4));
             }
             Step s = next;
-            card.addView(l.button(s.id.equals("camera") ? "Allow" : s.id.equals("lock") ? "Show me" : s.id.equals("laptop") ? "Scan the laptop's code" : "Open", v -> go(s)), l.gap(14));
+            card.addView(l.button(s.id.equals("camera") ? "Allow" : s.id.equals("lock") ? "Show me" : s.id.equals("laptop") ? "Connect a device" : "Open", v -> go(s)), l.gap(14));
             if (stuck && locked(s)) {
                 TextView grey = l.words("Greyed out? Three dots at the top, then \"Allow restricted settings\"", 18, R.color.ink);
                 grey.setGravity(Gravity.CENTER);

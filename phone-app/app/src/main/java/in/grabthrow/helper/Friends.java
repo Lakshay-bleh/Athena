@@ -89,7 +89,7 @@ final class Friends {
         List<One> l = all(c);
         l.removeIf(o -> o.id.equals(f.id));
         save(c, l);
-        if (l.isEmpty()) Near.hide();
+        if (l.isEmpty() && !Door.known(c)) Near.hide();   // the laptop looks for it too
     }
 
     static synchronized void change(Context c, One f, java.util.function.Consumer<One> how) {

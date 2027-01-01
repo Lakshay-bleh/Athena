@@ -1,4 +1,5 @@
-import base64, contextlib, hashlib, hmac, io, json, os, queue, socket, struct, tempfile, threading, time, unittest
+import base64, contextlib, hashlib, hmac, io, json, os, queue, socket, struct, tempfile, threading
+import time, unittest
 from pathlib import Path
 from unittest import mock
 from athena import asone, door, iphone, mates, meet, others, own, where
@@ -165,9 +166,9 @@ class Meeting(unittest.TestCase):
                 a.sendall(mine)
                 w = mates.Wire(a, mates.fresh(bytes.fromhex(key), b"athena door", theirs, mine), 1)
                 w.say(**m)
-                if m["t"] == "sheet":
-                    w.send(b"jpeg", 1)
                 try:
+                    if m["t"] == "sheet":
+                        w.send(b"jpeg", 1)
                     return w.hear(), kept
                 except OSError:
                     return None, kept
@@ -245,7 +246,8 @@ class Meeting(unittest.TestCase):
         self.assertRegex(a[4], "^[0-9a-f]{16}$")
         self.assertEqual(base64.urlsafe_b64decode(a[3] + "="), bytes(range(32)))
         im = cv2.imdecode(np.frombuffer(meet.drawn(text), np.uint8), 0)
-        self.assertEqual(cv2.QRCodeDetector().detectAndDecode(im)[0], text)
+        eyes = cv2.QRCodeDetector(), cv2.QRCodeDetectorAruco()  # each misses a few
+        self.assertIn(text, [e.detectAndDecode(im)[0] for e in eyes])
 
 
 class Whole(Meeting):
@@ -309,7 +311,7 @@ class Whole(Meeting):
             self.scan(codes[-1])  # the code is used up
 
     def test_a_code_ends_after_its_time(self):
-        said, codes = self.start(life=0.4)
+        said, codes = self.start(life=1.5)
         self.until(said, "code")
         old = codes[-1]
         self.until(said, "code")
@@ -394,6 +396,15 @@ class Whole(Meeting):
         text, got = self.phone(id_="e5" * 8)  # and one more beside it
         self.assertEqual(meet.connect(text)["now"], "S26")
         self.assertEqual(got["said"]["door"]["key"], others.all_()[0]["key"])
+
+    def test_the_letters_a_phone_makes(self):
+        """The same numbers stand in PhonesTest.java."""
+        text = "R2M021WW840G40R40M30E22R"
+        hosts, port, key = mates.read(text)
+        self.assertEqual((hosts, port, mates.kind(text)), (["192.168.1.7"], 40001, "phone"))
+        self.assertEqual(
+            key.hex(), "6d621b931d193395ed86a52b43c6b2e1d3cc377297aa97f8c2d1e6b369b9826c"
+        )
 
     def test_an_older_phone_says_nothing(self):
         self.alone()

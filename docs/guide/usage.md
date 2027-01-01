@@ -135,7 +135,7 @@ A link, a text or a file can wait, for up to a day. You see "Waiting for" and yo
 
 ## Other devices
 
-- **Another computer** with Athena: a row of names appears below the window. Move your hand left or right to choose. See [Computer to computer](../computers.md). It was tried with two copies on one computer, not yet between two real ones.
+- **Another computer** with Athena: a row of names appears below the window. Move your hand left or right to choose. See [Throw from computer to computer](../computers.md#throw-from-computer-to-computer). It was tried with two copies on one computer, not yet between two real ones.
 - **An iPhone or iPad** opens a page instead of an app. See [iPhone and iPad](../iphone.md). No real one has tried it yet.
 - **Another Android phone**, and **a TV**: with the newer phone app.
 

@@ -7,8 +7,9 @@ the one this laptop throws to; more of them can be connected, see others.py.
 athena scan: its page in Athena's window. meet.py serve: what is behind it, one line of
 JSON for each thing that happens."""
 
-import base64, hashlib, hmac, json, os, re, secrets, socket, subprocess, sys, threading, time, urllib.parse
-from athena import HERE, asone, door, mates, others, own, python
+import base64, hashlib, hmac, json, os, re, secrets, socket, subprocess, sys, threading, time
+import urllib.parse
+from athena import HERE, asone, data, door, mates, others, own, python
 
 GET = "github.com/Lakshay-bleh/Athena/releases"
 # networks no phone is on
@@ -257,7 +258,11 @@ def look(say, over, opened=None, patience=60):
         say({"t": "no camera", "why": why + "."})
         return None
     cam = (opened or lens.open)(cv2)
-    eye, end, told, bad = cv2.QRCodeDetector(), time.monotonic() + patience, "", 0
+    # one of the two misses a code in thirty however long it looks; then the other reads it
+    eyes = [cv2.QRCodeDetector()]
+    if hasattr(cv2, "QRCodeDetectorAruco"):
+        eyes.append(cv2.QRCodeDetectorAruco())
+    end, told, bad = time.monotonic() + patience, "", 0
     try:
         while not over.is_set() and time.monotonic() < end:
             ok, im = cam.read()
@@ -274,7 +279,8 @@ def look(say, over, opened=None, patience=60):
             jpg = cv2.imencode(".jpg", cv2.flip(small, 1), [cv2.IMWRITE_JPEG_QUALITY, 70])[1]
             say({"t": "sees", "jpg": base64.b64encode(jpg.tobytes()).decode()})
             try:
-                text = eye.detectAndDecode(im)[0]
+                eyes.reverse()
+                text = eyes[0].detectAndDecode(im)[0]
             except (cv2.error, UnicodeDecodeError):
                 text = ""
             if text and mates.read(text):
@@ -474,7 +480,10 @@ STYLE = """.meet { background: #FFF6F1; color: #3B1F33; }
 .meet.dark { background: #2A2028; color: #FBEDE8; } .meet.dark .row { background: #3D2937; } .meet.dark .tick { color: #FF9DB5; }"""
 HALVES = """.meet .half { color: #3B1F33; border: 2.5px solid #3B1F33; border-radius: 22px 18px 24px 17px; padding: 12px 14px 16px 14px; }
 .meet .show { background: #FFE9AE; } .meet .scan { background: #CDEBD8; }
+.meet .square { background: white; border-radius: 18px; padding: 8px; }
 .meet .half .code { font-size: 11.5pt; } .meet .head { font-family: "Patrick Hand", "Noto Sans"; font-size: 18pt; }
+.meet .also { font-size: 12pt; padding: 3px 12px; }
+.meet .row button.go { font-size: 12pt; padding: 1px 12px; margin-top: 4px; }
 .meet .soft { opacity: .8; font-size: 11pt; }
 .meet .half entry { background: white; color: #3B1F33; }
 .meet button:focus-visible, .meet .half entry:focus-within { outline: 3px solid #7B5BD6; outline-offset: 1px; }"""
@@ -497,7 +506,7 @@ def window(Page, open_):
             css_classes=[*cls],
             wrap=True,
             justify=Gtk.Justification.CENTER,
-            max_width_chars=26,
+            max_width_chars=24,
             **more,
         )
 
@@ -510,8 +519,7 @@ def window(Page, open_):
         return b
 
     def picture(name):
-        p = Gtk.Picture(halign=Gtk.Align.CENTER)
-        p.set_size_request(210, 210)
+        p = Gtk.Image(halign=Gtk.Align.CENTER, pixel_size=205, css_classes=["square"])
         p.update_property([Gtk.AccessibleProperty.LABEL], [name])
         return p
 
@@ -519,6 +527,7 @@ def window(Page, open_):
         label="One device shows its code, the other one scans it.",
         css_classes=["say"],
         wrap=True,
+        max_width_chars=50,
         justify=Gtk.Justification.CENTER,
     )
     mine, theirs = half("Show my code", "show"), half("Scan a code", "scan")
@@ -538,14 +547,14 @@ def window(Page, open_):
     go = Gtk.Button(label="Connect", css_classes=["go"], halign=Gtk.Align.CENTER)
     for x in (eye, camera, entry, go):
         theirs.append(x)
-    both = Gtk.FlowBox(
+    pair = lambda **more: Gtk.FlowBox(  # beside each other when there is room
         selection_mode=Gtk.SelectionMode.NONE,
         homogeneous=True,
         min_children_per_line=1,
         max_children_per_line=2,
-        column_spacing=14,
-        row_spacing=14,
+        **more,
     )
+    both = pair(column_spacing=14, row_spacing=14)
     for x in (mine, theirs):
         child = Gtk.FlowBoxChild(child=x, focusable=False)
         both.append(child)
@@ -558,15 +567,17 @@ def window(Page, open_):
     )
     rows, limit = Box(orientation=up, spacing=8), text("", "soft")
     limit.set_visible(False)
-    also = Box(spacing=10, homogeneous=True)
+    also = pair(column_spacing=10, row_spacing=10)
     for name in ("iphone", "wireless"):
-        also.append(home.button(home.PAGES[name][0], lambda n=name: open_(n)))
+        b = home.button(home.PAGES[name][0], lambda n=name: open_(n))
+        b.add_css_class("also")
+        also.append(Gtk.FlowBoxChild(child=b, focusable=False))
     box = Box(
-        orientation=up, spacing=14, margin_start=20, margin_end=20, margin_top=4, margin_bottom=24
+        orientation=up, spacing=14, margin_start=14, margin_end=14, margin_top=4, margin_bottom=24
     )
     for x in (say, both, title, rows, limit, also):
         box.append(x)
-    w.fill(box)
+    w.fill(box, 660)
     p, states, looking = [None], {}, [False]
 
     def told(words):
@@ -586,7 +597,7 @@ def window(Page, open_):
         looking[0] = on
         camera.set_label("Stop the camera" if on else "Use the camera")
         if not on:
-            eye.set_paintable(None)
+            eye.set_from_file(str(data("stickers/phone.svg")))
 
     def look(_):
         order("stop" if looking[0] else "look")
@@ -602,8 +613,8 @@ def window(Page, open_):
     entry.connect("activate", join)
     go.connect("clicked", join)
 
-    def image(data):
-        return Gdk.Texture.new_from_bytes(GLib.Bytes.new(base64.b64decode(data)))
+    def image(sent):
+        return Gdk.Texture.new_from_bytes(GLib.Bytes.new(base64.b64decode(sent)))
 
     def remove(b, one):
         """The second press does it, so that nothing is lost by a slip."""
@@ -615,7 +626,7 @@ def window(Page, open_):
             order("forget " + one["id"])
 
     def line(one):
-        r = Box(spacing=12, css_classes=["row"])
+        r = Box(spacing=8, css_classes=["row"])
         r.append(home.sticker(KINDS[one["kind"]], 32))
         names = Box(orientation=up, hexpand=True, valign=Gtk.Align.CENTER)
         names.append(Gtk.Label(label=one["name"], xalign=0, wrap=True))
@@ -624,7 +635,9 @@ def window(Page, open_):
         r.append(names)
         r.one = one
         if one["kind"] == "phone" and not one.get("throws"):
-            r.append(home.button("Throw to this one", lambda: order("use " + one["id"])))
+            use = home.button("Throw to this one", lambda: order("use " + one["id"]))
+            use.set_halign(Gtk.Align.START)
+            names.append(use)
         b = Gtk.Button(label="Remove", valign=Gtk.Align.CENTER)
         b.update_property([Gtk.AccessibleProperty.LABEL], [f"Remove {one['name']}"])
         b.connect("clicked", remove, one)
@@ -663,10 +676,11 @@ def window(Page, open_):
     def heard(m):
         t = m["t"]
         if t == "code":
-            square.set_paintable(image(m["png"]))
-            letters.set_label(m.get("type") or "")
+            square.set_from_paintable(image(m["png"]))
+            two = m.get("type") or ""
+            letters.set_label(two[:14] + "\n" + two[15:])  # two short lines
         elif t == "no wifi":
-            square.set_paintable(None)
+            square.clear()
             letters.set_label("")
             told("Join a Wi-Fi first, the same one as the other device.")
         elif t == "connected":
@@ -677,7 +691,7 @@ def window(Page, open_):
             drawn_states()
         elif t == "sees":
             if looking[0]:
-                eye.set_paintable(image(m["jpg"]))
+                eye.set_from_paintable(image(m["jpg"]))
         elif t == "read":
             sees(False)
             told("Connecting…")
@@ -751,7 +765,9 @@ def window(Page, open_):
             except OSError:
                 pass
 
+    sees(False)
     w.connect("showing", begin)
+    w.connect("shown", lambda _: camera.grab_focus())
     w.connect("hidden", shut)
     w.connect("close-request", shut)
     w.present()

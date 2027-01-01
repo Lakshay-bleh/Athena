@@ -12,7 +12,7 @@ README = """Athena
 1. Drag Athena into Applications and start it from there.
 2. The Mac does not know it yet: System Settings, Privacy & Security, Open Anyway.
 3. Athena shows what the Mac has to allow. Press Allow at each line.
-4. On the phone, in Athena: Phone to phone, Scan. Point it at the code.
+4. On the phone, in Athena: Connect a device, Scan a code. Point it at the code.
 5. Ctrl+Option+G, open hand, fist, carry it to the phone, open.
 """
 
