@@ -8,6 +8,8 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GObject, Gtk
 
 worn = set()
+STYLE = """.athena-page headerbar .title { font-family: "Patrick Hand", "Noto Sans"; font-size: 16pt; font-weight: normal; }"""
+WIDE = 560  # the widest a column of text and cards gets
 
 
 def dress(style):
@@ -30,7 +32,8 @@ class Page(Adw.NavigationPage):
     called = None  # its name in home.py; the first page has none
 
     def __init__(self, title, style, css_classes):
-        super().__init__(title=title, css_classes=css_classes)
+        super().__init__(title=title, css_classes=["athena-page", *css_classes])
+        dress(STYLE)
         dress(style)
         self.over = False
         self.look = Adw.StyleManager.get_default()
@@ -45,7 +48,11 @@ class Page(Adw.NavigationPage):
         whole = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         whole.append(Adw.HeaderBar(css_classes=["flat"], show_title=False))
         whole.append(
-            Gtk.ScrolledWindow(child=inside, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+            Gtk.ScrolledWindow(
+                child=Adw.Clamp(child=inside, maximum_size=WIDE),
+                vexpand=True,
+                hscrollbar_policy=Gtk.PolicyType.NEVER,
+            )
         )
         self.set_child(Gtk.WindowHandle(child=whole))
 

@@ -111,7 +111,6 @@ def missing(now, answer=None):
 
 STYLE = """
 .athena { background: #FFF6F1; color: #3B1F33; font-family: "Patrick Hand", "Noto Sans"; }
-.athena headerbar .title { font-size: 16pt; font-weight: normal; }
 .athena .card { color: #3B1F33; border: 2.5px solid #3B1F33; border-radius: 22px 18px 24px 17px; padding: 8px 12px 10px 12px; box-shadow: 3px 4px 0 rgba(59,31,51,.16); }
 .athena .pink { background: #FFC4D1; } .athena .butter { background: #FFE9AE; } .athena .lilac { background: #E4D8FC; } .athena .mint { background: #CDEBD8; } .athena .white { background: #FFFFFF; }
 .athena .head { font-size: 14pt; } .athena .name { font-size: 15pt; } .athena .full { font-size: 12pt; }
@@ -197,12 +196,13 @@ def front(Page, open_):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
         name = label("", "name", ellipsize=Pango.EllipsizeMode.END, max_width_chars=13)
         full = label("", "full")
-        for x in (sticker(picture, 72), name, full):
+        face = sticker(picture, 66)
+        for x in (face, name, full):
             box.append(x)
-        return box, name, full
+        return box, name, full, face
 
-    here, here_name, here_full = side("laptop.png")
-    there, there_name, there_full = side("phone.svg")
+    here, here_name, here_full, laptop = side("laptop.png")
+    there, there_name, there_full, phone = side("phone.svg")
     here_name.set_label("This laptop")
     line = thread()
     both = Gtk.Box(css_classes=["card", "pink"], spacing=6)
@@ -218,7 +218,7 @@ def front(Page, open_):
     def tile(name):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         text, picture = (PAGES.get(name) or DEEDS[name])[:2]
-        box.append(sticker(picture, 56))
+        box.append(sticker(picture, 50))
         box.append(
             Gtk.Label(label=text, wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=10)
         )
@@ -227,7 +227,7 @@ def front(Page, open_):
         return b
 
     left, right = (
-        Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.CENTER)
+        Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, valign=Gtk.Align.CENTER)
         for _ in range(2)
     )
     right.set_hexpand(True)
@@ -243,7 +243,7 @@ def front(Page, open_):
         right.append(card)
     whole = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=12,
+        spacing=10,
         margin_start=18,
         margin_end=20,
         margin_top=4,
@@ -300,7 +300,7 @@ def front(Page, open_):
 
     page.connect("seen", back)
     page.connect("showing", back)
-    page.whole, page.left = whole, left
+    page.whole, page.left, page.faces = whole, left, (laptop, phone)
     return page
 
 
@@ -325,10 +325,10 @@ def window(Page, open_):
         text, picture = PAGES[name][:2]
         row = Gtk.Box(spacing=16)
         row.append(sticker(picture, 72))
-        row.append(Gtk.Label(label=text, xalign=0, hexpand=True, wrap=True, max_width_chars=18))
+        row.append(Gtk.Label(label=text, xalign=0, hexpand=True, wrap=True, max_width_chars=24))
         ticks[name] = label("✓", "tick", tooltip_text="Done")
         row.append(ticks[name])
-        b = Gtk.Button(child=row, css_classes=["choice"], width_request=340)
+        b = Gtk.Button(child=row, css_classes=["choice"], width_request=360)
         b.connect("clicked", lambda _, n=name: open_(n))
         box.append(b)
     page.fill(box)
@@ -372,6 +372,8 @@ def app():
             wide.add_setter(self.front.whole, "orientation", Gtk.Orientation.HORIZONTAL)
             wide.add_setter(self.front.whole, "spacing", 22)
             wide.add_setter(self.front.left, "width-request", 330)
+            for face in self.front.faces:
+                wide.add_setter(face, "pixel-size", 120)
             self.add_breakpoint(wide)
             self.connect("close-request", self.shut)
             self.connect("notify::is-active", self.seen)

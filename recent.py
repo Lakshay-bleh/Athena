@@ -568,7 +568,7 @@ def window(Page):
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             box.append(picks)
             box.append(self.stack)
-            self.toasts = Adw.ToastOverlay(child=box)
+            self.toasts = Adw.ToastOverlay(child=Adw.Clamp(child=box, maximum_size=760))
             view = Adw.ToolbarView(content=self.toasts)
             view.add_top_bar(bar)
             self.set_child(view)

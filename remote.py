@@ -311,6 +311,7 @@ STYLE = """
 .remote entry { background: #FFFFFF; color: #3B1F33; font-size: 12.75pt; border: 2px solid #3B1F33; border-radius: 13px; box-shadow: none; }
 .remote switch { background: #EADFE6; border: 2px solid #3B1F33; } .remote switch:checked { background: #FF9DB5; } .remote switch slider { background: #FFFFFF; border: 2px solid #3B1F33; }
 .remote progressbar trough { min-height: 14px; border: 2px solid #3B1F33; border-radius: 9px; background: #FFFFFF; } .remote progressbar progress { min-height: 14px; border-radius: 7px; background: #FF9DB5; }
+.remote.dark, .remote.dark headerbar { background: #2A2028; } .remote.dark headerbar, .remote.dark headerbar label, .remote.dark headerbar button { color: #FBEDE8; }
 """
 
 
@@ -403,7 +404,10 @@ def window(Page):
             new.prepend(self.what)
             self.card("", self.words("Commands the phone may start here", "head"), self.list, new)
             view = Adw.ToolbarView(
-                content=Gtk.ScrolledWindow(child=self.page, hscrollbar_policy=Gtk.PolicyType.NEVER)
+                content=Gtk.ScrolledWindow(
+                    child=Adw.Clamp(child=self.page, maximum_size=600),
+                    hscrollbar_policy=Gtk.PolicyType.NEVER,
+                )
             )
             view.add_top_bar(Adw.HeaderBar())
             self.set_child(view)

@@ -106,7 +106,7 @@ def window(Page, open_):
             bar.pack_end(files)
             self.box = Gtk.FlowBox(
                 selection_mode=Gtk.SelectionMode.NONE,
-                column_spacing=26,
+                column_spacing=10,
                 row_spacing=26,
                 min_children_per_line=1,
                 max_children_per_line=6,
@@ -120,8 +120,8 @@ def window(Page, open_):
                 spacing=22,
                 margin_top=26,
                 margin_bottom=40,
-                margin_start=40,
-                margin_end=40,
+                margin_start=14,
+                margin_end=14,
             )
             inside.append(self.hello)
             inside.append(self.box)

@@ -296,7 +296,13 @@ def window(Page):
             margin_end=28,
             margin_bottom=28,
         )
-        code = Gtk.Label(css_classes=["code"], selectable=True, visible=False)
+        code = Gtk.Label(
+            css_classes=["code"],
+            selectable=True,
+            visible=False,
+            wrap=True,
+            justify=Gtk.Justification.CENTER,
+        )
         code.update_property([Gtk.AccessibleProperty.LABEL], ["Code to type on another computer"])
         entry, go = (
             Gtk.Entry(placeholder_text="Another computer's code", hexpand=True, max_length=400),
