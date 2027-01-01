@@ -238,7 +238,7 @@ def link():
     import door, where
 
     if not where.line() or not door.note():
-        return YOU, 'Open "Athena: Set up phone" on the laptop and scan its code with the phone'
+        return YOU, "Open Athena > Connect a device on the laptop and scan its code with the phone"
     if ready.s26_ok():
         return OK, own.words("{phone} is connected")
     if ready.link_s26(True):

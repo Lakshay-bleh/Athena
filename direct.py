@@ -2,9 +2,9 @@
 picture code. Only this laptop can use it.
 It lets a running call go on here with its own sound and screen, and closes the app that was thrown.
 Without it everything else works as before.
-direct.py pair: shows the picture code."""
+direct.py pair: shows the picture code, in Athena's window."""
 
-import json, os, re, secrets, subprocess, sys, tempfile, threading, time
+import json, os, re, secrets, subprocess, sys, threading, time
 from pathlib import Path
 import own, phone, redmi
 
@@ -228,39 +228,31 @@ def finish(address, word):
     return False
 
 
-def window():
-    import cv2, gi
+def drawn(text):
+    """The code as a PNG. The window's Python may lack what draws it."""
+    python = os.environ.get("ATHENA_PYTHON") or str(HERE / ".venv/bin/python")
+    return subprocess.run(
+        [python, str(HERE / "direct.py"), "drawn"],
+        input=text.encode(),
+        capture_output=True,
+        timeout=20,
+        check=True,
+    ).stdout
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, GLib, Gdk, Gtk
+
+def window(Page):
+    """Fills a page of Athena's window, see frame.py."""
+    from gi.repository import GLib, Gdk, Gtk
 
     name, word, text = code()
-    app = Adw.Application(application_id="in.grabthrow.Pair")
     stop = [False]
 
-    def show(app):
-        if app.get_active_window():
-            app.get_active_window().present()
-            return
-        css = Gtk.CssProvider()
-        css.load_from_data(
-            'window.pair { background: #FFE6EE; color: #8A2F55; } .pair .big { font-family: "Patrick Hand", "Noto Sans"; font-size: 32px; } .pair .say { font-size: 16px; } .pair picture { background: white; border-radius: 18px; padding: 14px; }',
-            -1,
+    def show():
+        w = Page(
+            "Connect the phone",
+            '.pair { background: #FFE6EE; color: #8A2F55; } .pair .big { font-family: "Patrick Hand", "Noto Sans"; font-size: 24pt; } .pair .say { font-size: 12pt; } .pair picture { background: white; border-radius: 18px; padding: 14px; } .pair.dark { background: #2A2028; color: #FFC4D1; }',
+            ["pair"],
         )
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
-        w = Adw.ApplicationWindow(
-            application=app,
-            title="Connect the phone",
-            default_width=460,
-            default_height=600,
-            css_classes=["pair"],
-        )
-        f = tempfile.NamedTemporaryFile(suffix=".png")
-        q = cv2.copyMakeBorder(
-            cv2.QRCodeEncoder.create().encode(text), 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255
-        )
-        cv2.imwrite(f.name, cv2.resize(q, None, fx=9, fy=9, interpolation=cv2.INTER_NEAREST))
         big, say = (
             Gtk.Label(label="Connect your phone", css_classes=["big"]),
             Gtk.Label(
@@ -273,10 +265,9 @@ def window():
                 max_width_chars=42,
             ),
         )
-        pic = Gtk.Picture.new_for_filename(f.name)
+        pic = Gtk.Picture()
         pic.set_size_request(290, 290)
         pic.set_halign(Gtk.Align.CENTER)
-        f.close()
         box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
             spacing=16,
@@ -288,10 +279,7 @@ def window():
         )
         for part in (big, say, pic):
             box.append(part)
-        whole = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        whole.append(Adw.HeaderBar(css_classes=["flat"], show_title=False))
-        whole.append(box)
-        w.set_content(Gtk.WindowHandle(child=whole))
+        w.fill(box)
 
         def tell(a, b, end):
             big.set_label(a)
@@ -301,9 +289,19 @@ def window():
             return False
 
         def wait():
+            try:
+                png = drawn(text)
+            except (OSError, subprocess.SubprocessError):
+                GLib.idle_add(
+                    tell, "That didn't work", "Athena > Check & fix tells what is missing.", False
+                )
+                return
+            GLib.idle_add(
+                lambda: pic.set_paintable(Gdk.Texture.new_from_bytes(GLib.Bytes.new(png))) and False
+            )
             while not stop[0]:
                 a = seen("pairing").get(name)
-                if a:
+                if a and not stop[0]:
                     GLib.idle_add(tell, "Connecting…", "", False)
                     good = finish(a, word)
                     GLib.idle_add(
@@ -315,21 +313,26 @@ def window():
                                 True,
                             )
                             if good
-                            else ("That didn't work", "Close this window and try once more.", False)
+                            else ("That didn't work", "Go back and try once more.", False)
                         ),
                     )
                     return
 
-        w.connect("close-request", lambda *_: stop.__setitem__(0, True) or False)
+        w.connect("close-request", lambda *_: stop.__setitem__(0, True))
         w.present()
         threading.Thread(target=wait, daemon=True).start()
 
-    app.connect("activate", show)
-    app.run([])
+    show()
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["pair"]:
-        window()
+        import home
+
+        sys.exit(home.main(["--page", "wireless"]))
+    elif sys.argv[1:] == ["drawn"]:
+        import meet
+
+        sys.stdout.buffer.write(meet.drawn(sys.stdin.read()))
     elif sys.argv[1:2] == ["seen"]:
         print(json.dumps(browse(sys.argv[2], float(sys.argv[3]))))

@@ -62,7 +62,7 @@ def main():
             return tell("Showing the phone here needs scrcpy. Install it once.")
         if not direct.KNOWN.exists():
             return tell(
-                "Open “Athena: Connect phone” once, then the phone's screen can be shown here."
+                "Open Athena > Connect a device > Allow the phone's screen once, then it can be shown here."
             )
         if locked.now():
             return "locked"

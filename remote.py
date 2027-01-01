@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """The phone from here, and this laptop from the phone.
 
-remote.py                     a small window: the phone's battery, its music, ringing it, sending
+remote.py                     its page in Athena's window: the phone's battery, its music, ringing it, sending
 files, and the commands it may start here.
 remote.py battery             how full the phone is.
 remote.py media play|next|previous    a press of the phone's own button. Nothing here presses one by
@@ -152,7 +152,7 @@ def move(m):
         return {"text": m["text"]}
 
 
-OFF = "The touchpad is off. Ask your laptop, then tap “Allow” there. Or open “Athena: Phone” on the laptop and switch it on."
+OFF = "The touchpad is off. Ask your laptop, then tap “Allow” there. Or open Athena > Music & files on the laptop and switch it on."
 NEVER = "This laptop's desktop doesn't let the phone be its mouse. After an update, log out and back in once."
 
 
@@ -303,48 +303,47 @@ STYLE = """
 .remote headerbar { background: #FFEFEE; box-shadow: none; }
 .remote .card { background: #FFFFFF; border: 2.5px solid #3B1F33; border-radius: 22px 18px 24px 17px; padding: 14px 18px; box-shadow: 3px 4px 0 rgba(59,31,51,.16); }
 .remote .pink { background: #FFC4D1; } .remote .butter { background: #FFE08A; } .remote .lilac { background: #DCCDFB; }
-.remote label.big { font-size: 32px; color: #3B1F33; } .remote label.head { font-size: 23px; color: #3B1F33; } .remote label.plain { font-size: 17px; color: #3B1F33; } .remote headerbar, .remote headerbar label, .remote headerbar button { color: #3B1F33; }
-.remote label.wrong { font-size: 17px; color: #A82A1D; }
-.remote button.go { background: #FFFFFF; background-image: none; color: #3B1F33; font-size: 19px; font-weight: normal; border: 2.5px solid #3B1F33; border-radius: 17px 14px 18px 13px; padding: 5px 18px; box-shadow: none; }
+.remote label.big { font-size: 24pt; color: #3B1F33; } .remote label.head { font-size: 17.25pt; color: #3B1F33; } .remote label.plain { font-size: 12.75pt; color: #3B1F33; } .remote headerbar, .remote headerbar label, .remote headerbar button { color: #3B1F33; }
+.remote label.wrong { font-size: 12.75pt; color: #A82A1D; }
+.remote button.go { background: #FFFFFF; background-image: none; color: #3B1F33; font-size: 14.25pt; font-weight: normal; border: 2.5px solid #3B1F33; border-radius: 17px 14px 18px 13px; padding: 5px 18px; box-shadow: none; }
 .remote button.go:hover { background: #FFFAF1; } .remote button.go:active { background: #FFD0DA; } .remote button.go:focus-visible { outline: 3px solid #7B5BD6; outline-offset: 2px; }
-.remote button.small { font-size: 16px; padding: 1px 12px; border-width: 2px; }
-.remote entry { background: #FFFFFF; color: #3B1F33; font-size: 17px; border: 2px solid #3B1F33; border-radius: 13px; box-shadow: none; }
+.remote button.small { font-size: 12pt; padding: 1px 12px; border-width: 2px; }
+.remote entry { background: #FFFFFF; color: #3B1F33; font-size: 12.75pt; border: 2px solid #3B1F33; border-radius: 13px; box-shadow: none; }
 .remote switch { background: #EADFE6; border: 2px solid #3B1F33; } .remote switch:checked { background: #FF9DB5; } .remote switch slider { background: #FFFFFF; border: 2px solid #3B1F33; }
 .remote progressbar trough { min-height: 14px; border: 2px solid #3B1F33; border-radius: 9px; background: #FFFFFF; } .remote progressbar progress { min-height: 14px; border-radius: 7px; background: #FF9DB5; }
 """
 
 
-def window():
-    import gi
+def behind(*args):
+    """What this file says when it runs in Athena's own Python. The window's may lack what the line
+    needs."""
+    try:
+        return json.loads(
+            subprocess.run(
+                [python(), str(asone.HERE / "remote.py"), *args],
+                capture_output=True,
+                text=True,
+                timeout=40,
+            )
+            .stdout.strip()
+            .splitlines()[-1]
+        )
+    except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+        return {"wrong": "That didn't work. Athena > Check & fix tells what is missing."}
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+
+def python():
+    return os.environ.get("ATHENA_PYTHON") or str(asone.HERE / ".venv/bin/python")
+
+
+def window(Page):
+    """Fills a page of Athena's window, see frame.py."""
+    from gi.repository import Adw, GLib, Gtk
     import own
 
-    # this one may lack what the line needs
-    python = os.environ.get("ATHENA_PYTHON") or str(asone.HERE / ".venv/bin/python")
-
-    def ask(*args):
-        try:
-            return json.loads(
-                subprocess.run(
-                    [python, str(asone.HERE / "remote.py"), *args],
-                    capture_output=True,
-                    text=True,
-                    timeout=40,
-                )
-                .stdout.strip()
-                .splitlines()[-1]
-            )
-        except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
-            return {"wrong": 'That didn\'t work. "Athena: Check" tells what is missing.'}
-
-    class Window(Adw.ApplicationWindow):
-        def __init__(self, app):
-            super().__init__(
-                application=app, title="Athena: Phone", default_width=480, default_height=720
-            )
+    class Window(Page):
+        def __init__(self):
+            super().__init__("Music & files", STYLE, ["remote"])
             self.page = Gtk.Box(
                 orientation=Gtk.Orientation.VERTICAL,
                 spacing=16,
@@ -404,16 +403,10 @@ def window():
             new.prepend(self.what)
             self.card("", self.words("Commands the phone may start here", "head"), self.list, new)
             view = Adw.ToolbarView(
-                content=Gtk.ScrolledWindow(child=self.page, hscrollbar_policy=Gtk.PolicyType.NEVER),
-                css_classes=["remote"],
+                content=Gtk.ScrolledWindow(child=self.page, hscrollbar_policy=Gtk.PolicyType.NEVER)
             )
             view.add_top_bar(Adw.HeaderBar())
-            self.set_content(view)
-            keys = Gtk.EventControllerKey()
-            keys.connect(
-                "key-pressed", lambda _, k, *a: k == Gdk.KEY_Escape and (self.close() or True)
-            )
-            self.add_controller(keys)
+            self.set_child(view)
             self.fill()
             self.later(self.full, "battery")
             self.later(self.plays, "media", "look")
@@ -468,7 +461,7 @@ def window():
 
         def later(self, then, *args):
             threading.Thread(
-                target=lambda: GLib.idle_add(lambda a=ask(*args): then(a) and False), daemon=True
+                target=lambda: GLib.idle_add(lambda a=behind(*args): then(a) and False), daemon=True
             ).start()
 
         def says(self, a):
@@ -497,7 +490,9 @@ def window():
             self.later(lambda a: self.says(a) or self.plays(a), "media", do)
 
         def ring(self):
-            subprocess.Popen([python, str(asone.HERE / "asone.py"), "find"], start_new_session=True)
+            subprocess.Popen(
+                [python(), str(asone.HERE / "asone.py"), "find"], start_new_session=True
+            )
 
         def files(self):
             def got(d, r):
@@ -507,10 +502,10 @@ def window():
                     return  # nothing was picked
                 if l:
                     subprocess.Popen(
-                        [python, str(asone.HERE / "post.py"), *l], start_new_session=True
+                        [python(), str(asone.HERE / "post.py"), *l], start_new_session=True
                     )
 
-            Gtk.FileDialog(title="Send to the phone").open_multiple(self, None, got)
+            Gtk.FileDialog(title="Send to the phone").open_multiple(self.get_root(), None, got)
 
         def add(self):
             name, line = self.what.get_text().strip(), self.line.get_text().strip()
@@ -542,18 +537,7 @@ def window():
                 row.get_last_child().add_css_class("small")
                 self.list.append(row)
 
-    app = Adw.Application(application_id="in.grabthrow.Phone")
-
-    def open_(a):
-        if w := a.get_active_window():
-            return w.present()
-        css = Gtk.CssProvider()
-        css.load_from_data(STYLE, -1)
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
-        Window(a).present()
-
-    app.connect("activate", open_)
-    return app.run([])
+    Window().present()
 
 
 if __name__ == "__main__":
@@ -564,7 +548,9 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["allow"]:
         allow()
     elif not sys.argv[1:]:
-        sys.exit(window())
+        import home
+
+        sys.exit(home.main(["--page", "phone"]))
     else:
         print(__doc__)
         sys.exit(2)

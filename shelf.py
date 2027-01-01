@@ -11,16 +11,16 @@ WIDE, TALL = 176, 226
 SPINES = ("#F0503C", "#3558E6", "#F6B73C", "#FF7FA0", "#4FA97A")
 
 STYLE = """
-button.cute { background: #FF8FB3; color: #4A1430; font-family: "Patrick Hand", "Noto Sans"; font-size: 18px; border-radius: 16px; padding: 1px 16px; }
+button.cute { background: #FF8FB3; color: #4A1430; font-family: "Patrick Hand", "Noto Sans"; font-size: 13.5pt; border-radius: 16px; padding: 1px 16px; }
 button.cute:hover { background: #FFA3C1; }
 button.cute:checked { background: #FFE6EE; }
 .shelf { background: #FFF6F1; }
 .shelf .book { background: #FFFDF7; border-radius: 5px 14px 14px 5px; padding: 0; box-shadow: 0 2px 7px rgba(70, 30, 50, .22); }
 .shelf .book:hover { box-shadow: 0 7px 16px rgba(70, 30, 50, .3); }
-.shelf .name { font-family: "Patrick Hand", "Noto Sans"; font-size: 19px; color: #3B1F33; }
-.shelf .when { font-size: 13px; color: #8A6F7F; }
-.shelf .hello { font-family: "Patrick Hand", "Noto Sans"; font-size: 34px; color: #3B1F33; }
-.dark .shelf, .shelf.dark { background: #2A2028; }
+.shelf .name { font-family: "Patrick Hand", "Noto Sans"; font-size: 14.25pt; color: #3B1F33; }
+.shelf .when { font-size: 9.75pt; color: #8A6F7F; }
+.shelf .hello { font-family: "Patrick Hand", "Noto Sans"; font-size: 25.5pt; color: #3B1F33; }
+.shelf.dark { background: #2A2028; }
 .shelf.dark .name, .shelf.dark .hello { color: #FBEDE8; }
 .shelf.dark .when { color: #C6ABBA; }
 """ + "".join(
@@ -84,18 +84,16 @@ def dress():
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
 
 
-def window(app, open_):
+def window(Page, open_):
+    """Fills a page of Athena's window, see frame.py."""
     import gi
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
+    gi.require_version("GdkPixbuf", "2.0")
     from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 
-    class Shelf(Adw.ApplicationWindow):
+    class Shelf(Page):
         def __init__(self):
-            super().__init__(
-                application=app, title="Athena Notes", default_width=1080, default_height=760
-            )
+            super().__init__("Notes", STYLE, ["shelf"])
             bar = Adw.HeaderBar()
             fresh = Gtk.Button(label="New notebook", css_classes=["cute"])
             fresh.connect("clicked", lambda _: self.begin())
@@ -127,25 +125,16 @@ def window(app, open_):
             )
             inside.append(self.hello)
             inside.append(self.box)
-            self.view = Adw.ToolbarView(
-                content=Gtk.ScrolledWindow(child=inside, vexpand=True), css_classes=["shelf"]
-            )
-            self.view.add_top_bar(bar)
-            self.set_content(self.view)
-            look = Adw.StyleManager.get_default()
-            shade = lambda *_: (
-                self.view.add_css_class("dark")
-                if look.get_dark()
-                else self.view.remove_css_class("dark")
-            )
-            look.connect("notify::dark", shade)
-            shade()
+            view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=inside, vexpand=True))
+            view.add_top_bar(bar)
+            self.set_child(view)
             HOME.mkdir(parents=True, exist_ok=True)
             self.watch = Gio.File.new_for_path(str(HOME)).monitor_directory(
                 Gio.FileMonitorFlags.WATCH_MOVES, None
             )
             self.watch.connect("changed", lambda *_: self.later())
-            self.connect("notify::is-active", lambda *_: self.is_active() and self.later())
+            self.connect("close-request", lambda _: self.watch.cancel())
+            self.connect("seen", lambda _: self.later())
             self.wait, self.seen = 0, None
             self.fill()
 
@@ -163,13 +152,15 @@ def window(app, open_):
                 (
                     "Rename…",
                     lambda: sketch.ask_name(
-                        self, title, lambda name: (book.rename(folder, name), self.fill())
+                        self.get_root(),
+                        title,
+                        lambda name: (book.rename(folder, name), self.fill()),
                     ),
                 ),
                 (
                     "Delete…",
                     lambda: sketch.ask_delete(
-                        self, title, lambda: (book.trash(folder), self.fill())
+                        self.get_root(), title, lambda: (book.trash(folder), self.fill())
                     ),
                 ),
             ):
@@ -262,4 +253,4 @@ def window(app, open_):
                     lambda p=p, w=picture: w.set_paintable(Gdk.Texture.new_for_pixbuf(p)) and False
                 )
 
-    return Shelf()
+    Shelf().present()

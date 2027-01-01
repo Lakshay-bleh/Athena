@@ -3,7 +3,7 @@
 the phone gets the key of door.py, the laptop the phone's name and where to call it.
 The code works once and only while its window is open. The same phone may scan again at any time;
 another phone takes the place of the first only when you say so here.
-meet.py: the window. meet.py serve: what is behind it, one line of JSON for each thing that
+meet.py: its page in Athena's window. meet.py serve: what is behind it, one line of JSON for each thing that
 happens."""
 
 import base64, hashlib, hmac, json, os, re, secrets, select, socket, struct, subprocess, sys, threading, time, urllib.parse
@@ -259,37 +259,21 @@ def serve(say, orders, where=hosts, every=1.5):
 
 # the window
 
-STYLE = """window.meet { background: #FFF6F1; color: #3B1F33; }
-.meet .big { font-family: "Patrick Hand", "Noto Sans"; font-size: 32px; } .meet .say { font-size: 16px; }
+STYLE = """.meet { background: #FFF6F1; color: #3B1F33; }
+.meet .big { font-family: "Patrick Hand", "Noto Sans"; font-size: 24pt; } .meet .say { font-size: 12pt; }
 .meet picture { background: white; border-radius: 18px; padding: 12px; }
-.meet .code { font-family: monospace; font-size: 19px; }
-.meet .row { background: white; border-radius: 16px; padding: 12px 18px; font-size: 16px; } .meet .tick { font-size: 22px; color: #CF3826; }
-.meet button.go { background: #FF9DB5; color: #3B1F33; font-family: "Patrick Hand", "Noto Sans"; font-size: 19px; border-radius: 16px; padding: 3px 20px; }"""
+.meet .code { font-family: monospace; font-size: 14.25pt; }
+.meet .row { background: white; border-radius: 16px; padding: 12px 18px; font-size: 12pt; } .meet .tick { font-size: 16.5pt; color: #CF3826; }
+.meet button.go { background: #FF9DB5; color: #3B1F33; font-family: "Patrick Hand", "Noto Sans"; font-size: 14.25pt; border-radius: 16px; padding: 3px 20px; }
+.meet.dark { background: #2A2028; color: #FBEDE8; } .meet.dark .row { background: #3D2937; } .meet.dark .tick { color: #FF9DB5; }"""
 
 
-def window():
-    import gi
+def window(Page):
+    """Fills a page of Athena's window, see frame.py."""
+    from gi.repository import Gdk, GLib, Gtk
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gdk, GLib, Gtk
-
-    app = Adw.Application(application_id="in.grabthrow.Meet")
-
-    def show(app):
-        if app.get_active_window():
-            app.get_active_window().present()
-            return
-        css = Gtk.CssProvider()
-        css.load_from_data(STYLE, -1)
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
-        w = Adw.ApplicationWindow(
-            application=app,
-            title="Set up your phone",
-            default_width=480,
-            default_height=660,
-            css_classes=["meet"],
-        )
+    def show():
+        w = Page("Set up your phone", STYLE, ["meet"])
         text = lambda cls: Gtk.Label(
             css_classes=[cls], wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=44
         )
@@ -326,14 +310,7 @@ def window():
         typing.append(go)
         for x in (big, say, picture, code, rows, button, typing, computers):
             box.append(x)
-        whole = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        whole.append(Adw.HeaderBar(css_classes=["flat"], show_title=False))
-        whole.append(box)
-        w.set_content(
-            Gtk.ScrolledWindow(
-                child=Gtk.WindowHandle(child=whole), hscrollbar_policy=Gtk.PolicyType.NEVER
-            )
-        )
+        w.fill(box)
         p = subprocess.Popen(
             [
                 os.environ.get("ATHENA_PYTHON") or str(HERE / ".venv/bin/python"),
@@ -470,12 +447,13 @@ def window():
         w.present()
         threading.Thread(target=read, daemon=True).start()
 
-    app.connect("activate", show)
-    app.run([])
+    show()
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["serve"]:
         serve(lambda m: print(json.dumps(m), flush=True), sys.stdin)
     else:
-        window()
+        import home
+
+        sys.exit(home.main(["--page", "android"]))

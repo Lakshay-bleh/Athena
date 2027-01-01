@@ -1,6 +1,6 @@
 #!/usr/bin/python3
-"""The last throws, for looking one up again: what it was, which way it went and when. Opened from
-the app menu.
+"""The last throws, for looking one up again: what it was, which way it went and when. Opened in
+Athena's window.
 The list stays on this laptop, in one file only you can read. What is private is never in it: see
 quiet()."""
 
@@ -476,12 +476,12 @@ STYLE = """
 .recent listview { background: transparent; }
 .recent listview > row { padding: 0; margin: 0 26px; border-radius: 14px; background: transparent; }
 .recent listview > row.activatable:hover { background: rgba(255, 143, 179, .18); }
-.recent .day { font-family: "Patrick Hand", "Noto Sans"; font-size: 22px; color: #3B1F33; margin: 20px 10px 4px 10px; }
-.recent .what { font-family: "Patrick Hand", "Noto Sans"; font-size: 19px; color: #3B1F33; }
-.recent .way, .recent .at { font-size: 13px; color: #7A576C; }
-.recent .hello { font-family: "Patrick Hand", "Noto Sans"; font-size: 34px; color: #3B1F33; }
-.recent .dot { min-width: 40px; min-height: 40px; border-radius: 20px; color: #3B1F33; font-family: "Patrick Hand", "Noto Sans"; font-size: 21px; }
-.recent .pick { font-family: "Patrick Hand", "Noto Sans"; font-size: 18px; color: #3B1F33; background: #FFFFFF; border-radius: 16px; padding: 2px 18px; }
+.recent .day { font-family: "Patrick Hand", "Noto Sans"; font-size: 16.5pt; color: #3B1F33; margin: 20px 10px 4px 10px; }
+.recent .what { font-family: "Patrick Hand", "Noto Sans"; font-size: 14.25pt; color: #3B1F33; }
+.recent .way, .recent .at { font-size: 9.75pt; color: #7A576C; }
+.recent .hello { font-family: "Patrick Hand", "Noto Sans"; font-size: 25.5pt; color: #3B1F33; }
+.recent .dot { min-width: 40px; min-height: 40px; border-radius: 20px; color: #3B1F33; font-family: "Patrick Hand", "Noto Sans"; font-size: 15.75pt; }
+.recent .pick { font-family: "Patrick Hand", "Noto Sans"; font-size: 13.5pt; color: #3B1F33; background: #FFFFFF; border-radius: 16px; padding: 2px 18px; }
 .recent .pick:checked { background: #FF9DB5; }
 .recent.dark { background: #2A2028; }
 .recent.dark .day, .recent.dark .what, .recent.dark .hello { color: #FBEDE8; }
@@ -500,26 +500,18 @@ ICONS = {
 }
 
 
-def main():
-    import gi
-
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
+def window(Page):
+    """Fills a page of Athena's window, see frame.py."""
+    from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
     class Row(GObject.Object):
         def __init__(self, day="", one=None):
             super().__init__()
             self.day, self.one = day, one
 
-    class Recent(Adw.ApplicationWindow):
-        def __init__(self, app):
-            super().__init__(
-                application=app, title="Recent throws", default_width=620, default_height=740
-            )
-            css = Gtk.CssProvider()
-            css.load_from_data(STYLE, -1)
-            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
+    class Recent(Page):
+        def __init__(self):
+            super().__init__("Recent throws", STYLE, ["recent"])
             acts = Gio.SimpleActionGroup()
             self.insert_action_group("recent", acts)
             menu = Gio.Menu()
@@ -577,23 +569,16 @@ def main():
             box.append(picks)
             box.append(self.stack)
             self.toasts = Adw.ToastOverlay(child=box)
-            self.view = Adw.ToolbarView(content=self.toasts, css_classes=["recent"])
-            self.view.add_top_bar(bar)
-            self.set_content(self.view)
-            look = Adw.StyleManager.get_default()
-            shade = lambda *_: (
-                self.view.add_css_class("dark")
-                if look.get_dark()
-                else self.view.remove_css_class("dark")
-            )
-            look.connect("notify::dark", shade)
-            shade()
+            view = Adw.ToolbarView(content=self.toasts)
+            view.add_top_bar(bar)
+            self.set_child(view)
             self.items, self.shown, self.waits, self.later = [], 0, 0, 0
             self.read()
             self.watch = Gio.File.new_for_path(str(FILE.parent)).monitor_directory(
                 Gio.FileMonitorFlags.WATCH_MOVES, None
             )
             self.watch.connect("changed", self.changed)
+            self.connect("close-request", lambda _: self.watch.cancel())
 
         def changed(self, _, f, other, *more):
             if (
@@ -792,7 +777,7 @@ def main():
             ).wait_async(None, done)
 
         def ask(self, what, yes, do, no="Cancel"):
-            d = Adw.MessageDialog(transient_for=self, heading=what)
+            d = Adw.MessageDialog(transient_for=self.get_root(), heading=what)
             d.add_response("no", no)
             d.add_response("yes", yes)
             d.set_response_appearance("yes", Adw.ResponseAppearance.DESTRUCTIVE)
@@ -806,10 +791,10 @@ def main():
             if a.get_name() == "keep" and not on and self.all:
                 self.ask("Clear what is already here?", "Clear all", clear, "Leave it")
 
-    app = Adw.Application(application_id="in.grabthrow.Recent")
-    app.connect("activate", lambda a: (a.get_active_window() or Recent(a)).present())
-    return app.run([])
+    Recent().present()
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import home
+
+    sys.exit(home.main(["--page", "recent"]))
