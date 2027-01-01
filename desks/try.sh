@@ -12,11 +12,11 @@ docker run -d --name "$name" --memory 3g --cpus 4 "$image" sleep infinity >/dev/
 [ -n "${KEEP:-}" ] || trap 'docker rm -f "$name" >/dev/null' EXIT
 docker exec "$name" mkdir -p /home/newcomer/Athena
 git archive HEAD | docker cp - "$name:/home/newcomer/Athena"
-in() { user=$1; shift; docker exec -u "$user" -e TESTS="${TESTS:-}" "$name" sh /home/newcomer/Athena/desks/try-inside.sh "$@"; }
-echo "== $image"; in root prepare
-echo "== package names"; failed=0; in root names || failed=1
+inside() { user=$1; shift; docker exec -u "$user" -e TESTS="${TESTS:-}" "$name" sh /home/newcomer/Athena/desks/try-inside.sh "$@"; }
+echo "== $image"; inside root prepare
+echo "== package names"; failed=0; inside root names || failed=1
 for d in "$@"; do
   echo "== $d"
-  if in root desktop "$d"; then in newcomer session "$d" || failed=1; else echo "  not in this system's packages"; failed=1; fi
+  if inside root desktop "$d"; then inside newcomer session "$d" || failed=1; else echo "  not in this system's packages"; failed=1; fi
 done
 exit $failed

@@ -40,7 +40,7 @@ prepare)
   esac || exit 1
   useradd -m -s /bin/sh newcomer; echo 'newcomer ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/newcomer
   mkdir -p /run/user/"$(id -u newcomer)" /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
-  chown newcomer: /run/user/"$(id -u newcomer)"; chmod 700 /run/user/"$(id -u newcomer)"; chown -R newcomer: "$here"
+  chown newcomer: /run/user/"$(id -u newcomer)"; chmod 700 /run/user/"$(id -u newcomer)"; chown -R newcomer: /home/newcomer
   echo "$PRETTY_NAME, $(/usr/bin/python3 --version)" ;;
 desktop)
   case $2:$family in
@@ -115,7 +115,7 @@ assert not h.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.zeros((48
   try "install.sh --remove" ./install.sh --remove
   [ "$(yours)" = "$before" ]; say $? "they are still there afterwards"
   left=$(cd "$HOME" && find .config .local .mozilla Desktop -name '*grabthrow*' -o -name 'athena-*' -o -name 'PatrickHand*' -o -name 'Athena Notes*' -o -path '*grab-throw@local*'); [ -z "$left" ]; say $? "nothing of Athena is left outside its folder $left"
-  echo "$good ok, $bad failed"; kill 0 ;;
+  echo "$good ok, $bad failed"; kill $(jobs -p) 2>/dev/null ;;
 *) echo "prepare, desktop NAME, names or session NAME"; exit 2 ;;
 esac
 [ "$bad" = 0 ]
