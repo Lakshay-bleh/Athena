@@ -26,7 +26,7 @@ None of these except GNOME 46 has carried a window to a real phone yet. If you t
 
 ## What is different from GNOME
 
-- The settings window is GNOME's. Elsewhere, `python3 lens.py` [chooses the camera](cameras.md), and the rest is set in `~/.config/grab-throw/config.json`. The phone needs nothing there: "Athena: Set up phone" does it.
+- The settings window is GNOME's. Elsewhere, `python3 lens.py` [chooses the camera](cameras.md), and the rest is set in `~/.config/grab-throw/config.json`. The phone needs nothing there: Athena > Connect a device does it.
 - Other shortcuts go into `~/.config/grab-throw/desk.json`: `{"throw": "<Super><Alt>g", "send": "<Super>F9", "fetch": ""}`. Log in again afterwards. Cinnamon keeps them in its own keyboard settings, under Custom.
 - A page sent by the phone's button simply opens. It doesn't fly in as a paper plane.
 - A picked file is taken from GNOME's Files, Nemo, Caja, Thunar, Dolphin and PCManFM. The last five were not tried with the real programs. In any other file manager, copy it first with Ctrl+C.
@@ -35,10 +35,10 @@ None of these except GNOME 46 has carried a window to a real phone yet. If you t
 
 ## The phone's keyboard and screen
 
-"Athena: Type on the phone" and "Athena: Phone's screen" are among the apps. For shortcuts, write `"keys": "<Super>k"` and `"mirror": "<Super><Shift>m"` into `desk.json`. `python3 desks check` says what is missing for them.
+Type on the phone and Phone's screen are in Athena's window. For shortcuts, write `"keys": "<Super>k"` and `"mirror": "<Super><Shift>m"` into `desk.json`. `python3 desks check` says what is missing for them.
 
 - On Plasma 6, Sway and Hyprland the keyboard is taken over the layer shell, so `gtk-layer-shell` is needed. Shortcuts of the desktop itself may still work meanwhile. On X11 everything is taken.
-- The phone's screen needs `scrcpy` and `adb`, and "Athena: Connect phone" once.
+- The phone's screen needs `scrcpy` and `adb`, and Athena > Connect a device > Allow the phone's screen once.
 - Both end when the computer locks. swaylock, hyprlock, waylock, gtklock, i3lock and xsecurelock are recognised by their program; another locker has to tell systemd-logind.
 - The typing window was tried on GTK's pretend display only, not on one of these desktops.
 

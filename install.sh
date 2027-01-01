@@ -53,136 +53,10 @@ for b in .mozilla/native-messaging-hosts:.mozilla .librewolf/native-messaging-ho
 J
 done
 
-apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; mkdir -p "$apps"
-fonts="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"; mkdir -p "$fonts" && cp phone-app/app/src/main/res/font/patrick_hand.ttf "$fonts/PatrickHand.ttf"
-cat > "$apps/in.grabthrow.Book.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena Notes
-Comment=All pages you captured: your own and written again
-Exec=/usr/bin/python3 "$here/booklet.py"
-Icon=$here/docs/booklet.svg
-Categories=Office;Viewer;
-J
-
-# the notes also stand on the desktop, where everybody looks first
-folder=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
-if [ -d "$folder" ] && [ "$folder" != "$HOME" ]; then
-  cp "$apps/in.grabthrow.Book.desktop" "$folder/Athena Notes.desktop"; chmod +x "$folder/Athena Notes.desktop"
-  gio set "$folder/Athena Notes.desktop" metadata::trusted true 2>/dev/null || true
-fi
-
-cat > "$apps/in.grabthrow.Check.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Check & fix
-Comment=Checks the laptop and both phones and repairs what it can
-Exec="$here/.venv/bin/python" "$here/heal.py" --show
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Recent.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Recent throws
-Comment=What you threw, which way and when
-Exec=/usr/bin/python3 "$here/recent.py"
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Meet.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Set up phone
-Comment=One picture code, and the phone and this laptop know each other
-Keywords=scan;scanner;qr;code;connect;pair;link;laptop;phone;
-Exec=/usr/bin/python3 "$here/meet.py"
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.IPhone.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: iPhone or iPad
-Comment=A page for Safari there, without an app
-Exec=/usr/bin/python3 "$here/iphone.py"
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Pair.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Connect phone
-Comment=Once, so that thrown apps close on the phone
-Exec=/usr/bin/python3 "$here/direct.py" pair
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.News.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: My phone
-Exec=/usr/bin/python3 "$here/news.py"
-Icon=$here/docs/athena.svg
-NoDisplay=true
-J
-
-cat > "$apps/in.grabthrow.Mine.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: My hand signs
-Comment=Teach hand control a sign of your own
-Exec=/usr/bin/python3 "$here/mine.py"
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Mirror.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Phone's screen
-Comment=The phone's screen in a window here. Open it again to end it
-Exec=/usr/bin/python3 "$here/mirror.py"
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Keys.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Type on the phone
-Comment=This keyboard and mouse on the phone, until you hold Esc
-Exec=/usr/bin/python3 "$here/desks/ask.py" press keys
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Find.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Find my phone
-Comment=Rings your phone, also when it is silent
-Exec="$here/.venv/bin/python" "$here/asone.py" find
-Icon=$here/docs/athena.svg
-Categories=Utility;
-Keywords=ring;lost;where;
-J
-
-cat > "$apps/in.grabthrow.Phone.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Phone
-Comment=Its battery, its music, files for it, and what it may start here
-Exec=/usr/bin/python3 "$here/remote.py"
-Icon=$here/docs/athena.svg
-Categories=Utility;
-Keywords=battery;music;send;files;commands;
-J
+fonts="$data_home/fonts"; mkdir -p "$fonts" && cp phone-app/app/src/main/res/font/patrick_hand.ttf "$fonts/PatrickHand.ttf"
+. "$here/desks/entries.sh"
+write_entry
+clear_old_entries
 
 conf="$settings/config.json"
 if [ ! -e "$conf" ]; then
@@ -195,7 +69,7 @@ fi
 .venv/bin/python door.py setup 2>/dev/null || echo "The button \"Send to laptop\" on the phone will not work: it needs systemd."   # throwing works without it
 .venv/bin/python update.py setup 2>/dev/null || true   # the daily look for a newer version
 
-# the first time, the code for the phone comes by itself; later it is "Athena: Set up phone" among the apps
+# the first time, the code for the phone comes by itself; later it is in Athena, under Connect a device
 if ! grep -qs '"phone": "[0-9a-f]' "$settings/door.json" "$settings/config.json" && [ ! -s "$HOME/.cache/grab-throw/phone-line" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
   setsid /usr/bin/python3 "$here/meet.py" >/dev/null 2>&1 </dev/null &
 fi
@@ -234,4 +108,4 @@ while [ ! -S "$sock" ] && [ $n -lt 50 ]; do sleep .1; n=$((n + 1)); done
 [ -S "$sock" ] || { echo "The helper doesn't start. This says why:"; echo "  $start"; exit 1; }
 keys=$(/usr/bin/python3 "$here/desks" keys)
 echo "Done. The shortcut is $keys. Another one: write {\"throw\": \"<Super><Alt>g\"} into $settings/desk.json and log in again."
-echo "The phone is set up with the code on the screen. Later it is \"Athena: Set up phone\" among the apps."
+echo "The phone is set up with the code on the screen. Later it is in Athena, under Connect a device."

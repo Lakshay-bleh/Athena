@@ -4,7 +4,7 @@ Two computers with Athena can throw to each other, with or without a phone. Linu
 
 ## Pair them
 
-1. On the first one, open "Athena: Set up phone". On Windows and the Mac: Settings, then Computers. A code of 24 letters and numbers stands there, in groups of four.
+1. On the first one, open Athena > Connect a device > Android phone or computer. On Windows and the Mac: Settings, then Computers. A code of 24 letters and numbers stands there, in groups of four.
 2. Open the same on the second one, type the code, press Connect.
 
 Pasting the long text of the picture code works too. A code is good for one device, and only while its window is open. No camera is needed.

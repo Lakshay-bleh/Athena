@@ -6,7 +6,7 @@ There is no Athena app for the iPhone. Instead the laptop gives a small page to 
 
 ## Set it up
 
-1. On the laptop, open **Athena: iPhone or iPad**.
+1. On the laptop, open **Athena**, then **Connect a device** and **iPhone or iPad**.
 2. Point the iPhone's camera at the code and open the page. You can also type the address and the code.
 3. For an icon: on the page, open **Athena on the Home Screen**, tap **Get it ready**, then Share and **Add to Home Screen**. The icon's page has a memory of its own, so it may ask for the code shown there.
 

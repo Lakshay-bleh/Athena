@@ -18,15 +18,15 @@ Athena lets you pick up what's on one screen with your bare hand and put it down
 
 What lands is the real thing: the same web page at the same place, the same second of the song or video, the route on the map, the file itself, or the matching app. A mail or message you were still writing goes along as a draft. It is never sent for you. A picture of the screen is only the last resort. Changed your mind? Open your hand where you started and it goes back. Pressing **Super+G** again cancels at any moment.
 
-**Hand control.** Press **Super+J**, then point: right and left turn the slides, up and down change the volume. Two fingers up or down scroll, two fingers to the side take a screenshot, a thumb up plays or pauses. A small card shows what was understood. It ends with **Super+J**, after 45 seconds without a hand, or after four minutes, and the camera with it. Teach it a sign of your own with "Athena: My hand signs": show it for two seconds and choose what it does. Only numbers of its shape are kept, on your laptop.
+**Hand control.** Press **Super+J**, then point: right and left turn the slides, up and down change the volume. Two fingers up or down scroll, two fingers to the side take a screenshot, a thumb up plays or pauses. A small card shows what was understood. It ends with **Super+J**, after 45 seconds without a hand, or after four minutes, and the camera with it. Teach it a sign of your own in Athena, under My hand signs: show it for two seconds and choose what it does. Only numbers of its shape are kept, on your laptop.
 
-**The phone's screen.** In hand control, make a frame with both hands, thumb and finger out like two corners. The phone's screen opens in a window, where you can click and type; the same sign closes it. **Super+Shift+M** does it without a hand. It needs `scrcpy`, "Athena: Connect phone" done once, and Wireless debugging on: Athena doesn't switch that on for this, and leaves the phone's sound alone.
+**The phone's screen.** In hand control, make a frame with both hands, thumb and finger out like two corners. The phone's screen opens in a window, where you can click and type; the same sign closes it. **Super+Shift+M** does it without a hand. It needs `scrcpy`, Connect a device > Allow the phone's screen done once in Athena, and Wireless debugging on: Athena doesn't switch that on for this, and leaves the phone's sound alone.
 
 **Another computer.** Two computers throw to each other too, once one has typed the short code of the other. [How it works](docs/computers.md)
 
 **Type on the phone.** **Super+K** (on GNOME; [elsewhere](docs/desktops.md) you choose the keys) gives this keyboard and mouse to the phone: click to tap, turn the wheel to scroll, and type into the box you tapped. Both screens show it. Esc is "back" there; hold Esc, or press **Super+K** again, to have the keyboard back. It works only while the phone is unlocked, never in password fields or banking apps, ends after three minutes without use, and nothing you type is kept.
 
-**Without a throw.** "Send to your laptop" is in every phone app's share menu, and "Athena: Phone" on the laptop sends files the other way. On GNOME the phone can be the laptop's touchpad and keyboard too; that is off until you switch it on in "Athena: Phone" there, or tap "Allow" when the phone asks.
+**Without a throw.** "Send to your laptop" is in every phone app's share menu, and Athena > Music & files on the laptop sends files the other way. On GNOME the phone can be the laptop's touchpad and keyboard too; that is off until you switch it on in Athena > Music & files there, or tap "Allow" when the phone asks.
 
 **A TV.** The same app has a small receiving screen for Android TV. Open Athena there, scan its code from the phone app (Phone to phone, then Scan), and choose the TV when you throw. Videos, pictures, PDFs and web pages open on it, without a hand, while Athena is open there; **Super+Shift+G** reaches it from the laptop. The arrows turn pages, OK brings a PDF closer. Most TVs are 32-bit and need an app built with `gradle assembleRelease -Ptv`.
 
@@ -144,6 +144,8 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `shelf.py` | All booklets on one shelf |
 | `recent.py` | The list of recent throws, kept only on this laptop, and its window |
 | `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |
+| `home.py`, `frame.py` | Athena's one window, and the pages in it |
+| `checkup.py` | Check & fix as a page |
 | `meet.py` | One picture code that makes the laptop and the phone know each other |
 | `iphone.py`, `iphone/` | A page for Safari on an iPhone or iPad, without an app: [how it works](docs/iphone.md) |
 | `webcam.py` | The phone as this laptop's webcam and microphone: [what it needs](docs/webcam.md) |

@@ -1,6 +1,6 @@
 """Checks the laptop, the camera phone and the other phone, and repairs what it can. It starts by
-itself after a throw that went wrong, and from "Check & fix" in the phone app or among the laptop's
-apps.
+itself after a throw that went wrong, and from "Check & fix" in the phone app or in Athena's
+window.
 Never touches files, windows or Chrome itself. A throw always comes first: it stops a check that is
 running.
 heal.py: a quiet look, it only speaks when it repaired something or needs you. --show: says

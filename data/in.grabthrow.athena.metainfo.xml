@@ -19,7 +19,7 @@
     </ul>
     <p>It needs the Athena app on an Android phone.</p>
   </description>
-  <launchable type="desktop-id">in.grabthrow.Phone.desktop</launchable>
+  <launchable type="desktop-id">in.grabthrow.Athena.desktop</launchable>
   <url type="homepage">https://athena.escanor.in</url>
   <url type="bugtracker">https://github.com/Lakshay-bleh/Athena/issues</url>
   <url type="help">https://github.com/Lakshay-bleh/Athena#readme</url>
