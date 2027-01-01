@@ -110,7 +110,7 @@ h = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(base_
 assert not h.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.zeros((480, 640, 3), np.uint8))).hand_landmarks'
   try "lens.py" .venv/bin/python lens.py; sed 's/^/          /' /tmp/try.log
   try "lens.py as in the README" python3 lens.py
-  if [ "${TESTS:-}" = all ]; then
+  if [ "${TESTS:-}" = all ] && [ ! -e /tmp/tests.log ]; then   # once is enough, whatever the desktop
     .venv/bin/python -m unittest $(ls test_*.py | sed 's/\.py$//' | grep -v -e mac -e windows) >/tmp/tests.log 2>&1; say $? "all tests: $(tail -1 /tmp/tests.log), $(grep '^Ran' /tmp/tests.log)"; grep -E '^(ERROR|FAIL):' /tmp/tests.log | sed 's/^/          /'
   fi
 
