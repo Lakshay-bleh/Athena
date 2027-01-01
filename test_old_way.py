@@ -16,7 +16,8 @@ class OnePlace(unittest.TestCase):
         files = [f for f in HERE.rglob("*") if f.suffix in (".py", ".js", ".sh", ".md", ".java", ".xml", ".json", ".yml") and not {".git", ".venv", "node_modules", "build"} & set(f.relative_to(HERE).parts)]
         self.assertGreater(len(files), 100)
         # the phone's half has its own test and its own branch
-        self.assertEqual([str(f.relative_to(HERE)) for f in files if str(f.relative_to(HERE)) not in KNOWN and "phone-app" not in f.parts and re.search("kde.?connect", f.read_text(errors="ignore"), re.I)], [])
+        told = {"README.md"}   # only how to connect the released app 3.2, which has no scanner. Empty this with the next release
+        self.assertEqual([str(f.relative_to(HERE)) for f in files if str(f.relative_to(HERE)) not in KNOWN | told and "phone-app" not in f.parts and re.search("kde.?connect", f.read_text(errors="ignore"), re.I)], [])
 
 
 class Fallback(unittest.TestCase):
