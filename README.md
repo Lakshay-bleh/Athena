@@ -62,7 +62,7 @@ cd Athena && ./install.sh
 
 It installs what is missing with your system's own package manager and shows the order first. `./install.sh --check` only looks, `./install.sh --remove` takes Athena out again and leaves your notes, settings and files alone. Any folder works; run it again if you move it. On GNOME, log out and in once, then run `gnome-extensions enable grab-throw@local`.
 
-Once a day it asks GitHub whether there is a new release. If so, one quiet notice appears, and a tap on it updates: only forwards along the released history, and never when you changed something in the folder. If the new version doesn't start, the old one comes back by itself; `python3 update.py back` does that by hand. "Look for updates" in the settings switches it off (`"updates": false`). When a newer phone app belongs to your version, the phone says so after the next throw. Tap there, and the laptop fetches it from the release and hands it over; the phone takes it only if it is signed with the same key as the one you have.
+Once a day it asks GitHub whether there is a new release. If so, one quiet notice appears, and a tap on it updates: only forwards along the released history, and never when you changed something in the folder. If the new version doesn't start, the old one comes back by itself; `athena update back` does that by hand. "Look for updates" in the settings switches it off (`"updates": false`). When a newer phone app belongs to your version, the phone says so after the next throw. Tap there, and the laptop fetches it from the release and hands it over; the phone takes it only if it is signed with the same key as the one you have.
 
 **2. Chrome.** Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `chrome-addon` folder. In Edge it is `edge://extensions`, in Brave `brave://extensions`; run `install.sh` again after installing one of them. As a Flatpak or snap, they can't run Athena's helper, and Athena reads the page's address from the window instead, which works without the add-on.
 
@@ -83,7 +83,7 @@ The next app needs neither: it scans the code once, and the two know each other.
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 
-**4. Your camera.** A webcam is found by itself. To choose another, on GNOME run `gnome-extensions prefs grab-throw@local` and pick it from the list; elsewhere `python3 lens.py` lists them. [Which cameras work, and one that is upside down](docs/cameras.md). The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
+**4. Your camera.** A webcam is found by itself. To choose another, on GNOME run `gnome-extensions prefs grab-throw@local` and pick it from the list; elsewhere `athena cameras` lists them. [Which cameras work, and one that is upside down](docs/cameras.md). The shortcut and the sounds can be changed there too. So can the way you grab: a fist, a pinch, or just a key press without any camera. It is all kept in `~/.config/grab-throw/config.json`.
 
 ```json
 {"camera": "auto"}
@@ -91,7 +91,7 @@ To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: 
 
 ### Use an old phone as the camera
 
-This is how Athena was first built, with [scrcpy](https://github.com/Genymobile/scrcpy) and `adb` over Wi-Fi. Install `adb`, `ffmpeg`, scrcpy and `v4l2loopback-dkms`, then run `sudo ./webcam-driver.sh`. In `config.json`, take out `camera` and add:
+This is how Athena was first built, with [scrcpy](https://github.com/Genymobile/scrcpy) and `adb` over Wi-Fi. Install `adb`, `ffmpeg`, scrcpy and `v4l2loopback-dkms`, then run `sudo athena/data/webcam-driver.sh`. In `config.json`, take out `camera` and add:
 
 | Setting | What goes there |
 |---|---|
@@ -100,7 +100,7 @@ This is how Athena was first built, with [scrcpy](https://github.com/Genymobile/
 | `scrcpy` | Where scrcpy is installed |
 | `camera_name` | What messages call it, such as `the Redmi`. Optional. |
 
-The camera phone also needs the small app in `redmi-wake/`, which wakes its screen before the camera opens. Build it like the main one: `cd redmi-wake && gradle :app:assembleRelease`. Run `python3 ready.py` to keep both phones connected.
+The camera phone also needs the small app in `redmi-wake/`, which wakes its screen before the camera opens. Build it like the main one: `cd redmi-wake && gradle :app:assembleRelease`. Run `python3 athena ready.py` to keep both phones connected.
 
 ## How it works
 
@@ -123,6 +123,8 @@ flowchart LR
 
 Both cameras see the hand, so one judge on the laptop compares them and gives the window to the screen the hand is facing.
 
+The laptop's side is the Python package `athena/`. A file named here without a folder is in it. The few Python files beside this README only pass on what an older installation still asks there; [`athena/moved.py`](athena/moved.py) says which, and until when.
+
 | Part | What it does |
 |---|---|
 | `throw.py` | One throw from start to end on the laptop |
@@ -143,13 +145,13 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `scan.py` | Pages scanned on the phone go into the window in front |
 | `shelf.py` | All booklets on one shelf |
 | `recent.py` | The list of recent throws, kept only on this laptop, and its window |
-| `booklet.py` | The open book on the screen: `/usr/bin/python3 booklet.py [folder] [page]`. Without a folder, the shelf |
+| `booklet.py` | The open book on the screen: `athena notes [folder] [page]`. Without a folder, the shelf |
 | `meet.py` | One picture code that makes the laptop and the phone know each other |
 | `iphone.py`, `iphone/` | A page for Safari on an iPhone or iPad, without an app: [how it works](docs/iphone.md) |
 | `webcam.py` | The phone as this laptop's webcam and microphone: [what it needs](docs/webcam.md) |
 | `door.py` | Takes pages the phone sends without the shortcut |
 | `shell-ext/` | GNOME Shell extension that draws the floating window |
-| `desks/` | The same for every other Linux desktop: a small program that hears the shortcut and draws the window |
+| `athena/desks/` | The same for every other Linux desktop: a small program that hears the shortcut and draws the window |
 | `headset.py`, `callcard.py` | Move a running call here: the laptop is the phone's Bluetooth headset, paired once with “Calls on the laptop” in the app. The second is the call's window |
 | `call.py`, `direct.py` | The other way for a call, only while Wireless debugging is on, and closing what was thrown on the phone |
 | `talk.py` | The other way: a call that runs on the laptop goes on at the phone |
@@ -158,13 +160,17 @@ Both cameras see the hand, so one judge on the laptop compares them and gives th
 | `chrome-addon/`, `host.py` | Tell the laptop which tab is open; lift out and close the thrown one |
 | `phone-app/` | The Android app: camera, floating window, opening and grabbing |
 | `programs.py`, `selected.py`, `front.py` | What the program in front shows; [per program](docs/programs.md) |
-| `apps.json` | The apps Athena knows by name; [how to add yours](docs/apps.md) |
+| [`apps.json`](phone-app/app/src/main/assets/apps.json) | The apps Athena knows by name; [how to add yours](docs/apps.md) |
 | `post.py` | Files, links and words both ways, which go on where they stopped |
 | `old_way.py` | Only for a phone app from before that |
 | `remote.py` | The phone's battery and music here; the phone as mouse, keyboard and music remote, and the commands it may start |
 | `where.py` | Finds the phone again after the network has changed |
 | `update.py` | Looks for a new release once a day and puts it in place when you tap |
 | `redmi.py`, `redmi-wake/`, `ready.py` | Only for using an old phone as the laptop's camera |
+| `__main__.py` | The command `athena`, and how the parts are started |
+| `athena/laptop/`, `athena/windows/`, `athena/mac/` | What [Windows](docs/windows.md) and the [Mac](docs/mac.md) do their own way |
+| `athena/data/` | The models that find a hand and a face, the sounds, the icons |
+| `tests/` | `python -m unittest` runs them all |
 
 ## Where it's going
 

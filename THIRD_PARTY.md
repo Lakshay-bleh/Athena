@@ -4,7 +4,7 @@ Athena's own code is under the [MIT licence](LICENSE). These files in the reposi
 
 | Files | From | Licence |
 |---|---|---|
-| `hand_landmarker.task`, `face.tflite`, and the copies in `phone-app/app/src/main/assets/` | [MediaPipe](https://github.com/google-ai-edge/mediapipe) by Google, unmodified | [Apache 2.0](LICENSES/Apache-2.0.txt) |
+| `hand_landmarker.task` and `face.tflite` in `athena/data/`, and the copies in `phone-app/app/src/main/assets/` | [MediaPipe](https://github.com/google-ai-edge/mediapipe) by Google, unmodified | [Apache 2.0](LICENSES/Apache-2.0.txt) |
 
 The lettering in `docs/athena.svg` is drawn from Bagel Fat One and Gabarito, both under the SIL Open Font License 1.1.
 

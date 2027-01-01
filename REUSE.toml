@@ -6,7 +6,7 @@ SPDX-FileCopyrightText = "2026 Lakshay Jain"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = ["hand_landmarker.task", "face.tflite", "phone-app/app/src/main/assets/hand_landmarker.task", "phone-app/app/src/main/assets/face.tflite"]
+path = ["athena/data/hand_landmarker.task", "athena/data/face.tflite", "phone-app/app/src/main/assets/hand_landmarker.task", "phone-app/app/src/main/assets/face.tflite"]
 SPDX-FileCopyrightText = "The MediaPipe Authors"
 SPDX-License-Identifier = "Apache-2.0"
 

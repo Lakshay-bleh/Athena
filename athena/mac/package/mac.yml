@@ -1,0 +1,48 @@
+# Belongs in .github/workflows/mac.yml, which only a GitHub login with the workflow permission can add.
+name: Mac
+on:
+  push:
+    branches: [mac]
+  pull_request:
+    paths: ["athena/**", "tests/**", ".github/workflows/mac.yml"]
+permissions: {contents: read}
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runs-on: macos-15, chip: arm64}
+          - {runs-on: macos-15-intel, chip: x86_64}
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 45
+    env: {PYTHONUTF8: "1", PYTHONPATH: "${{ github.workspace }}/libs"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      # The parts for macOS 13, not for the newer one that builds here.
+      - run: "pip install --only-binary=:all: --platform macosx_13_0_${{ matrix.chip }} --target libs -r requirements-mac.txt"
+      - run: pip install pyinstaller
+      - run: python -m unittest -v tests.test_mac
+      - name: Apple's real parts have everything Athena asks for
+        run: python -c "from athena.mac import win, sheets, mainly, bar, front, eyes, allow; print(win.screens(), win.front(), win.copies(), eyes.names(), allow.missing())"
+      - name: Build
+        run: |
+          python athena/mac/package/package.py icon
+          pyinstaller --noconfirm --log-level WARN athena/mac/package/athena.spec
+          python athena/mac/package/package.py 0.1.0
+          dist/Athena.app/Contents/MacOS/Athena check --lines
+      - name: Hand photos from MediaPipe's own samples
+        run: mkdir photos && for f in fist woman_hands; do curl -sSf -o photos/$f.jpg https://storage.googleapis.com/mediapipe-assets/$f.jpg; done
+      # GitHub's Mac may not allow everything, and nobody is there to press Allow. Then this says what was missing, and a real Mac has to show the rest.
+      - name: The real program, a filmed hand and a pretend phone
+        continue-on-error: true
+        timeout-minutes: 12
+        run: python -m athena.laptop.proof photos shots dist/Athena.app/Contents/MacOS/Athena
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "shots-${{ matrix.chip }}", path: "shots/*\n!shots/*.avi", if-no-files-found: ignore}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "Athena-mac-${{ matrix.chip }}", path: "dist/*.dmg", if-no-files-found: ignore}

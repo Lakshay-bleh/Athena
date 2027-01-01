@@ -30,13 +30,13 @@ Neither has been tried on a real Windows computer yet.
     pip install -r requirements-windows.txt
     python -m windows
 
-`pyinstaller windows/package/athena.spec` and `python windows/package/package.py 0.1.0` make the zip and the package for the Store.
+`pyinstaller athena/windows/package/athena.spec` and `python athena/windows/package/package.py 0.1.0` make the zip and the package for the Store.
 
 ## Tests
 
     python -m unittest test_windows
-    python laptop/stage.py <photos> <pictures>              any computer: real hand detection and messages, windows that are only numbers
-    python laptop/proof.py <photos> <pictures> [Athena.exe]   a Windows computer only for tests: real windows, opened and closed
+    python -m athena.laptop.stage <photos> <pictures>              any computer: real hand detection and messages, windows that are only numbers
+    python -m athena.laptop.proof <photos> <pictures> [Athena.exe]   a Windows computer only for tests: real windows, opened and closed
 
 `<photos>` holds `fist.jpg` and `woman_hands.jpg` from `https://storage.googleapis.com/mediapipe-assets/`.
 

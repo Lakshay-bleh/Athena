@@ -1,11 +1,9 @@
-"""Athena on the Mac. See laptop/start.py for what it can be asked."""
+"""Moved to athena/mac/__main__.py. Only an installation from before that still asks here, see athena/moved.py."""
 
 import sys
 from pathlib import Path
 
-if not getattr(sys, "frozen", False):
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from laptop import start
+sys.path[0] = str(Path(__file__).resolve().parents[1])
+from athena import moved
 
-if __name__ == "__main__":
-    start.main()
+moved.on(__name__, __file__)
