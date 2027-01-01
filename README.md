@@ -10,6 +10,8 @@
 
 Athena lets you pick up what's on one screen with your bare hand and put it down on another. It works from a Linux laptop to an Android phone, and back.
 
+**[Try a throw in your browser](https://athena.escanor.in/?from=github#try)** · [Set it up](#set-it-up) · [Help without writing code](https://github.com/Lakshay-bleh/Athena/labels/no%20code%20needed)
+
 1. Press **Super+G** and wait for the beep.
 2. Show an open palm to either screen, then make a fist. The window shrinks into your hand and follows it.
 3. Carry it to the other screen and open your hand.
@@ -161,7 +163,11 @@ The [open issues](https://github.com/Lakshay-bleh/Athena/issues) have the detail
 
 ## Join in
 
-Bug reports, new devices and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); the tests run without a phone or a camera:
+Athena was built on one desk, so the most useful help right now is trying it on yours:
+
+- **No code needed.** Try it with [your webcam](https://github.com/Lakshay-bleh/Athena/issues/11), [your phone](https://github.com/Lakshay-bleh/Athena/issues/12), or [your desktop](https://github.com/Lakshay-bleh/Athena/labels/no%20code%20needed), and say what happened. "It didn't find my hand" counts.
+- **A first pull request.** [Add an app you use](https://github.com/Lakshay-bleh/Athena/issues/9) to a list. It can be done in the browser.
+- **Code.** Pick a [good first issue](https://github.com/Lakshay-bleh/Athena/labels/good%20first%20issue) and read [CONTRIBUTING.md](CONTRIBUTING.md). The tests run without a phone or a camera:
 
 ```sh
 .venv/bin/python -m unittest test_judge

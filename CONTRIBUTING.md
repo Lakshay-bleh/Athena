@@ -4,6 +4,7 @@ Thanks for helping. Bug reports, fixes, new devices and better docs are all welc
 
 ## Before you start
 
+- **No code?** [Try Athena on your own devices](https://github.com/Lakshay-bleh/Athena/labels/no%20code%20needed) and tell us what happened.
 - **Small fix?** Open a pull request straight away.
 - **Bigger change?** Open an issue first, so we can agree on the shape before you spend time on it.
 - **Looking for something?** Try the [good first issues](https://github.com/Lakshay-bleh/Athena/labels/good%20first%20issue).
