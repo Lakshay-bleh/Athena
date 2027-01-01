@@ -164,6 +164,10 @@ class Install(unittest.TestCase):
             self.assertEqual((h / "grab-throw/card.sock").exists(), not extension, name)
             self.assertFalse((h / ".config/autostart").exists())
             self.assertTrue((h / "Desktop/Athena Notes.desktop").exists())
+            said = subprocess.run(
+                [str(h / ".local/bin/athena"), "--help"], env=env, capture_output=True, text=True
+            )
+            self.assertIn("athena setup", said.stdout, said.stderr)
 
     def test_remove_leaves_everything_of_yours(self):
         h = Path(tempfile.mkdtemp())
@@ -174,6 +178,7 @@ class Install(unittest.TestCase):
             ".config/autostart/in.grabthrow.Desk.desktop",
             ".config/grab-throw/folder",
             ".config/chromium/NativeMessagingHosts/in.grabthrow.host.json",
+            ".local/bin/athena",
         ]
         yours = [
             ".local/share/gnome-shell/extensions/other@me/card.js",
@@ -186,7 +191,7 @@ class Install(unittest.TestCase):
         ]
         for f in ours + yours:
             (h / f).parent.mkdir(parents=True, exist_ok=True)
-            (h / f).write_text("x")
+            (h / f).write_text("# put here by the install.sh of Athena" if "bin" in f else "x")
         # nothing here may reach the systemd or the desktop of the computer that runs the tests
         r = self.sh(
             "--remove", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere", XDG_CURRENT_DESKTOP="none"
@@ -194,6 +199,12 @@ class Install(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual([f for f in ours if (h / f).exists()], [])
         self.assertEqual([f for f in yours if not (h / f).exists()], [])
+        # somebody else's program may have the same name
+        (h / ".local/bin/athena").write_text("x")
+        self.sh(
+            "--remove", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere", XDG_CURRENT_DESKTOP="none"
+        )
+        self.assertEqual((h / ".local/bin/athena").read_text(), "x")
 
 
 @unittest.skipUnless(
