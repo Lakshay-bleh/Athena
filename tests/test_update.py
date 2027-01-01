@@ -31,7 +31,7 @@ class Update(unittest.TestCase):
             mock.patch.dict(os.environ, env),
             mock.patch.multiple(
                 update,
-                HERE=self.home,
+                ROOT=self.home,
                 HOME=self.hub.as_uri(),
                 CACHE=d / "cache",
                 NOTE=d / "cache/update.json",

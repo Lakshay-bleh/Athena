@@ -40,7 +40,7 @@ export class Away {
       let at = ''; try { at = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_home_dir()}/.cache/grab-throw/phone-at`)[1]).trim(); } catch { /* never seen */ }
       if (/^[\d.]+$/.test(at) && await this._run(['ping', '-c1', '-W3', at]) === 0) { this._seen = now(); return; }
       if (!gone(now(), this._seen, this._touched(), this._grace) || await this._watching()) return;
-      const sure = await this._run([`${this._home()}/.venv/bin/python`, `${this._home()}/asone.py`, 'away']);   // half a minute more, and every way there is
+      const sure = await this._run([`${this._home()}/.venv/bin/python`, `${this._home()}/athena`, 'asone.py', 'away']);   // half a minute more, and every way there is
       if (sure === 0) { this._seen = now(); return; }
       if (sure === 1 && this._id && gone(now(), this._seen, this._touched(), this._grace)) { this._seen = 0; Main.screenShield?.lock(true); }
     } finally { this._busy = false; }

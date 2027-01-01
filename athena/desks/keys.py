@@ -1,9 +1,9 @@
-"""This keyboard and mouse on the phone, on every desktop but GNOME: python3 desks/keys.py. Started
+"""This keyboard and mouse on the phone, on every desktop but GNOME: athena keys. Started
 again, it ends.
 A program of its own, so whatever goes wrong here, the keyboard is this computer's again as soon as
 it is gone.
 On Plasma 6, Sway and Hyprland the keyboard comes over the layer shell (its "exclusive" keyboard),
-on X11 by a grab of the seat. python3 desks/keys.py check: says what is missing."""
+on X11 by a grab of the seat. python3 athena desks/keys.py check: says what is missing."""
 
 import fcntl
 import json
@@ -12,13 +12,10 @@ import signal
 import subprocess
 import sys
 import threading
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent.parent
-sys.path[0] = str(HERE)
 from athena import keyed
 from athena import locked
-from athena.desks.__main__ import RUN, SETTINGS, which
+from athena.desks.__main__ import RUN, able, which
 
 
 def tell(text):
@@ -258,14 +255,13 @@ def main():
     one.flush()
     from gi.repository import GLib, Gtk
 
-    home = (
-        Path((SETTINGS / "folder").read_text().strip()) if (SETTINGS / "folder").exists() else HERE
-    )
+    python, folder = able()
     try:
         p = subprocess.Popen(
             [
-                os.environ.get("ATHENA_PYTHON") or str(home / ".venv/bin/python"),
-                str(home / "keys.py"),
+                os.environ.get("ATHENA_PYTHON") or python,
+                folder,
+                "keys.py",
             ],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,

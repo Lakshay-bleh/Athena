@@ -1,4 +1,4 @@
-from athena import hand
+from athena import HERE, ROOT, hand
 
 """Run: .venv/bin/python -m unittest test_judge"""
 import os, time, unittest
@@ -1014,7 +1014,7 @@ class T(unittest.TestCase):
             says = iter([None, None, {"ok": True, "window": "Notes"}])
             with mock.patch.object(book.booklet, "say", lambda **m: next(says)):
                 self.assertEqual(book.show_page(d, 2), "Notes")
-                self.assertEqual(run.call_args[0][0][2:], [d, "2"])
+                self.assertEqual(run.call_args[0][0][3:], [d, "2"])
                 pdf.assert_not_called()
             run.return_value.poll.return_value = 1
             with mock.patch.object(book.booklet, "say", lambda **m: None):
@@ -1256,7 +1256,7 @@ class T(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             p = subprocess.Popen(
-                ["/usr/bin/python3", "-IS", __file__.replace("test_judge", "host")],
+                ["/usr/bin/python3", "-IS", str(HERE / "host.py")],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 env={"XDG_RUNTIME_DIR": d},
@@ -1458,7 +1458,7 @@ class T(unittest.TestCase):
 
         if not shutil.which("javac"):
             self.skipTest("needs Java")
-        here = Path(__file__).parent
+        here = Path(__file__).resolve().parent
         ex = json.loads((here / "hands-test/hands.json").read_text())
         ask, mine = [], []
         for h in ex["hands"]:
@@ -1493,7 +1493,7 @@ class T(unittest.TestCase):
                     "javac",
                     "-d",
                     d,
-                    str(here / "phone-app/app/src/main/java/in/grabthrow/helper/Hand.java"),
+                    str(ROOT / "phone-app/app/src/main/java/in/grabthrow/helper/Hand.java"),
                     *map(str, (here / "hands-test").rglob("*.java")),
                 ],
                 check=True,
@@ -1742,7 +1742,7 @@ class T(unittest.TestCase):
 
         if not shutil.which("javac"):
             self.skipTest("needs Java")
-        here = Path(__file__).parent
+        here = Path(__file__).resolve().parent
         want = {
             "chat": ("Asha Example",),
             "maps-place": ("Gateway Of India Mumbai", "Gateway of India Mumbai"),
@@ -1777,7 +1777,7 @@ class T(unittest.TestCase):
                     "javac",
                     "-d",
                     d,
-                    str(here / "phone-app/app/src/main/java/in/grabthrow/helper/Page.java"),
+                    str(ROOT / "phone-app/app/src/main/java/in/grabthrow/helper/Page.java"),
                     str(here / "screen-test/Screens.java"),
                 ],
                 check=True,

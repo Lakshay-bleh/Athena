@@ -1,8 +1,9 @@
 #!/usr/bin/python3
 """Files, links and words between the phone and this laptop, without a hand. They go over the lines
 the two have already: door.py here, Line.java there.
-post.py FILE...        to the phone      post.py --link ADDRESS      post.py --text      the words
-are read from stdin
+athena send FILE...        to the phone
+athena send --link ADDRESS
+athena send --text         the words are read from stdin
 
 Whoever receives leads. It says from which byte of which file it wants to go on, so a line that
 broke continues where it stopped.
@@ -14,6 +15,7 @@ broke continues where it stopped.
 
 import hashlib, hmac, json, os, re, secrets, shutil, socket, struct, subprocess, sys, threading, time
 from pathlib import Path
+from athena import HERE
 
 DATA, PART = 2, 1 << 18
 MOST, WORDS, ADDRESS = 1000, 300_000, 8000  # files in one sending; letters; letters of an address
@@ -337,7 +339,7 @@ def told(path, n):
         recent.received({"title": os.path.basename(path)}, ("file", path))
     except Exception as e:
         print("not in the list", type(e).__name__, flush=True)
-    start([sys.executable, os.path.abspath(__file__), "--told", path, str(n)])
+    start([sys.executable, str(HERE), "post.py", "--told", path, str(n)])
 
 
 # what goes out

@@ -5,9 +5,7 @@ import importlib.util, json, os, sqlite3, sys, tempfile, types, unittest
 from pathlib import Path
 from unittest import mock
 
-from athena import bring, chat, parcel, pick, programs, spot
-
-HERE = Path(__file__).resolve().parent
+from athena import HERE, bring, chat, parcel, pick, programs, spot
 
 
 class Thing:

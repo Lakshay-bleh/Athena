@@ -2,9 +2,9 @@ import configparser, json, os, shlex, shutil, subprocess, sys, tempfile, unittes
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve().parent
-from athena import home
 from athena.desks import ask, hypr, kwin_keys, sway
+from athena import ROOT
+from athena.__main__ import WORDS
 
 
 def leaf(id, **more):
@@ -87,7 +87,7 @@ class Install(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.home, True)
         base = {"PATH": "/usr/bin:/bin", "HOME": self.home, "XDG_RUNTIME_DIR": self.home}
         return subprocess.run(
-            [str(HERE / "install.sh"), *a],
+            [str(ROOT / "install.sh"), *a],
             env={**base, **env},
             capture_output=True,
             text=True,
@@ -121,12 +121,12 @@ class Install(unittest.TestCase):
         (h / "Desktop").mkdir()
         code = h / "code"
         shutil.copytree(
-            HERE,
+            ROOT,
             code,
             ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "build", ".gradle"),
         )
         (code / ".venv/bin").mkdir(parents=True)
-        (code / "desks/__main__.py").write_text(
+        (code / "athena/desks/__main__.py").write_text(
             "import os, socket, sys\nif 'keys' in sys.argv: print('Super+G')\nelse: d = os.environ['XDG_RUNTIME_DIR'] + '/grab-throw'; os.makedirs(d, exist_ok=True); socket.socket(socket.AF_UNIX).bind(d + '/card.sock')\n"
         )
         for p, says in (
@@ -183,6 +183,10 @@ class Install(unittest.TestCase):
             left = ["in.grabthrow.Athena.desktop", "in.grabthrow.Find.desktop", "other.desktop"]
             self.assertEqual(sorted(os.listdir(apps)), left)
             self.entry(apps / left[0], code)
+            said = subprocess.run(
+                [str(h / ".local/bin/athena"), "--help"], env=env, capture_output=True, text=True
+            )
+            self.assertIn("athena scan", said.stdout, said.stderr)
             r = run("--remove")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertEqual(os.listdir(h / "Desktop"), [])
@@ -201,10 +205,9 @@ class Install(unittest.TestCase):
         acts = [a for a in main["Actions"].split(";") if a]
         self.assertEqual(["Desktop Entry", *(f"Desktop Action {a}" for a in acts)], d.sections())
         for s in d.sections():
-            _, script, *rest = shlex.split(d[s]["Exec"])
-            self.assertTrue(script.startswith(f"{code}/") and Path(script).exists(), script)
-            if rest[:1] == ["--page"]:
-                self.assertIn(rest[1], home.PAGES)
+            _, script, *word = shlex.split(d[s]["Exec"])
+            self.assertEqual(script, f"{code}/athena")
+            self.assertTrue(not word or word[0] in WORDS, word)
 
     def test_remove_leaves_everything_of_yours(self):
         h = Path(tempfile.mkdtemp())
@@ -216,6 +219,7 @@ class Install(unittest.TestCase):
             ".config/autostart/in.grabthrow.Desk.desktop",
             ".config/grab-throw/folder",
             ".config/chromium/NativeMessagingHosts/in.grabthrow.host.json",
+            ".local/bin/athena",
         ]
         yours = [
             ".local/share/gnome-shell/extensions/other@me/card.js",
@@ -228,7 +232,8 @@ class Install(unittest.TestCase):
         ]
         for f in ours + yours:
             (h / f).parent.mkdir(parents=True, exist_ok=True)
-            (h / f).write_text(f'Exec=/usr/bin/python3 "{HERE}/booklet.py"\n')
+            mark = "# put here by the install.sh of Athena" if "bin" in f else ""
+            (h / f).write_text(f'{mark}Exec=/usr/bin/python3 "{ROOT}/booklet.py"\n')
         # nothing here may reach the systemd or the desktop of the computer that runs the tests
         r = self.sh(
             "--remove", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere", XDG_CURRENT_DESKTOP="none"
@@ -236,6 +241,12 @@ class Install(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual([f for f in ours if (h / f).exists()], [])
         self.assertEqual([f for f in yours if not (h / f).exists()], [])
+        # somebody else's program may have the same name
+        (h / ".local/bin/athena").write_text("x")
+        self.sh(
+            "--remove", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere", XDG_CURRENT_DESKTOP="none"
+        )
+        self.assertEqual((h / ".local/bin/athena").read_text(), "x")
 
 
 @unittest.skipUnless(
@@ -292,7 +303,7 @@ c.do(me, {"do": "move", "x": .5, "y": .5}); wait(.5); assert c.mode == "carry" a
 c.do(me, {"do": "rest", "side": "left"}); c.do(me, {"do": "off", "side": "right"}); assert c.m.goal[0] < 0, "it goes on where it was"
 assert c.do(me, {"do": "busy"}); c.do(me, {"do": "gone"}); assert not c.waits
 """,
-                str(HERE),
+                str(ROOT),
             ],
             capture_output=True,
             text=True,

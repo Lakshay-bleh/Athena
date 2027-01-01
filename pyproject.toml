@@ -1,3 +1,46 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+# "pip install ." gives the package and the command athena. The shortcut, the add-on of the desktop
+# and the entries among the apps come from install.sh.
+[project]
+name = "athena-throw"
+version = "0.2.0"
+description = "Grab something on one screen with your hand, and it goes on at the other one"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "LICENSES/*", "THIRD_PARTY.md"]
+requires-python = ">=3.12"
+dynamic = ["dependencies"]
+
+[project.urls]
+Homepage = "https://github.com/Lakshay-bleh/Athena"
+
+[project.scripts]
+athena = "athena.__main__:main"
+
+[tool.setuptools]
+packages = [
+    "athena", "athena.data", "athena.desks", "athena.laptop", "athena.mac", "athena.windows",
+    "athena.data.apps", "athena.data.font", "athena.data.iphone",
+]
+
+# These stay with the phone app and the page; the package gets a copy, see athena/__init__.py
+[tool.setuptools.package-dir]
+"athena.data.apps" = "phone-app/app/src/main/assets"
+"athena.data.font" = "phone-app/app/src/main/res/font"
+"athena.data.iphone" = "iphone"
+
+[tool.setuptools.package-data]
+"athena.data" = ["*", "sounds/*", "stickers/*"]
+"athena.data.apps" = ["apps.json"]
+"athena.data.font" = ["*.ttf"]
+"athena.data.iphone" = ["*"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
 # How the Python code is laid out: run `ruff format` before you commit.
 [tool.ruff]
 line-length = 100

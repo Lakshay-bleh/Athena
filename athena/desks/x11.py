@@ -6,7 +6,6 @@ import re
 import subprocess
 import sys
 import threading
-from pathlib import Path
 
 import gi
 
@@ -14,6 +13,7 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk
 
+from athena import HERE
 from athena.desks.base import Desk, run
 
 try:
@@ -72,7 +72,7 @@ class X11(Desk):
             lambda s, _old: s.get_active_window() and self.changed(s.get_active_window().get_xid()),
         )
         self.side = subprocess.Popen(
-            [sys.executable, str(Path(__file__).with_name("xside.py"))],
+            [sys.executable, str(HERE), "desks/xside.py"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,

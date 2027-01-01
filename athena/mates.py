@@ -2,7 +2,7 @@
 line is the one of door.py: whoever throws knocks there.
 A mate may only bring things, ask whether this computer is there and take back what it just threw.
 Everything else at the door is for the phone.
-mates.py list, join CODE, ask NAME, always NAME, aim NAME, forget NAME"""
+athena computers list, join CODE, ask NAME, always NAME, aim NAME, forget NAME"""
 
 import base64, hashlib, hmac, json, os, queue, re, secrets, socket, struct, subprocess, sys, threading, time, urllib.parse
 from pathlib import Path

@@ -38,7 +38,7 @@ export class Board {
     board.get_text(CLIP, (_b, text) => {
       if (!text?.trim() || text.length > LONGEST || text === this._last || board.get_mimetypes(CLIP).includes(SECRET)) return;
       this._last = text;
-      const p = Gio.Subprocess.new([`${home()}/.venv/bin/python`, `${home()}/asone.py`, 'clip'], Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
+      const p = Gio.Subprocess.new([`${home()}/.venv/bin/python`, `${home()}/athena`, 'asone.py', 'clip'], Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
       p.communicate_utf8_async(text, null, (q, r) => { try { q.communicate_utf8_finish(r); } catch { /* it ended early */ } });
     });
   }

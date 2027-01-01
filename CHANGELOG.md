@@ -6,6 +6,9 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- One app instead of twelve entries: "Athena" opens a window with everything in it, and each part is a page there. install.sh takes the old entries away; going back to the version before brings them back.
+- One command for the terminal, `athena`: alone it opens the window, and `athena scan`, `athena check`, `athena notes`, `athena cameras` and more. `athena --help` lists them. install.sh puts it into `~/.local/bin`, and `--remove` takes it out again.
+- All Python code is one package, `athena/`, and the tests are in `tests/`. Other programs can use the hand tracking: `from athena import eyes, hand`. `pip install .` works too. An installation from before goes on working until its next update has run.
 - 203 more apps are known by name, 562 in all. [How each was checked](docs/apps.md#the-whole-list-asked-on-31-december-2026).
 - All Python code is laid out the usual way, one statement a line and at most 100 letters wide. Each file was compared with the one before: the same program, every remark kept.
 - A description for app stores (AppStream), and the checks KDE runs: licences, JSON, XML and YAML. All four pass.

@@ -5,6 +5,7 @@ makes a new key out of it."""
 
 import base64, hashlib, hmac, json, os, secrets, socket, struct, subprocess, sys, threading, time
 from pathlib import Path
+from athena import HERE
 
 
 def tested():
@@ -53,12 +54,11 @@ def setup():
         with open(os.open(NOTE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
             json.dump(d, f)
     UNITS.mkdir(parents=True, exist_ok=True)
-    here = os.path.abspath(__file__)
     (UNITS / "athena-door.socket").write_text(
         f"[Unit]\nDescription=Athena: pages from the phone\n[Socket]\nListenStream={d['port']}\n[Install]\nWantedBy=sockets.target\n"
     )
     (UNITS / "athena-door.service").write_text(
-        f'[Unit]\nDescription=Athena: pages from the phone\n[Service]\nExecStart="{sys.executable}" "{here}"\nKillMode=process\n'
+        f'[Unit]\nDescription=Athena: pages from the phone\n[Service]\nExecStart="{sys.executable}" "{HERE}" door.py\nKillMode=process\n'
     )
     for c in (
         ["daemon-reload"],
@@ -260,7 +260,8 @@ def notes(w):
             subprocess.Popen(
                 [
                     sys.executable,
-                    os.path.join(os.path.dirname(os.path.abspath(__file__)), "book.py"),
+                    str(HERE),
+                    "book.py",
                     "cute",
                     str(f),
                 ],
@@ -342,7 +343,8 @@ def look():
     p = subprocess.Popen(
         [
             sys.executable,
-            os.path.join(os.path.dirname(os.path.abspath(__file__)), "heal.py"),
+            str(HERE),
+            "heal.py",
             "--lines",
         ],
         stdin=subprocess.DEVNULL,
@@ -661,7 +663,7 @@ def visit(c, key, add, there=None):
                             ) if c.family != socket.AF_UNIX else None
                         import importlib
 
-                        importlib.import_module(w["t"]).arrive(w, hear, say)
+                        importlib.import_module("athena." + w["t"]).arrive(w, hear, say)
                         return
                     if w.get("t") in asone.DOES:
                         a = box.encrypt(

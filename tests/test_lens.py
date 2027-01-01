@@ -529,14 +529,14 @@ class Wrong(unittest.TestCase):
             "rtsp://me:hush@127.0.0.1:port/x",
             "rtsp://",
         ):
-            code = f"import cv2, own; own.CAMERA = {url!r}\nfrom athena import heal, lens; lens.SYS = lens.Path('/nowhere')\nprint(lens.open(cv2).read()[0], lens.why(), heal.camera(), lens.main([]), lens.shown(own.CAMERA))"
+            code = f"import cv2; from athena import heal, lens, own; own.CAMERA = {url!r}\nlens.SYS = lens.Path('/nowhere')\nprint(lens.open(cv2).read()[0], lens.why(), heal.camera(), lens.main([]), lens.shown(own.CAMERA))"
             r = (
                 subprocess.run(
                     [os.sys.executable, "-c", code],
                     capture_output=True,
                     text=True,
                     timeout=60,
-                    cwd=Path(__file__).parent,
+                    cwd=Path(__file__).parents[1],
                     env={**os.environ, "ATHENA_CONFIG": "/nowhere"},
                 )
                 if "hush" in url

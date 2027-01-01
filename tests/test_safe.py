@@ -2,7 +2,7 @@
 
 import subprocess, sys, unittest
 from pathlib import Path
-from athena import door
+from athena import ROOT, door
 
 REAL = Path.home() / ".config/grab-throw"
 
@@ -12,7 +12,7 @@ class Safe(unittest.TestCase):
         self.assertNotIn(REAL, door.NOTE.parents)
         out = subprocess.run(
             [sys.executable, "-c", "from athena import door; print(door.NOTE)"],
-            cwd=Path(door.__file__).parent,
+            cwd=ROOT,
             capture_output=True,
             text=True,
         ).stdout

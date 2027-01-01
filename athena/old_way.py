@@ -5,7 +5,7 @@ more, delete it with its few callers (they all begin with old_way)."""
 
 import re, shutil, subprocess, sys, time
 from pathlib import Path
-from athena import own
+from athena import HERE, own
 
 
 def may():
@@ -36,7 +36,7 @@ def deliver(kind, value):
         if not send(own.PHONE, value):
             return False
         subprocess.Popen(
-            ["/usr/bin/python3", str(Path(__file__).resolve()), own.PHONE, *value],
+            ["/usr/bin/python3", str(HERE), "old_way.py", own.PHONE, *value],
             start_new_session=True,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
@@ -235,7 +235,7 @@ def follow(device, files, tries=4):
     return False
 
 
-if __name__ == "__main__":  # old_way.py DEVICE FILE...
+if __name__ == "__main__":  # python3 athena old_way.py DEVICE FILE...
     if not follow(sys.argv[1], sys.argv[2:]):
         subprocess.run(
             [

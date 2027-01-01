@@ -1,5 +1,5 @@
-"""Says one word to the program that draws: python3 ask.py press [send|fetch]. Shortcuts of Sway and
-Hyprland run this."""
+"""Says one word to the program that draws: athena throw [send|fetch]. Shortcuts of Sway
+and Hyprland run this."""
 
 import json
 import os
@@ -7,6 +7,7 @@ import shlex
 import socket
 import sys
 from pathlib import Path
+from athena import HERE
 
 
 def path():
@@ -17,13 +18,18 @@ def path():
 
 
 def order(which):
-    return f"/usr/bin/python3 {shlex.quote(str(Path(__file__).resolve()))} press {which}"
+    return f"/usr/bin/python3 {shlex.quote(str(HERE))} desks/ask.py press {which}"
 
 
 if __name__ == "__main__":
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(2)
-        s.connect(str(path()))
+        try:
+            s.connect(str(path()))
+        except OSError:
+            sys.exit(
+                "Athena's helper isn't running on this desktop. Log in again, or run install.sh."
+            )
         s.sendall(
             (
                 json.dumps(

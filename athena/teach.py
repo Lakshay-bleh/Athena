@@ -2,12 +2,11 @@
 a few poses, numbers only: how far each finger is out.
 Half of what it sees finds two limits, the other half checks them. They are kept only when they do
 better there than the ones that are built in.
-teach.py laptop: this laptop's camera. teach.py phone: the phone's own. teach.py forget: both go
+athena teach laptop: this laptop's camera. athena teach phone: the phone's own. athena teach forget: both go
 back to the built-in limits."""
 
 import json, os, signal, subprocess, sys, threading, time
-from pathlib import Path
-from athena import carry, own, phone, pick, throw
+from athena import HERE, carry, own, phone, pick, throw
 
 STEPS = (
     ("open", "Show your open hand"),
@@ -243,7 +242,7 @@ def main(way):
 
 
 if __name__ == "__main__":
-    os.chdir(Path(__file__).resolve().parent)
+    os.chdir(HERE)
     text = main((sys.argv[1:] or ["laptop"])[0])
     print(text, flush=True)
     subprocess.run(["notify-send", "-a", "Athena", "Athena", text])

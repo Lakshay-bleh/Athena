@@ -1,9 +1,8 @@
 """Check & fix as a page of Athena's window: what heal.py finds and repairs, line by line."""
 
 import json, os, subprocess, threading
-from pathlib import Path
+from athena import HERE, python
 
-HERE = Path(__file__).resolve().parent
 MARKS = {"ok": "✓", "fixed": "✓", "you": "!", "tip": "•"}
 STYLE = """.checkup { background: #FFF6F1; color: #3B1F33; }
 .checkup .big { font-family: "Patrick Hand", "Noto Sans"; font-size: 24pt; }
@@ -74,8 +73,9 @@ def window(Page):
         try:
             p = subprocess.Popen(
                 [
-                    os.environ.get("ATHENA_PYTHON") or str(HERE / ".venv/bin/python"),
-                    str(HERE / "heal.py"),
+                    os.environ.get("ATHENA_PYTHON") or python(),
+                    str(HERE),
+                    "heal.py",
                     "--lines",
                 ],
                 stdin=subprocess.DEVNULL,

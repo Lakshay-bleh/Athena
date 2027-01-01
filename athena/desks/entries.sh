@@ -23,7 +23,7 @@ write_entry() {
 Type=Application
 Name=Athena
 Comment=Your phone and this laptop
-Exec=/usr/bin/python3 "$here/home.py"
+Exec=/usr/bin/python3 "$here/athena"
 Icon=$here/docs/athena.svg
 Categories=Utility;
 Keywords=phone;scan;scanner;qr;code;connect;pair;link;iphone;ipad;notes;notebook;check;fix;find;ring;lost;mirror;screen;type;keyboard;battery;music;files;send;commands;recent;throws;signs;
@@ -32,19 +32,19 @@ Actions=mirror;find;notes;check;
 
 [Desktop Action mirror]
 Name=Phone's screen
-Exec=/usr/bin/python3 "$here/mirror.py"
+Exec=/usr/bin/python3 "$here/athena" mirror
 
 [Desktop Action find]
 Name=Find my phone
-Exec="$here/.venv/bin/python" "$here/asone.py" find
+Exec=/usr/bin/python3 "$here/athena" find
 
 [Desktop Action notes]
 Name=Notes
-Exec=/usr/bin/python3 "$here/home.py" --page notes
+Exec=/usr/bin/python3 "$here/athena" notes
 
 [Desktop Action check]
 Name=Check & fix
-Exec=/usr/bin/python3 "$here/home.py" --page check
+Exec=/usr/bin/python3 "$here/athena" check
 J
   # it also stands on the desktop, where everybody looks first
   folder=$(desktop_folder)

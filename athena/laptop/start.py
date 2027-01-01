@@ -56,7 +56,7 @@ def main():
         )
         sys.argv = [str(HERE / word), *more]
         if word in commands.OWN:
-            runpy.run_module(word[:-3], run_name="__main__", alter_sys=False)
+            runpy.run_module("athena." + word[:-3], run_name="__main__", alter_sys=False)
         return
     if word == "throw":
         from athena.laptop import waiting
@@ -69,7 +69,7 @@ def main():
     if word in ("panel", "notes", "ask", "keys"):
         from importlib import import_module
 
-        return import_module("laptop." + word).main(*more)
+        return import_module("athena.laptop." + word).main(*more)
     from athena.laptop import bar
 
     bar.main(quiet=word == "quiet")

@@ -3,8 +3,7 @@ be in the middle of a throw."""
 
 import builtins, symtable, unittest
 from pathlib import Path
-
-HERE = Path(__file__).resolve().parent
+from athena import HERE, ROOT
 
 
 def missing(path):
@@ -47,7 +46,7 @@ def missing(path):
 
 class Names(unittest.TestCase):
     def test_all_there(self):
-        for f in sorted([*HERE.glob("*.py"), *HERE.glob("laptop/*.py")]):
+        for f in sorted([*HERE.glob("*.py"), *HERE.glob("laptop/*.py"), *ROOT.glob("*.py")]):
             with self.subTest(f.name):
                 self.assertEqual(missing(f), [])
 

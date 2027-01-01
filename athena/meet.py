@@ -3,14 +3,12 @@
 the phone gets the key of door.py, the laptop the phone's name and where to call it.
 The code works once and only while its window is open. The same phone may scan again at any time;
 another phone takes the place of the first only when you say so here.
-meet.py: its page in Athena's window. meet.py serve: what is behind it, one line of JSON for each thing that
-happens."""
+athena scan: its page in Athena's window. meet.py serve: what is behind it, one line of
+JSON for each thing that happens."""
 
 import base64, hashlib, hmac, json, os, re, secrets, select, socket, struct, subprocess, sys, threading, time, urllib.parse
-from pathlib import Path
-from athena import asone, door, mates, own
+from athena import HERE, asone, door, mates, own, python
 
-HERE = Path(__file__).resolve().parent
 GET = "github.com/Lakshay-bleh/Athena/releases"
 # networks no phone is on
 INSIDE = re.compile(r"lo$|docker|virbr|veth|br-|vnet|lxc|tun|tap|wg|tailscale|zt")
@@ -319,8 +317,9 @@ def window(Page):
         w.fill(box)
         p = subprocess.Popen(
             [
-                os.environ.get("ATHENA_PYTHON") or str(HERE / ".venv/bin/python"),
-                str(HERE / "meet.py"),
+                os.environ.get("ATHENA_PYTHON") or python(),
+                str(HERE),
+                "meet.py",
                 "serve",
             ],
             stdin=subprocess.PIPE,

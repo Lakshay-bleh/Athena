@@ -471,7 +471,7 @@ class Script(Home):
             + "\nprocess.exit(0); })().catch(e => { console.error(e); process.exit(1); });"
         )
         r = subprocess.run(
-            [NODE, str(f), str(iphone.HERE / "iphone"), self.at, hash_],
+            [NODE, str(f), str(iphone.data("iphone")), self.at, hash_],
             capture_output=True,
             text=True,
             timeout=40,

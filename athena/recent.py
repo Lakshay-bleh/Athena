@@ -8,7 +8,7 @@ import fcntl, json, os, re, subprocess, sys, tempfile, time
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
-from athena import own, pick
+from athena import HERE, own, pick, python
 
 FILE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "athena/recent.json"
 ON = "unittest" not in sys.argv[0]  # tests throw nothing
@@ -418,7 +418,7 @@ def order(i):
     """The program and what it opens, or None when there is nothing left to open."""
     o, kind = i.get("open") or "", i.get("kind")
     if o.startswith("athena:notes/"):
-        return ["/usr/bin/python3", str(Path(__file__).with_name("booklet.py")), *notebook(o)]
+        return ["/usr/bin/python3", str(HERE), "booklet.py", *notebook(o)]
     if kind == "tabs":
         from athena import bring
 
@@ -458,9 +458,9 @@ def again(i):
     )
     return (
         [
-            os.environ.get("ATHENA_PYTHON")
-            or str(Path(__file__).resolve().with_name(".venv") / "bin/python"),
-            str(Path(__file__).resolve().with_name("post.py")),
+            os.environ.get("ATHENA_PYTHON") or python(),
+            str(HERE),
+            "post.py",
             *filter(None, how),
             o,
         ]

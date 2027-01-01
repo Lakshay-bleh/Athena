@@ -4,6 +4,8 @@ it is off. No video is saved."""
 import collections, fcntl, json, math, os, signal, subprocess, sys, threading, time
 from pathlib import Path
 from athena import (
+    HERE,
+    data,
     eyes,
     hand,
     lens,
@@ -24,7 +26,6 @@ try:
 except ImportError:
     carry = None  # then it throws the old way, without the floating window
 
-HERE = Path(__file__).resolve().parent
 REDMI, S26 = redmi.REDMI, own.PHONE
 SCRCPY = own.SCRCPY
 # a frozen Redmi camera needs about 30 seconds to restart itself
@@ -153,7 +154,7 @@ def sound(name):
         return
     try:
         subprocess.Popen(
-            ["pw-play", str(HERE / "sounds" / f"{name}.wav")],
+            ["pw-play", str(data(f"sounds/{name}.wav"))],
             start_new_session=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -325,7 +326,7 @@ def deliver(item):
     if how != "files":
         return post.go({how: what}, patience=8) is None
     subprocess.Popen(
-        [sys.executable, str(HERE / "post.py"), *map(os.path.abspath, what)],
+        [sys.executable, str(HERE), "post.py", *map(os.path.abspath, what)],
         start_new_session=True,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
@@ -738,7 +739,7 @@ def main():
 
         mp, BaseOptions, vision = eyes.finder()
         options = lambda mode, sure=0.3, hands=2: vision.HandLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(HERE / "hand_landmarker.task")),
+            base_options=BaseOptions(model_asset_path=str(data("hand_landmarker.task"))),
             running_mode=mode,
             num_hands=hands,
             min_hand_detection_confidence=sure,
@@ -749,7 +750,7 @@ def main():
         hands_in = lambda *a: lambda: vision.HandLandmarker.create_from_options(options(*a))
         face = lambda: vision.FaceDetector.create_from_options(
             vision.FaceDetectorOptions(
-                base_options=BaseOptions(model_asset_path=str(HERE / "face.tflite")), running_mode=V
+                base_options=BaseOptions(model_asset_path=str(data("face.tflite"))), running_mode=V
             )
         )
         rec, one, strict, look, *close = eyes.together(

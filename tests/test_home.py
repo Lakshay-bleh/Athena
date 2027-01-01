@@ -3,9 +3,8 @@
 import contextlib, io, json, os, runpy, shutil, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
-from athena import checkup, home
+from athena import HERE, ROOT, checkup, data, home
 
-HERE = Path(__file__).resolve().parent
 ALL = {"linked": True, "pages": [], "name": "Pixel", "helper": True, "screen": True}
 
 
@@ -19,7 +18,7 @@ class List(unittest.TestCase):
     def test_each_has_its_sticker_and_its_module(self):
         for name, (text, picture, *module) in {**home.PAGES, **home.DEEDS}.items():
             with self.subTest(name):
-                self.assertTrue((HERE / "docs/stickers" / picture).exists())
+                self.assertTrue(data("stickers/" + picture).is_file())
                 if module and module[0]:
                     self.assertIn("def window(Page", (HERE / f"{module[0]}.py").read_text())
 
@@ -36,11 +35,11 @@ class List(unittest.TestCase):
             with (
                 self.subTest(cmd[0]),
                 mock.patch.object(home, "main", return_value=0) as main,
-                mock.patch.object(sys, "argv", [str(HERE / cmd[0]), *cmd[1:]]),
+                mock.patch.object(sys, "argv", [str(ROOT / cmd[0]), *cmd[1:]]),
                 mock.patch.dict(os.environ, ATHENA_ALONE="1"),
             ):
                 with self.assertRaises(SystemExit) as end:
-                    runpy.run_path(str(HERE / cmd[0]), run_name="__main__")
+                    runpy.run_path(str(ROOT / cmd[0]), run_name="__main__")
                 self.assertEqual(end.exception.code, 0)
                 main.assert_called_once_with(["--page", page])
 
@@ -118,7 +117,7 @@ def shows():
 # writes down when it starts and when whoever started it lets go of it
 STAND_IN = """#!/usr/bin/python3
 import json, os, sys
-name = os.path.basename(sys.argv[1])
+name = sys.argv[2]
 note = lambda w: open(os.environ["RAN"], "a").write(f"{w} {name}\\n")
 if name in ("meet.py", "iphone.py", "mine.py"):
     note("start"); print(json.dumps({"t": "ready"}), flush=True); sys.stdin.read(); note("end")
@@ -191,7 +190,7 @@ class Window(unittest.TestCase):
 
     def run_(self, code):
         r = subprocess.run(
-            ["dbus-run-session", "--", "/usr/bin/python3", "-c", BEGIN + code, str(HERE)],
+            ["dbus-run-session", "--", "/usr/bin/python3", "-c", BEGIN + code, str(ROOT)],
             env=self.env,
             capture_output=True,
             text=True,
@@ -229,7 +228,7 @@ for n in home.PAGES:
 
     def test_a_second_start_uses_the_window_that_is_open(self):
         self.run_("""
-p = subprocess.Popen(["/usr/bin/python3", sys.argv[1] + "/home.py", "--page", "recent"])
+p = subprocess.Popen(["/usr/bin/python3", sys.argv[1] + "/athena", "recent"])
 until(lambda: p.poll() is not None)
 assert p.returncode == 0 and names() == ["recent"] and len(app.get_windows()) == 1
 p = subprocess.Popen(["/usr/bin/python3", sys.argv[1] + "/mine.py"])
@@ -240,7 +239,7 @@ assert p.returncode == 0 and names() == ["signs"] and len(app.get_windows()) == 
     def test_a_page_that_cannot_open_says_so(self):
         self.run_("""
 said = []; w.says = said.append
-sys.modules["mine"] = None
+sys.modules["athena.mine"] = None
 w.open("signs"); assert names() == [] and "My hand signs" in said[0], said
 """)
 

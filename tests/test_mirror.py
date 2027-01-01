@@ -150,7 +150,7 @@ class Window(unittest.TestCase):
         )
         go = lambda: subprocess.Popen(
             [sys.executable, "-c", code, str(self.dir)],
-            cwd=Path(__file__).parent,
+            cwd=Path(__file__).parents[1],
             stdout=subprocess.PIPE,
             text=True,
         )

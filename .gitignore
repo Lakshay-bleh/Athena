@@ -13,3 +13,4 @@ hand_check.py
 hand_free.py
 now.py
 dist/
+*.egg-info/

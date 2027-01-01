@@ -1,6 +1,6 @@
 """Makes a short film of a hand for the tests: open, closed, carried across the picture and out of
 it. The photos are MediaPipe's own samples,
-downloaded when the tests run. film.py <folder with the photos> <where to>"""
+downloaded when the tests run. python -m athena.laptop.film <folder with the photos> <where to>"""
 
 import sys
 from pathlib import Path

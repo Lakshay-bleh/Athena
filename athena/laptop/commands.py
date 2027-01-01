@@ -77,6 +77,8 @@ def plan(args):
     """What a command means here: (what, with what). "run" is a program of its own, "" is something
     that the system does by itself."""
     first, rest = os.path.basename(str(args[0])).lower(), [str(a) for a in args[1:]]
+    if rest[:1] == [str(HERE)]:
+        del rest[0]  # python3 athena post.py: the part is what counts
     if first == "notify-send":
         return "notify", said(rest)
     if first == "pw-play":

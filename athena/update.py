@@ -1,7 +1,7 @@
 """A newer Athena: the laptop asks once a day whether there is a new release, says so once, and one
 tap puts it in place.
-update.py look: the daily look, started by systemd. now: updates. back: the version before. setup:
-lets systemd look once a day.
+athena update: updates. athena update back: the version before. athena update look: the daily look,
+started by systemd. athena update setup: lets systemd look once a day.
 Only this folder is touched, only forwards along the released history, and only while nobody has
 changed anything in it. If the new version doesn't start, the old one comes back by itself.
 Git's ordinary question to GitHub is all that goes out. "updates": false in the settings switches it
@@ -9,13 +9,14 @@ off."""
 
 import datetime, fcntl, json, os, re, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
-from athena import own
+from athena import HERE, ROOT, own, python
 
-HERE = Path(__file__).resolve().parent
 HOME = "https://github.com/Lakshay-bleh/Athena"
 CACHE = Path.home() / ".cache/grab-throw"
 NOTE = CACHE / "update.json"
 UNITS = Path.home() / ".config/systemd/user"
+COMMAND = Path.home() / ".local/bin/athena"
+APPS = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "applications"
 
 
 def wanted():
@@ -43,7 +44,7 @@ def git(*a, t=120):
     """What git says, or None when it says no. It never asks anybody for a password."""
     try:
         r = subprocess.run(
-            ["git", "-C", str(HERE), "-c", "credential.helper=", *a],
+            ["git", "-C", str(ROOT), "-c", "credential.helper=", *a],
             capture_output=True,
             text=True,
             timeout=t,
@@ -58,7 +59,7 @@ def git(*a, t=120):
 def blocked():
     """Why this folder is left alone, or None."""
     top = git("rev-parse", "--show-toplevel")
-    if not top or Path(top) != HERE:
+    if not top or Path(top) != ROOT:
         return "Athena's folder didn't come from git, so it can't be updated here."
     if git("symbolic-ref", "-q", "--short", "HEAD") != "main":
         return "Athena's folder is on a branch of your own, so nothing was changed."
@@ -160,7 +161,7 @@ def sh(*a, t=900):
     try:
         return subprocess.run(
             ["sh", *a],
-            cwd=HERE,
+            cwd=ROOT,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
@@ -175,6 +176,50 @@ def gnome():
     return re.search("gnome", os.environ.get("XDG_CURRENT_DESKTOP", "gnome"), re.I)
 
 
+def packed():
+    """Whether the version in the folder now has its parts in athena/. Going back can leave it."""
+    return (ROOT / "athena/__main__.py").exists()
+
+
+def units():
+    """install.sh writes everything that names a file, except what starts the page for an iPhone.
+    That is put right here, in both directions."""
+    f = UNITS / "athena-iphone.service"
+    old, new = f'"{ROOT / "iphone.py"}"', f'"{ROOT / "athena"}" iphone.py'
+    try:
+        text = f.read_text()
+    except OSError:
+        return
+    now = text.replace(old, new) if packed() else text.replace(new, old)
+    if now != text:
+        f.write_text(now)
+
+
+def not_known():
+    """A version from before the command "athena" and its one window doesn't know what starts them,
+    so that goes before that one comes."""
+    if packed():
+        return
+    name = "in.grabthrow.Athena.desktop"
+    for f in (COMMAND, APPS / name, desktop() / "Athena.desktop"):
+        try:
+            if f'"{ROOT}/athena"' in f.read_text():
+                f.unlink()
+        except (OSError, ValueError):
+            pass
+
+
+def desktop():
+    """The folder that lies on the desktop, as install.sh asks for it."""
+    try:
+        r = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True, text=True, timeout=5)
+        if r.returncode == 0 and r.stdout.strip():
+            return Path(r.stdout.strip())
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return Path.home() / "Desktop"
+
+
 def place():
     """The same as after a git clone. Without a terminal it can't ask for a password, so a version
     that needs new packages doesn't get in this way."""
@@ -182,7 +227,8 @@ def place():
         return False
     if not gnome():
         # install.sh starts the new one
-        subprocess.run(["/usr/bin/python3", str(HERE / "desks"), "quit"], capture_output=True)
+        helper = [str(HERE), "desks/__main__.py"] if packed() else [str(ROOT / "desks")]
+        subprocess.run(["/usr/bin/python3", *helper, "quit"], capture_output=True)
     good = sh("install.sh").returncode == 0
     if good and gnome():
         sh("shell-ext/update.sh")
@@ -195,11 +241,10 @@ STARTS = "import sys; from athena import carry, door, heal, later, ready, throw;
 def starts():
     """0: it runs. 3: only its window helper doesn't, as before the first login after installing.
     Anything else: it is broken."""
-    py = HERE / ".venv/bin/python"
     try:
         return subprocess.run(
-            [str(py) if py.exists() else sys.executable, "-B", "-c", STARTS],
-            cwd=HERE,
+            [python(), "-B", "-c", STARTS],
+            cwd=ROOT,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=60,
@@ -276,6 +321,8 @@ def undo():
     s = read()
     good = s.get("before") and git("reset", "-q", "--keep", s["before"]) is not None
     if good:
+        units()
+        not_known()
         place()
         keep(before=None, new=None, at=None, bad=s.get("at") or s.get("bad"))
         app()
@@ -352,9 +399,9 @@ def bring():
 
 def setup():
     UNITS.mkdir(parents=True, exist_ok=True)
-    py = HERE / ".venv/bin/python"
+    units()
     (UNITS / "athena-update.service").write_text(
-        f'[Unit]\nDescription=Athena: is there a newer version\n[Service]\nExecStart="{py if py.exists() else sys.executable}" "{HERE / "update.py"}" look\nKillMode=process\nNice=10\n'
+        f'[Unit]\nDescription=Athena: is there a newer version\n[Service]\nExecStart="{python()}" "{HERE}" update.py look\nKillMode=process\nNice=10\n'
     )
     (UNITS / "athena-update.timer").write_text(
         "[Unit]\nDescription=Athena: once a day\n[Timer]\nOnCalendar=daily\nPersistent=true\nRandomizedDelaySec=2h\n[Install]\nWantedBy=timers.target\n"
@@ -367,5 +414,5 @@ def setup():
 if __name__ == "__main__":
     do = {"look": look, "now": now, "back": back, "setup": setup}.get("".join(sys.argv[1:]))
     if not do:
-        sys.exit("update.py look | now | back | setup")
+        sys.exit("athena update look | now | back | setup")
     sys.exit(do() is False)

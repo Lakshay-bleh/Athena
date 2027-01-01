@@ -5,6 +5,7 @@ the key to answer. Nothing leaves the network the laptop is in."""
 
 import ipaddress, json, os, queue, re, socket, subprocess, threading, time
 from pathlib import Path
+from athena import HERE
 
 SEEN = Path.home() / ".cache/grab-throw/phone-places"  # where it was before, the newest first
 KNOCKED = Path.home() / ".cache/grab-throw/phone-at"  # see asone.here
@@ -66,7 +67,8 @@ def shown(wait=1.2):
         out = subprocess.run(
             [
                 "/usr/bin/python3",
-                str(Path(__file__).resolve().with_name("direct.py")),
+                str(HERE),
+                "direct.py",
                 "seen",
                 "athena",
                 str(wait),

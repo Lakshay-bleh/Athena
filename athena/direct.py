@@ -2,13 +2,13 @@
 picture code. Only this laptop can use it.
 It lets a running call go on here with its own sound and screen, and closes the app that was thrown.
 Without it everything else works as before.
-direct.py pair: shows the picture code, in Athena's window."""
+athena wireless: shows the picture code, in Athena's window."""
 
 import json, os, re, secrets, subprocess, sys, threading, time
 from pathlib import Path
-from athena import own, phone, redmi
+from athena import HERE, own, phone, python, redmi
 
-APP, HERE = "in.grabthrow.helper", Path(__file__).resolve().parent
+APP = "in.grabthrow.helper"
 KNOWN = Path.home() / ".cache/grab-throw/direct"  # it was allowed once
 
 
@@ -25,7 +25,7 @@ def seen(kind, wait=1.5):
     the system's own finder, because the adb of Debian and Ubuntu can't."""
     try:
         out = subprocess.run(
-            ["/usr/bin/python3", str(HERE / "direct.py"), "seen", kind, str(wait)],
+            ["/usr/bin/python3", str(HERE), "direct.py", "seen", kind, str(wait)],
             capture_output=True,
             text=True,
             timeout=wait + 4,
@@ -230,9 +230,8 @@ def finish(address, word):
 
 def drawn(text):
     """The code as a PNG. The window's Python may lack what draws it."""
-    python = os.environ.get("ATHENA_PYTHON") or str(HERE / ".venv/bin/python")
     return subprocess.run(
-        [python, str(HERE / "direct.py"), "drawn"],
+        [os.environ.get("ATHENA_PYTHON") or python(), str(HERE), "direct.py", "drawn"],
         input=text.encode(),
         capture_output=True,
         timeout=20,

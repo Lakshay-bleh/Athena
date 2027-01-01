@@ -5,12 +5,11 @@ skipped where those programs are not installed."""
 import hashlib, hmac, json, math, os, secrets, shutil, socket, struct, subprocess, sys, tempfile, threading, time, unittest
 from pathlib import Path
 from unittest import mock
-from athena import callcard as rules
+from athena import HERE, ROOT, callcard as rules
 from athena import carry, door, headset
 from tests.test_judge import FakeCard, FakePhone
 
 ADDRESS = "00:11:22:33:44:55"
-HERE = Path(__file__).resolve().parent
 
 
 class Rules(unittest.TestCase):
@@ -200,7 +199,7 @@ class Whole(unittest.TestCase):
         k.log = d / "bluez.log"
         k.blue = k.start(
             "/usr/bin/python3",
-            str(HERE / "fake_bluez.py"),
+            str(ROOT / "tests/fake_bluez.py"),
             stdin=subprocess.PIPE,
             stdout=open(k.log, "w"),
         )
@@ -289,7 +288,8 @@ class Whole(unittest.TestCase):
         p = subprocess.Popen(
             [
                 sys.executable,
-                str(HERE / "headset.py"),
+                str(HERE),
+                "headset.py",
                 "keep",
                 json.dumps({"app": "com.whatsapp", "label": "WhatsApp"}),
             ],
@@ -578,7 +578,7 @@ class Whole(unittest.TestCase):
             stdout=subprocess.PIPE,
             text=True,
             env=self.env,
-            cwd=HERE,
+            cwd=ROOT,
         )
         hello = json.loads(p.stdout.readline())
         try:
@@ -602,7 +602,7 @@ class Whole(unittest.TestCase):
         """The phone plays a note into the line and hears one from here; no microphone is listened
         to."""
         p = subprocess.Popen(
-            [sys.executable, str(HERE / "headset.py"), "test"],
+            [sys.executable, str(HERE), "headset.py", "test"],
             stdout=subprocess.PIPE,
             text=True,
             env=self.env,
@@ -652,7 +652,7 @@ class Whole(unittest.TestCase):
     def test_tried_after_the_laptop_forgot(self):
         (self.d / "headset.json").unlink()
         out = subprocess.run(
-            [sys.executable, str(HERE / "headset.py"), "test"],
+            [sys.executable, str(HERE), "headset.py", "test"],
             capture_output=True,
             text=True,
             env=self.env,
@@ -669,7 +669,7 @@ class Whole(unittest.TestCase):
             capture_output=True,
             text=True,
             env=self.env,
-            cwd=HERE,
+            cwd=ROOT,
             timeout=25,
         ).stdout.splitlines()
         self.assertTrue(json.loads(out[0])["paired"])
@@ -678,7 +678,7 @@ class Whole(unittest.TestCase):
 
     def test_tried_when_the_phone_sends_nothing(self):
         out = subprocess.run(
-            [sys.executable, str(HERE / "headset.py"), "test"],
+            [sys.executable, str(HERE), "headset.py", "test"],
             capture_output=True,
             text=True,
             env=self.env,

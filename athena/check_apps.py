@@ -1,11 +1,11 @@
-"""Checks the app list, so a change can't break it. python check_apps.py          (no network)
-python check_apps.py online [name ...]   also asks each search address and each Play Store page;
+"""Checks the app list, so a change can't break it. python athena check_apps.py   (no network)
+python athena check_apps.py online [name ...]   also asks each search address and each Play Store page;
 read the lines, sites block robots."""
 
 import json, os, re, sys, time, urllib.error, urllib.request
-from pathlib import Path
+from athena import data
 
-LIST = Path(__file__).resolve().parent / "phone-app/app/src/main/assets/apps.json"
+LIST = data("apps/apps.json")
 TYPES = {
     "name": str,
     "android": list,

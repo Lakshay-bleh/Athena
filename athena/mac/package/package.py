@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 README = """Athena
 
 1. Drag Athena into Applications and start it from there.
@@ -20,7 +20,7 @@ README = """Athena
 def icon(to):
     from PIL import Image
 
-    face = Image.open(ROOT / "laptop/athena.png").convert("RGBA")
+    face = Image.open(ROOT / "athena/data/athena.png").convert("RGBA")
     # icons of the Mac keep some air around them
     page = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
     page.alpha_composite(face.resize((824, 824), Image.LANCZOS), (100, 100))

@@ -324,7 +324,7 @@ class Panel(tk.Tk):
 
     def addon(self):
         """Browsers let you load it from its folder, so both are shown side by side."""
-        subprocess.Popen([names.FOLDERS, str(fit.HERE / "chrome-addon")])
+        subprocess.Popen([names.FOLDERS, str(fit.HERE.parent / "chrome-addon")])
         desk.extensions()
 
     # ---- what the system still keeps from Athena

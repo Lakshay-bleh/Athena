@@ -5,10 +5,9 @@ after sleep, a Wi-Fi drop or a long break it reconnects by itself. The camera is
 
 import os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
-from athena import own, phone, redmi, where
+from athena import ROOT, own, phone, redmi, where
 
-HERE, EVERY = Path(__file__).resolve().parent, 45
+EVERY = 45
 SCRCPY = own.SCRCPY
 
 
@@ -35,14 +34,18 @@ def pings(ip):
     return run("ping", "-c2", "-i0.3", "-W1", ip).returncode == 0
 
 
+def part(name):
+    """How a part of this Athena looks in the list of programs: python3 .../athena throw.py, or
+    .../throw.py when an installation from before the package started it."""
+    return rf"{re.escape(str(ROOT))}/(athena )?{name}\.py"
+
+
 def busy():
-    return (
-        run("pgrep", "-f", f"{re.escape(str(HERE))}/throw.py|video-source=camera").returncode == 0
-    )
+    return run("pgrep", "-f", part("throw") + "|video-source=camera").returncode == 0
 
 
 def busy_now():
-    return run("pgrep", "-f", f"{re.escape(str(HERE))}/(throw|heal).py").returncode == 0
+    return run("pgrep", "-f", part("(throw|heal)")).returncode == 0
 
 
 def find_redmi():

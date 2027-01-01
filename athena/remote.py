@@ -1,10 +1,10 @@
 #!/usr/bin/python3
 """The phone from here, and this laptop from the phone.
 
-remote.py                     its page in Athena's window: the phone's battery, its music, ringing it, sending
+athena phone                  its page in Athena's window: the phone's battery, its music, ringing it, sending
 files, and the commands it may start here.
-remote.py battery             how full the phone is.
-remote.py media play|next|previous    a press of the phone's own button. Nothing here presses one by
+athena phone battery          how full the phone is.
+athena phone media play|next|previous    a press of the phone's own button. Nothing here presses one by
 itself.
 
 From the phone come presses for the players here, its finger as a mouse and its keys
@@ -13,7 +13,8 @@ A command is never sent as words: the phone only hears its name."""
 
 import hashlib, json, os, subprocess, sys, threading, time
 from pathlib import Path
-from athena import asone, door
+from athena import HERE, asone, data, door
+from athena import python as own_python
 
 PRESS = {"play": "PlayPause", "next": "Next", "previous": "Previous"}
 LOUD = {"louder": "+5%", "quieter": "-5%"}
@@ -187,7 +188,7 @@ def wish(w):
         door.RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
         ASKED.touch()
         subprocess.Popen(
-            [sys.executable, str(Path(__file__).resolve()), "allow"],
+            [sys.executable, str(HERE), "remote.py", "allow"],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -321,7 +322,7 @@ def behind(*args):
     try:
         return json.loads(
             subprocess.run(
-                [python(), str(asone.HERE / "remote.py"), *args],
+                [python(), str(HERE), "remote.py", *args],
                 capture_output=True,
                 text=True,
                 timeout=40,
@@ -334,7 +335,7 @@ def behind(*args):
 
 
 def python():
-    return os.environ.get("ATHENA_PYTHON") or str(asone.HERE / ".venv/bin/python")
+    return os.environ.get("ATHENA_PYTHON") or own_python()
 
 
 def window(Page):
@@ -427,7 +428,7 @@ def window(Page):
             if sticker:  # beside the first line
                 first = inside[0]
                 box.remove(first)
-                p = Gtk.Image.new_from_file(str(asone.HERE / f"docs/stickers/{sticker}.png"))
+                p = Gtk.Image.new_from_file(str(data(f"stickers/{sticker}.png")))
                 p.set_pixel_size(64)
                 line = Gtk.Box(spacing=14)
                 line.append(p)
@@ -494,9 +495,7 @@ def window(Page):
             self.later(lambda a: self.says(a) or self.plays(a), "media", do)
 
         def ring(self):
-            subprocess.Popen(
-                [python(), str(asone.HERE / "asone.py"), "find"], start_new_session=True
-            )
+            subprocess.Popen([python(), str(HERE), "asone.py", "find"], start_new_session=True)
 
         def files(self):
             def got(d, r):
@@ -505,9 +504,7 @@ def window(Page):
                 except GLib.Error:
                     return  # nothing was picked
                 if l:
-                    subprocess.Popen(
-                        [python(), str(asone.HERE / "post.py"), *l], start_new_session=True
-                    )
+                    subprocess.Popen([python(), str(HERE), "post.py", *l], start_new_session=True)
 
             Gtk.FileDialog(title="Send to the phone").open_multiple(self.get_root(), None, got)
 

@@ -1,14 +1,13 @@
 #!/usr/bin/python3
 """Athena's one window: how the phone and this laptop are, and everything else a click away. Each
 part is a page in it with a way back; the modules fill their own pages, see frame.py.
-home.py               opens it, or brings it to the front.
-home.py --page NAME   opens one of its pages, in the window that is open already if there is one."""
+athena                opens it, or brings it to the front.
+athena NAME           opens one of its pages, in the window that is open already if there is one."""
 
 import argparse, importlib, subprocess, sys, threading, time
 from pathlib import Path
-from athena import asone, door
+from athena import HERE, asone, data, door, python
 
-HERE = Path(__file__).resolve().parent
 ID = "in.grabthrow.Athena"
 # what a click opens: its name, its sticker, the module that fills the page, the page it is behind
 PAGES = {
@@ -133,7 +132,7 @@ STYLE = """
 def sticker(name, size):
     from gi.repository import Gtk
 
-    p = Gtk.Image.new_from_file(str(HERE / "docs/stickers" / name))
+    p = Gtk.Image.new_from_file(str(data("stickers/" + name)))
     p.set_pixel_size(size)
     p.set_accessible_role(Gtk.AccessibleRole.PRESENTATION)
     return p
@@ -414,7 +413,7 @@ def app():
             try:
                 if name == "connect":
                     return window(Page, self.open)
-                part = importlib.import_module(PAGES[name][2])
+                part = importlib.import_module("athena." + PAGES[name][2])
                 part.window(Page, *([self.notebook] if name == "notes" else []))
             except Exception as e:
                 print("not opened", name, repr(e), file=sys.stderr, flush=True)
@@ -422,7 +421,7 @@ def app():
 
         def notebook(self, folder):
             """An open book is a window of its own."""
-            self.start("/usr/bin/python3", HERE / "booklet.py", folder)
+            self.start("/usr/bin/python3", HERE, "booklet.py", folder)
 
         def do(self, name):
             from athena import direct
@@ -475,9 +474,9 @@ def app():
 def order(name):
     """What starts a deed: the same programs as the shortcuts."""
     return {
-        "mirror": ("/usr/bin/python3", HERE / "mirror.py"),
-        "keys": ("/usr/bin/python3", HERE / "desks/ask.py", "press", "keys"),
-        "find": (HERE / ".venv/bin/python", HERE / "asone.py", "find"),
+        "mirror": ("/usr/bin/python3", HERE, "mirror.py"),
+        "keys": ("/usr/bin/python3", HERE, "desks/ask.py", "press", "keys"),
+        "find": (python(), HERE, "asone.py", "find"),
     }[name]
 
 

@@ -5,8 +5,7 @@ door.py passes them on and starts this when needed. Nothing is written down: whe
 the screen locks or this ends, it is gone here too."""
 
 import json, os, socket, subprocess, sys, threading, time
-from pathlib import Path
-from athena import asone, door
+from athena import HERE, asone, door, python
 
 # seconds without any before it ends, and the longest one stays
 SOCK, QUIET, KEEP = (
@@ -60,7 +59,7 @@ def visit(w):
     if w["t"] != "news":
         return {"ok": True, "shown": False}
     subprocess.Popen(
-        ["/usr/bin/python3", str(Path(__file__).resolve())],
+        ["/usr/bin/python3", str(HERE), "news.py"],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -81,8 +80,9 @@ def send(id_, text):
     None."""
     # this Python may lack what the line needs
     cmd = [
-        os.environ.get("ATHENA_PYTHON") or str(asone.HERE / ".venv/bin/python"),
-        str(asone.HERE / "asone.py"),
+        os.environ.get("ATHENA_PYTHON") or python(),
+        str(HERE),
+        "asone.py",
         "reply",
     ]
     try:
@@ -113,8 +113,9 @@ def dismiss(id_):
     """Swiped away here, so it goes there too."""
     subprocess.Popen(
         [
-            os.environ.get("ATHENA_PYTHON") or str(asone.HERE / ".venv/bin/python"),
-            str(asone.HERE / "asone.py"),
+            os.environ.get("ATHENA_PYTHON") or python(),
+            str(HERE),
+            "asone.py",
             "dismiss",
             id_,
         ],

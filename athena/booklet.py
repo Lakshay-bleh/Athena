@@ -1,16 +1,15 @@
 #!/usr/bin/python3
 """An open book on the screen for the pages of a booklet: a folder with 01.jpg, 02.jpg ... Pages
 lift, bend and turn over, by key, by wheel or by hand.
-booklet.py [folder] [page]. Without a folder it opens the shelf with all of them, a page in Athena's window. New pages may
-arrive while it is open.
+athena notes [folder] [page]. Without a folder it opens the shelf with all of them, a page in
+Athena's window. New pages may arrive while it is open.
 Drawn with OpenGL on the ordinary graphics chip. Needs GTK 4.14; without it, book.py opens the PDF
 instead."""
 
 import bisect, ctypes, json, math, os, re, socket, subprocess, sys, threading, time
 from pathlib import Path
-from athena import shelf
+from athena import HERE, data, python, shelf
 
-HERE = Path(__file__).resolve().parent
 APP = "in.grabthrow.Book"
 
 
@@ -589,12 +588,12 @@ def app():
             return sum(not (self.folder / "Cute" / f"{n:02}.jpg").exists() for n in self.files)
 
         def write(self):
-            own_ = HERE / ".venv/bin/python"
             try:
                 subprocess.Popen(
                     [
-                        str(own_ if own_.exists() else sys.executable),
-                        str(HERE / "book.py"),
+                        python(),
+                        str(HERE),
+                        "book.py",
                         "cute",
                         str(self.folder),
                     ],
@@ -956,7 +955,7 @@ def app():
                 self.heard = time.monotonic()
                 try:
                     subprocess.Popen(
-                        ["pw-play", str(HERE / "sounds/page.wav")],
+                        ["pw-play", str(data("sounds/page.wav"))],
                         stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL,
                         start_new_session=True,
@@ -1365,7 +1364,7 @@ def app():
 
         def shelf(self):
             subprocess.Popen(
-                ["/usr/bin/python3", str(HERE / "home.py"), "--page", "notes"],
+                ["/usr/bin/python3", str(HERE), "home.py", "--page", "notes"],
                 stdin=subprocess.DEVNULL,
                 start_new_session=True,
             )

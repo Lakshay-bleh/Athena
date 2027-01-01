@@ -10,11 +10,9 @@ call.py <line> <app> <name>: keeps one call here until it ends."""
 
 import json, os, re, subprocess, sys, threading, time
 from collections import deque
-from pathlib import Path
-from athena import direct, own
+from athena import HERE, direct, own
 
 RATE, PART = 48000, 960  # 10 ms of sound, 16 bit
-HERE = Path(__file__).resolve().parent
 
 
 def move(w, front=lambda: None, early=None):
@@ -38,7 +36,7 @@ def move(w, front=lambda: None, early=None):
 def over_wifi(s, w, front):
     front()
     p = subprocess.Popen(
-        [sys.executable, str(HERE / "call.py"), s, w.get("app") or "", w.get("label") or "Call"],
+        [sys.executable, str(HERE), "call.py", s, w.get("app") or "", w.get("label") or "Call"],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,

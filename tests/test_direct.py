@@ -1,7 +1,7 @@
 import json, os, threading, time, unittest
 from pathlib import Path
 from unittest import mock
-from athena import call, direct
+from athena import ROOT, call, direct
 
 direct.phone.address = lambda: None  # no test asks a real phone
 
@@ -474,9 +474,7 @@ class Chats(unittest.TestCase):
         import json
         from athena import pick
 
-        may = json.loads((Path(pick.__file__).parent / "chrome-addon/manifest.json").read_text())[
-            "host_permissions"
-        ]
+        may = json.loads((ROOT / "chrome-addon/manifest.json").read_text())["host_permissions"]
         chats = [a for a in pick.PUBLIC if a.get("chat")]
         have = {s for a in chats for s in (a["chat"], *(f"https://{h}/" for h in a["sites"]))}
         for c in (a["chat"] for a in chats if a["name"] not in ("Discord", "Slack", "Messenger")):

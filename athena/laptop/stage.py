@@ -2,7 +2,7 @@
 windows are only numbers and pictures, but the hand is looked for in a
 real film, throw.py runs as its own program, and the phone gets the real messages. So most of it can
 be tried on any computer.
-stage.py <folder with the hand photos> <folder for pictures>"""
+python -m athena.laptop.stage <folder with the hand photos> <folder for pictures>"""
 
 import json
 import os
@@ -14,7 +14,7 @@ import types
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import numpy as np
 
@@ -32,7 +32,7 @@ class Win(types.ModuleType):
     LRESULT, PTR = __import__("ctypes").c_ssize_t, __import__("ctypes").c_void_p
 
     def __init__(self):
-        super().__init__(SYSTEM + ".win")
+        super().__init__(f"athena.{SYSTEM}.win")
         self.user, self.kernel, self.shell, self.dwm, self.gdi = (
             mock.MagicMock() for _ in range(5)
         )
@@ -281,13 +281,13 @@ def like_mac():
     ):
         sys.modules[name] = mock.MagicMock()
     sys.modules["Foundation"].NSObject = object
-    sheets, mainly = types.ModuleType("mac.sheets"), types.ModuleType("mac.mainly")
+    sheets, mainly = types.ModuleType("athena.mac.sheets"), types.ModuleType("athena.mac.mainly")
     sheets.Over, mainly.now = Over, lambda f, wait=True: f()
     from athena import mac
 
     for m in (sheets, mainly):
         sys.modules[m.__name__] = m
-        setattr(mac, m.__name__.split(".")[1], m)
+        setattr(mac, m.__name__.split(".")[-1], m)
     from athena.mac import browser, desk
 
     desk.run = lambda *a: opened(a[-1]) or True
@@ -298,8 +298,8 @@ def put_up():
     import importlib
 
     (like_mac if MAC else like_windows)()
-    win, package = Win(), importlib.import_module(SYSTEM)
-    sys.modules[SYSTEM + ".win"] = package.win = win
+    win, package = Win(), importlib.import_module("athena." + SYSTEM)
+    sys.modules[f"athena.{SYSTEM}.win"] = package.win = win
     from athena.laptop import commands
 
     commands.NO_WINDOW = 0

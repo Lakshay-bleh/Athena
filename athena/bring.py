@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import html, json, re, shutil, subprocess, sys, time, unicodedata, urllib.error, urllib.request
 from pathlib import Path
 from urllib.parse import quote, quote_plus, urlencode, urlsplit
-from athena import chat, parcel, pick, spot
+from athena import HERE, chat, parcel, pick, spot
 
 # the first entry with this app counts
 KNOWN = {p: a for a in reversed(pick.KNOWN) for p in a["android"]}
@@ -765,7 +765,12 @@ def ask_later(found, w, shot):
         shutil.copyfile(shot, keep)
         Path(keep).chmod(0o600)
     subprocess.Popen(
-        [sys.executable, __file__, json.dumps({"text": o[0], "acts": o[1], "picture": keep})],
+        [
+            sys.executable,
+            str(HERE),
+            "bring.py",
+            json.dumps({"text": o[0], "acts": o[1], "picture": keep}),
+        ],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -851,7 +856,7 @@ def keep_page(what, w, shot):
     model = page.reader()
     if model:
         subprocess.Popen(
-            [sys.executable, page.__file__, str(f), str(doc), model],
+            [sys.executable, str(HERE), "page.py", str(f), str(doc), model],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

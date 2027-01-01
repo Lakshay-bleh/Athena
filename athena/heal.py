@@ -3,12 +3,12 @@ itself after a throw that went wrong, and from "Check & fix" in the phone app or
 window.
 Never touches files, windows or Chrome itself. A throw always comes first: it stops a check that is
 running.
-heal.py: a quiet look, it only speaks when it repaired something or needs you. --show: says
-everything. --lines: one JSON line for each thing, for the phone."""
+heal.py: a quiet look, it only speaks when it repaired something or needs you. --show, which is
+athena check: says everything. --lines: one JSON line for each thing, for the phone."""
 
 import fcntl, json, os, re, signal, socket, subprocess, sys, threading, time
 from pathlib import Path
-from athena import door, own, phone, ready, redmi
+from athena import HERE, data, door, own, phone, python, ready, redmi
 
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "grab-throw"
 # what you were asked to do last, so that you are asked once
@@ -66,7 +66,7 @@ def other():
     if alive(RUN / "card.sock"):
         return OK, "Windows can be grabbed"
     subprocess.Popen(
-        ["/usr/bin/python3", str(Path(__file__).resolve().parent / "desks")],
+        ["/usr/bin/python3", str(HERE), "desks/__main__.py"],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -193,7 +193,7 @@ def frozen():
     run("systemctl", "--user", "stop", "redmi-cam", t=15)
     redmi.unstick()
     ready.link_redmi() and redmi.wake()
-    run("sh", str(ready.HERE / "redmi-cam.sh"), t=40)
+    run("sh", str(data("redmi-cam.sh")), t=40)
     good = unit("redmi-cam") and picture()
     if not good:
         # a frozen one would only be in the way
@@ -328,9 +328,8 @@ def quick():
 
 def begin(*a):
     """Starts a check that outlives whoever starts it."""
-    py = ready.HERE / ".venv/bin/python"
     subprocess.Popen(
-        [str(py) if py.exists() else sys.executable, str(ready.HERE / "heal.py"), *a],
+        [python(), str(HERE), "heal.py", *a],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -384,9 +383,7 @@ def main():
 
     signal.signal(signal.SIGTERM, end)
     try:
-        throwing = lambda: (
-            run("pgrep", "-f", re.escape(str(ready.HERE)) + "/throw.py").returncode == 0
-        )
+        throwing = lambda: run("pgrep", "-f", ready.part("throw")).returncode == 0
         for _ in range(20):  # the throw that asked for this is still closing
             if not throwing():
                 break

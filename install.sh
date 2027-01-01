@@ -6,9 +6,9 @@ set -e
 cd "$(dirname "$0")"; here=$(pwd -P)
 conf_home="${XDG_CONFIG_HOME:-$HOME/.config}"; data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 
-if [ "${1:-}" = --remove ]; then . "$here/desks/remove.sh"; exit; fi
+if [ "${1:-}" = --remove ]; then . "$here/athena/desks/remove.sh"; exit; fi
 
-. "$here/desks/setup.sh"
+. "$here/athena/desks/setup.sh"
 echo "${PRETTY_NAME:-Linux}, ${XDG_CURRENT_DESKTOP:-no desktop}"
 if [ -n "$no" ]; then echo "$no"; exit 1; fi
 /usr/bin/python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' || { echo "Athena needs Python 3.12 or newer."; exit 1; }
@@ -38,7 +38,7 @@ for b in google-chrome chromium BraveSoftware/Brave-Browser microsoft-edge vival
   [ -d "$HOME/.config/$b" ] || continue
   mkdir -p "$HOME/.config/$b/NativeMessagingHosts"
   cat > "$HOME/.config/$b/NativeMessagingHosts/in.grabthrow.host.json" <<J
-{"name": "in.grabthrow.host", "description": "Athena", "path": "$here/host.py", "type": "stdio",
+{"name": "in.grabthrow.host", "description": "Athena", "path": "$here/athena/host.py", "type": "stdio",
  "allowed_origins": ["chrome-extension://gijkipkbeieijmnijkgiompmekbjgidg/"]}
 J
 done
@@ -48,15 +48,30 @@ for b in .mozilla/native-messaging-hosts:.mozilla .librewolf/native-messaging-ho
   [ -d "$HOME/${b#*:}" ] || continue
   mkdir -p "$HOME/${b%:*}"
   cat > "$HOME/${b%:*}/in.grabthrow.host.json" <<J
-{"name": "in.grabthrow.host", "description": "Athena", "path": "$here/host.py", "type": "stdio",
+{"name": "in.grabthrow.host", "description": "Athena", "path": "$here/athena/host.py", "type": "stdio",
  "allowed_extensions": ["grab-throw@athena"]}
 J
 done
 
 fonts="$data_home/fonts"; mkdir -p "$fonts" && cp phone-app/app/src/main/res/font/patrick_hand.ttf "$fonts/PatrickHand.ttf"
-. "$here/desks/entries.sh"
+. "$here/athena/desks/entries.sh"
 write_entry
 clear_old_entries
+
+# the command athena, for the terminal. Another program of that name stays as it is
+order="$HOME/.local/bin/athena"
+if [ -e "$order" ] && ! grep -qs 'put here by the install.sh of Athena' "$order"; then
+  echo "$order is something else, so the command athena isn't there. This does the same: python3 \"$here/athena\""
+else
+  mkdir -p "$HOME/.local/bin"
+  cat > "$order" <<J
+#!/bin/sh
+# put here by the install.sh of Athena
+exec /usr/bin/python3 "$here/athena" "\$@"
+J
+  chmod 755 "$order"
+  case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "The command athena is in ~/.local/bin, which your terminal doesn't look into yet. Logging in again is often enough." ;; esac
+fi
 
 conf="$settings/config.json"
 if [ ! -e "$conf" ]; then
@@ -66,12 +81,12 @@ if [ ! -e "$conf" ]; then
 J
   chmod 600 "$conf"
 fi
-.venv/bin/python door.py setup 2>/dev/null || echo "The button \"Send to laptop\" on the phone will not work: it needs systemd."   # throwing works without it
-.venv/bin/python update.py setup 2>/dev/null || true   # the daily look for a newer version
+.venv/bin/python athena door.py setup 2>/dev/null || echo "The button \"Send to laptop\" on the phone will not work: it needs systemd."   # throwing works without it
+.venv/bin/python athena update.py setup 2>/dev/null || true   # the daily look for a newer version
 
 # the first time, the code for the phone comes by itself; later it is in Athena, under Connect a device
 if ! grep -qs '"phone": "[0-9a-f]' "$settings/door.json" "$settings/config.json" && [ ! -s "$HOME/.cache/grab-throw/phone-line" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-  setsid /usr/bin/python3 "$here/meet.py" >/dev/null 2>&1 </dev/null &
+  setsid /usr/bin/python3 "$here/athena" scan >/dev/null 2>&1 </dev/null &
 fi
 
 if [ "$desk" = gnome ]; then
@@ -80,7 +95,7 @@ if [ "$desk" = gnome ]; then
   exit
 fi
 
-start="/usr/bin/python3 \"$here/desks\""
+start="/usr/bin/python3 \"$here/athena\" desk"
 case $desk in
   sway) echo "Add this line to ~/.config/sway/config, so that Athena starts with Sway:"; echo "  exec $start" ;;
   hypr)
@@ -102,10 +117,10 @@ NotShowIn=GNOME;
 J
   ;;
 esac
-setsid /usr/bin/python3 "$here/desks" >/dev/null 2>&1 </dev/null &
+setsid /usr/bin/python3 "$here/athena" desk >/dev/null 2>&1 </dev/null &
 n=0; sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/grab-throw/card.sock"
 while [ ! -S "$sock" ] && [ $n -lt 50 ]; do sleep .1; n=$((n + 1)); done
 [ -S "$sock" ] || { echo "The helper doesn't start. This says why:"; echo "  $start"; exit 1; }
-keys=$(/usr/bin/python3 "$here/desks" keys)
+keys=$(/usr/bin/python3 "$here/athena" desk keys)
 echo "Done. The shortcut is $keys. Another one: write {\"throw\": \"<Super><Alt>g\"} into $settings/desk.json and log in again."
 echo "The phone is set up with the code on the screen. Later it is in Athena, under Connect a device."
