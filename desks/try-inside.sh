@@ -97,9 +97,9 @@ in-session)
   else
     /usr/bin/python3 desks check 2>&1 | sed 's/^/          /'
   fi
-  try "a window is carried, goes back, is carried again and closes" /usr/bin/python3 desks/try-carry.py "$XDG_RUNTIME_DIR/grab-throw/card.sock"
+  try "a window is carried, goes back, is carried again and closes" /usr/bin/python3 desks/try-carry.py "$XDG_RUNTIME_DIR/grab-throw/card.sock" "$desk"
   if [ "$desk" = gnome ]; then
-    gnome-extensions enable names@try; sleep 3; [ -e "$HOME/missing-names" ] && [ ! -s "$HOME/missing-names" ]; say $? "this GNOME knows every name the extension uses $(tr '\n' ' ' < "$HOME/missing-names")"
+    gnome-extensions enable names@try; sleep 3; [ -e "$HOME/missing-names" ] && [ ! -s "$HOME/missing-names" ]; say $? "typing on the phone gets the keyboard, and this GNOME knows every name the extension uses $(tr '\n' ' ' < "$HOME/missing-names")"
     ! grep -A6 -E 'grab-throw|athena' /tmp/gnome.log > /tmp/complaints.log; say $? "GNOME has no complaint about the extension"; head -20 /tmp/complaints.log
   fi
 

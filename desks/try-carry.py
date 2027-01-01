@@ -1,5 +1,5 @@
 """For desks/try-inside.sh: carries a window of its own by the line that throw.py uses. No camera, no hand and no phone.
-/usr/bin/python3 desks/try-carry.py SOCKET"""
+/usr/bin/python3 desks/try-carry.py SOCKET [gnome]"""
 import json
 import socket
 import subprocess
@@ -27,6 +27,10 @@ def main():
         line.settimeout(10); line.connect(sys.argv[1])
         ask = lambda **m: said(line, back, **m)
         ask(do="hello")   # GNOME has no such word and doesn't need it
+        if "gnome" in sys.argv:   # only there
+            assert ask(do="front"), "it doesn't say what is in front"
+            assert ask(do="touch", move=[5, 5]) and ask(do="touch", scroll=[0, 10]) and ask(do="touch", text="a"), "the phone can't be the touchpad"
+            assert ask(do="hand", act="scroll down") and ask(do="hand", act="next"), "hand control can't scroll or press"
         for end in ("back", "close"):
             assert ask(do="grab", title=TITLE, x=.3, y=.5), "it can't be grabbed"
             for i in range(20): ask(do="move", x=.3 + i * .02, y=.5); time.sleep(.03)
