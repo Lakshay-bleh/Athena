@@ -38,11 +38,16 @@ final class Arrived {
                     if (asks.has("link")) link(c, asks.optString("link"));
                     else if (asks.has("text")) words(c, asks.optString("text"));
                     else files(c, w, id, asks);
-                    keep(c, id);
+                    if (!asks.optBoolean("trial")) keep(c, id);
                 }
                 w.send("{\"t\":\"kept\"}");
             } catch (Post.No e) {
                 w.send(new JSONObject().put("t", "no").put("why", e.getMessage()).toString());
+            } catch (Exception e) {
+                String why = Post.why(e);
+                if (why == null) throw e;
+                Log.w(Catch.TAG, "post", e);
+                w.send(new JSONObject().put("t", "no").put("why", why).toString());
             }
         } catch (Exception e) {
             Log.i(Catch.TAG, "post " + e.getClass().getSimpleName());   // the laptop goes on when the Wi-Fi is back
@@ -57,6 +62,15 @@ final class Arrived {
         notes(c).edit().putString("had", had.substring(Math.max(0, had.length() - 3200))).commit();   // the last hundred
     }
     private static SharedPreferences notes(Context c) { return c.getSharedPreferences("post", Context.MODE_PRIVATE); }
+
+    /** The laptop checks the way back: a few bytes go there, and it says how that went. */
+    static void trial(Context c, Wire w) {
+        try (w) {
+            byte[] b = "Athena looks whether files arrive.".getBytes(StandardCharsets.UTF_8);
+            String wrong = Post.go(() -> Door.open(c, 15_000), new JSONObject().put("trial", true), "", List.of(new Post.One("Athena test.txt", "", b.length, () -> new ByteArrayInputStream(b))), s -> { }, () -> false, 6_000);
+            w.send(new JSONObject().put("t", "trial").put("why", wrong == null ? "" : wrong).toString());
+        } catch (Exception e) { Log.i(Catch.TAG, "trial " + e.getClass().getSimpleName()); }
+    }
 
     private static void link(Context c, String url) throws Post.No {
         if (!Post.link(url)) throw new Post.No("The phone opens only web addresses.");
@@ -91,9 +105,15 @@ final class Arrived {
             });
         } catch (Exception e) {
             gone(c, NOTE);
+            if (Post.why(e) != null) room.clear();   // it would stumble again over the same half
             throw e;
         }
         gone(c, NOTE);
+        if (asks.optBoolean("trial")) { room.clear(); return; }
+        try { arrived(c, id, files, name, room); } catch (RuntimeException e) { Log.w(Catch.TAG, "told", e); }   // the files are here all the same
+    }
+
+    private static void arrived(Context c, String id, List<Post.Coming> files, String name, Downloads room) {
         Uri first = room.uris.get(0);
         try { Recent.received(c, new JSONObject().put("send", "files").put("label", name), room.uris, false); } catch (JSONException e) { /* cannot be */ }
         String type = c.getContentResolver().getType(first);
@@ -206,8 +226,9 @@ final class Arrived {
             return u;
         }
 
+        /** Android makes the file itself only when something is written. Until then it can't be found. */
         @Override public long have(int n) throws IOException {
-            try (ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(uris.get(n), "r")) { return f == null ? 0 : Math.max(0, f.getStatSize()); }
+            try (ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(uris.get(n), "r")) { return f == null ? 0 : Math.max(0, f.getStatSize()); } catch (FileNotFoundException e) { return 0; }
         }
         @Override public boolean ready(int n) { return ok.optBoolean(n); }
         @Override public InputStream read(int n) throws IOException { return c.getContentResolver().openInputStream(uris.get(n)); }

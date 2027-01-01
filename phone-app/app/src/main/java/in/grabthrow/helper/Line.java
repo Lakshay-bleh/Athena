@@ -39,8 +39,9 @@ final class Line {
         Door.met(c, Friends.seen(s.getInetAddress().getHostAddress()));
         if (asks.optString("ask").equals("health")) { w.send(new JSONObject().put("t", "health").put("steps", Care.look(c)).toString()); return false; }
         if (asks.optString("ask").equals("straight")) { w.send(new JSONObject().put("t", "straight").put("ok", Care.straight(c)).toString()); return false; }
-        if (asks.optString("ask").equals("awake")) { w.send(new JSONObject().put("t", "awake").put("ok", awake(c)).put("post", 1).toString()); return false; }
+        if (asks.optString("ask").equals("awake")) { w.send(new JSONObject().put("t", "awake").put("ok", awake(c)).put("post", 1).put("trial", 1).toString()); return false; }
         if (asks.optString("ask").equals("post")) { new Thread(() -> Arrived.serve(c, w, asks), "post").start(); return true; }
+        if (asks.optString("ask").equals("trial")) { new Thread(() -> Arrived.trial(c, w), "trial").start(); return true; }
         if (asks.optString("ask").equals("call")) { s.setSoTimeout(0); new Thread(() -> Headset.serve(c, w, asks.optString("app")), "call").start(); return true; }
         if (asks.optString("ask").equals("keys")) { JSONObject may = Keys.may(c); w.send(may.toString()); if (!may.optBoolean("ok")) return false; s.setSoTimeout(12_000); new Thread(() -> Keys.serve(c, w), "keys").start(); return true; }
         JSONObject more = Together.hear(c, asks); if (more != null) { w.send(more.toString()); return false; }

@@ -99,6 +99,13 @@ public class PostTest {
         assertEquals("Stopped.", Post.go(() -> null, new JSONObject().put("text", "milk"), "", List.of(), s -> { }, () -> true, 600));
     }
 
+    /** What the phone itself got wrong is said. A broken line isn't, because then it goes on. */
+    @Test public void whoseFault() {
+        for (Exception e : new Exception[]{new SocketException("reset"), new SocketTimeoutException(), new EOFException(), new javax.crypto.AEADBadTagException(), new IOException("closed")}) assertNull(e.toString(), Post.why(e));
+        assertEquals("The phone is full.", Post.why(new IOException("write failed: ENOSPC (No space left on device)")));
+        for (Exception e : new Exception[]{new FileNotFoundException(), new SecurityException(), new IllegalStateException(), new IOException("no place")}) assertTrue(Post.why(e).contains(e.getClass().getSimpleName()));
+    }
+
     @Test public void aFileThatChanges() throws Exception {
         AtomicInteger n = new AtomicInteger();
         try (Other o = new Other(1)) {

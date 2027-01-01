@@ -28,6 +28,15 @@ final class Post {
         No(String why) { super(why); }
     }
 
+    /** What a person is told when this phone itself stumbled, or null when only the line broke: then the laptop comes again and goes on where it stopped. */
+    static String why(Exception e) {
+        if (e instanceof java.net.SocketException || e instanceof SocketTimeoutException || e instanceof java.io.EOFException || e instanceof java.security.GeneralSecurityException) return null;
+        String s = String.valueOf(e.getMessage());
+        if (s.equals("closed") || s.equals("bad size")) return null;
+        if (s.contains("ENOSPC")) return "The phone is full.";
+        return "Athena couldn't put it into the phone's Downloads (" + e.getClass().getSimpleName() + ").";
+    }
+
     // what goes out
 
     interface Source { InputStream open() throws IOException; }
