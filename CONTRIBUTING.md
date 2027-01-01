@@ -15,7 +15,7 @@ Follow the setup steps in the [README](README.md#set-it-up). You can run the tes
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m unittest test_judge
+.venv/bin/python -m unittest tests.test_judge
 ```
 
 After changing `shell-ext/`, run `./shell-ext/update.sh` to reload it without logging out.
@@ -24,10 +24,11 @@ After changing `shell-ext/`, run `./shell-ext/update.sh` to reload it without lo
 
 - It does one thing, and the description says what a person will notice.
 - Python code is laid out with [Ruff](https://docs.astral.sh/ruff/): `ruff format`. The settings are in `pyproject.toml`.
-- The tests pass. A change to how Athena decides who holds the window comes with a test in `test_judge.py`.
-- `hand.py` and `phone-app/.../Hand.java` judge hands with the same rules. Change both together. A test compares their answers on `hands-test/hands.json` when Java is installed.
-- `whose.py` decides whose hand it is, for both cameras; the phone only tells what it sees. `python hands-test/throws.py 200` plays made-up throws and counts wrong drops and wrong refusals. Its hands are guesses, so it finds mistakes in the rules, not how good a real camera is.
-- `phone-app/.../Page.java` decides what one thing a phone screen is about. It has no rules for single apps. If it gets a screen wrong, add that screen to `screen-test/screens` without anything private in it, then change the general rule. A debug build writes each screen it reads to the phone's log, under `GrabPage`.
+- Parts are imported from the package: `from athena import carry`. One that runs as a program of its own is started as `python3 athena post.py FILE`, see `athena/__main__.py`.
+- The tests pass: `python -m unittest` runs them all. A change to how Athena decides who holds the window comes with a test in `tests/test_judge.py`.
+- `athena/hand.py` and `phone-app/.../Hand.java` judge hands with the same rules. Change both together. A test compares their answers on `tests/hands-test/hands.json` when Java is installed.
+- `athena/whose.py` decides whose hand it is, for both cameras; the phone only tells what it sees. `python tests/hands-test/throws.py 200` plays made-up throws and counts wrong drops and wrong refusals. Its hands are guesses, so it finds mistakes in the rules, not how good a real camera is.
+- `phone-app/.../Page.java` decides what one thing a phone screen is about. It has no rules for single apps. If it gets a screen wrong, add that screen to `tests/screen-test/screens` without anything private in it, then change the general rule. A debug build writes each screen it reads to the phone's log, under `GrabPage`.
 - If it touches the camera, the hand or the animation, say which devices you tried it on.
 - Changes people will notice are added to `CHANGELOG.md` under "Unreleased".
 - A change people will notice also updates its page in `docs/guide/`, which is what the website shows.

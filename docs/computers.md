@@ -20,7 +20,7 @@ The other computer asks before it lets something in, until you choose "Always" t
 
 "Recent throws" names the computer. Undo works from both sides where the desktop has the Undo button, and that is only GNOME for now.
 
-`python3 mates.py list` shows the computers. `always NAME`, `ask NAME` and `forget NAME` change one.
+`athena computers list` shows the computers. `always NAME`, `ask NAME` and `forget NAME` change one.
 
 ## How it is kept safe
 

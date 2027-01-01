@@ -50,17 +50,17 @@ Neither has been tried on a real Mac yet.
 
 With Python 3.12. The permissions then belong to the terminal it is started from.
 
-    python mac/package/package.py icon
+    python athena/mac/package/package.py icon
     pyinstaller mac/package/athena.spec
-    python mac/package/package.py 0.1.0
+    python athena/mac/package/package.py 0.1.0
 
 makes the disk image for the kind of Mac it runs on.
 
 ## Tests
 
     python -m unittest test_mac
-    ATHENA_SYSTEM=mac python laptop/stage.py <photos> <pictures>    any computer: real hand detection and messages, windows that are only numbers
-    python laptop/proof.py <photos> <pictures> [Athena.app/Contents/MacOS/Athena]    a Mac only for tests: real windows, opened and closed
+    ATHENA_SYSTEM=mac python -m athena.laptop.stage <photos> <pictures>    any computer: real hand detection and messages, windows that are only numbers
+    python -m athena.laptop.proof <photos> <pictures> [Athena.app/Contents/MacOS/Athena]    a Mac only for tests: real windows, opened and closed
 
 `<photos>` holds `fist.jpg` and `woman_hands.jpg` from `https://storage.googleapis.com/mediapipe-assets/`.
 

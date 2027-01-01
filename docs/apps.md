@@ -51,7 +51,7 @@ The phone doesn't read this file. `private` in it makes the laptop open only the
 - **An installed web page**, or an app that is only a wrapped website, carries its own address. The phone reads it there and sends it along with a throw. Chrome draws these pages itself, so the phone knows which one is open only if the window has the page's name.
 - **An app whose website names it.** Android has a public file for this, `/.well-known/assetlinks.json`. The laptop asks only the domain the package is named after (`com.example.shop`: `example.com` and `www.example.com`) when you throw the app for the first time.
 
-`python bring.py sites` asks that for all your apps at once, so the first throw is quicker. Each website gets the same request for its own file and hears nothing about your other apps. Your network's name server does see all those names within a minute, so Athena never does this by itself, and it leaves out apps that sound like money, health, faith or love.
+`python3 athena bring.py sites` asks that for all your apps at once, so the first throw is quicker. Each website gets the same request for its own file and hears nothing about your other apps. Your network's name server does see all those names within a minute, so Athena never does this by itself, and it leaves out apps that sound like money, health, faith or love.
 
 ## What the laptop opens
 
@@ -72,11 +72,11 @@ A private screen or a `private` app skips 1 to 6. For an app that isn't in the l
 ## Checking
 
 ```sh
-python check_apps.py                  # the list, no network
-python check_apps.py online Flipkart  # also asks the search address and the Play Store page of each package
+python3 athena check_apps.py                  # the list, no network
+python3 athena check_apps.py online Flipkart  # also asks the search address and the Play Store page of each package
 python -m unittest test_judge
-python bring.py coverage              # what each app on your phone reaches
-python bring.py sites                 # asks websites which of your other apps are theirs, see above
+python3 athena bring.py coverage              # what each app on your phone reaches
+python3 athena bring.py sites                 # asks websites which of your other apps are theirs, see above
 ```
 
 `coverage` reads `~/.cache/grab-throw/phone-apps.json` (`[{"package": "...", "label": "..."}]`), or the file you name. The levels are `exact`, `search`, `own app`, `front page`, `picture only` and `stays on the phone` (a private app without a website: nothing is sent but its name).

@@ -5,8 +5,8 @@ Plug a webcam in, or use the one in your laptop. With `"camera": "auto"`, which 
 To choose another, use the settings window on GNOME, or anywhere:
 
 ```sh
-python3 lens.py          # lists the cameras, and says what is wrong when none works
-python3 lens.py use 2    # that one from now on; "auto" is any webcam, "off" an old Android phone
+athena cameras          # lists the cameras, and says what is wrong when none works
+athena cameras use 2    # that one from now on; "auto" is any webcam, "off" an old Android phone
 ```
 
 The list asks only the driver. No camera is switched on for it. A chosen camera is kept by its own name, so it is found again when its number has changed. If it isn't plugged in, Athena says so and takes no other.

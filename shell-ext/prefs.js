@@ -19,7 +19,7 @@ const paired = () => { try { return /"phone": "[0-9a-f]/.test(new TextDecoder().
 
 /** The cameras that can see a hand, as [what to keep, name, path now]. lens.py knows infrared ones and entries without pictures; it switches nothing on. */
 const webcams = (home) => {
-  try { return JSON.parse(new TextDecoder().decode(GLib.spawn_sync(null, ['/usr/bin/python3', `${home}/lens.py`, 'list', '--json'], null, GLib.SpawnFlags.DEFAULT, null)[1])).map((c) => [c.keep, c.name, c.path]); } catch { return []; }
+  try { return JSON.parse(new TextDecoder().decode(GLib.spawn_sync(null, ['/usr/bin/python3', `${home}/athena`, 'lens.py', 'list', '--json'], null, GLib.SpawnFlags.DEFAULT, null)[1])).map((c) => [c.keep, c.name, c.path]); } catch { return []; }
 };
 /** The address of a network camera can hold a password, so it is never shown. */
 const known = (c) => (/^[a-z][a-z0-9+.-]*:\/\//i.test(c) ? 'A network camera' : c);
@@ -41,11 +41,11 @@ export default class Settings extends ExtensionPreferences {
       if (row._id) row.disconnect(row._id); row._id = row.connect('notify::selected', () => list[row.selected] && changed(list[row.selected][0]));
     };
     let home = `${GLib.get_home_dir()}/code/grab-throw`; try { home = new TextDecoder().decode(GLib.file_get_contents(`${GLib.get_user_config_dir()}/grab-throw/folder`)[1]).trim() || home; } catch { /* installed long ago */ }
-    const opens = (group, title, file, ...args) => { const r = new Adw.ActionRow({title, activatable: true}); r.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'})); r.connect('activated', () => { try { Gio.Subprocess.new(['/usr/bin/python3', `${home}/${file}`, ...args], Gio.SubprocessFlags.NONE); } catch (e) { window.add_toast(new Adw.Toast({title: e.message})); } }); group.add(r); };
+    const opens = (group, title, file, ...args) => { const r = new Adw.ActionRow({title, activatable: true}); r.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'})); r.connect('activated', () => { try { Gio.Subprocess.new(['/usr/bin/python3', `${home}/athena`, file, ...args], Gio.SubprocessFlags.NONE); } catch (e) { window.add_toast(new Adw.Toast({title: e.message})); } }); group.add(r); };
     opens(phone, 'Set up a phone with a code', 'meet.py');
     for (const [title, key, name] of [['One clipboard', 'one_clipboard', 'clip'], ['Lock when my phone leaves', 'lock_when_away', 'leave']]) {
       const r = new Adw.SwitchRow({title, active: conf[key] === true}); phone.add(r);
-      r.connect('notify::active', () => { keep({[key]: r.active}); try { Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/asone.py`, 'switch', name, r.active ? 'on' : 'off'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE); } catch { /* the phone hears it later */ } });
+      r.connect('notify::active', () => { keep({[key]: r.active}); try { Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/athena`, 'asone.py', 'switch', name, r.active ? 'on' : 'off'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE); } catch { /* the phone hears it later */ } });
     }
 
     const finger = new Adw.SwitchRow({title: 'Phone as touchpad and keyboard', subtitle: 'A sign stays on the screen while it is in use', active: conf.phone_mouse === true});
@@ -74,7 +74,7 @@ export default class Settings extends ExtensionPreferences {
     const same = new Adw.SwitchRow({title: 'Only the hand that grabbed can put it down', subtitle: 'Or the hand it was given to with a fist bump', active: conf.same_hand !== false});
     same.connect('notify::active', () => { keep({same_hand: same.active ? undefined : false}); }); whose.add(same);
     for (const [title, subtitle, way] of [['Teach the laptop my hand', 'Half a minute. Only numbers are kept', 'laptop'], ['Teach the phone my hand', '', 'phone'], ['Forget my hand', '', 'forget']]) {
-      const r = new Adw.ActionRow({title, subtitle, activatable: true}); whose.add(r); r.connect('activated', () => { try { Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/teach.py`, way], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE); } catch (e) { window.add_toast(new Adw.Toast({title: e.message})); } });
+      const r = new Adw.ActionRow({title, subtitle, activatable: true}); whose.add(r); r.connect('activated', () => { try { Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/athena`, 'teach.py', way], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE); } catch (e) { window.add_toast(new Adw.Toast({title: e.message})); } });
     }
     const beep = new Adw.SwitchRow({title: 'Sounds', subtitle: 'When off, a small sign shows that the camera is on', active: conf.sounds !== false});
     beep.connect('notify::active', () => keep({sounds: beep.active ? undefined : false})); more.add(beep);
@@ -90,7 +90,7 @@ export default class Settings extends ExtensionPreferences {
     let v = ''; try { v = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(GLib.build_filenamev([GLib.get_home_dir(), '.cache', 'grab-throw', 'update.json']))[1])).new ?? ''; } catch { /* never looked */ }
     if (!v) return;
     const row = new Adw.ActionRow({title: `Athena ${v.slice(1)} is there`}), go = new Gtk.Button({label: 'Update', valign: Gtk.Align.CENTER, css_classes: ['suggested-action']});
-    go.connect('clicked', () => { go.sensitive = false; row.subtitle = 'A notice tells you when it is done'; Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/update.py`, 'now'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE); });
+    go.connect('clicked', () => { go.sensitive = false; row.subtitle = 'A notice tells you when it is done'; Gio.Subprocess.new([`${home}/.venv/bin/python`, `${home}/athena`, 'update.py', 'now'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE); });
     row.add_suffix(go); group.add(row);
   }
 
