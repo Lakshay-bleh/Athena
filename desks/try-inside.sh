@@ -62,15 +62,15 @@ session)
   export XDG_CURRENT_DESKTOP; cd "$here" && exec dbus-run-session -- sh "$me" in-session "$2" ;;
 in-session)
   desk=$2; conf=$HOME/.config/grab-throw
-  shell_on() { timeout 1500 gnome-shell --headless --wayland --wayland-display wayland-gnome --virtual-monitor 1280x800 >/tmp/gnome.log 2>&1 & export WAYLAND_DISPLAY=wayland-gnome; wait_for 'gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.freedesktop.DBus.Peer.Ping'; }
+  shell_on() { timeout 1500 gnome-shell --headless --wayland --wayland-display wayland-gnome-$$ --virtual-monitor 1280x800 >/tmp/gnome.log 2>&1 & export WAYLAND_DISPLAY=wayland-gnome-$$; wait_for 'gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.freedesktop.DBus.Peer.Ping'; }
   case $desk in
     gnome) gnome-shell --version   # it starts after the installation, as on the day somebody logs in again
       DBUS_SYSTEM_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address 2>/dev/null); export DBUS_SYSTEM_BUS_ADDRESS ;;   # GNOME needs a system bus. This one is empty: no logind behind it
     xfce) export DISPLAY=:7 XDG_SESSION_TYPE=x11; timeout 1500 Xvfb :7 -screen 0 1280x800x24 >/tmp/x.log 2>&1 & sleep 2; xfwm4 >/tmp/$desk.log 2>&1 & sleep 2 ;;
     sway) export XDG_SESSION_TYPE=wayland; WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 timeout 1500 sway --unsupported-gpu -c /dev/null >/tmp/$desk.log 2>&1 &
-      wait_for 'ls "$XDG_RUNTIME_DIR"/sway-ipc.*'; SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1); WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls -t | grep -x 'wayland-[0-9]*' | head -1); export SWAYSOCK WAYLAND_DISPLAY ;;
-    kde) export XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-kde; timeout 1500 kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen --socket wayland-kde >/tmp/$desk.log 2>&1 &
-      wait_for '[ -S "$XDG_RUNTIME_DIR/wayland-kde" ]' ;;
+      wait_for 'ls "$XDG_RUNTIME_DIR"/sway-ipc.*'; SWAYSOCK=$(ls -t "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1); WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls -t | grep -x 'wayland-[0-9]*' | head -1); export SWAYSOCK WAYLAND_DISPLAY ;;
+    kde) export XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-kde-$$; timeout 1500 kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen --socket "$WAYLAND_DISPLAY" >/tmp/$desk.log 2>&1 &
+      wait_for '[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]' ;;
   esac
 
   # what was there before, which has to be there afterwards
@@ -94,12 +94,14 @@ in-session)
     gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.gnome.Shell.Extensions.GetExtensionInfo grab-throw@local > /tmp/info.log 2>&1
     grep -q "'state': <1.0>" /tmp/info.log; say $? "the extension runs $(grep -o "'error': <[^>]*>" /tmp/info.log)"
     [ -S "$XDG_RUNTIME_DIR/grab-throw/card.sock" ]; say $? "it listens for throw.py"
+    gnome-extensions enable names@try; sleep 3   # it also leaves the overview, where nothing is in front
   else
     /usr/bin/python3 desks check 2>&1 | sed 's/^/          /'
   fi
-  try "a window is carried, goes back, is carried again and closes" /usr/bin/python3 desks/try-carry.py "$XDG_RUNTIME_DIR/grab-throw/card.sock" "$desk"
+  carried="carried, goes back, is carried again and closes"; [ "$desk" != kde ] || carried="taken, let go and closed (nothing drawn: no frames from KWin in here)"
+  try "a window is $carried" /usr/bin/python3 desks/try-carry.py "$XDG_RUNTIME_DIR/grab-throw/card.sock" "$desk"
   if [ "$desk" = gnome ]; then
-    gnome-extensions enable names@try; sleep 3; [ -e "$HOME/missing-names" ] && [ ! -s "$HOME/missing-names" ]; say $? "typing on the phone gets the keyboard, and this GNOME knows every name the extension uses $(tr '\n' ' ' < "$HOME/missing-names")"
+    [ -e "$HOME/missing-names" ] && [ ! -s "$HOME/missing-names" ]; say $? "typing on the phone gets the keyboard, and this GNOME knows every name the extension uses $(tr '\n' ' ' < "$HOME/missing-names")"
     ! grep -A6 -E 'grab-throw|athena' /tmp/gnome.log > /tmp/complaints.log; say $? "GNOME has no complaint about the extension"; head -20 /tmp/complaints.log
   fi
 

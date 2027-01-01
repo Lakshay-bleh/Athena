@@ -1,5 +1,6 @@
 """For desks/try-inside.sh: carries a window of its own by the line that throw.py uses. No camera, no hand and no phone.
-/usr/bin/python3 desks/try-carry.py SOCKET [gnome]"""
+/usr/bin/python3 desks/try-carry.py SOCKET [gnome|kde]
+KWin in a container gives no program its frames (a bare GTK window gets none either), so there nothing can be seen moving: only that it is taken, let go and closed."""
 import json
 import socket
 import subprocess
@@ -35,7 +36,9 @@ def main():
             assert ask(do="grab", title=TITLE, x=.3, y=.5), "it can't be grabbed"
             for i in range(20): ask(do="move", x=.3 + i * .02, y=.5); time.sleep(.03)
             assert ask(do="busy"), "nothing is in the hand"
-            if end == "back":
+            if "kde" in sys.argv and end == "back":
+                ask(do="gone"); assert not ask(do="busy"), "it is still in the hand"
+            elif end == "back":
                 assert ask(do="back"), "it doesn't go back"
                 since = time.monotonic()
                 while ask(do="busy"):   # the way home is short, but without a graphics card slow

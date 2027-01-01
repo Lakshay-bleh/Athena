@@ -14,7 +14,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 const from = {Main: 'resource:///org/gnome/shell/ui/main.js', Photo: 'resource:///org/gnome/shell/ui/screenshot.js'};
 export default class Names extends Extension {
   async enable() {
-    const gone = [], has = {global};
+    const main = await import(from.Main), gone = [], has = {global};
     for (const name of [$names]) {
       const [first, ...rest] = name.split('.');
       try { has[first] ??= from[first] ? await import(from[first]) : (await import('gi://' + first)).default; } catch (e) { gone.push(first + ': ' + e.message); continue; }
@@ -26,6 +26,7 @@ export default class Names extends Extension {
       if (!keys._take({text: 'A trial', ratio: .46})) gone.push('typing on the phone: no keyboard');
       keys.end();
     } catch (e) { gone.push('typing on the phone: ' + e.message); }
+    main.overview.hide();
     GLib.file_set_contents(GLib.get_home_dir() + '/missing-names', [...new Set(gone)].join('\n'));
   }
   disable() {}
