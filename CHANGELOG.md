@@ -7,6 +7,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 ### Added
 
 - 203 more apps are known by name, 562 in all. [How each was checked](docs/apps.md#the-whole-list-asked-on-31-december-2026).
+- "Athena: Set up phone" is also found by searching for "scan", "QR" or "connect".
 - Grainy pictures, as cheap webcams make them in the evening, are smoothed before the hand is looked for. On photos with added noise an open hand was found in 96% instead of 74%, a fist in 97% instead of 72%.
 - Webcams are found by themselves, whatever their size, shape or speed. Infrared cameras and entries without pictures are left out. Tested with stand-ins only; please report how yours does.
 - `python3 lens.py` lists the cameras and chooses one, which is then found again when its number changes. The settings window has the same list.

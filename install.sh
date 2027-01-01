@@ -97,6 +97,7 @@ cat > "$apps/in.grabthrow.Meet.desktop" <<J
 Type=Application
 Name=Athena: Set up phone
 Comment=One picture code, and the phone and this laptop know each other
+Keywords=scan;scanner;qr;code;connect;pair;link;laptop;phone;
 Exec=/usr/bin/python3 "$here/meet.py"
 Icon=$here/docs/athena.svg
 Categories=Utility;
