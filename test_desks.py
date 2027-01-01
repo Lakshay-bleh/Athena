@@ -1,4 +1,4 @@
-import json, os, shutil, subprocess, sys, tempfile, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -70,6 +70,12 @@ class Install(unittest.TestCase):
         # nothing here may reach the systemd or the desktop of the computer that runs the tests
         r = self.sh("--remove", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere", XDG_CURRENT_DESKTOP="none"); self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual([f for f in ours if (h / f).exists()], []); self.assertEqual([f for f in yours if not (h / f).exists()], [])
+
+    def test_remove_knows_everything_the_installer_makes(self):
+        made, gone = (HERE / "install.sh").read_text(), (HERE / "desks/remove.sh").read_text()
+        names = re.search(r"for n in (Book .*?); do", gone).group(1).split()
+        self.assertEqual(set(re.findall(r'\$apps/in\.grabthrow\.(\w+)\.desktop"', made)) - set(names), set())
+        self.assertEqual([f.name for f in (HERE / "shell-ext").glob("*.js") if f"$ext/{f.name}" not in gone], [])
 
 
 @unittest.skipUnless(subprocess.run(["/usr/bin/python3", "-c", "import gi, cairo; gi.require_version('Gtk', '3.0'); from gi.repository import Gtk"], capture_output=True).returncode == 0 if Path("/usr/bin/python3").exists() else False, "needs GTK 3")
