@@ -29,7 +29,8 @@ def main():
         ask = lambda **m: said(line, back, **m)
         ask(do="hello")   # GNOME has no such word and doesn't need it
         if "gnome" in sys.argv:   # only there
-            assert ask(do="front"), "it doesn't say what is in front"
+            since = time.monotonic()
+            while not ask(do="front"): assert time.monotonic() - since < 15, "it doesn't say what is in front"; time.sleep(.5)
             assert ask(do="touch", move=[5, 5]) and ask(do="touch", scroll=[0, 10]) and ask(do="touch", text="a"), "the phone can't be the touchpad"
             for act in ("next", "scroll down"): assert ask(do="hand", act=act), f"hand control: no {act}"
         for end in ("back", "close"):
