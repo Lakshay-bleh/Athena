@@ -1,14 +1,16 @@
 <resources>
-    <color name="icon">#FFE6EE</color>
-    <color name="paper">#FFF5F8</color>
+    <color name="icon">#FF9DB5</color>
+    <color name="paper">#FFFAF1</color>
+    <color name="cloth">#FFEFEE</color>
+    <color name="check">#FFD0DA</color>
+    <color name="line">#3B1F33</color>
+    <color name="ink">#3B1F33</color>
+    <color name="soft">#7A576C</color>
+    <color name="tomato">#CF3826</color>
     <color name="card">#FFFFFF</color>
-    <color name="ink">#5A2340</color>
-    <color name="soft">#A4688A</color>
-    <color name="rose">#F2578A</color>
-    <color name="blush">#FFE1EB</color>
-    <color name="butter">#FFF0CC</color>
-    <color name="sky">#E0EBFF</color>
-    <color name="mint">#DDF5E6</color>
-    <color name="lilac">#EEE4FF</color>
+    <color name="blush">#FFC4D1</color>
+    <color name="butter">#FFE08A</color>
+    <color name="lilac">#DCCDFB</color>
+    <color name="tape">#CCFFD15C</color>
     <bool name="day">true</bool>
 </resources>
