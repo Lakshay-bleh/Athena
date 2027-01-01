@@ -125,7 +125,7 @@ def window():
         css = Gtk.CssProvider(); css.load_from_data('window.pair { background: #FFE6EE; color: #8A2F55; } .pair .big { font-family: "Patrick Hand", "Noto Sans"; font-size: 32px; } .pair .say { font-size: 16px; } .pair picture { background: white; border-radius: 18px; padding: 14px; }', -1)
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
         w = Adw.ApplicationWindow(application=app, title="Connect the phone", default_width=460, default_height=600, css_classes=["pair"])
-        f = tempfile.NamedTemporaryFile(suffix=".png"); q = cv2.copyMakeBorder(cv2.QRCodeEncoder.create().encode(text), 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=255); cv2.imwrite(f.name, cv2.resize(q, None, fx=9, fy=9, interpolation=cv2.INTER_NEAREST))
+        f = tempfile.NamedTemporaryFile(suffix=".png"); q = cv2.copyMakeBorder(cv2.QRCodeEncoder.create().encode(text), 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255); cv2.imwrite(f.name, cv2.resize(q, None, fx=9, fy=9, interpolation=cv2.INTER_NEAREST))
         big, say = Gtk.Label(label="Connect your phone", css_classes=["big"]), Gtk.Label(label=own.words("On {phone}: Settings, Developer options, Wireless debugging, then “Pair device with QR code”. Once is enough; it stays until you remove this laptop there."), css_classes=["say"], wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=42)
         pic = Gtk.Picture.new_for_filename(f.name); pic.set_size_request(290, 290); pic.set_halign(Gtk.Align.CENTER); f.close()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, valign=Gtk.Align.CENTER, vexpand=True, margin_start=26, margin_end=26, margin_bottom=26)

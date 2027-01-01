@@ -17,6 +17,7 @@ def codes(text, size=300):
     """The code for the phone's camera."""
     import cv2
     q = cv2.QRCodeEncoder_create().encode(text)
+    q = cv2.copyMakeBorder(q, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255)   # scanners need it
     k = max(1, size // q.shape[0])
     return cv2.resize(q, None, fx=k, fy=k, interpolation=cv2.INTER_NEAREST)
 

@@ -50,7 +50,7 @@ What lands is the real thing: the same web page at the same place, the same seco
 You need:
 
 - Linux with Python 3.12 or newer and Chrome. Desktop: GNOME 46 to 51, Plasma 6, Cinnamon (Mint), XFCE, Sway or Hyprland. [What works where](docs/desktops.md), [what goes along from which program](docs/programs.md)
-- An Android 11+ phone. Athena's own app on it is all the two need
+- An Android 11+ phone. The app that can be downloaded today also needs [KDE Connect](https://kdeconnect.kde.org/) on both; the next one won't
 - A webcam. No webcam? An [old Android phone](#use-an-old-phone-as-the-camera) can be the camera
 
 **1. The laptop**
@@ -68,7 +68,18 @@ Once a day it asks GitHub whether there is a new release. If so, one quiet notic
 
 Firefox tells the address of its page once this is switched on, and Firefox started again: `gsettings set org.gnome.desktop.interface toolkit-accessibility true`. For the exact chat in WhatsApp, Telegram, Instagram, Teams or Google Messages, and to close the thrown tab, it needs the add-on too. Open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on", pick `chrome-addon/manifest.json`, and say yes if Ubuntu asks whether it may talk to Athena. Firefox forgets it when it closes; to keep it, the add-on has to be [signed by Mozilla](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/).
 
-**3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. The installer has opened a window with a picture code on the laptop; later it is "Athena: Set up phone" among the apps. In the phone app tap "Scan the laptop's code". The two know each other then, and the app lists the few switches Android wants from you, each with a button to its page. You can scan again at any time; nothing that works is lost.
+**3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. Open it once and allow the camera. To grab things from the phone too, turn on its accessibility service.
+
+**This app, 3.2, can't scan the laptop's code yet.** Close the window with the picture code, which waits for the next app, and connect the two like this:
+
+1. Install KDE Connect on the laptop (`sudo apt install kdeconnect`, or your system's own way) and on the phone, and pair them there.
+2. `kdeconnect-cli -a --id-only` shows the phone's id. Write it into `~/.config/grab-throw/config.json`:
+
+```json
+{"phone": "your phone's id", "camera": "auto"}
+```
+
+The next app needs neither: it scans the code once, and the two know each other.
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 

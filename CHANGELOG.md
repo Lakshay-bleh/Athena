@@ -7,6 +7,8 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 ### Added
 
 - 203 more apps are known by name, 562 in all. [How each was checked](docs/apps.md#the-whole-list-asked-on-31-december-2026).
+- Picture codes have the full white edge scanners expect. 299 of 300 random codes were read at the first look, 295 before.
+- The README says how to connect the phone app that can be downloaded now, 3.2. It described the scanner of the next one.
 - The hand finder is loaded in less than half the time, .3 instead of .7 seconds on the laptop it was measured on. With a webcam at the laptop a throw can start that much sooner; a camera phone on the Wi-Fi still needs its own 3 seconds.
 - "Athena: Set up phone" is also found by searching for "scan", "QR" or "connect".
 - Grainy pictures, as cheap webcams make them in the evening, are smoothed before the hand is looked for. On photos with added noise an open hand was found in 96% instead of 74%, a fist in 97% instead of 72%.
