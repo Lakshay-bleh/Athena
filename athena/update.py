@@ -196,12 +196,12 @@ def units():
 
 
 def not_known():
-    """A version from before the command "athena" and its one window doesn't know what starts them,
-    so that goes before that one comes."""
-    if packed():
-        return
-    name = "in.grabthrow.Athena.desktop"
-    for f in (COMMAND, APPS / name, desktop() / "Athena.desktop"):
+    """A version from before the command "athena", or from before its one window, doesn't know what
+    starts them, so that goes before that one comes."""
+    mine = [] if packed() else [COMMAND]
+    if not (ROOT / "athena/desks/entries.sh").exists():
+        mine += APPS / "in.grabthrow.Athena.desktop", desktop() / "Athena.desktop"
+    for f in mine:
         try:
             if f'"{ROOT}/athena"' in f.read_text():
                 f.unlink()

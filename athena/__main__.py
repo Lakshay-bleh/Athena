@@ -105,6 +105,8 @@ def main():
         return run(word, *more)
     if word in ("--help", "-h", "help"):
         return usage()
+    if word == "setup":
+        word = "scan"  # its name for a few days; an entry among the apps may still say it
     if word not in WORDS:
         sys.exit(f"Athena doesn't know the word {word}. athena --help lists them.")
     if more[:1] in (["--help"], ["-h"]):

@@ -36,7 +36,11 @@ class Command(unittest.TestCase):
             self.assertIn(("home.py", "--page", page), started)
 
     def test_without_a_word_it_is_the_window(self):
-        for words, more in (([], ["home.py"]), (["check"], ["home.py", "--page", "check"])):
+        for words, more in (
+            ([], ["home.py"]),
+            (["check"], ["home.py", "--page", "check"]),
+            (["setup"], ["home.py", "--page", "android"]),
+        ):
             with (
                 mock.patch.object(sys, "argv", ["athena", *words]),
                 mock.patch.object(sys, "platform", "linux"),
@@ -109,6 +113,13 @@ class Command(unittest.TestCase):
                         f.write_text(f'/usr/bin/python3 "{where}/athena"')
                     update.not_known()
                     self.assertEqual([f.exists() for f in files], [there] * 3)
+                # it knows the command, but not the one window
+                (d / "athena").mkdir()
+                (d / "athena/__main__.py").write_text("")
+                for f in files:
+                    f.write_text(f'/usr/bin/python3 "{d}/athena"')
+                update.not_known()
+                self.assertEqual([f.exists() for f in files], [True, False, False])
 
 
 if __name__ == "__main__":
