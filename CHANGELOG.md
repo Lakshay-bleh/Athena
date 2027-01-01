@@ -6,11 +6,90 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Added
 
+- Phone app 3.26: a new look, and a home in four pages (Throw, Laptop, Notes, Help) that fit a phone's screen without scrolling. It has everything marked below as needing a phone app between 3.9 and 3.25.
+- 203 more apps are known by name, 562 in all. [How each was checked](docs/apps.md#the-whole-list-asked-on-31-december-2026).
+- All Python code is laid out the usual way, one statement a line and at most 100 letters wide. Each file was compared with the one before: the same program, every remark kept.
+- A description for app stores (AppStream), and the checks KDE runs: licences, JSON, XML and YAML. All four pass.
+- Running install.sh while the phone was just talking to the laptop could leave nobody listening for it. "Check & fix" couldn't repair that either; now it does.
+- Picture codes have the full white edge scanners expect. 299 of 300 random codes were read at the first look, 295 before.
+- The README says how to connect the phone app that can be downloaded now, 3.2. It described the scanner of the next one.
+- The hand finder is loaded in less than half the time, .3 instead of .7 seconds on the laptop it was measured on. With a webcam at the laptop a throw can start that much sooner; a camera phone on the Wi-Fi still needs its own 3 seconds.
+- "Athena: Set up phone" is also found by searching for "scan", "QR" or "connect".
+- Grainy pictures, as cheap webcams make them in the evening, are smoothed before the hand is looked for. On photos with added noise an open hand was found in 96% instead of 74%, a fist in 97% instead of 72%.
+- Webcams are found by themselves, whatever their size, shape or speed. Infrared cameras and entries without pictures are left out. Tested with stand-ins only; please report how yours does.
+- `python3 lens.py` lists the cameras and chooses one, which is then found again when its number changes. The settings window has the same list.
+- `camera_turn` for a camera that is upside down or on its side, `camera_zoom` for a very wide lens, and network cameras by their address. `mirrored` now also puts the movement right, not only left and right hands.
+- Cameras of recent Intel laptops through PipeWire. Never tried on such a laptop.
+- When a camera doesn't work, Athena says why: missing, in use and by which program, not allowed, or covered.
+- "Ask my laptop" on the phone's touchpad: a tap on "Allow" on the laptop switches it on. "Athena: Phone" on the laptop has the same switch, and both have a new look. Needs the phone app 3.23.
+- The phone app says when the laptop doesn't know it any more, and a tap there scans the code again. Needs the phone app 3.23.
+- Only the hand that grabbed can put it down, or the one it was given to with a fist bump. Nobody is ever asked for a key or a fingerprint. A camera can't prove whose hand it is, so this is a safeguard and not a lock. Needs the phone app 3.22.
+- Give it to someone else with a fist bump in front of either camera. It isn't recognised every time yet; then nothing changes.
+- "Teach my hand": half a minute for each camera. Only numbers are kept, and you can delete them.
+- A throw between phones can also go to a device whose camera isn't in it, such as the laptop or a TV: carry the thing for a moment, and their names stand below the card. Move the hand left or right to choose, and open it. The last choice is marked the next time.
+- With more than one device, both volume buttons start at once with the device of the last time. The tile still asks which.
+- Athena tells you once when there is a new version and updates with one tap. If the new one doesn't start, the old one comes back. It can be switched off.
+- A newer phone app comes straight from your laptop; Android asks before installing. Needs the phone app 3.22.
+- Tablets and unfolded phones use the whole screen, and nothing is lost when you turn or unfold them. Needs the phone app 3.22; not yet tried on a real one.
+- Phone and laptop find each other on another Wi-Fi or on either one's hotspot, without pairing again. Needs the phone app 3.22.
+- A WhatsApp group call or call link goes on in WhatsApp on the laptop and ends on the phone, with WhatsApp's own "Join here". WhatsApp must be open in Chrome. Not yet tried in a real group call. WhatsApp doesn't offer this for calls between two people; those still come over Bluetooth.
+- The window of a moved call shows the other person's voice as a moving bar.
+- Set up a phone with one picture code; the app then lists what Android still needs.
+- Scan pages with the phone straight into the window that is open on the laptop.
+- Super+K: the laptop's keyboard and mouse on the phone, never in passwords. Hold Esc to leave.
+- Typing on the phone and its screen here now also exist for Plasma 6, Sway, Hyprland, X11 desktops, Windows and Mac. Not yet tried on a real one of these. They end when the computer locks.
+- Two computers can throw to each other: links at their place, tabs, text, files and folders. Pair them by typing a short code; no camera is needed. The other one asks first, and a throw waits while it sleeps. Tried only with two copies on one computer.
+- With another computer paired, its name stands below the card: move the hand left or right to choose where it goes. The last choice is remembered.
+- Athena now brings files, links and copied text over her own line, both ways, and needs no other program for it. What stopped halfway goes on where it was. An older phone app still works the way it did. Not yet tried between a real phone and a laptop.
+- "Send to your laptop" stands in the share menu of every phone app. Needs the newest phone app; not yet tried on a real phone.
+- "Athena: Phone" on the laptop: the phone's battery and music, ringing it, and sending files. The phone has buttons for the laptop's music and volume. Not yet tried with a real phone.
+- The phone as touchpad and keyboard for the laptop, on GNOME. It is off until you switch on "Phone as touchpad and keyboard" in Athena's settings, and a sign shows while it is in use. Not yet tried with a real phone.
+- Commands the phone may start on the laptop. There are none until you write one down in "Athena: Phone"; the phone only hears its name. Not yet tried with a real phone.
+- iPhone and iPad: the laptop gives them a small page, opened by scanning a code, without an app. Throws land there, and photos, files, links and text come back. Needs Linux. Not yet tried on a real iPhone or iPad. [How it works](docs/iphone.md)
+- The phone as the laptop's webcam and microphone: tap "Use as webcam" there, or throw its camera app. Needs the newest phone app and Linux. Not yet tried with a real phone or in a real meeting. [What it needs](docs/webcam.md)
+- More programs tell where you are: the page, slide, sheet or line in office and code files, picked files in more file managers, and marked words in any browser. What can't open at that place on the phone says where you were. Not yet tried in the real programs. [Program by program](docs/programs.md)
+- The page of a thick PDF is found from the words on the phone's screen. Needs the newest phone app; not yet tried on a real one.
+- Links from the phone open in your own standard browser, no longer always in Chrome.
+- Teach hand control your own signs. They are kept only on the laptop, as numbers.
+- A receiving screen for Android TV: videos, pictures, PDFs and web pages. Not yet tried on a real TV.
+- A frame made with both hands, or Super+Shift+M, shows the phone's screen on the laptop. Needs scrcpy and Wireless debugging.
+- Windows and Mac: the same throws with a tray or menu bar icon, the card and pairing by code. Tried only on a stand-in for these systems so far, not on a real one: see docs/windows.md and docs/mac.md.
+- Songs and videos go on at the same second in more apps, long pages at the words you were reading or had marked, Google Maps with start, stops and way of travel, and shops with the chosen size and colour. A half-written mail or message comes along as a draft and is never sent for you. On websites other than chats this needs one switch in the add-on's options.
+- Several files or a whole folder go in one throw, both ways.
+- "Undo" for ten seconds after a throw, on both screens or with Super+Z: it goes back to where it was.
+- Find my phone and find my laptop: the other one rings, also when it is silent.
+- Off until you switch them on: notifications of the phone on the laptop, with reply; one clipboard for text; and locking the laptop when the phone has left.
+- Discord, Slack, Teams and Messenger chats go from the laptop to the phone by their own address, and Google Messages both ways by the number. Where the exact chat can't be known, the app opens and says so. Messenger and Google Messages are no longer searched by name.
+- Firefox: the page in front goes with its exact address, and the add-on can be loaded there too. Edge with a profile's name in its title is understood.
+- A PDF opens at the page it was on, also when its viewer doesn't tell the page, such as Google Drive on the phone or Chrome on the laptop. The page is found from the picture of the screen.
+- Check & fix finds Athena on the phone again when its port has changed.
+- Text lands in the box you are typing in, never in a password box, and nothing is sent. Several picked tabs go together, and the add-on's button throws all of a window. Todoist and Obsidian open at the exact place.
+- A throw to a phone that is asleep or away waits and lands when it is back. It can be taken back in Recent throws. Needs the phone app 3.21.
+- Super+Shift+G throws to every paired device. Each phone asks its owner first, unless they chose "Always". Needs the phone app 3.21.
+- Hand control with Super+J: point right or left for the next or last slide, up or down for the volume, two fingers to scroll or take a screenshot, a thumb up to play or pause. It ends by itself after 45 seconds without a hand.
+- The laptop side runs on GNOME 46 to 51, Plasma 6, Cinnamon, XFCE, Sway and Hyprland. `install.sh --check` says what is missing, `install.sh --remove` takes it out again. [What works where](docs/desktops.md).
+- When the hand leaves the picture, the card drifts to that edge and waits there, half out of sight, until the hand is back. When nobody holds it any more it flies home. Three dots show that the other side is slow. On the phone from version 3.20.
+- A running call in WhatsApp, Telegram or Instagram moves to the laptop over Bluetooth, without Wireless debugging and without a code. Pair once with "Calls on the laptop" in the phone app; the same button tries it without a call. A small window has the name, the picture, mute and hang up, and closing it gives the call back to the phone. Needs the phone app 3.19.
+- A call that runs on the laptop goes on at the phone, over Athena's own line. Needs the phone app 3.19.
+- What was copied on the phone a moment ago is thrown instead of the app: text, a link, a picture or a file. The phone says so before the grab, and "App instead" takes the app. Needs the phone app 3.19.
+- Recent throws: what went where and when, on the laptop and on the phone. The list stays on each device; private pages, codes and what was copied are never in it.
+- Instagram and Telegram chats open by their own name or number where the page shows it.
+- Phone app 3.19: phone to phone, a notebook as a PDF, and a setup that shows only what this phone still needs, for every maker.
 - Capture a page: hold the app icon, or add the tile to the quick settings. The back camera takes a picture of a page on paper, the phone reads its printed text, and you throw it to the laptop like any other screen. Text arrives as a document in `Documents/Athena` with the page's drawings in their places; a drawing or a photo as a picture
 - "Send to laptop" next to "Again": a captured page goes to the laptop without the shortcut. The camera comes straight back for the next page.
 - Check & fix: after a throw that failed, Athena looks at the laptop, the camera and the phone by itself, repairs what it can and says only what needs you. Also among the laptop's apps, and as a button in the phone app from version 3.12.
 - A throw can start on the phone (version 3.12): press both volume buttons together, or "Throw" among the quick settings.
 - A camera phone that was left on as a webcam and has frozen is started afresh, so the shortcut no longer waits in silence.
+- Chats also go along from WhatsApp installed as an app of its own, whose window has another name than its page.
+- The sound of a moved call catches up after a hiccup of the Wi-Fi, instead of staying late. Needs the phone app 3.18.
+- Calls can move from Samsung phones. Needs the phone app 3.17.
+- The diary says whether a chat or a call went along, and why not; never which one.
+- WhatsApp chats open by their own number on both sides, never by a search. Chats with the same name are told apart by their messages.
+- Notebooks can be changed on both sides: draw with a pen, marker and eraser, undo and redo, save on the page or as a new one, rename, add empty pages, begin a new notebook, delete. The laptop and the phone always show the same; a deleted notebook lies in the laptop's trash. Changes made without the laptop are sent later. Needs the phone app 3.16.
+- The line to the phone comes back by itself after the phone slept.
+- The phone is connected once, from "Athena: Connect phone" in the laptop's app menu, and stays connected until you remove the laptop on the phone. Android no longer forgets it after a week without use.
+- A thrown chat opens as the same chat on the other side, in both directions: WhatsApp, Telegram, Instagram, Messenger and Google Messages. Two people with the same name are told apart by fingerprints of the messages on the screen. Needs the phone app 3.15.
+- Notebooks are easy to find again: "Athena Notes" stands on the laptop's desktop, and the phone app (3.14) has "My notebooks", with pages to turn, the cute version one tap away, and everything kept there for when the laptop is off. An open notebook thrown to the phone opens there as a notebook, not as a PDF.
 - A running call moves to the laptop as it is: the same call, with its sound, the laptop's microphone and its own screen in a window, from any app that makes calls. Nobody has to answer again. Closing the window gives it back to the phone. Needs Wireless debugging on the phone, allowed once with a picture code, and phone app 3.13. Tried on a test phone (Android 16). Your picture still comes from the phone's camera.
 - What was thrown from the phone is closed there instead of only put away, once calls are allowed.
 - Works during calls and films: the laptop calls the phone directly instead of through a notification, and Athena no longer needs "appear on top" for that. A video call keeps its camera; the laptop's camera then does the watching alone.
@@ -53,6 +132,27 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ### Fixed
 
+- Searching OLX for more than one word opens the results. Threads, Zoom, OneNote, Cricinfo, NotebookLM and Copilot are known at their new addresses.
+- When the camera that watches the hand loses its connection in the middle of a throw, Athena gets it back by itself, and what is in the hand stays there meanwhile. Before, the throw ended.
+- A second hand is looked at twice, close up, before it may let go. Arms and necks are no longer taken for one, and a real hand that can't be told left from right now counts.
+- A fist bump is also noticed by its movement when the second fist is too blurred to be found.
+- A second hand that comes to the one that has something, and opens there, lets go of it, also when the fist bump itself was not seen. Nobody is told to make a fist again.
+- A hand that opens just before a camera finds it counts, once the hand that grabbed is in no picture any more.
+- A throw is one movement again: no Enter on the laptop and no fingerprint on the phone when Athena isn't sure whose hand it is.
+- Fist bumps on the laptop's camera. Two fists that touch look like one hand to the finder; now one follows the carrying hand in every picture while another looks for the second hand with the first painted over. With cut-out photos 51 of 60 bumps are seen instead of none.
+- What you carry no longer stutters or jumps to the other hand when a second one comes close.
+- A hand that waits with something in it no longer counts as one that was put down.
+- The phone as webcam was slow: 2 pictures a second, each 1.6 seconds old. The laptop's part now gives up to 60 a second, 17 thousandths of a second old, and an app that asks for a missing size no longer ends the camera. With the phone app 3.23 the phone sends 60 a second where its camera can.
+- Running the tests can no longer replace the pairing with your phone.
+- The shortcut works again: it ended as soon as the camera was ready.
+- A quick throw no longer gets stuck in the hand: a hand that jumps between two pictures of the camera is still the same one, and one that has just arrived may wait before it opens.
+- The phone follows the hand that is held up, not one that rests in its picture. Needs the phone app 3.22.
+- The laptop finds a fist sooner and follows the hand that is held up, not one that hangs down or rests. Measured on photos of people it had not seen, at desk distance: right within half a second for 739 of 744, and none of the five misses took a fist for an open hand or the other way round.
+- Opening your hand counts at the right screen: a hand or a thing that keeps still in the laptop's picture no longer takes over what the phone holds.
+- A call waits up to 18 seconds for the phone's Bluetooth and then comes over by itself, instead of giving up at once. With the phone app 3.22 the phone offers to switch it on.
+- Videos and music on the phone no longer stop when something is thrown or the tests run. KDE Connect shows them on the laptop as players, and "pause the music" reached them too.
+- A moved call's window no longer vanishes when the phone's Bluetooth goes off. It says where the call is, and the call comes back by itself when Bluetooth does, or with one button.
+- The laptop no longer switches Wireless debugging on at the phone again and again while nothing is thrown. It could interrupt music and videos there.
 - A page sent while the one before was still on its way, from a reopened capture screen, could replace that page in the booklet.
 - The text document of a booklet has no more nearly empty sheets: a page that couldn't be read is there as a picture. Pages with two drawings next to each other are read, a failed page is tried again, and the document only opens by itself when every page was read.
 - The screen your hand is really at is grabbed. The laptop could take its own window because its camera saw the hand first, though the hand was in front of the phone. A hand that both cameras see about as well, or that is far away, may wait up to 0.4 seconds.

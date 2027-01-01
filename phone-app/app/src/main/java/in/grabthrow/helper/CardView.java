@@ -10,10 +10,26 @@ final class CardView extends View implements Choreographer.FrameCallback {
     private float x = .5f, y = .42f, vx, vy, gx = .5f, gy = .42f, tx = .5f, ty = .42f, hx = .5f, hy = .42f, turn, spin, round, whirl, nod, dip, show, grow, rush, bar = -1; private final java.util.ArrayDeque<float[]> trail = new java.util.ArrayDeque<>(); private final Camera lens = new Camera(); private final Matrix bend = new Matrix(); private BitmapShader paper; private boolean mine, leaving, shown, opening, running; private long last; private Runnable after;
     CardView(Context c) { super(c); text.setTextAlign(Paint.Align.CENTER); text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); shade.setColor(Color.WHITE); }
     void set(Bitmap b, String l) { if (b != pic) paper = b == null ? null : new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP); pic = b; label = l == null ? "" : l; invalidate(); }
-    void hold(float px, float py) { leaving = false; if (!shown) { x = gx = px; y = gy = -.2f; vx = vy = 0; } shown = true; tx = .12f + .76f * px; ty = .12f + .76f * py; go(); }
+    private long held;   // when the hand was last seen here; 0: it never was
+    void hold(float px, float py) { held = System.nanoTime(); leaving = false; if (!shown) { x = gx = px; y = gy = -.2f; vx = vy = 0; } shown = true; tx = .12f + .76f * px; ty = .12f + .76f * py; go(); }
     /** Comes in from the side facing the laptop, still moving, as if it never stopped. right: the hand left the laptop to its right. */
-    void enter(boolean right) { leaving = false; if (!shown && show < .3f) { x = right ? -.55f : 1.55f; y = .35f; vx = right ? 3.5f : -3.5f; vy = 0; show = 1; hx = .5f; hy = .42f; trail.clear(); } shown = true; go(); }
-    void leave(boolean right) { leaving = true; gx = right ? -.7f : 1.7f; go(); }
+    void enter(boolean right) { held = 0; leaving = false; if (!shown && show < .3f) { x = right ? -.55f : 1.55f; y = .35f; vx = right ? 3.5f : -3.5f; vy = 0; show = 1; hx = .5f; hy = .42f; trail.clear(); } shown = true; go(); }
+    private String[] names = {}; private int chosen;
+    /** The devices without a camera, below the card, and the one the hand is on. */
+    void names(String[] all, int on) { names = all; chosen = on; invalidate(); }
+    private void row(Canvas c) {
+        if (names.length == 0 || grow > 0 || !shown || leaving) return;
+        float d = getResources().getDisplayMetrics().density, size = 17 * d, gap = 6 * d, high = 40 * d, wide = gap; text.setTextSize(size); float[] each = new float[names.length];
+        for (int i = 0; i < names.length; i++) { each[i] = text.measureText(names[i]) + 30 * d; wide += each[i] + gap; }
+        float at = 0; for (int i = 0; i < chosen; i++) at += each[i] + gap;   // more names than fit: the row slides so that the marked one is in sight
+        float x = wide <= getWidth() - 16 * d ? (getWidth() - wide) / 2 : Math.max(getWidth() - 8 * d - wide, Math.min(8 * d, getWidth() / 2f - at - each[chosen] / 2)), y = getHeight() * .86f;
+        shade.setColor(0xEB1C1A17); c.drawRoundRect(x, y - gap, x + wide, y + high + gap, high / 2 + gap, high / 2 + gap, shade); x += gap;
+        for (int i = 0; i < names.length; i++) {
+            if (i == chosen) { shade.setColor(0xFFFF9DB5); c.drawRoundRect(x, y, x + each[i], y + high, high / 2, high / 2, shade); }
+            text.setColor(i == chosen ? 0xFF3B1F33 : Color.WHITE); text.setAlpha(255); c.drawText(names[i], x + each[i] / 2, y + high / 2 + size * .35f, text); x += each[i] + gap;
+        }
+    }
+    void leave(boolean right) { names = new String[0]; leaving = true; gx = right ? -.7f : 1.7f; go(); }
     void hide() { shown = false; go(); }
     /** This phone's own screen comes off: from full size down into the hand. */
     void lift(Bitmap own, Runnable covered) { cover = 0; onCover = covered; set(own, ""); x = y = gx = gy = .5f; vx = vy = 0; show = grow = 1; mine = shown = true; opening = leaving = false; trail.clear(); go(); }
@@ -47,13 +63,15 @@ final class CardView extends View implements Choreographer.FrameCallback {
         invalidate();
         if (shown || show > .01f || (opening && grow < 1)) Choreographer.getInstance().postFrameCallback(this); else running = false;
     }
+    /** Nobody holds it any more: it drifts to the nearer edge and waits there, a strip of it still in sight, until the hand is back. */
+    private boolean rests() { return shown && !leaving && !opening && held > 0 && last - held > (hx < .3f || hx > .7f ? 1_200_000_000L : 2_500_000_000L); }
     private void step(float dt) {
-        float pull = 52, k = (float) Math.exp(-dt * pull), ox = x - gx, oy = y - gy, ax = (vx + pull * ox) * dt, ay = (vy + pull * oy) * dt;   // a spring without bounce
+        boolean rest = rests(); float pull = rest ? 8 : 52, k = (float) Math.exp(-dt * pull), ox = x - gx, oy = y - gy, ax = (vx + pull * ox) * dt, ay = (vy + pull * oy) * dt;   // a spring without bounce
         vx = (vx - pull * ax) * k; x = gx + (ox + ax) * k; vy = (vy - pull * ay) * k; y = gy + (oy + ay) * k; show += ((shown ? 1 : 0) - show) * (1 - (float) Math.exp(-dt * 16));
         spin += (150 * (Math.max(-5, Math.min(5, vx * 2.5f)) - turn) - 13 * spin) * dt; turn += spin * dt;   // swings round with its speed and settles with a wobble
         whirl += (150 * (Math.max(-16, Math.min(16, vx * 7)) - round) - 13 * whirl) * dt; round += whirl * dt; dip += (150 * (Math.max(-11, Math.min(11, -vy * 7)) - nod) - 13 * dip) * dt; nod += dip * dt;
         float to = opening ? 1 : 0, w = opening ? 24 : 15, q = (float) Math.exp(-dt * w), o = grow - to, a = (rush + w * o) * dt; rush = (rush - w * a) * q; grow = to + (o + a) * q; if (Math.abs(grow - to) < .003f) { grow = to; rush = 0; }   // leaves at once and settles softly, both ways
-        hx += (tx - hx) * Math.min(1, dt / .03f); hy += (ty - hy) * Math.min(1, dt / .03f); if (shown && !leaving) { gx = hx; gy = hy; }   // glides between two camera pictures
+        hx += (tx - hx) * Math.min(1, dt / .03f); hy += (ty - hy) * Math.min(1, dt / .03f); if (shown && !leaving) { gx = rest ? hx < .5f ? -.14f : 1.14f : hx; gy = hy; }   // glides between two camera pictures
     }
     @Override protected void onDraw(Canvas c) {
         if (show < .01f) { frame(c); return; }
@@ -65,6 +83,7 @@ final class CardView extends View implements Choreographer.FrameCallback {
             window(c, p[1], p[2], p[3], p[4], p[5], 0, fast * (i == 1 ? .38f : i == 2 ? .22f : .11f), false);
         }
         window(c, x, y, turn, round, nod, e, 1, true);
+        row(c);
     }
     private void window(Canvas c, float x, float y, float turn, float round, float nod, float e, float see, boolean real) {
         float W = getWidth(), H = getHeight(), d = getResources().getDisplayMetrics().density;
