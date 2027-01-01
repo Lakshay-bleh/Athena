@@ -1,0 +1,4 @@
+# How the Python code is laid out: run `ruff format` before you commit.
+[tool.ruff]
+line-length = 100
+target-version = "py312"

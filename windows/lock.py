@@ -1,4 +1,6 @@
-"""fcntl.flock for Windows: one byte of the file is locked, far behind its end, so that the file can still be read."""
+"""fcntl.flock for Windows: one byte of the file is locked, far behind its end, so that the file can
+still be read."""
+
 import msvcrt
 import os
 import time
@@ -20,6 +22,6 @@ def flock(f, how):
                     return
                 if how & LOCK_NB:
                     raise BlockingIOError("somebody else has it") from None
-            time.sleep(.05)
+            time.sleep(0.05)
     finally:
         os.lseek(n, at, os.SEEK_SET)

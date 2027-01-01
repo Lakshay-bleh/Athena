@@ -23,6 +23,7 @@ After changing `shell-ext/`, run `./shell-ext/update.sh` to reload it without lo
 ## What a good pull request looks like
 
 - It does one thing, and the description says what a person will notice.
+- Python code is laid out with [Ruff](https://docs.astral.sh/ruff/): `ruff format`. The settings are in `pyproject.toml`.
 - The tests pass. A change to how Athena decides who holds the window comes with a test in `test_judge.py`.
 - `hand.py` and `phone-app/.../Hand.java` judge hands with the same rules. Change both together. A test compares their answers on `hands-test/hands.json` when Java is installed.
 - `whose.py` decides whose hand it is, for both cameras; the phone only tells what it sees. `python hands-test/throws.py 200` plays made-up throws and counts wrong drops and wrong refusals. Its hands are guesses, so it finds mistakes in the rules, not how good a real camera is.
