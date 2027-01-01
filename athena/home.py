@@ -15,12 +15,12 @@ PAGES = {
     "notes": ("Notes", "notes.svg", "shelf", None),
     "recent": ("Recent throws", "recent.svg", "recent", None),
     "signs": ("My hand signs", "signs.svg", "mine", None),
-    "connect": ("Connect a device", "connect.svg", None, None),
-    "android": ("Android phone or computer", "phone.svg", "meet", "connect"),
+    "connect": ("Connect a device", "connect.svg", "meet", None),
     "iphone": ("iPhone or iPad", "tablet.svg", "iphone", "connect"),
     "wireless": ("Allow the phone's screen", "screen.svg", "direct", "connect"),
     "check": ("Check & fix", "check.svg", "checkup", None),
 }
+BEFORE = {"android": "connect"}  # names that pages had once
 # what a click does, without a page
 DEEDS = {
     "mirror": ("Phone's screen", "screen.svg"),
@@ -120,12 +120,8 @@ STYLE = """
 .athena button.tile:focus-visible, .athena button.go:focus-visible { outline: 3px solid #7B5BD6; outline-offset: 1px; }
 .athena button.go { background: #FF9DB5; background-image: none; color: #3B1F33; font-size: 13pt; font-weight: normal; border: 2px solid #3B1F33; border-radius: 15px 12px 16px 11px; padding: 1px 14px; box-shadow: none; }
 .athena button.go:hover { background: #FFB3C6; }
-.athena button.choice { background: #FFFFFF; background-image: none; color: #3B1F33; border: 2.5px solid #3B1F33; border-radius: 22px 18px 24px 17px; padding: 10px 18px; box-shadow: 3px 4px 0 rgba(59,31,51,.16); font-weight: normal; font-size: 16pt; }
-.athena button.choice:hover { background: #FFF0D0; }
-.athena button.choice:focus-visible { outline: 3px solid #7B5BD6; outline-offset: 2px; }
-.athena .tick { font-size: 19pt; color: #A82A1D; }
 .athena.dark { background: #2A2028; color: #FBEDE8; }
-.athena.dark .card, .athena.dark button.choice { box-shadow: 3px 4px 0 rgba(0,0,0,.35); }
+.athena.dark .card { box-shadow: 3px 4px 0 rgba(0,0,0,.35); }
 """
 
 
@@ -303,47 +299,6 @@ def front(Page, open_):
     return page
 
 
-def window(Page, open_):
-    """Connect a device: which one?"""
-    from gi.repository import Gtk
-    from athena import direct
-
-    page = Page("Connect a device", STYLE, ["athena"])
-    box = Gtk.Box(
-        orientation=Gtk.Orientation.VERTICAL,
-        spacing=16,
-        valign=Gtk.Align.CENTER,
-        halign=Gtk.Align.CENTER,
-        margin_start=24,
-        margin_end=26,
-        margin_bottom=40,
-    )
-    box.append(label("Which one?", "title-1", margin_bottom=4))
-    ticks = {}
-    for name in ("android", "iphone", "wireless"):
-        text, picture = PAGES[name][:2]
-        row = Gtk.Box(spacing=16)
-        row.append(sticker(picture, 72))
-        row.append(Gtk.Label(label=text, xalign=0, hexpand=True, wrap=True, max_width_chars=24))
-        ticks[name] = label("✓", "tick", tooltip_text="Done")
-        row.append(ticks[name])
-        b = Gtk.Button(child=row, css_classes=["choice"], width_request=360)
-        b.connect("clicked", lambda _, n=name: open_(n))
-        box.append(b)
-    page.fill(box)
-
-    def done(*_):
-        for name, good in (
-            ("android", linked()),
-            ("iphone", bool(pages())),
-            ("wireless", direct.KNOWN.exists()),
-        ):
-            ticks[name].set_opacity(1 if good else 0)
-
-    page.connect("showing", done)
-    page.present()
-
-
 def app():
     from gi.repository import Adw, Gio, GLib
     from athena import frame
@@ -397,6 +352,7 @@ def app():
 
         def open(self, name):
             """A click, or --page."""
+            name = BEFORE.get(name, name)
             if name in DEEDS:
                 return self.do(name)
             there, behind = self.nav.get_visible_page().called, PAGES[name][3]
@@ -411,10 +367,9 @@ def app():
         def fill(self, name):
             Page = type("Page", (frame.Page,), {"called": name})
             try:
-                if name == "connect":
-                    return window(Page, self.open)
                 part = importlib.import_module("athena." + PAGES[name][2])
-                part.window(Page, *([self.notebook] if name == "notes" else []))
+                more = {"notes": [self.notebook], "connect": [self.open]}.get(name, [])
+                part.window(Page, *more)
             except Exception as e:
                 print("not opened", name, repr(e), file=sys.stderr, flush=True)
                 self.says(f"{PAGES[name][0]} can't be opened: {e}")
@@ -482,7 +437,7 @@ def order(name):
 
 def asked(args):
     p = argparse.ArgumentParser(prog="home.py", description="Athena's window.")
-    p.add_argument("--page", choices=[*PAGES, *DEEDS], help="what to open in it")
+    p.add_argument("--page", choices=[*PAGES, *BEFORE, *DEEDS], help="what to open in it")
     return p.parse_args(args).page
 
 

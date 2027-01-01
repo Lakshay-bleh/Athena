@@ -494,7 +494,7 @@ def visit(c, key, add, there=None):
         theirs = exact(c, 16)
         box = AESGCM(hmac.new(key, b"athena door" + mine + theirs, hashlib.sha256).digest())
         got = sent = 0
-        w = plane = None
+        w = plane = other = None
         try:
             while True:
                 (n,) = struct.unpack(">I", exact(c, 4))
@@ -504,24 +504,37 @@ def visit(c, key, add, there=None):
                 try:
                     p = box.decrypt(struct.pack(">IQ", 1, got), sealed, None)
                 except InvalidTag:
-                    from athena import mates
+                    from athena import mates, others
 
-                    if got or not (who := mates.whose(mine, theirs, sealed)):
+                    if got:
                         raise
-                    m, own_key, p = who
-                    wire = mates.Wire(c, own_key, 0)
-                    wire.got = 1
-                    c.settimeout(20)  # another computer: it may only throw
-                    if c.family != socket.AF_UNIX:
-                        mates.alter(m["id"], host=c.getpeername()[0].removeprefix("::ffff:"))
-                    mates.visit(m, wire, json.loads(p[1:]))
-                    return "computer"
+                    if who := mates.whose(mine, theirs, sealed):
+                        m, own_key, p = who
+                        wire = mates.Wire(c, own_key, 0)
+                        wire.got = 1
+                        c.settimeout(20)  # another computer: it may only throw
+                        if c.family != socket.AF_UNIX:
+                            mates.alter(m["id"], host=c.getpeername()[0].removeprefix("::ffff:"))
+                        mates.visit(m, wire, json.loads(p[1:]))
+                        return "computer"
+                    if not (who := others.whose(mine, theirs, sealed)):
+                        raise
+                    other, box, p = who  # a phone besides the one that is thrown to
                 got += 1
                 c.settimeout(20)
                 if got == 1 and c.family != socket.AF_UNIX:
-                    asone.here(c.getpeername()[0].removeprefix("::ffff:"))
+                    at = c.getpeername()[0].removeprefix("::ffff:")
+                    others.alter(other["id"], at=at) if other else asone.here(at)
                 if p[0] == 0:
                     w = json.loads(p[1:])
+                    if other and (no := others.turned_down(w)):
+                        for say in no:
+                            a = box.encrypt(
+                                struct.pack(">IQ", 0, sent), b"\0" + json.dumps(say).encode(), None
+                            )
+                            sent += 1
+                            c.sendall(struct.pack(">I", len(a)) + a)
+                        return
                     if w.get("t") == "edit" and w.get("picture"):
                         continue  # the page comes next
                     if w.get("t") == "edit":
