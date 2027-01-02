@@ -61,9 +61,11 @@ final class Around {
 
     static void lead(Socket s, InetAddress to) throws IOException {
         if (Athena.on == null) return;
-        for (Net n : nets(Athena.on)) if (n.at != null && within(to.getHostAddress(), n)) {
+        for (Net n : nets(Athena.on)) if (n.at != null && within(to.getHostAddress(), n)) try {
             n.at.bindSocket(s);
             return;
+        } catch (IOException e) {   // mobile data can have the same addresses as the Wi-Fi, and apps are kept out of it while the Wi-Fi is there
+            android.util.Log.i(Catch.TAG, "not this network");
         }
     }
 
