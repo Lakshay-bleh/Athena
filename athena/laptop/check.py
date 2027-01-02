@@ -45,7 +45,7 @@ def camera():
 
 def friend():
     if not phones.load():
-        return YOU, f"Pair your phone: open Athena {names.SHORTCUT_PLACE}"
+        return YOU, f"Connect your phone: choose Connect a device in Athena {names.SHORTCUT_PLACE}"
     said = phones.health()
     if said is None:
         return YOU, own.words(

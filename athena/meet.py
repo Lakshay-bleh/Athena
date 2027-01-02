@@ -9,7 +9,7 @@ JSON for each thing that happens."""
 
 import base64, hashlib, hmac, json, os, re, secrets, socket, subprocess, sys, threading, time
 import urllib.parse
-from athena import HERE, asone, data, door, mates, others, own, python
+from athena import HERE, asone, data, door, mates, others, python
 
 GET = "github.com/Lakshay-bleh/Athena/releases"
 # networks no phone is on
@@ -45,16 +45,6 @@ def hosts():
     return [a for _, a in sorted(found, key=lambda x: x[0])][:6]
 
 
-def me():
-    """This laptop's made-up number. It says nothing about the laptop."""
-    d = door.note()
-    return (
-        hashlib.sha256(b"athena laptop" + bytes.fromhex(d["key"])).hexdigest()[:16]
-        if d
-        else secrets.token_hex(8)
-    )
-
-
 def code(where, port, secret):
     name = urllib.parse.quote_plus(socket.gethostname().split(".")[0][:40] or "Laptop")
     return " ".join(
@@ -63,7 +53,7 @@ def code(where, port, secret):
             ",".join(("laptop", *where)),  # an older Athena skips what isn't an address
             str(port),
             base64.urlsafe_b64encode(secret).decode().rstrip("="),
-            me(),
+            others.first.me(),
             name,
         )
     )
@@ -84,15 +74,6 @@ def drawn(text):
 # the meeting
 
 
-def settle(**change):
-    """False when the settings file has a mistake in it; then it stays as you typed it."""
-    try:
-        asone.settle(**change)
-        return True
-    except ValueError:
-        return False
-
-
 def proves(asks, key, secret):
     """Whether this phone has that key already."""
     return hmac.compare_digest(
@@ -106,7 +87,11 @@ def greet(asks, secret, ip):
     the window). The first one is thrown to. Any other gets a key of its own beside it."""
     id_, port = str(asks.get("pair") or ""), asks.get("line")
     name = (
-        " ".join("".join(c for c in str(asks.get("name") or "") if c.isprintable()).split())[:40]
+        " ".join(
+            "".join(
+                c for c in str(asks.get("name") or "") if c.isprintable() and c not in "{}"
+            ).split()
+        )[:40]
         or "Your phone"
     )
     if (
@@ -117,31 +102,23 @@ def greet(asks, secret, ip):
         raise ValueError("not a phone")
     now = others.main()
     first = not now or now["id"] == id_ or proves(asks, now["key"], secret)
-    try:
-        if not door.known() or not (door.UNITS / "athena-door.socket").exists():
-            door.setup()
-        works = True
-    except (OSError, subprocess.SubprocessError):
-        works = False  # without systemd only "Send to laptop" is missing
+    works = bool(mates.opened())  # without systemd only "Send to laptop" is missing
+    p = {"id": id_, "name": name, "line": port, "at": ip}
+    if asks.get("t") != "phone":  # it has read the code here
+        p.update(others.first.more(id_, secret))
     if not first:
         was = others.get(id_)
         # its number is no secret, so only the old key itself is worth the old key
         same = was and proves(asks, was["key"], secret)
         key = was["key"] if same else secrets.token_hex(32)
-        others.keep({"id": id_, "name": name, "key": key, "line": port, "at": ip})
+        others.keep({**p, "key": key})
         return {
             "t": "paired",
             "id": mates.me(),
             "door": {**door.known()["door"], "key": key},
             "throws": now["name"],
         }, {"t": "met", "id": id_, "name": name, "door": works, "now": now["name"]}
-    door.keep(phone=id_)
-    others.drop(id_)
-    asone.here(ip)
-    door.LINE.parent.mkdir(parents=True, exist_ok=True)
-    door.LINE.write_text(str(port))
-    # a name you gave it yourself stays
-    kept = settle(**({} if own.fresh("phone_name") else {"phone_name": name}))
+    kept = others.first.welcome(p)
     return {"t": "paired", "id": mates.me(), **door.known()}, {
         "t": "met",
         "id": id_,
@@ -215,7 +192,7 @@ def connect(text):
                 theirs, mine = door.exact(s, 16), os.urandom(16)
                 s.sendall(mine)
                 w = mates.Wire(s, mates.fresh(key, b"athena line", theirs, mine), 0)
-                w.say(pair=me(), laptop=mates.name())
+                w.say(pair=others.first.me(), laptop=mates.name())
                 said = w.hear()
                 if said.get("t") != "phone":
                     old = True
@@ -269,7 +246,7 @@ def look(say, over, opened=None, patience=60):
             if not ok or im is None:
                 bad += 1
                 if bad > 20:
-                    say({"t": "no camera", "why": lens.why()})
+                    say({"t": "no camera", "why": getattr(cam, "why", lens.why)()})
                     return None
                 over.wait(0.1)
                 continue
@@ -359,9 +336,12 @@ def remove(id_):
 # what is behind the window
 
 
-def serve(say, orders, where=hosts, every=1.5, life=LIFE, camera=None, asks=8):
+def serve(
+    say, orders, where=hosts, every=1.5, life=LIFE, camera=None, asks=8, lets=lambda ip: True
+):
     """orders: a file with one word a line: "join CODE", "look", "stop", "use ID", "forget ID". Ends
-    with it. asks: seconds between two looks at who is there, 0 for none."""
+    with it. asks: seconds between two looks at who is there, 0 for none. lets: whether somebody at
+    this address may knock at all."""
     srv = socket.create_server(("", 0))
     srv.settimeout(0.2)
     shown, next_, born, bad = None, 0, 0, 0
@@ -452,8 +432,11 @@ def serve(say, orders, where=hosts, every=1.5, life=LIFE, camera=None, asks=8):
                         else {"t": "no wifi"}
                     )
             try:
-                c, _ = srv.accept()
+                c, (ip, *_) = srv.accept()
             except TimeoutError:
+                continue
+            if not lets(ip):
+                c.close()
                 continue
             try:
                 event = meet(c, secret, typed)
@@ -467,6 +450,49 @@ def serve(say, orders, where=hosts, every=1.5, life=LIFE, camera=None, asks=8):
     if eyes[0]:
         eyes[0].set()
         time.sleep(0.3)  # the camera is let go
+
+
+# the words of the page, the same in every window
+
+ONE = "Throws, calls and the phone's screen belong to one phone at a time. The others can send things here."
+
+
+def state(one, states):
+    """How it is with this one, in a few words. states: what states() said, empty before it has."""
+    is_ = states.get(one["id"])
+    return (
+        "Opens in its browser"
+        if one["kind"] == "page"
+        else "Here now"
+        if is_
+        else "Looking…"
+        if is_ is None and not states
+        else "Not reached"
+    ) + (" · throws go here" if one.get("throws") else "")
+
+
+def told(m, keys="Super+G"):
+    """What is said once a phone ("met") or a computer ("mate") is connected. keys: the shortcut."""
+    if m["t"] == "mate":
+        return f"{m['name']} is connected. " + (
+            "Throw to it as you throw to a phone."
+            if m["catches"] and m["there"]
+            else "It can throw here. It can't catch: it has no systemd."
+            if m["catches"]
+            else "This computer can throw there. It can't catch: it has no systemd."
+        )
+    return (
+        f"{m['name']} is connected. "
+        + (
+            f"It can send things here. Throws still go to {m['now']}."
+            if m.get("now")
+            else f"It shows the switches Android still wants. Then press {keys} and throw."
+        )
+        + ("" if m["door"] else " “Send to laptop” needs systemd, which isn't here.")
+        + (
+            f" The settings file has a mistake in it: {asone.config()}" if m.get("mistake") else ""
+        )
+    )
 
 
 # the window
@@ -580,7 +606,7 @@ def window(Page, open_):
     w.fill(box, 660)
     p, states, looking = [None], {}, [False]
 
-    def told(words):
+    def spoken(words):
         """Said aloud too, for somebody who doesn't see the page."""
         say.set_label(words)
         if hasattr(say, "announce"):
@@ -606,7 +632,7 @@ def window(Page, open_):
     def join(_):
         if words := " ".join(entry.get_text().split()):
             go.set_sensitive(False)
-            told("Connecting…")
+            spoken("Connecting…")
             order("join " + words)
 
     camera.connect("clicked", look)
@@ -647,17 +673,7 @@ def window(Page, open_):
     def drawn_states():
         r = rows.get_first_child()
         while r:
-            is_ = states.get(r.one["id"])
-            words = (
-                "Opens in its browser"
-                if r.one["kind"] == "page"
-                else "Here now"
-                if is_
-                else "Looking…"
-                if is_ is None and not states
-                else "Not reached"
-            )
-            r.state.set_label(words + (" · throws go here" if r.one.get("throws") else ""))
+            r.state.set_label(state(r.one, states))
             r = r.get_next_sibling()
 
     def listed(all_):
@@ -668,9 +684,7 @@ def window(Page, open_):
         title.set_visible(bool(all_))
         phones = [o for o in all_ if o["kind"] == "phone"]
         limit.set_visible(len(phones) > 1)
-        limit.set_label(
-            "Throws, calls and the phone's screen belong to one phone at a time. The others can send things here."
-        )
+        limit.set_label(ONE)
         drawn_states()
 
     def heard(m):
@@ -682,7 +696,7 @@ def window(Page, open_):
         elif t == "no wifi":
             square.clear()
             letters.set_label("")
-            told("Join a Wi-Fi first, the same one as the other device.")
+            spoken("Join a Wi-Fi first, the same one as the other device.")
         elif t == "connected":
             listed(m["all"])
         elif t == "states":
@@ -694,44 +708,18 @@ def window(Page, open_):
                 eye.set_from_paintable(image(m["jpg"]))
         elif t == "read":
             sees(False)
-            told("Connecting…")
+            spoken("Connecting…")
         elif t == "no camera":
             sees(False)
-            told(m["why"])
+            spoken(m["why"])
             entry.grab_focus()
         elif t == "not":
             go.set_sensitive(True)
-            told(m["why"])
-        elif t == "mate":
+            spoken(m["why"])
+        elif t in ("mate", "met"):
             go.set_sensitive(True)
             entry.set_text("")
-            told(
-                f"{m['name']} is connected. "
-                + (
-                    "Throw to it as you throw to a phone."
-                    if m["catches"] and m["there"]
-                    else "It can throw here. It can't catch: it has no systemd."
-                    if m["catches"]
-                    else "This computer can throw there. It can't catch: it has no systemd."
-                )
-            )
-        elif t == "met":
-            go.set_sensitive(True)
-            entry.set_text("")
-            told(
-                f"{m['name']} is connected. "
-                + (
-                    f"It can send things here. Throws still go to {m['now']}."
-                    if m.get("now")
-                    else "It shows the switches Android still wants. Then press Super+G and throw."
-                )
-                + ("" if m["door"] else " “Send to laptop” needs systemd, which isn't here.")
-                + (
-                    f" The settings file has a mistake in it: {asone.config()}"
-                    if m.get("mistake")
-                    else ""
-                )
-            )
+            spoken(told(m))
         return False
 
     def begin(*_):

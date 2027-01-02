@@ -33,13 +33,20 @@ own.CAMERA = str(own._all.get("camera", "") or "0").replace("auto", "0")
 own.MIRRORED = False  # camera.py turns such a picture back
 own.NAMES["camera"] = own._all.get("camera_name") or "the webcam"
 
-from athena import bring, chat, door, later, mates, page, parcel, phone, pick, post
+from athena import bring, chat, door, later, mates, others, page, parcel, phone, pick, post
 from athena.laptop import phones
 
-for part in (bring, chat, door, later, mates, page, parcel, phone, pick, post):
+for part in (bring, chat, door, later, mates, others, page, parcel, phone, pick, post):
     part.subprocess = commands
-own.NAMES["phone"] = own._all.get("phone_name") or phones.load().get("name") or "your phone"
+others.first = phones.First()
 
+
+def named():
+    """The phone that is thrown to, by its name. Another one may have been chosen."""
+    own.NAMES["phone"] = (others.main() or {}).get("name") or "your phone"
+
+
+named()
 door.ring, door.health = phones.ring, phones.health
 phone.address, post.port = phones.address, lambda: int(phones.load().get("line") or 0)
 

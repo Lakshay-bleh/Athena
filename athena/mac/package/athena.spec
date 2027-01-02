@@ -18,7 +18,7 @@ exe = EXE(PYZ(a.pure), a.scripts, [("X utf8=1", None, "OPTION")], exclude_binari
 all = COLLECT(exe, a.binaries, a.datas, name="Athena", upx=False)
 BUNDLE(all, name="Athena.app", icon=os.path.join(here, "build", "athena.icns"), bundle_identifier="in.grabthrow.athena", version=os.environ.get("ATHENA_VERSION", "0.1.0"), info_plist={
     "LSUIElement": True, "LSMinimumSystemVersion": "13.0", "NSHighResolutionCapable": True, "LSApplicationCategoryType": "public.app-category.utilities",
-    "NSCameraUsageDescription": "Athena looks for your hand while you throw. The picture never leaves this Mac.",
+    "NSCameraUsageDescription": "Athena looks for your hand while you throw, and for a code when you connect a device. The picture never leaves this Mac.",
     "NSAppleEventsUsageDescription": "Athena asks your browser which page is in front, and the Finder which files are chosen.",
     "NSLocalNetworkUsageDescription": "Athena sends what you throw straight to your phone.",
     "NSBonjourServices": ["_athena._tcp"]})

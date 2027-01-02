@@ -100,7 +100,10 @@ def renew():
     if NOTE.exists():
         spare = NOTE.with_suffix(".before")
         spare.unlink(missing_ok=True)
-        os.link(NOTE, spare)  # keep() puts a new file in its place, so this stays the old one
+        try:
+            os.link(NOTE, spare)  # keep() puts a new file in its place, so this stays the old one
+        except OSError:
+            pass  # a disk without such links has no spare one
     keep(key=secrets.token_hex(32), phone="", post=False)
     LINE.unlink(missing_ok=True)
     # it may still know the old one
@@ -483,7 +486,7 @@ def arrive(plane, w, show=None, load=None):
 def visit(c, key, add, there=None):
     """One visitor: a new key for this visit, then pages. Somebody without the key fails at the
     first message and hears nothing."""
-    from athena import asone
+    from athena import asone, others
     from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -504,7 +507,7 @@ def visit(c, key, add, there=None):
                 try:
                     p = box.decrypt(struct.pack(">IQ", 1, got), sealed, None)
                 except InvalidTag:
-                    from athena import mates, others
+                    from athena import mates
 
                     if got:
                         raise
@@ -524,7 +527,7 @@ def visit(c, key, add, there=None):
                 c.settimeout(20)
                 if got == 1 and c.family != socket.AF_UNIX:
                     at = c.getpeername()[0].removeprefix("::ffff:")
-                    others.alter(other["id"], at=at) if other else asone.here(at)
+                    others.alter(other["id"], at=at) if other else others.first.seen(at)
                 if p[0] == 0:
                     w = json.loads(p[1:])
                     if other and (no := others.turned_down(w)):

@@ -352,7 +352,8 @@ def play(photos, shots):
     win = put_up()
     from athena.laptop import film, fit
     import cv2
-    from athena.laptop import bar, local, phones, pretend, setup
+    from athena import meet
+    from athena.laptop import bar, connect, local, phones, pretend, setup
 
     films = {n: str(shots / f"{n}.avi") for n in ("go", "stay")}
     for n, f in films.items():
@@ -367,10 +368,11 @@ def play(photos, shots):
     threading.Thread(target=t.safely, args=("door", t.door), daemon=True).start()
     t.warm_up()
     phone = pretend.Phone("Test phone")
-    done = []
-    pair = phones.Pairing(done.append, hosts=["127.0.0.1"])
-    pair.start()
     phones.addresses = lambda: ["127.0.0.1"]
+    codes, real = [], meet.code
+    meet.code = lambda *a: codes.append(real(*a)) or codes[-1]
+    page = connect.Connect()
+    page.begin()
     failed = []
 
     def until(f, wait=20):
@@ -388,7 +390,9 @@ def play(photos, shots):
     def shot(name):
         cv2.imwrite(str(shots / f"{name}.png"), win.look())
 
-    need(phone.scan(pair.text()) and until(lambda: done, 3), "not paired")
+    need(until(lambda: "code" in page.step(), 5), "no code")
+    need(phone.scan(codes[-1]) and until(lambda: "done" in page.step(), 3), "not paired")
+    page.shut()
 
     def throw(way=(), plan={}):
         need(until(lambda: t.next and t.next.warm and not t.now, 40), "not ready")

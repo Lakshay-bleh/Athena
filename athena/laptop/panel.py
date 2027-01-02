@@ -1,4 +1,4 @@
-"""Athena's own window: pairing, the settings and the check. Names, not explanations."""
+"""Athena's own window: Connect a device, the settings and the check. Names, not explanations."""
 
 import subprocess
 import threading
@@ -6,28 +6,31 @@ import tkinter as tk
 from tkinter import ttk
 
 from athena.laptop import fit
-from athena import mates
-from athena import own
-from athena.laptop import commands, desk, names, phones, setup, shortcut, win
+from athena.laptop import commands, connect, desk, names, setup, shortcut, win
 
 PAPER, INK, SOFT, HOT, CARD = "#FFF6F1", "#1A1614", "#7A6A63", "#F4401F", "#FFFFFF"
 STATES = {"ok": ("✓", "#1E8E5A"), "fixed": ("✓", "#1E8E5A"), "you": ("!", HOT), "tip": ("·", SOFT)}
 
 
-def codes(text, size=300):
-    """The code for the phone's camera."""
-    import cv2
-
-    q = cv2.QRCodeEncoder_create().encode(text)
-    q = cv2.copyMakeBorder(q, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255)  # scanners need it
-    k = max(1, size // q.shape[0])
-    return cv2.resize(q, None, fx=k, fy=k, interpolation=cv2.INTER_NEAREST)
+SHOW, SCAN = "#FFE9AE", "#CDEBD8"  # the two halves, as in the window on Linux
+OLD = {"pair": "connect", "computers": "connect"}  # how these pages were called before
 
 
-def photo(im):
+def photo(data, size, sharp=False):
+    """A picture for the window, at most this wide. sharp: a code, whose squares have to stay equal;
+    meet.py draws each 8 dots wide."""
+    import io
+
     from PIL import Image, ImageTk
 
-    return ImageTk.PhotoImage(Image.fromarray(im))
+    im = Image.open(io.BytesIO(data))
+    if sharp:
+        im = im.resize((im.width // 8, im.height // 8), Image.Resampling.NEAREST)
+        k = max(1, size // im.width)
+        im = im.resize((im.width * k, im.height * k), Image.Resampling.NEAREST)
+    else:
+        im.thumbnail((size, size))
+    return ImageTk.PhotoImage(im)
 
 
 class Panel(tk.Tk):
@@ -36,7 +39,7 @@ class Panel(tk.Tk):
         super().__init__(className="Athena")
         self.title("Athena")
         self.k = k = max(1, self.winfo_fpixels("1i") / 96)
-        self.geometry(f"{round(460 * k)}x{round(620 * k)}")
+        self.geometry(f"{round(620 * k)}x{round(700 * k)}")
         self.configure(bg=PAPER)
         names.icon(self, fit.HERE)
         s = ttk.Style(self)
@@ -60,8 +63,7 @@ class Panel(tk.Tk):
         top.pack(fill="x", padx=18, pady=(14, 0))
         self.tabs = {}
         for name, text in (
-            ("pair", "Phone"),
-            ("computers", "Computers"),
+            ("connect", "Connect a device"),
             ("settings", "Settings"),
             ("check", "Check"),
             *([("allow", "Permissions")] if page == "allow" else []),
@@ -70,13 +72,20 @@ class Panel(tk.Tk):
                 top, text=text, style="Tab.TButton", command=lambda n=name: self.go(n)
             )
             b.pack(side="left")
-        self.body, self.pairing = None, None
+        self.body, self.meeting = None, None
+        self.bind("<Unmap>", lambda e: e.widget is self and self.meeting and self.meeting.shut())
+        self.bind("<Map>", lambda e: e.widget is self and self.back())
         self.go(page)
 
+    def back(self):
+        """The window is to be seen again. Its code ended when it was put away."""
+        if self.meeting and self.meeting.over.is_set():
+            self.go("connect")
+
     def go(self, page):
-        if self.pairing:
-            self.pairing.close()
-            self.pairing = None
+        if self.meeting:
+            self.meeting.shut()  # a code that nobody sees is good for nobody
+            self.meeting = None
         if self.body:
             self.body.destroy()
         for n, b in self.tabs.items():
@@ -92,136 +101,179 @@ class Panel(tk.Tk):
             bg=PAPER,
             fg=color,
             font=(names.BOLD if bold else names.FONT, size),
-            wraplength=round(400 * self.k),
+            wraplength=round(540 * self.k),
             justify="left",
         )
         l.pack(**{"anchor": "w", "pady": 4, **pack})
         return l
 
-    # ---- the phone
+    # ---- connect a device
 
-    def pair(self, again=False):
-        p = phones.load()
-        if p and not again:
-            self.words(p.get("name") or "Your phone", 22, bold=True)
-            self.words(
-                f"{shortcut.word(setup.settings().get('shortcut') or shortcut.FIRST)}, open hand, fist, carry, open.",
-                color=SOFT,
-            )
-            ttk.Button(self.body, text="Throw", style="Hot.TButton", command=self.throw).pack(
-                anchor="w", pady=(18, 6)
-            )
-            ttk.Button(self.body, text="Another phone", command=lambda: self.again(True)).pack(
-                anchor="w", pady=4
-            )
-            ttk.Button(
-                self.body, text="Forget this phone", command=lambda: (phones.forget(), self.again())
-            ).pack(anchor="w", pady=4)
-            return
-        self.words("Pair your phone", 22, bold=True)
-        if not phones.addresses():
-            self.words("Join your Wi-Fi first, the same one as the phone.", color=HOT)
-            ttk.Button(self.body, text="Try again", command=lambda: self.go("pair")).pack(
-                anchor="w"
-            )
-            return
-        self.words("In Athena on the phone: Connect a device, then Scan a code.", color=SOFT)
-        self.pairing = phones.Pairing(lambda name: self.after(0, self.friends, name))
-        self.pairing.start()
-        self.code = photo(codes(self.pairing.text(), round(330 * self.k)))
-        tk.Label(self.body, image=self.code, bg="white", bd=0, padx=12, pady=12).pack(pady=12)
-        self.words(names.PAIR_HELP, 10, SOFT)
+    def connect(self):
+        keys = shortcut.word(setup.settings().get("shortcut") or shortcut.FIRST)
+        m = self.meeting = connect.Connect(lambda: desk.ask(do="reload"), keys)
+        box, wide = self.scrolled(), round(232 * self.k)
+        self.says = self.label(box, m.says, width=540)
+        self.says.pack(anchor="w", pady=(0, 10))
+        both = tk.Frame(box, bg=PAPER)
+        both.pack(fill="x")
+        mine, theirs = (
+            self.half(both, title, color, n)
+            for n, (title, color) in enumerate((("Show my code", SHOW), ("Scan a code", SCAN)))
+        )
+        self.square = self.picture(mine, wide)
+        self.label(mine, "Scan it with Athena on the phone. On another computer, type this:", 10).pack(pady=6)
+        # two lines that can be copied
+        self.letters = tk.Text(
+            mine, height=2, width=16, font=(names.BOLD, 13), bg="white", fg=INK, relief="flat"
+        )
+        self.letters.tag_configure("middle", justify="center")
+        self.letters.pack(pady=(0, 4))
+        self.eye = self.picture(theirs, wide)
+        self.camera = ttk.Button(theirs, command=lambda: (m.look(), self.fill({"says", "sees"})))
+        self.camera.pack(pady=6)
+        self.label(theirs, "No good camera? Type the letters below its picture:", 10).pack()
+        self.typed = ttk.Entry(theirs, font=(names.FONT, 12))
+        self.typed.pack(fill="x", pady=6, ipady=4)
+        self.join = ttk.Button(theirs, text="Connect", style="Hot.TButton", command=self.joins)
+        self.join.pack()
+        self.typed.bind("<Return>", self.joins)
+        self.rows = tk.Frame(box, bg=PAPER)
+        self.rows.pack(fill="x", pady=(14, 0))
+        self.label(box, names.PAIR_HELP, 10, SOFT, 540).pack(anchor="w", pady=8)
+        self.fill({"code", "says", "sees"})
+        m.begin()
+        self.listen(m)
 
-    # ---- other computers
+    def scrolled(self):
+        """A page that can be longer than the window."""
+        c = tk.Canvas(self.body, bg=PAPER, highlightthickness=0)
+        bar = ttk.Scrollbar(self.body, command=c.yview)
+        c.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        c.pack(side="left", fill="both", expand=True)
+        box = tk.Frame(c, bg=PAPER)
+        inside = c.create_window(0, 0, window=box, anchor="nw")
+        c.bind("<Configure>", lambda e: c.itemconfigure(inside, width=e.width - 8))
+        box.bind("<Configure>", lambda _: c.configure(scrollregion=c.bbox("all")))
 
-    def computers(self):
-        for m in mates.all_():
-            row = ttk.Frame(self.body)
-            row.pack(fill="x", pady=4)
-            tk.Label(row, text=m["name"], bg=PAPER, fg=INK, font=(names.BOLD, 13)).pack(side="left")
-            ttk.Button(
-                row,
-                text="Forget",
-                command=lambda i=m["id"]: (mates.forget(i), self.go("computers")),
-            ).pack(side="right")
-            ask = tk.BooleanVar(self, not m["free"])
+        def wheel(e):
+            if c.winfo_exists() and box.winfo_height() > c.winfo_height():
+                c.yview_scroll(-round(e.delta / names.WHEEL) or (-1 if e.delta > 0 else 1), "units")
+
+        self.bind("<MouseWheel>", wheel)
+        return box
+
+    def label(self, where, text, size=11, color=INK, width=232, bold=False):
+        return tk.Label(
+            where,
+            text=text,
+            bg=where["bg"],
+            fg=color,
+            font=(names.BOLD if bold else names.FONT, size),
+            wraplength=round(width * self.k),
+            justify="left",
+        )
+
+    def half(self, both, title, color, n):
+        f = tk.Frame(both, bg=color, padx=14, pady=12)
+        f.grid(row=0, column=n, sticky="nsew", padx=(0, 10) if not n else 0)
+        both.columnconfigure(n, weight=1, uniform="half")
+        self.label(f, title, 15, bold=True).pack(pady=(0, 8))
+        return f
+
+    def picture(self, where, wide):
+        """A white square that keeps its size, with or without a picture in it."""
+        f = tk.Frame(where, bg="white", width=wide, height=wide)
+        f.pack_propagate(False)
+        f.pack()
+        l = tk.Label(f, bg="white", bd=0)
+        l.pack(expand=True)
+        return l
+
+    def joins(self, _=None):
+        self.meeting.join(self.typed.get())
+        self.fill({"says"})
+
+    def listen(self, m):
+        """Looks a few times a second whether something happened, as long as the page is open."""
+        if m is self.meeting:
+            self.fill(m.step())
+            self.after(60, self.listen, m)
+
+    def fill(self, new):
+        m = self.meeting
+        if "says" in new:
+            self.says.configure(text=m.says)
+            self.join.state(["disabled" if m.busy else "!disabled"])
+        if "done" in new:
+            self.typed.delete(0, "end")
+        if "code" in new:
+            self.show(self.square, m.picture, True)
+            self.letters.configure(state="normal")
+            self.letters.delete("1.0", "end")
+            self.letters.insert("1.0", m.letters[:14] + "\n" + m.letters[15:], "middle")
+            self.letters.configure(state="disabled")
+        if "sees" in new:
+            self.camera.configure(text="Stop the camera" if m.looking else "Use the camera")
+            self.show(self.eye, m.sees)
+        if "list" in new:
+            self.listed(m)
+
+    def show(self, label, data, sharp=False):
+        label.im = photo(data, round(228 * self.k), sharp) if data else ""  # kept, or Tk loses it
+        label.configure(image=label.im)
+
+    def listed(self, m):
+        all_ = m.rows()
+        if all_ == getattr(self.rows, "all", None):
+            return  # or "Really?" would be gone after some seconds
+        self.rows.all = all_
+        for w in self.rows.winfo_children():
+            w.destroy()
+        if all_:
+            self.label(self.rows, "Connected", 15, bold=True).pack(anchor="w", pady=(0, 4))
+        for one in all_:
+            self.one(m, one)
+        if m.limit():
+            self.label(self.rows, m.limit(), 10, SOFT, 540).pack(anchor="w", pady=4)
+
+    def one(self, m, one):
+        r = tk.Frame(self.rows, bg=CARD, padx=12, pady=8)
+        r.pack(fill="x", pady=4)
+        text = tk.Frame(r, bg=CARD)
+        text.pack(side="left")
+        self.label(text, one["name"], 12, bold=True).pack(anchor="w")
+        self.label(text, one["state"], 10, SOFT).pack(anchor="w")
+        gone = ttk.Button(r, text="Remove")
+        gone.pack(side="right", padx=(8, 0))
+
+        def remove():
+            """The second press does it, so that nothing is lost by a slip."""
+            if str(gone["text"]) == "Remove":
+                gone.configure(text="Really?")
+            else:
+                gone.state(["disabled"])
+                m.remove(one["id"])
+
+        gone.configure(command=remove)
+        if one.get("throws"):
+            ttk.Button(r, text="Throw", command=self.throw).pack(side="right")
+        elif one["kind"] == "phone":
+            ttk.Button(r, text="Throw to this one", command=lambda: m.use(one["id"])).pack(
+                side="right"
+            )
+        elif one["kind"] == "computer":
+            ask = tk.BooleanVar(self, not one["free"])
             tk.Checkbutton(
-                row,
+                r,
                 text="Ask me",
                 variable=ask,
-                bg=PAPER,
-                activebackground=PAPER,
+                bg=CARD,
+                activebackground=CARD,
                 font=(names.FONT, 11),
-                command=lambda i=m["id"], a=ask: mates.alter(i, free=not a.get()),
-            ).pack(side="right", padx=8)
-        self.words("Pair a computer", 18, bold=True, pady=(16, 4))
-        if not phones.addresses():
-            self.words("Join your Wi-Fi first, the same one as the other computer.", color=HOT)
-            return
-        self.pairing = phones.Pairing(lambda name: self.after(0, self.paired))
-        self.pairing.start()
-        self.words("Type this on the other computer:", color=SOFT)
-        code = tk.Entry(
-            self.body,
-            font=(names.BOLD, 14),
-            justify="center",
-            relief="flat",
-            readonlybackground=CARD,
-            fg=INK,
-        )
-        code.insert(0, self.pairing.typed)
-        code.configure(state="readonly")
-        code.pack(fill="x", ipady=8, pady=4)
-        self.words("Or type its code here:", color=SOFT)
-        there = ttk.Entry(self.body, font=(names.FONT, 13))
-        there.pack(fill="x", ipady=6, pady=4)
-        go = ttk.Button(self.body, text="Connect", style="Hot.TButton")
-        go.pack(anchor="w", pady=8)
-        said, body = self.words("", color=HOT), self.body
-
-        def join(_=None):
-            text = there.get()
-            if not text.strip() or go.instate(["disabled"]):
-                return
-            go.state(["disabled"])
-
-            def work():
-                try:
-                    mates.join(text)
-                    why = ""
-                except mates.No as e:
-                    why = str(e)
-                self.after(
-                    0,
-                    lambda: (
-                        body is self.body and (said.configure(text=why), go.state(["!disabled"]))
-                        if why
-                        else self.paired()
-                    ),
-                )
-
-            threading.Thread(target=work, daemon=True).start()
-
-        go.configure(command=join)
-        there.bind("<Return>", join)
-
-    def paired(self):
-        self.pairing = None
-        desk.ask(do="reload")
-        self.go("computers")
-
-    def again(self, again=False):
-        self.go("pair") if not again else (self.body.destroy(), self.fresh(), self.pair(True))
-
-    def fresh(self):
-        self.body = ttk.Frame(self)
-        self.body.pack(fill="both", expand=True, padx=28, pady=14)
-
-    def friends(self, name):
-        self.pairing = None
-        setup.change(phone_name=None)
-        desk.ask(do="reload")
-        self.go("pair")
+                command=lambda: m.free(one["id"], not ask.get()),
+            ).pack(side="right")
 
     def throw(self):
         self.iconify()
@@ -362,7 +414,7 @@ class Panel(tk.Tk):
                 self.after(1500, lambda: threading.Thread(target=look, daemon=True).start())
             else:
                 desk.ask(do="again")
-                self.after(1500, lambda: body is self.body and self.go("pair"))
+                self.after(1500, lambda: body is self.body and self.go("connect"))
 
         threading.Thread(target=look, daemon=True).start()
 
@@ -410,4 +462,4 @@ class Panel(tk.Tk):
 
 
 def main(page="", *_):
-    Panel(page or "pair").mainloop()
+    Panel(OLD.get(page, page) or "connect").mainloop()

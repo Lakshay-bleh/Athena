@@ -149,7 +149,7 @@ class Tray:
             threading.Thread(target=self.stop_it, args=(now, self.child), daemon=True).start()
             return True
         if not phones.load() and not mates.all_():
-            self.open("panel", "pair")
+            self.open("panel", "connect")
             return True
         self.now = Throw(None)  # a third press while it starts does nothing
         threading.Thread(target=self.begin, args=(list(way),), daemon=True).start()
@@ -282,20 +282,12 @@ class Tray:
         note, busy = phones.door_note(), threading.Semaphore(8)
         srv = socket.create_server(("", note["port"]))
         add = functools.partial(book.add, turn=False)
-        # only the phone with the key gets this far
-        kept = lambda *a: (phones.met(host=at.host), add(*a))[1]
-        at = threading.local()
         there = lambda plane, x: door.arrive(plane, x, book.show_page, book.load)
 
         def one(c, host):
             try:
                 if phones.home(host) or host == "127.0.0.1":
-                    at.host = host
-                    if (
-                        door.visit(c, bytes.fromhex(phones.door_note()["key"]), kept, there)
-                        != "computer"
-                    ):
-                        phones.met(host=host)
+                    door.visit(c, bytes.fromhex(phones.door_note()["key"]), add, there)
             except Exception as e:
                 print("visitor left", type(e).__name__, flush=True)
             finally:
@@ -354,11 +346,13 @@ class Tray:
     def welcome(self):
         """The first page is only there while something is missing."""
         left = setup.missing()
-        if left or not phones.load():
-            self.open("panel", "allow" if left else "pair")
+        if left or not phones.load() and not mates.all_():
+            self.open("panel", "allow" if left else "connect")
 
     def reload(self):
-        """The settings were changed, so the program that waits has the old ones."""
+        """The settings were changed or another phone was chosen, so the program that waits has the
+        old ones."""
+        fit.named()
         self.settings = setup.settings()
         self.shortcuts()
         if not self.now and self.child:

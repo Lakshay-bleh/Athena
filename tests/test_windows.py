@@ -2,12 +2,22 @@
 
 import json, os, socket, sys, tempfile, threading, time, types, unittest
 from pathlib import Path
+from unittest import mock
 
 HOME = tempfile.mkdtemp()
 os.environ.update(ATHENA_DOOR=HOME + "/door.json")
-from athena import door
-from athena.laptop import commands, motion, phones, pretend
+from athena import asone, door, mates, meet, others, where
+from athena.laptop import commands, connect, motion, phones, pretend
 from athena.windows import ask, local, shortcut
+
+
+def until(what, wait=6):
+    end = time.time() + wait
+    while time.time() < end:
+        if got := what():
+            return got
+        time.sleep(0.01)
+    raise AssertionError("it never came")
 
 
 class Local(unittest.TestCase):
@@ -191,18 +201,40 @@ class Motion(unittest.TestCase):
 
 
 class Phones(unittest.TestCase):
-    def pair(self, old):
-        done = []
-        p = phones.Pairing(done.append, hosts=["127.0.0.1"])
+    def setUp(self):
+        for o, k, v in (
+            (others, "first", phones.First()),
+            (mates, "opened", lambda: phones.door_note()["port"]),
+            (door, "NOTE", Path(HOME) / "door.json"),
+            (door, "LINE", Path(HOME) / "line"),
+            (asone, "AT", Path(HOME) / "at"),
+            (where, "SEEN", Path(HOME) / "seen"),
+            (phones, "PEER", Path(HOME) / "peer.json"),
+            (door.subprocess, "run", lambda *a, **k: None),
+        ):
+            p = mock.patch.object(o, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        p = mock.patch.dict(os.environ, {"ATHENA_CONFIG": HOME + "/config.json"})
         p.start()
-        text = p.text()
-        phone = pretend.Phone("Pixel {x}", old)
-        self.assertTrue(phone.scan(text))
-        end = time.time() + 3
-        while not done and time.time() < end:
-            time.sleep(0.01)
-        self.assertEqual(done, ["Pixel x"])
-        self.assertFalse(pretend.Phone().scan(text))
+        self.addCleanup(p.stop)
+
+    def pair(self, old):
+        if was := others.main():
+            others.forget(was["id"])
+        codes, real = [], meet.code
+        page = connect.Connect(where=lambda: ["127.0.0.1"])
+        with mock.patch.object(meet, "code", lambda *a: codes.append(real(*a)) or codes[-1]):
+            page.begin()
+            self.addCleanup(page.shut)
+            until(lambda: "code" in page.step())
+            phone = pretend.Phone("Pixel {x}", old)
+            self.assertTrue(phone.scan(codes[0]))
+            until(lambda: "done" in page.step())
+            self.assertIn("Pixel x is connected", page.says)
+            with self.assertRaises(OSError):
+                pretend.Phone().scan(codes[0])  # it is used up
+            page.shut()
         return phone
 
     def test_pairs_and_calls(self):
@@ -230,7 +262,7 @@ class Phones(unittest.TestCase):
         phone = self.pair(False)
         phones.met(line=1024 if phone.port != 1024 else 1025)
         self.assertEqual(phones.call(lambda w: {}, look=False), (None, None))
-        phones.forget()
+        others.forget(phone.id)
         self.assertIsNone(phones.health())
 
     def test_finds_it_again(self):

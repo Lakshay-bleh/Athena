@@ -1,9 +1,9 @@
-"""The phone. A code on the screen makes the two friends once; after that the laptop calls the
-phone's own line.
-peer.json holds where the phone was last. When the router gave it another address, it is looked for
-by the number it made up for itself."""
+"""The phone that is thrown to. A code on the screen makes the two friends once, see meet.py; after
+that the laptop calls the phone's own line.
+peer.json holds which phone it is and where it was last. When the router gave it another address, it
+is looked for by the number it made up for itself. More phones are in phones.json, as on Linux, see
+others.py."""
 
-import base64
 import hashlib
 import hmac
 import ipaddress
@@ -13,15 +13,14 @@ import re
 import secrets
 import socket
 import struct
-import threading
 import time
-from pathlib import Path
-from urllib.parse import quote_plus
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from athena import door
 from athena import mates
+from athena import others
+from athena import own
 
 PEER = door.NOTE.with_name("peer.json")
 
@@ -35,10 +34,7 @@ def load():
 
 
 def store(p):
-    PEER.parent.mkdir(parents=True, exist_ok=True)
-    new = PEER.with_name(f"peer.{os.getpid()}.new")
-    new.write_text(json.dumps(p))
-    new.replace(PEER)
+    mates.write(PEER, json.dumps(p))
 
 
 def met(host=None, line=None):
@@ -87,8 +83,7 @@ def door_note():
         pass
     with socket.create_server(("", 0)) as s:
         d = {"key": secrets.token_hex(32), "port": s.getsockname()[1]}
-    door.NOTE.parent.mkdir(parents=True, exist_ok=True)
-    door.NOTE.write_text(json.dumps(d))
+    mates.write(door.NOTE, json.dumps(d))
     return d
 
 
@@ -173,10 +168,11 @@ def call(ask, heard=lambda: None, patience=1.2, look=True):
                     if isinstance(e, (TimeoutError, ConnectionRefusedError)):
                         break
                     continue
-            if {k: p.get(k) for k in ("host", "line", "way")} != {
-                k: load().get(k) for k in ("host", "line", "way")
-            } or p.get("way") != way:
-                store({**p, "way": way})
+            now = load()
+            new = {**now, "host": p["host"], "line": p["line"], "way": way}
+            # another phone may have been chosen while this one was called
+            if now.get("id") == p.get("id") and new != now:
+                store(new)
             return said, way
     return None, None
 
@@ -296,99 +292,75 @@ def find(id, patience=2.0, to=("224.0.0.251", 5353)):
             s.close()
 
 
-# ---- making friends
-
-
-class Pairing(threading.Thread):
-    """Waits for the phone that scans the code. A code is good for one phone, as long as it is on
-    the screen."""
-
-    def __init__(self, done, hosts=None):
-        super().__init__(daemon=True)
-        self.done, self.secret, self.id = done, secrets.token_bytes(32), me()
-        self.hosts = hosts or addresses()
-        self.srv = socket.create_server(("", 0))
-        # for another computer
-        self.typed, self.key = (
-            mates.short(self.hosts[0], self.srv.getsockname()[1]) if self.hosts else ("", None)
-        )
-
-    def text(self):
-        return " ".join(
-            (
-                "ATHENA1",
-                ",".join(self.hosts),
-                str(self.srv.getsockname()[1]),
-                base64.urlsafe_b64encode(self.secret).decode().rstrip("="),
-                self.id,
-                quote_plus(socket.gethostname().split(".")[0][:40]),
-            )
-        )
-
-    def run(self):
-        while True:
-            try:
-                c, (host, _) = self.srv.accept()
-            except OSError:
-                return
-            with c:
-                try:
-                    if self.one(c, host):
-                        return self.close()
-                except Exception as e:
-                    print("not paired", type(e).__name__, flush=True)
-
-    def one(self, c, host):
-        which, wire, m = mates.heard(c, [self.secret, *([self.key] if self.key else [])], 9999)
-        if m.get("mate") and (home(host) or host == "127.0.0.1"):
-            answer, event = mates.greet(m, (self.secret, self.key)[which], host)
-            wire.say(**answer)
-            self.done(event["name"])
-            return True
-        if which:
-            return False
-        id, line = m.get("pair"), m.get("line")
-        if (
-            not re.fullmatch("[0-9a-f]{16}", str(id))
-            or not isinstance(line, int)
-            or not 1023 < line < 65536
-            or not (home(host) or host == "127.0.0.1")
-        ):
-            return False
-        door_note()
-        lasting = hmac.new(
-            self.secret, b"athena phones" + self.id.encode() + id.encode(), hashlib.sha256
-        ).hexdigest()
-        called = (
-            re.sub(r"[\x00-\x1f\x7f{}]", "", str(m.get("name") or "")).strip()[:40] or "your phone"
-        )
-        store({"id": id, "name": called, "host": host, "line": line, "key": lasting})
-        wire.say(t="paired", **door.known())
-        self.done(called)
-        return True
-
-    def close(self):
-        self.srv.close()
+# ---- which phone it is
 
 
 def me():
     """This laptop's own number, made up once. It says nothing about it."""
-    f = PEER.with_name("me")
-    try:
-        if re.fullmatch("[0-9a-f]{16}", id := f.read_text().strip()):
-            return id
-    except OSError:
-        pass
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(id := secrets.token_hex(8))
-    return id
+    return mates.me()
 
 
-def forget():
-    """The phone's own key ends too: the door gets a new one."""
-    PEER.unlink(missing_ok=True)
-    try:
-        port = json.loads(door.NOTE.read_text())["port"]
-    except (OSError, ValueError, KeyError):
-        return
-    door.NOTE.write_text(json.dumps({"key": secrets.token_hex(32), "port": port}))
+class First(others.First):
+    """What Linux keeps of the phone that is thrown to, and peer.json beside it. That file was there
+    first and is the one that counts, so a phone that was connected before stays connected."""
+
+    def me(self):
+        return me()
+
+    def more(self, id, secret):
+        """An app that only knows other phones makes a key of its own out of the code."""
+        return {
+            "friend": hmac.new(
+                secret, b"athena phones" + me().encode() + id.encode(), hashlib.sha256
+            ).hexdigest()
+        }
+
+    def main(self):
+        p = load()
+        if not p:
+            return None
+        d = door_note()
+        return {
+            # one without a number can't be found again, but it can be shown and removed
+            "id": p.get("id") or hashlib.sha256(b"athena phone" + d["key"].encode()).hexdigest()[:16],
+            "name": own.fresh("phone_name") or p.get("name") or "Your phone",
+            "key": d["key"],
+            "line": p.get("line") or 0,
+            "at": p.get("host") or "",
+            "post": bool(d.get("post")),
+            "link": own.fresh("phone"),
+            **({"friend": p["key"]} if p.get("key") else {}),
+            **({"way": p["way"]} if p.get("way") else {}),
+        }
+
+    def seen(self, at):
+        super().seen(at)
+        met(host=at)
+
+    def welcome(self, p):
+        was = load()
+        good = super().welcome(p)
+        self.note(p if p.get("friend") or was.get("id") != p["id"] else {**p, "friend": was.get("key")})
+        return good
+
+    def enter(self, p):
+        super().enter(p)
+        self.note(p)
+
+    def nobody(self):
+        super().nobody()
+        PEER.unlink(missing_ok=True)
+
+    @staticmethod
+    def note(p):
+        """In the words this file always had."""
+        store(
+            {
+                "id": p["id"],
+                "name": p["name"],
+                "host": p.get("at") or "",
+                "line": p["line"],
+                **({"key": p["friend"]} if p.get("friend") else {}),
+                **({"way": p["way"]} if p.get("way") else {}),
+            }
+        )

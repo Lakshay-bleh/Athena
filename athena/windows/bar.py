@@ -12,6 +12,8 @@ from athena.laptop import tray
 from athena.windows import shortcut, surface, win
 
 HOTKEY, TRAY, LATER = 0x0312, 0x8001, 0x8002
+# what opens a window, by its number in the menu
+PAGES = {2: ("panel", "settings"), 3: ("notes",), 4: ("panel", "check"), 7: ("panel", "connect")}
 
 
 class NOTIFY(ctypes.Structure):
@@ -131,6 +133,7 @@ class Tray(tray.Tray):
         m = make_menu()
         for n, text in (
             (1, f"Throw\t{self.keys()}"),
+            (7, "Connect a device"),
             (2, "Settings"),
             (3, "Notebooks"),
             (4, "Check"),
@@ -150,8 +153,8 @@ class Tray(tray.Tray):
         elif n in (5, 6):
             time.sleep(0.2)
             self.press(["keys"] if n == 5 else ["mirror"])
-        elif n in (2, 3, 4):
-            self.open(*{2: ("panel",), 3: ("notes",), 4: ("panel", "check")}[n])
+        elif n in PAGES:
+            self.open(*PAGES[n])
         elif n == 9:
             win.user.PostQuitMessage(0)
 

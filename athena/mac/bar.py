@@ -107,8 +107,11 @@ class Ear(NSObject):
     def throw_(self, _):
         self.tray.wait_and_press()
 
+    def connect_(self, _):
+        self.tray.open("panel", "connect")
+
     def settings_(self, _):
-        self.tray.open("panel")
+        self.tray.open("panel", "settings")
 
     def notes_(self, _):
         self.tray.open("notes")
@@ -224,6 +227,7 @@ class Tray(tray.Tray):
         self.menu = NSMenu.alloc().init()
         for text, do in (
             ("Throw", "throw:"),
+            ("Connect a device", "connect:"),
             ("Settings", "settings:"),
             ("Notebooks", "notes:"),
             ("Type on the phone", "keys:"),

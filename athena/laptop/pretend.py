@@ -81,7 +81,7 @@ class Phone:
         mark, hosts, port, secret, id, _ = text.split(" ")
         assert mark == "ATHENA1"
         secret = base64.urlsafe_b64decode(secret + "=")
-        for host in hosts.split(","):
+        for host in hosts.split(",")[hosts.startswith("laptop,") :]:
             try:
                 s = socket.create_connection((host, int(port)), 2)
             except OSError:

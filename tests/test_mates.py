@@ -104,16 +104,24 @@ def role(what, *more):
             where=lambda: ["127.0.0.1"],
             every=0.3,
         )
-    if what == "panel":  # the same meeting as the window on Windows and the Mac has it
-        from athena.laptop import phones
+    if what == "panel":  # the page of Windows and the Mac. With a code it types that one
+        from athena import mates, others
+        from athena.laptop import connect, phones
 
-        met = threading.Event()
-        p = phones.Pairing(
-            lambda name: (print(json.dumps(name), flush=True), met.set()), hosts=["127.0.0.1"]
-        )
-        p.start()
-        print(p.typed, flush=True)
-        met.wait(20)
+        others.first = phones.First()
+        page = connect.Connect(where=lambda: ["127.0.0.1"])
+        page.begin()
+        end, done = time.time() + 20, False
+        while time.time() < end and not done:
+            new = page.step()
+            if "code" in new:
+                print(page.letters, flush=True)
+                for code in more:
+                    page.join(code)
+            done = "done" in new or bool(more) and not page.busy and page.says != connect.HELLO
+            time.sleep(0.02)
+        print(json.dumps(page.says), flush=True)
+        page.shut()
     if what == "give":
         from athena import mates
 
@@ -423,11 +431,19 @@ class Two(unittest.TestCase):
         p = self.b.start("panel")
         self.addCleanup(lambda: (p.kill(), p.wait(), p.stdout.close()))
         self.assertEqual(self.a.mates("join", p.stdout.readline().strip())[0], 0)
-        self.assertEqual(json.loads(p.stdout.readline()), "Desk")
+        self.assertIn("Desk is connected", json.loads(p.stdout.readline()))
         p.wait(9)
         self.b.up("door")
         self.b.mates("always", "Desk")
         self.assertEqual(self.a.do("give", json.dumps(LINK))[0], "opened")
+
+    def test_windows_or_mac_types_the_code(self):
+        w = Window(self.b)
+        code = w.until("code")["type"]
+        self.assertIn("Shelf is connected", self.a.do("panel", code))
+        self.assertEqual(w.until("mate")["name"], "Desk")
+        self.assertEqual(self.a.note()["all"][0]["key"], self.b.note()["all"][0]["key"])
+        self.assertIn("works once", self.a.do("panel", code).replace("Each one works", "works"))
 
     # throwing
 

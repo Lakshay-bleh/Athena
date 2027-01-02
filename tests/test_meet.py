@@ -9,7 +9,7 @@ def again(key, secret):
     return hmac.new(bytes.fromhex(key), b"athena again" + secret, hashlib.sha256).hexdigest()
 
 
-class Meeting(unittest.TestCase):
+class Folder(unittest.TestCase):
     """The laptop's side with files of its own. No phone, no systemd."""
 
     def setUp(self):
@@ -28,6 +28,7 @@ class Meeting(unittest.TestCase):
             (where, "SEEN", self.dir / "seen"),
             (where, "KNOCKED", self.dir / "at"),
             (iphone, "NOTE", self.dir / "iphone.json"),
+            (others, "first", others.First()),  # test_mac puts another one there
             (door.subprocess, "run", lambda cmd, **k: self.sys.append(cmd)),
         ):
             p = mock.patch.object(o, k, v)
@@ -43,6 +44,12 @@ class Meeting(unittest.TestCase):
     def asks(self, id_="a1" * 8, name="Pixel", **more):
         return {"pair": id_, "name": name, "line": 40123, **more}
 
+    def quiet(self, do, *a):
+        with contextlib.suppress(Exception):
+            do(*a)
+
+
+class Meeting(Folder):
     def test_the_first_phone(self):
         a, e = meet.greet(self.asks(), b"s" * 32, "192.168.1.7")
         self.assertEqual((a["t"], e["name"]), ("paired", "Pixel"))
@@ -185,10 +192,6 @@ class Meeting(unittest.TestCase):
         self.assertIsNone(ask("ee" * 32, t="sheet")[0])  # a stranger hears nothing
         meet.remove("b2" * 8)
         self.assertIsNone(ask(key, t="sheet")[0])
-
-    def quiet(self, do, *a):
-        with contextlib.suppress(Exception):
-            do(*a)
 
     def test_no_nonsense(self):
         for a in (
