@@ -5,7 +5,7 @@ deleted: what arrived stays in Downloads/Athena."""
 
 import json, os, shutil, subprocess, sys, time
 from pathlib import Path
-from athena import HERE, asone, bring, door, pick
+from athena import HERE, asone, boxed, bring, door, pick
 
 SECONDS = 10
 
@@ -123,11 +123,13 @@ def order(d):
 
         return recent.order({"open": link})
     if link and pick.web(link):
-        return (
-            ["firefox", "--new-window", link]
-            if d.get("fox") and shutil.which("firefox")
-            else bring.window(link, bool(d.get("app")))
-        )
+        if d.get("fox") and (
+            fox := "firefox"
+            if shutil.which("firefox")
+            else boxed.command("org.mozilla.firefox.desktop")
+        ):
+            return [fox, "--new-window", link]
+        return bring.window(link, bool(d.get("app")))
     if app:
         return ["gio", "launch", app, *files]
     return ["xdg-open", files[0]] if files else None

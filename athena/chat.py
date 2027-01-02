@@ -4,7 +4,7 @@ The name comes from the top of the phone's screen. Of the messages only fingerpr
 they tell two people of the same name apart. Nothing of it is written down."""
 
 import json, re, socket, subprocess, sys, time
-from athena import HERE, diary, own, pick, spot
+from athena import HERE, boxed, diary, own, pick, spot
 
 
 def of(w):
@@ -65,7 +65,7 @@ def marks(l):
 def step(order):
     """What the browsers say: open, many, none or wait."""
     said = []
-    for s in pick.RUN.glob("chrome-*.sock"):
+    for s in boxed.sockets(pick.RUN):
         try:
             with socket.socket(socket.AF_UNIX) as c:
                 c.settimeout(6)

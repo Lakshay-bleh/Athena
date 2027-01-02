@@ -3,7 +3,7 @@
 import filecmp, os, re, shutil, subprocess, tempfile, threading, time
 from pathlib import Path
 
-from athena import pick
+from athena import boxed, pick
 
 BOX = Path.home() / "Downloads/Athena"
 STALLED = 15  # seconds without a single byte
@@ -123,7 +123,8 @@ def order(path, page=0, at=0):
                 return [name, f"--page-index={page}", path]
         if "okular" in app and shutil.which("okular"):
             return ["okular", "-p", str(page), path]
-        # browsers know the page from the address
+        # browsers know the page from the address. A Flatpak may only read the file when the desktop
+        # hands it over, so there it opens at its beginning
         for name in (
             "google-chrome",
             "firefox",
@@ -132,7 +133,7 @@ def order(path, page=0, at=0):
             "chromium",
             "vivaldi",
         ):
-            if name in app and (
+            if name in app and not boxed.flatpak(app) and (
                 command := shutil.which("brave-browser" if name == "brave" else name)
             ):
                 return [command, "--new-window", f"{Path(path).absolute().as_uri()}#page={page}"]

@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import html, json, re, shutil, subprocess, sys, time, unicodedata, urllib.error, urllib.request
 from pathlib import Path
 from urllib.parse import quote, quote_plus, urlencode, urlsplit
-from athena import HERE, chat, parcel, pick, spot
+from athena import HERE, boxed, chat, parcel, pick, spot
 
 # the first entry with this app counts
 KNOWN = {p: a for a in reversed(pick.KNOWN) for p in a["android"]}
@@ -881,17 +881,20 @@ BROWSERS = (
 
 
 def standard():
-    """The command of the browser that opens this person's links. None for Chrome, and for one that
-    isn't known here."""
+    """The command of the browser that opens this person's links. None for Chrome as a package, and
+    for one that isn't known here."""
     try:
         said = subprocess.run(
             ["xdg-mime", "query", "default", "x-scheme-handler/https"],
             capture_output=True,
             text=True,
             timeout=2,
-        ).stdout.lower()
+        ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
+    if own := boxed.command(said):
+        return own
+    said = said.lower()
     return next(
         (path for name, command in BROWSERS if name in said and (path := shutil.which(command))),
         None,
@@ -905,6 +908,8 @@ def window(url, app=False):
     if not app and url != chat.COMPOSE and (own := standard()):
         return [own, "--new-window", url]
     chrome = shutil.which("google-chrome")
+    if not chrome and (chrome := boxed.command("com.google.Chrome.desktop")):
+        return [chrome, *([f"--app={url}"] if app else ["--new-window", url])]
     if not chrome:
         return ["xdg-open", url]
     try:

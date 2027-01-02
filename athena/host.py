@@ -4,10 +4,17 @@ playing."""
 
 import json, os, select, socket, struct, sys, time
 
-run = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "grab-throw")
+run = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+# In a Flatpak only this folder is also there outside. A Snap has one of its own already.
+box = os.path.exists("/.flatpak-info") and os.environ.get("FLATPAK_ID")
+if box:
+    run = os.path.join(run, "app", box)
+run = os.path.join(run, "grab-throw")
 os.makedirs(run, 0o700, exist_ok=True)
+# the numbers of programs in a Flatpak are small and come again, the clock doesn't
+me = time.time_ns() if box else os.getpid()
 path = os.path.join(
-    run, f"chrome-{os.getpid()}{'-fox' if 'grab-throw@athena' in sys.argv else ''}.sock"
+    run, f"chrome-{me}{'-fox' if 'grab-throw@athena' in sys.argv else ''}.sock"
 )
 # Firefox says which add-on calls; the other browsers give an address
 inp, out = (

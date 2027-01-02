@@ -1,10 +1,10 @@
 """Decides what to throw. Best guess first; pressing the shortcut again moves to the next one."""
 
-import json, os, re, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time
+import json, os, re, shutil, socket, sqlite3, struct, subprocess, sys, tempfile, threading, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
-from athena import HERE, data, programs
+from athena import HERE, boxed, data, programs
 
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "grab-throw"
 MOST = 30  # files in one throw
@@ -92,9 +92,9 @@ def names_in(title, home=Path.home()):
         try:
             mine = {
                 p.get("name")
-                for p in json.loads((home / ".config/microsoft-edge/Local State").read_text())[
-                    "profile"
-                ]["info_cache"].values()
+                for top in (".config", ".var/app/com.microsoft.Edge/config")
+                if (f := home / top / "microsoft-edge/Local State").exists()
+                for p in json.loads(f.read_text())["profile"]["info_cache"].values()
             }
         except (OSError, ValueError, KeyError, AttributeError):
             mine = set()
@@ -107,9 +107,9 @@ def names_in(title, home=Path.home()):
 
 
 # these say their address by themselves; browsers made with Chromium only when asked
-FOX = r"firefox|librewolf|waterfox|floorp|^zen(-|$)|tor.browser"
+FOX = r"firefox|librewolf|waterfox|floorp|^zen(-|$)|\.zen$|tor.browser"
 BROWSERS = re.compile(
-    rf"chrome|chromium|^crx_|brave|msedge|microsoft-edge|vivaldi|^opera|epiphany|{FOX}"
+    rf"chrome|chromium|^crx_|brave|msedge|microsoft[-.]edge|vivaldi|^opera|epiphany|{FOX}"
 )
 BRAND = "(?:Google Chrome(?: Beta| Dev| Canary)?|Chromium|Mozilla Firefox|Firefox Nightly|Firefox Developer Edition|LibreWolf|Waterfox|Floorp|Zen Browser|Brave|Vivaldi|Opera|Microsoft\u200b? Edge)"
 
@@ -137,8 +137,7 @@ def private(ctx, said):
 
 
 def from_window(ctx, said):
-    """A browser without our add-on, such as Firefox or one from the Snap store, says its own
-    address."""
+    """A browser without our add-on says its own address."""
     url, name = said.get("url") or "", page_name(ctx.get("title"))
     return (
         {"url": url, "title": name, "active": True, "focused": True}
@@ -158,7 +157,7 @@ def marked(item, said):
 
 
 PLACES = {
-    "google-chrome|^chrome": "google-chrome",
+    "google[-.]chrome|^chrome": "google-chrome",
     "chromium": "chromium",
     "brave": "BraveSoftware/Brave-Browser",
     "edge": "microsoft-edge",
@@ -196,8 +195,13 @@ def visited(name, home, cls):
             (h, "moz_places", "last_visit_date/1000000")
             for d in (
                 ".mozilla/firefox",
+                ".config/mozilla/firefox",  # a newer Firefox, if it found no .mozilla
+                ".librewolf",
                 "snap/firefox/common/.mozilla/firefox",
+                "snap/firefox/common/.config/mozilla/firefox",
                 ".var/app/org.mozilla.firefox/.mozilla/firefox",
+                ".var/app/org.mozilla.firefox/config/mozilla/firefox",
+                ".var/app/io.gitlab.librewolf-community/.librewolf",
             )
             for h in (home / d).glob("*/places.sqlite")
         ]
@@ -1465,9 +1469,17 @@ def parents(pid, most=4):
     return [p for p in out if p > 1]
 
 
+def listener(c, s):
+    """The number of the program behind this socket. A boxed one may know itself by another number
+    than the laptop does, so there the system is asked."""
+    if s.parent == RUN:
+        return int(s.stem.split("-")[1])
+    return struct.unpack("3i", c.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
+
+
 def chrome_tabs():
     tabs = []
-    for s in RUN.glob("chrome-*.sock"):
+    for s in boxed.sockets(RUN):
         try:
             with socket.socket(socket.AF_UNIX) as c:
                 c.settimeout(3)
@@ -1476,7 +1488,8 @@ def chrome_tabs():
                 data = b""
                 while part := c.recv(65536):
                     data += part
-            up = parents(int(s.stem.split("-")[1]))
+                pid = listener(c, s)
+            up = parents(pid) or ([] if s.parent == RUN else [pid])
             tabs += [
                 dict(
                     t, sock=str(s), browser=up, **({"fox": True} if s.stem.endswith("-fox") else {})

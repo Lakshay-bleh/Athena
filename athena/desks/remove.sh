@@ -14,6 +14,7 @@ empty "$ext/schemas"; empty "$ext"
 
 for b in google-chrome chromium BraveSoftware/Brave-Browser microsoft-edge vivaldi; do gone "$HOME/.config/$b/NativeMessagingHosts/in.grabthrow.host.json"; done
 gone "$HOME/.mozilla/native-messaging-hosts/in.grabthrow.host.json" "$HOME/.librewolf/native-messaging-hosts/in.grabthrow.host.json"
+/usr/bin/python3 "$here/athena" boxed.py remove || true
 clear_old_entries; clear_entry
 if grep -qs 'put here by the install.sh of Athena' "$HOME/.local/bin/athena"; then gone "$HOME/.local/bin/athena"; fi
 gone "$data_home/fonts/PatrickHand.ttf" "$conf_home/autostart/in.grabthrow.Desk.desktop" "$conf_home/grab-throw/folder"

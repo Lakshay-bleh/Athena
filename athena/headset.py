@@ -354,10 +354,10 @@ def level(pcm):
 # ends on the phone. A call between two people has to come over Bluetooth.
 def browser(wait=3, **order):
     """What WhatsApp in Chrome says: "ready", "here", "asked" or "none"."""
-    from athena import pick
+    from athena import boxed, pick
 
     said = []
-    for f in pick.RUN.glob("chrome-*.sock"):
+    for f in boxed.sockets(pick.RUN):
         try:
             with socket.socket(socket.AF_UNIX) as c:
                 c.settimeout(wait)

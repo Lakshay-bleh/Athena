@@ -355,7 +355,10 @@ class Places(unittest.TestCase):
 
 class Arriving(unittest.TestCase):
     def test_the_persons_own_browser(self):
-        with mock.patch.object(bring.shutil, "which", lambda n: "/usr/bin/" + n):
+        with (
+            mock.patch.object(bring.shutil, "which", lambda n: "/usr/bin/" + n),
+            mock.patch.object(bring.boxed, "SNAP_BIN", Path("/nowhere")),  # see test_boxed
+        ):
             for said, first in (
                 ("firefox_firefox.desktop", "/usr/bin/firefox"),
                 ("microsoft-edge.desktop", "/usr/bin/microsoft-edge"),

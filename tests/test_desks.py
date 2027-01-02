@@ -131,6 +131,7 @@ class Install(unittest.TestCase):
         self.addCleanup(shutil.rmtree, h, True)
         (h / "bin").mkdir()
         (h / "Desktop").mkdir()
+        (h / "snap/chromium/common").mkdir(parents=True)
         code = h / "code"
         shutil.copytree(
             ROOT,
@@ -190,6 +191,8 @@ class Install(unittest.TestCase):
             )
             # GNOME needs no helper
             self.assertEqual((h / "grab-throw/card.sock").exists(), not extension, name)
+            helper = h / "snap/chromium/common/chromium/NativeMessagingHosts/in.grabthrow.host.py"
+            self.assertTrue(helper.exists(), name)
             self.assertFalse((h / ".config/autostart").exists())
             self.assertEqual(os.listdir(h / "Desktop"), ["Athena.desktop"])
             left = ["in.grabthrow.Athena.desktop", "in.grabthrow.Find.desktop", "other.desktop"]
@@ -237,6 +240,8 @@ class Install(unittest.TestCase):
             ".config/autostart/in.grabthrow.Desk.desktop",
             ".config/grab-throw/folder",
             ".config/chromium/NativeMessagingHosts/in.grabthrow.host.json",
+            "snap/chromium/common/chromium/NativeMessagingHosts/in.grabthrow.host.json",
+            "snap/chromium/common/chromium/NativeMessagingHosts/in.grabthrow.host.py",
             ".local/bin/athena",
         ]
         yours = [

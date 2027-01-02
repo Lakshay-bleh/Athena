@@ -49,7 +49,7 @@ for b in google-chrome chromium BraveSoftware/Brave-Browser microsoft-edge vival
 J
 done
 
-# Firefox and the browsers made from it look in folders of their own
+# Firefox and the browsers made from it look in folders of their own. As a Snap, Firefox has the desktop look in the usual one
 for b in .mozilla/native-messaging-hosts:.mozilla .librewolf/native-messaging-hosts:.librewolf .mozilla/native-messaging-hosts:snap/firefox; do
   [ -d "$HOME/${b#*:}" ] || continue
   mkdir -p "$HOME/${b%:*}"
@@ -58,6 +58,8 @@ for b in .mozilla/native-messaging-hosts:.mozilla .librewolf/native-messaging-ho
  "allowed_extensions": ["grab-throw@athena"]}
 J
 done
+
+/usr/bin/python3 "$here/athena" boxed.py setup || true   # Chromium, Brave and others as a Snap or Flatpak
 
 fonts="$data_home/fonts"; mkdir -p "$fonts" && cp phone-app/app/src/main/res/font/patrick_hand.ttf "$fonts/PatrickHand.ttf"
 . "$here/athena/desks/entries.sh"
