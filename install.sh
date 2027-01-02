@@ -118,7 +118,7 @@ Type=Application
 Name=Athena
 Comment=Hears the shortcut and draws the window in your hand
 Exec=$start
-Icon=$here/docs/athena.svg
+Icon=$here/athena/data/athena.png
 NotShowIn=GNOME;
 J
   ;;
