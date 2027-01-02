@@ -263,6 +263,8 @@ A tab looks like this:
 
 `alone` means that it is the only tab in its window. If the add-on doesn't answer in 2.5 seconds, Athena goes on without it. When the link breaks, the add-on tries again by itself, at least every 30 seconds.
 
+A browser in a Snap or Flatpak gets its own copy of `host.py`, which runs in the browser's box. Its socket lies in the folder that the box shares with the desktop: `snap.NAME/grab-throw/` or `app/ID/grab-throw/` in `$XDG_RUNTIME_DIR`. Athena asks there only for the browsers listed in `boxed.py`. The helper can't reach `card.sock` from inside, so the add-on's button does nothing there. Firefox as a Snap has the desktop's WebExtensions portal start `host.py` outside.
+
 ## The floating window
 
 `throw.py` and the desktop part (the GNOME extension, or `desks/`) talk over another local socket, `card.sock`: one JSON message a line. `carry.py` sends them through its class `Card`.

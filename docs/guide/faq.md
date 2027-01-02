@@ -40,6 +40,24 @@ Android 11 or newer with a 64-bit ARM processor. It was built with one Galaxy S2
 
 Chrome is the one that is tested. Chromium, Brave, Edge and Vivaldi can use the same add-on; the installer sets them up, but Brave, Edge and Vivaldi were not tried. Firefox tells its page's address once you [switch that on](../../README.md#set-it-up). To close the thrown tab and find the exact chat it needs the add-on too, and forgets it when it closes.
 
+### My browser is a Snap or a Flatpak
+
+Such a browser lives in a box: it can't start programs of your laptop or look into most folders. Athena doesn't ask you to open the box. Start the browser once, then run `./install.sh` again: it puts a copy of the add-on's helper inside the browser's own folder, and the helper runs in the box like the browser itself. Then load the add-on [as usual](../../README.md#set-it-up). Ubuntu's Firefox is the exception: the desktop starts the helper outside for it, after asking you once.
+
+| | Without the add-on | With the add-on |
+|---|---|---|
+| The page's address, and the second of a YouTube video | yes | yes |
+| The place on the page | only words you marked | yes |
+| Only the thrown tab closes; the exact chat | no | yes |
+| The add-on's button "Throw all tabs" | | no, the box forbids it: pick the tabs and press the shortcut |
+
+- A page from the phone opens in the browser that you chose as the standard one, also when that is a Snap or Flatpak.
+- A PDF from the phone opens at its first page in a Flatpak browser, because that may only read a file the desktop hands over.
+- A Snap can't look into hidden folders. If Athena's folder is in one, such as `~/.local`, move it before you choose "Load unpacked", and run `./install.sh` again.
+- If you chose a Flatpak Firefox, whether it starts helpers in its box depends on its version. If the thrown tab stays open, that is why; the address still goes over.
+
+Tried for real: the Snap of Chromium. The Snaps of Brave and Vivaldi and all Flatpaks were only tested with made-up folders, so please [tell us](https://github.com/Lakshay-bleh/Athena/issues/new/choose) how yours does.
+
 ### Do I need a special camera?
 
 No. An ordinary webcam is enough, or [an old phone](old-phone-camera.md). Webcams are still little tested. You can also do without: see [Without a hand](usage.md#without-a-hand).

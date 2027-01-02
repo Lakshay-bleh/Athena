@@ -223,6 +223,7 @@ From phone to laptop, the first five steps are the same. Then:
 | `chrome-addon/chats.js` and one file for each chat site | Which chat is open, and opening it again | |
 | `chrome-addon/manifest.json` | Its name and rights | |
 | `host.py` | Stands between Chrome and the laptop programs | `message`, `answer` |
+| `boxed.py` | The same for browsers in a Snap or Flatpak | `setup`, `sockets`, `command` |
 
 ## Phone app
 

@@ -115,6 +115,8 @@ ls $XDG_RUNTIME_DIR/grab-throw/
 
 **You should see** `card.sock` (the desktop part is there) and a name like `chrome-12345.sock` (Chrome is there).
 
+For a browser from the Snap store look into `$XDG_RUNTIME_DIR/snap.chromium/grab-throw/`, for a Flatpak into `$XDG_RUNTIME_DIR/app/com.google.Chrome/grab-throw/`, with your browser's name.
+
 **If this didn't happen**
 
 - No `chrome-….sock`: wait half a minute, the add-on tries again by itself. Still nothing? Run `./install.sh` once more, because Chrome may not have been started before the first time. Then restart Chrome.

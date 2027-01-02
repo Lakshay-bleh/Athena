@@ -4,6 +4,15 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+### Added
+
+- The add-on works in Chromium, Brave and Vivaldi from the Snap store, and in Chrome, Chromium, Brave, Edge and Vivaldi as Flatpaks: only the thrown tab closes, and the place on the page goes along. Its helper runs inside the browser's box, which gets no new permission. Start the browser once and run install.sh again. Tried with the Snap of Chromium; the others only with made-up folders. [What to expect](docs/guide/faq.md#my-browser-is-a-snap-or-a-flatpak).
+
+### Fixed
+
+- A page from the phone opens in the browser you chose when that is a Snap or Flatpak, also if the same browser is installed as a package too.
+- Without the add-on, the page is also found in the profiles of LibreWolf, of newer Firefoxes (`~/.config/mozilla`) and of Edge and Firefox as Flatpaks.
+
 ## [0.3.0] - 2027-01-02
 
 ### Added
