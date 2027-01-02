@@ -1,7 +1,27 @@
 import contextlib, hashlib, hmac, io, json, os, queue, socket, struct, tempfile, threading, time, unittest
 from pathlib import Path
 from unittest import mock
-from athena import asone, door, keys
+from athena import asone, door, keyed, keys
+
+
+class FitTest(unittest.TestCase):
+    """The frame lies exactly on the phone's picture in its window."""
+
+    R = 1080 / 2340
+
+    def test_the_window_as_it_opens(self):
+        self.assertEqual(keyed.fit((100, 120, 378, 867), self.R), (100, 168, 378, 819))
+        self.assertEqual(keyed.fit((0, 0, 378, 819), self.R), (0, 0, 378, 819))
+
+    def test_stretched_by_hand(self):
+        x, y, w, h = keyed.fit((100, 120, 900, 867), self.R, 47)
+        self.assertAlmostEqual(w / h, self.R, 2)
+        self.assertEqual((y, h, x + w / 2), (167, 820, 550))
+        x, y, w, h = keyed.fit((0, 0, 300, 900), self.R)
+        self.assertEqual((x, w), (0, 300))
+
+    def test_a_turned_phone(self):
+        self.assertEqual(keyed.fit((0, 0, 1000, 500), self.R), (0, 38, 1000, 462))
 
 
 class Phone:

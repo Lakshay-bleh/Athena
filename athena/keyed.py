@@ -40,6 +40,22 @@ def shape(wide, high, ratio):
     return round((wide - w) / 2), round((high - h) / 2), w, h
 
 
+def fit(rect, ratio, last=37):
+    """The phone's picture in its window: below the title bar, as large as it fits. last: how high
+    that bar is when the window's shape doesn't tell."""
+    x, y, w, h = rect
+    ratio = min(3, max(0.3, ratio or 0.46))
+    bar = lambda r: h - w / r
+    like = lambda b: abs(b) < 3 or 20 < b < 64
+    turned = not like(bar(ratio)) and like(bar(1 / ratio))
+    r = 1 / ratio if turned else ratio
+    top = max(0, bar(r)) if like(bar(r)) else min(last, max(0, h - 40))
+    wide, high = min(w, (h - top) * r), min(h - top, w / r)
+    return tuple(
+        round(v) for v in (x + (w - wide) / 2, y + top + (h - top - high) / 2, wide, high)
+    )
+
+
 class Keyed:
     def __init__(self, say, leave, box=(0, 0, 1, 1)):
         self.say, self.leave, self.box, self.esc = say, leave, box, None

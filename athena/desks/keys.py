@@ -15,7 +15,7 @@ import threading
 
 from athena import keyed
 from athena import locked
-from athena.desks.__main__ import RUN, able, which
+from athena.desks.__main__ import RUN, able, desk, which
 
 
 def tell(text):
@@ -42,6 +42,7 @@ def lack():
 class Window:
     def __init__(self, p):
         self.p, self.why, self.win, self.how, self.open = p, "", None, keyed.HOW, True
+        self.desk = self.phone = None
         self.hand = keyed.Keyed(self.say, self.end)
 
     def say(self, m):
@@ -59,6 +60,8 @@ class Window:
         if not self.open:
             return
         self.open, self.why = False, why
+        if self.desk:
+            self.desk.stop()
         if self.win:
             Gdk.Display.get_default().get_default_seat().ungrab()
             self.win.destroy()
@@ -93,8 +96,8 @@ class Window:
             self.win.queue_draw()
 
     def take(self, m):
-        """The whole screen dims, with the phone's shape in the middle. The pointer in it is the
-        pointer there."""
+        """The screen dims around the phone: its window here when its screen is shown, else its shape
+        in the middle. The pointer in it is the pointer there."""
         from gi.repository import Gdk, GLib, Gtk
         from athena.desks.card import layer_shell
 
@@ -147,6 +150,32 @@ class Window:
             self.tries = 0
             GLib.timeout_add(60, self.grab)
         GLib.timeout_add(50, lambda: self.open and (self.hand.tick() or True))
+        if which()[0] != "kwin":  # there a second list of the windows would end the first
+            try:
+                self.desk = desk()()
+            except Exception as e:  # the frame in the middle is enough then
+                print("no windows here", type(e).__name__, file=sys.stderr)
+            else:
+                self.look()
+                GLib.timeout_add(400, lambda: self.open and (self.look() or True))
+
+    def look(self):
+        """Where the phone's window is now."""
+        from gi.repository import Gdk
+
+        seen = next(
+            (w for w in self.desk.windows() if w["title"] == "Your phone" and "scrcpy" in w["cls"]),
+            None,
+        )
+        at = None
+        if seen and self.win.get_window():
+            g = Gdk.Display.get_default().get_monitor_at_window(self.win.get_window()).get_geometry()
+            x, y, w, h = seen["rect"]
+            if g.x <= x + w / 2 < g.x + g.width and g.y <= y + h / 2 < g.y + g.height:
+                at = (x - g.x, y - g.y, w, h)
+        if at != self.phone:
+            self.phone = at
+            self.win.queue_draw()
 
     def grab(self):
         """A menu that is still open has the keyboard, so it is tried for a second."""
@@ -170,22 +199,35 @@ class Window:
         from athena.desks.card import rounded
 
         W, H = w.get_allocated_width(), w.get_allocated_height()
-        self.hand.box = x, y, wide, high = keyed.shape(W, H, self.ratio)
+        on = self.phone and keyed.fit(self.phone, self.ratio)
+        self.hand.box = x, y, wide, high = on or keyed.shape(W, H, self.ratio)
         cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.set_source_rgba(0.11, 0.08, 0.10, 0.72)
         cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
-        rounded(cr, x, y, wide, high, 30)
-        cr.set_source_rgba(1, 0.965, 0.945, 0.1)
-        cr.fill_preserve()
+        if on:
+            cr.set_operator(cairo.OPERATOR_CLEAR)
+            cr.rectangle(x, y, wide, high)
+            cr.fill()
+            cr.set_operator(cairo.OPERATOR_OVER)
+            cr.rectangle(x - 2, y - 2, wide + 4, high + 4)
+        else:
+            rounded(cr, x, y, wide, high, 30)
+            cr.set_source_rgba(1, 0.965, 0.945, 0.1)
+            cr.fill_preserve()
         cr.set_source_rgb(1, 0.616, 0.71)
         cr.set_line_width(4)
         cr.stroke()
         cr.set_source_rgb(1, 0.965, 0.945)
         cr.select_font_face("Patrick Hand")
-        for text, size, at in ((self.text, 30, y - 30), (self.how, 20, y + high + 42)):
+        for text, size, at in (
+            (self.text, 30, y - (80 if on else 30)),
+            (self.how, 20, y + high + 42),
+        ):
             cr.set_font_size(size)
-            cr.move_to((W - cr.text_extents(text).width) / 2, at)
+            long = cr.text_extents(text).width
+            left = x + (wide - long) / 2
+            cr.move_to(max(16, min(W - long - 16, left)), max(40, min(H - 16, at)))
             cr.show_text(text)
         return True
 
