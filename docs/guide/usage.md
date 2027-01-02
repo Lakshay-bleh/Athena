@@ -196,6 +196,8 @@ Android turns Wireless debugging off after a restart.
 
 With "Sounds" off, a small sign on the screen says the same: "Starting the camera", "Show your open hand", "I see your hand". The camera is never on without a sound or a sign.
 
+On GNOME a quiet line also appears round the window when the laptop's camera sees your open hand: make a fist now, and this window lifts off. There is no line when something else would go along, such as a file you just copied.
+
 ## In a dark room
 
 A camera phone turns on its flash. The other phone shows a bright frame. A webcam has no light, so switch on a lamp. You can turn this off with "Light in the dark". It has not been tried in a really dark room.

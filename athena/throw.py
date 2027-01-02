@@ -573,6 +573,7 @@ def main():
         None,
     )
     who = None
+    hint = carry and carry.Hint()
     some, lamp = [], False  # the last pictures before the beep; the light was tried
     webcam_on = (
         subprocess.run(["systemctl", "--user", "-q", "is-active", "redmi-cam"]).returncode == 0
@@ -907,6 +908,7 @@ def main():
 
         def mine_now(it, camera):
             """The hand that grabbed has it from now on."""
+            hint.leave()
             if who:
                 who.begin(camera, time.time())
                 it.whose, it.given, it.show = who, follow, bumped
@@ -1051,6 +1053,7 @@ def main():
                 )
             else:
                 now = g.feed(seen_now)
+                hint and hint.see(g, steady, box.get("items"), ctx)
                 t = time.time()
                 if judge and seen and not (sight.moving.resting() and g.stage == "show"):
                     judge.feed("laptop", steady, points, t, raw)
@@ -1235,6 +1238,7 @@ def main():
     finally:
         busy[0] = False
         first_in_line(False)
+        hint and hint.leave()
         if (
             own.LIGHT
             and not own.CAMERA

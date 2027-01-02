@@ -92,6 +92,47 @@ class Card:
         self.s.close()
 
 
+class Hint:
+    """A quiet line round the window that a fist would lift now, while the open palm is seen. It
+    lasts as long as the connection, so it can't stay behind, and no answer is waited for. Only the
+    GNOME add-on draws it; elsewhere nothing happens."""
+
+    def __init__(self):
+        self.s = None
+
+    @property
+    def on(self):
+        return self.s is not None
+
+    def see(self, g, steady, items, ctx):
+        """After every picture. items: what could go along, None until that is known."""
+        if g.stage != "ready" or steady == "fist" or g.gone >= g.GONE:
+            self.leave()
+        elif steady == "open" and items and not self.on:
+            self._show(items[0], ctx)
+
+    def _show(self, item, ctx):
+        if item["send"] == "none" or style(item, ctx) != "window":
+            return  # something else would lift, or nothing
+        m = {"do": "ready"}
+        if item.get("tab") and (w := window_of(item["tab"], ctx)):
+            m["title"] = w
+        s = socket.socket(socket.AF_UNIX)
+        s.setblocking(False)  # a busy desktop gets no hint, rather than a late grab
+        try:
+            s.connect(str(CARD_SOCK))
+            s.sendall((json.dumps(m) + "\n").encode())
+        except OSError:
+            s.close()
+        else:
+            self.s = s
+
+    def leave(self):
+        if self.s:
+            self.s.close()
+            self.s = None
+
+
 def my_address(peer):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.connect((peer or "8.8.8.8", 9))

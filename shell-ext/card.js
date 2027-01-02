@@ -49,7 +49,7 @@ export class Card {
 
   destroy() {
     this._service.stop(); this._service.close(); GLib.unlink(this._path);
-    this._conn?.close(null); this._conn = null; this._finish(); this.sign(''); this._flying?.forEach((p) => p.end()); this._flying = null;
+    this._conn?.close(null); this._conn = null; this._unready(); this._finish(); this.sign(''); this._flying?.forEach((p) => p.end()); this._flying = null;
   }
 
   _serve(conn) {
@@ -58,12 +58,13 @@ export class Card {
     const next = () => input.read_line_async(GLib.PRIORITY_DEFAULT, null, (s, r) => {
       let line = null;
       try { [line] = s.read_line_finish_utf8(r); } catch { /* closed */ }
-      if (line === null) { if (points) { this.touch?.({end: true}); this.sign(''); } if (this._conn === conn) { this._conn = null; this.back(); } this._flying?.get(conn)?.leave(); this._flying?.delete(conn); return; }
+      if (line === null) { if (points) { this.touch?.({end: true}); this.sign(''); } if (this._ready?.conn === conn) this._unready(); if (this._conn === conn) { this._conn = null; this.back(); } this._flying?.get(conn)?.leave(); this._flying?.delete(conn); return; }
       let ok = false, m = {};
       try { m = JSON.parse(line); } catch { /* answered with false */ }
       if (m.do === 'press') { ok = !!this.press && !Main.sessionMode.isLocked; if (ok) this.press(m.way); }   // the phone's own shortcut
       else if (m.do === 'raise') { const w = visible().find((x) => Number(x.get_id()) === m.num); ok = !!w && !Main.sessionMode.isLocked; if (ok && !m.look) { Main.overview.hide(); w.activate(global.get_current_time()); } if (ok) ok = share(w); }   // the phone taps in the window of its call
       else if (m.do === 'sign') ok = 'share' in m ? this.parcel(m.share) : this.sign(m.text);
+      else if (m.do === 'ready') try { ok = this.ready(conn, m.title); } catch (e) { logError(e, 'athena ready'); }
       else if (m.do === 'hand') ok = !!this.hand && !Main.sessionMode.isLocked && this.hand(m.act);   // hand mode, see control.py
       else if (m.do === 'front') { const w = real(global.display.focus_window) ? global.display.focus_window : null; ok = !!w && !Main.sessionMode.isLocked; if (ok) this._keyboard(); if (ok) m.is = {pid: w.get_pid(), title: w.get_title() ?? '', wm_class: w.get_wm_class() ?? '', id: w.get_stable_sequence()}; }
       else if (m.do === 'touch' && m.able) ok = !!this.touch;   // only asks
@@ -137,10 +138,23 @@ export class Card {
     const g = [...(this._gaps ?? [])].sort((a, b) => a - b); return g.length < 20 ? null : [g.length, Math.round(g[g.length >> 1] * 10) / 10, Math.round(g[Math.floor(g.length * 0.98)]), Math.round(g.at(-1))];
   }
 
+  /** The open palm is seen: a quiet line round the window that a fist would lift now. It goes with the line it was asked on, at the grab, and when the window itself changes. */
+  ready(conn, title) {
+    this._unready(); const all = visible(), win = this._named(title);
+    if (this._box || !win || !all.includes(win) || Main.sessionMode.isLocked || Main.overview.visible) return false;
+    const f = win.get_frame_rect(), ring = new St.Widget({x: f.x, y: f.y, width: f.width, height: f.height, reactive: false, opacity: 0, style: 'border: 4px solid #ff9db5; border-radius: 12px;'});
+    Main.layoutManager.uiGroup.add_child(ring); ring.ease({opacity: 230, duration: 250, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+    const off = () => this._unready(), on = (o, ...names) => names.map((n) => [o, o.connect(n, off)]);
+    this._ready = {conn, ring, ids: [...on(win, 'position-changed', 'size-changed', 'unmanaging', 'notify::minimized'), ...on(global.workspace_manager, 'active-workspace-changed'), ...on(Main.overview, 'showing')]};
+    return true;
+  }
+  _unready() { const r = this._ready; this._ready = null; r?.ids.forEach(([o, id]) => o.disconnect(id)); r?.ring.destroy(); }
+  _named(title) { return title && (visible().find((w) => w.get_title() === title) ?? visible().find((w) => w.get_title()?.startsWith(title))) || this._win; }
+
   grab(m) {
-    this._gaps = [];
+    this._gaps = []; this._unready();
     if (this._box) this._finish();
-    if (m.title) this._win = visible().find((w) => w.get_title() === m.title) ?? visible().find((w) => w.get_title()?.startsWith(m.title)) ?? this._win;
+    this._win = this._named(m.title);
     if (m.shot && this._win) this._picture(this._win, m.shot);
     const area = screen(m.picture ? null : this._win), actor = m.item || m.tab || m.picture ? null : this._win?.get_compositor_private();
     let w, h, x, y, child;

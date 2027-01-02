@@ -4,6 +4,10 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+### Added
+
+- When the laptop's camera has seen your open palm, a quiet line round the window shows that a fist would lift it now. It goes when you close your hand or take it away. Only on GNOME, and not yet tried on a real screen.
+
 ## [0.3.0] - 2027-01-02
 
 ### Added

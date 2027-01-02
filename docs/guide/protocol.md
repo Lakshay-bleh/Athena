@@ -270,6 +270,7 @@ A tab looks like this:
 | Message | Meaning |
 |---|---|
 | `{"do": "hello"}` | Is somebody there? |
+| `{"do": "ready"}` | The open palm is seen: a line round the window that would lift, until this connection closes. Only the GNOME extension draws it. |
 | `{"do": "grab", "x": 0.5, "y": 0.4}` | The window in front lifts off |
 | `{"do": "move", "x": 0.6, "y": 0.4}` | It follows the hand. No answer. |
 | `{"do": "off", "side": "right"}` | It flies off the screen |
