@@ -77,7 +77,8 @@ def main():
     except OSError:
         at = ""
     return {
-        "id": d.get("phone") or hashlib.sha256(b"athena phone" + d["key"].encode()).hexdigest()[:16],
+        "id": d.get("phone")
+        or hashlib.sha256(b"athena phone" + d["key"].encode()).hexdigest()[:16],
         "name": own.fresh("phone_name") or "Your phone",
         "key": d["key"],
         "line": line,
@@ -96,7 +97,10 @@ def _enter(p):
     door.keep(key=p["key"], phone=p["id"], post=bool(p.get("post")))
     door.LINE.parent.mkdir(parents=True, exist_ok=True)
     door.LINE.write_text(str(p["line"]))
-    for f, what in ((asone.AT, p.get("at") or ""), (where.SEEN, json.dumps([p["at"]] if p.get("at") else []))):
+    for f, what in (
+        (asone.AT, p.get("at") or ""),
+        (where.SEEN, json.dumps([p["at"]] if p.get("at") else [])),
+    ):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(what)
     # the door may still know the one before
