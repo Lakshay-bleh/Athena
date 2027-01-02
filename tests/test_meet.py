@@ -110,7 +110,19 @@ class Meeting(Folder):
         asone.AT.write_text("192.168.1.7")
         self.conf.write_text('{"phone_name": "my S26", "phone": "kde1"}')
         door.NOTE.with_name("computers.json").write_text(
-            json.dumps({"all": [{"id": "c3" * 8, "name": "Shelf", "key": "cd" * 32, "port": 5001, "host": "10.0.0.9"}]})
+            json.dumps(
+                {
+                    "all": [
+                        {
+                            "id": "c3" * 8,
+                            "name": "Shelf",
+                            "key": "cd" * 32,
+                            "port": 5001,
+                            "host": "10.0.0.9",
+                        }
+                    ]
+                }
+            )
         )
         self.assertEqual(
             [(x["name"], x["kind"]) for x in meet.known()["all"]],
@@ -165,7 +177,9 @@ class Meeting(Folder):
             a, b = socket.socketpair()
             kept = []
             add = lambda *x: kept.append(x[3]) or 1
-            t = threading.Thread(target=self.quiet, args=(door.visit, b, first, add, lambda *a: None))
+            t = threading.Thread(
+                target=self.quiet, args=(door.visit, b, first, add, lambda *a: None)
+            )
             t.start()
             with a:
                 a.settimeout(3)
@@ -184,7 +198,9 @@ class Meeting(Folder):
                     t.join(3)
 
         for k in (key, first.hex()):
-            self.assertEqual(ask(k, t="sheet", book="b", page=1), ({"t": "kept", "pages": 1}, [b"jpeg"]))
+            self.assertEqual(
+                ask(k, t="sheet", book="b", page=1), ({"t": "kept", "pages": 1}, [b"jpeg"])
+            )
         said = ask(key, t="throw")[0]
         self.assertFalse(said["ok"])
         self.assertIn("throws to Pixel", said["why"])
@@ -339,7 +355,10 @@ class Whole(Meeting):
     def test_no_secret_in_what_it_prints(self):
         from athena import mates
 
-        with mock.patch.object(mates, "ALONE", True), contextlib.redirect_stderr(io.StringIO()) as e:
+        with (
+            mock.patch.object(mates, "ALONE", True),
+            contextlib.redirect_stderr(io.StringIO()) as e,
+        ):
             said, codes = self.start()
             m = self.until(said, "code")
             with self.assertRaises(OSError):
@@ -483,7 +502,9 @@ class Whole(Meeting):
 
         threading.Thread(target=phone, daemon=True).start()
         door.LINE.write_text(str(srv.getsockname()[1]))
-        others.keep({"id": "b2" * 8, "name": "Nokia", "key": "cd" * 32, "line": 1, "at": "127.0.0.1"})
+        others.keep(
+            {"id": "b2" * 8, "name": "Nokia", "key": "cd" * 32, "line": 1, "at": "127.0.0.1"}
+        )
         self.assertEqual(meet.states(), {"a1" * 8: True, "b2" * 8: False})
 
 

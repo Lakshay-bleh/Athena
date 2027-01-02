@@ -440,9 +440,7 @@ class Post(unittest.TestCase):
         self.assertIn("answered, but", said)
         self.assertLess(time.monotonic() - began, 10)
         p.hang, p.no = False, "The phone is full."
-        self.assertEqual(
-            post.go({}, [(self.file("a", b"1"), "a", "")]), "The phone is full."
-        )
+        self.assertEqual(post.go({}, [(self.file("a", b"1"), "a", "")]), "The phone is full.")
 
     def test_check_and_fix_really_sends(self):
         p = self.phone()
@@ -467,7 +465,10 @@ class Post(unittest.TestCase):
         said = []
         b = b"Athena looks"
         heard = iter(
-            [b"\2" + b, b"\0" + json.dumps({"t": "end", "sha": hashlib.sha256(b).hexdigest()}).encode()]
+            [
+                b"\2" + b,
+                b"\0" + json.dumps({"t": "end", "sha": hashlib.sha256(b).hexdigest()}).encode(),
+            ]
         )
         post.arrive(
             {

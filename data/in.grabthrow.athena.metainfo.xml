@@ -40,7 +40,7 @@
     <control>pointing</control>
   </recommends>
   <releases>
-    <release version="0.3.0" date="2027-01-01" type="development">
+    <release version="0.3.0" date="2027-01-02" type="development">
       <description>
         <p>One app for the laptop, a new phone app, and the two are connected by scanning a code once.</p>
       </description>

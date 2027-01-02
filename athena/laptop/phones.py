@@ -322,7 +322,8 @@ class First(others.First):
         d = door_note()
         return {
             # one without a number can't be found again, but it can be shown and removed
-            "id": p.get("id") or hashlib.sha256(b"athena phone" + d["key"].encode()).hexdigest()[:16],
+            "id": p.get("id")
+            or hashlib.sha256(b"athena phone" + d["key"].encode()).hexdigest()[:16],
             "name": own.fresh("phone_name") or p.get("name") or "Your phone",
             "key": d["key"],
             "line": p.get("line") or 0,
@@ -340,7 +341,9 @@ class First(others.First):
     def welcome(self, p):
         was = load()
         good = super().welcome(p)
-        self.note(p if p.get("friend") or was.get("id") != p["id"] else {**p, "friend": was.get("key")})
+        if was.get("id") == p["id"] and not p.get("friend"):
+            p = {**p, "friend": was.get("key")}
+        self.note(p)
         return good
 
     def enter(self, p):

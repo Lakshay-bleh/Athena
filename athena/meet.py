@@ -283,7 +283,11 @@ def known():
     return {
         "t": "connected",
         "all": [
-            *([{"id": now["id"], "name": now["name"], "kind": "phone", "throws": True}] if now else []),
+            *(
+                [{"id": now["id"], "name": now["name"], "kind": "phone", "throws": True}]
+                if now
+                else []
+            ),
             *(
                 {"id": p["id"], "name": str(p.get("name") or "Another phone"), "kind": "phone"}
                 for p in others.all_()
@@ -398,13 +402,23 @@ def serve(
                     try:
                         remove(rest)
                     except ValueError:
-                        say({"t": "not", "why": f"The settings file has a mistake in it: {asone.config()}"})
+                        say(
+                            {
+                                "t": "not",
+                                "why": f"The settings file has a mistake in it: {asone.config()}",
+                            }
+                        )
                     say(known())
                 elif what == "use":
                     try:
                         others.use(rest)
                     except ValueError:
-                        say({"t": "not", "why": f"The settings file has a mistake in it: {asone.config()}"})
+                        say(
+                            {
+                                "t": "not",
+                                "why": f"The settings file has a mistake in it: {asone.config()}",
+                            }
+                        )
                     say(known())
                 elif what == "join":
                     threading.Thread(target=done, args=(rest,), daemon=True).start()

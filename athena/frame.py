@@ -49,9 +49,7 @@ class Page(Adw.NavigationPage):
         whole.append(Adw.HeaderBar(css_classes=["flat"], show_title=False))
         whole.append(
             Gtk.ScrolledWindow(
-                child=Adw.Clamp(
-                    child=inside, maximum_size=wide, tightening_threshold=wide
-                ),
+                child=Adw.Clamp(child=inside, maximum_size=wide, tightening_threshold=wide),
                 vexpand=True,
                 hscrollbar_policy=Gtk.PolicyType.NEVER,
             )
