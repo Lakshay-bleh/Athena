@@ -42,7 +42,7 @@ What lands is the real thing: the same web page at the same place, the same seco
 - Away from home it works the same: on another Wi-Fi, on the phone's hotspot or on the laptop's. They look for each other in the network they share, and nothing has to be paired again. Some guest networks, as in hotels, keep devices apart; then use a hotspot.
 - To open the same thing, the laptop may look it up: a video's title on YouTube, a song's title on JioSaavn, or the website of an app that isn't in our list. Everything else is asked only when the page opens in your browser.
 - The add-on reads only chat sites. Switch on "Go on at the same place on every page" in its options (right-click its button, Options) and it may read other pages too, but does so only for the page you grab: what plays, the words in the middle of the screen, and what you were writing in Gmail or a chat. A draft goes straight to your own other device. It is never stored, logged or put in an address, and never goes to somebody else's phone.
-- Banks, payments, sign-in codes and passwords: only the app's name is used to open it. Version 3.2 of the phone app still sends the laptop a picture of the screen for the card in your hand, if the app allows screenshots. The next version sends no picture.
+- Banks, payments, sign-in codes and passwords: only the app's name is used, never its screen.
 - The phone reads its screen only after the shortcut, and sends the name of what is open, never passwords or what you type in forms. Once a day it also tells your laptop which apps it has; the list stays in one file on the laptop.
 
 ## Set it up
