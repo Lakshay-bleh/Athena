@@ -76,7 +76,7 @@ Each is for one thing. The [tutorial](tutorial.md#step-5-install-the-phone-app) 
 
 ### What about my bank and my passwords?
 
-Only the name of such an app is used, never its screen. This needs the app to be in the list, or to be recognised as private. See [Private apps](usage.md#private-apps).
+Only the name of such an app is used to open it. Version 3.2 of the phone app still sends the laptop a picture of the screen for the card in your hand, if the app allows screenshots. The next version sends no picture. This needs the app to be in the list, or to be recognised as private. See [Private apps](usage.md#private-apps).
 
 ### Is it safe?
 

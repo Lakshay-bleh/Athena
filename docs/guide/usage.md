@@ -206,7 +206,7 @@ If another app on the phone is using its camera, only the laptop's camera watche
 
 ## Private apps
 
-- Banks, payments, sign-in codes and passwords: from the phone, only the app's name is sent, never its screen. The laptop opens the app or its website's front page, or nothing.
+- Banks, payments, sign-in codes and passwords: from the phone, only the app's name is used to open it. Version 3.2 of the phone app still sends the laptop a picture of the screen for the card in your hand, if the app allows screenshots. The next version sends no picture. The laptop opens the app or its website's front page, or nothing.
 - From a password manager on the laptop, nothing on the screen is sent. If the list knows the same app on the phone, that app opens there. Otherwise you see "This app keeps your passwords, so it stays on the laptop."
 - Private browser windows stay too: "This is a private window, so it stays on the laptop."
 
