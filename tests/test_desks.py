@@ -222,8 +222,8 @@ class Install(unittest.TestCase):
             self.assertTrue(not word or word[0] in WORDS, word)
 
     def test_remove_knows_everything_the_installer_makes(self):
-        gone = (HERE / "athena/desks/remove.sh").read_text()
-        for f in (HERE / "shell-ext").glob("*.js"):
+        gone = (ROOT / "athena/desks/remove.sh").read_text()
+        for f in (ROOT / "shell-ext").glob("*.js"):
             with self.subTest(f.name):
                 self.assertIn(f"$ext/{f.name}", gone)
 

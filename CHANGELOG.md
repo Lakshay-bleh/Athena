@@ -22,7 +22,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - One app instead of twelve entries: "Athena" opens a window with everything in it, and each part is a page there. install.sh takes the old entries away; going back to the version before brings them back.
 - One command for the terminal, `athena`: alone it opens the window, and `athena scan`, `athena check`, `athena notes`, `athena cameras` and more. `athena --help` lists them. install.sh puts it into `~/.local/bin`, and `--remove` takes it out again.
 - All Python code is one package, `athena/`, and the tests are in `tests/`. Other programs can use the hand tracking: `from athena import eyes, hand`. `pip install .` works too. An installation from before goes on working until its next update has run.
-- Phone app 3.27: a new look, and a home in four pages (Throw, Laptop, Notes, Help) that fit a phone's screen without scrolling. It has everything marked below as needing a phone app between 3.9 and 3.25.
+- Phone app 3.28: a new look, and a home in four pages (Throw, Laptop, Notes, Help) that fit a phone's screen without scrolling. It has everything marked below as needing a phone app between 3.9 and 3.25.
 - 203 more apps are known by name, 562 in all. [How each was checked](docs/apps.md#the-whole-list-asked-on-31-december-2026).
 - All Python code is laid out the usual way, one statement a line and at most 100 letters wide. Each file was compared with the one before: the same program, every remark kept.
 - A description for app stores (AppStream), and the checks KDE runs: licences, JSON, XML and YAML. All four pass.
@@ -147,7 +147,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 ### Fixed
 
 - `install.sh --help` says what it can do. Until now that, and every mistyped option, installed Athena.
-- Files sent to the phone without a hand could fail at once, and the laptop then said that the phone hadn't answered. The phone asked for the length of a file that wasn't written yet. Now it also says what went wrong, and so does the laptop. Needs the phone app 3.27; not yet tried on a real phone.
+- Files sent to the phone without a hand could fail at once, and the laptop then said that the phone hadn't answered. The phone asked for the length of a file that wasn't written yet. Now it also says what went wrong, and so does the laptop. Needs the phone app 3.28; not yet tried on a real phone.
 - "Check & fix" sends a small file to the phone and one back, instead of only looking whether the phone is there. Both are thrown away again.
 - Searching OLX for more than one word opens the results. Threads, Zoom, OneNote, Cricinfo, NotebookLM and Copilot are known at their new addresses.
 - When the camera that watches the hand loses its connection in the middle of a throw, Athena gets it back by itself, and what is in the hand stays there meanwhile. Before, the throw ended.

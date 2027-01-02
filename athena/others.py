@@ -83,7 +83,7 @@ def main():
         "line": line,
         "at": at,
         "post": bool(d.get("post")),
-        "link": own.fresh("phone"),  # what KDE Connect calls it
+        "link": own.fresh("phone"),  # its name for old_way.py
     }
 
 
