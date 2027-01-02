@@ -225,7 +225,7 @@ public class Catch extends ComponentActivity {
         if (h.shape != Hand.NONE) { handAt = t; if (s == Hand.FIST) closedAt = t; }
         if (!have) closed = s == Hand.FIST || h.shape == Hand.FIST ? closed == 0 ? t : closed : h.shape == Hand.OPEN ? 0 : closed;   // when this fist was first seen
         if (!judged) return;   // the laptop compares both cameras and decides who has it
-        if (h.shape != Hand.NONE && s != Hand.NONE) tell("{\"t\":\"see\",\"shape\":\"" + name(s) + "\",\"score\":" + h.score(face) + ",\"x\":" + h.x + (also == null || also.length() == 0 ? "" : "," + also.toString().substring(1, also.toString().length() - 1)) + "}");
+        if (h.shape != Hand.NONE && s != Hand.NONE) tell("{\"t\":\"see\",\"shape\":\"" + name(s) + "\",\"score\":" + h.score(face) + ",\"x\":" + h.x + (h.loose ? ",\"loose\":true" : "") + (also == null || also.length() == 0 ? "" : "," + also.toString().substring(1, also.toString().length() - 1)) + "}");
         if (have && h.shape != Hand.NONE) ui.post(() -> { if (have) card.hold(hx, hy); });
     }
     /** The hand took this phone's own screen: its picture shrinks into the hand, and the laptop hears what it is. */

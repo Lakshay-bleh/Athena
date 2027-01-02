@@ -38,4 +38,19 @@ public class HandTest {
         for (int i = 0; i < 8; i += 2) all += h[i] * h[(i + 3) % 8] - h[(i + 2) % 8] * h[i + 1];
         assertEquals(16, Math.abs(all) / 2, .001);
     }
+
+    /** Palm of length 1 upwards; each tip so far from its knuckle. */
+    private static List<Landmark> fist(float tips) {
+        List<Landmark> w = new ArrayList<>();
+        for (int i = 0; i < 21; i++) w.add(Landmark.create(0, i == 0 ? 0 : 1, 0));
+        for (int i : new int[]{8, 12, 16, 20}) w.set(i, Landmark.create(tips, 1, 0));
+        return w;
+    }
+
+    @Test public void aHandAroundAMugIsNoRealFist() {
+        assertTrue(Hand.tucked(fist(.3f)));
+        assertTrue(Hand.tucked(fist(.49f)));
+        assertFalse(Hand.tucked(fist(.52f)));
+        assertFalse(Hand.tucked(fist(.9f)));
+    }
 }

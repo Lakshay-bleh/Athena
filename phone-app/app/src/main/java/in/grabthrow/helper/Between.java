@@ -481,6 +481,7 @@ final class Between {
         switch (e.said.optString("t")) {
             case "see":
                 Judge.Shape s = Judge.shape(e.said.optString("shape"));
+                if (from < 0 && s == Judge.Shape.FIST && e.said.optBoolean("loose")) s = Judge.Shape.BETWEEN;   // a hand around a mug takes nothing
                 double score = e.said.optDouble("score", 0), x = e.said.optDouble("x", .5);
                 if (Double.isNaN(score) || Double.isNaN(x)) break;
                 judge.feed(e.side, s, Math.min(2, Math.max(0, score)), now(), x);

@@ -9,9 +9,18 @@ final class Hand {
     /** For the laptop, which decides whose hand it is: 1 right, -1 left, less when not sure; and the four knuckles, x and y after each other. */
     float side, show, wide = 1, tall = 1; float[] knuckles, points;   // points: all 21, in pixels
     List<Landmark> world;
+    /** A fist whose finger tips aren't at their knuckles, such as a hand around a mug. It goes on holding what it has, but it takes nothing. */
+    boolean loose;
     Boolean sure;   // a second, stricter look found an open hand in the same place, or did not; null: nobody looked twice
     /** A finger this far out is open, one no further out than the second is closed. Someone's own hand can have other limits, see teach.py. */
     static volatile double up = 1.15, down = 1.15;
+    /** Palms between a finger's tip and its knuckle, on average, for a fist that takes something. The same number as TUCKED in hand.py, where it was measured. */
+    static final double TUCKED = .5;
+    static boolean tucked(List<Landmark> w) {
+        double tips = 0;
+        for (int[] j : new int[][]{{8, 5}, {12, 9}, {16, 13}, {20, 17}}) tips += apart(w, j[0], j[1]) / 4;
+        return tips <= TUCKED * far(w, 9);
+    }
     static double[] fingers(List<Landmark> w) { double[] f = new double[4]; int n = 0; for (int[] j : new int[][]{{8, 6}, {12, 10}, {16, 14}, {20, 18}}) f[n++] = far(w, j[0]) / Math.max(1e-6, far(w, j[1])); return f; }
     Hand(int shape, float x, float y, float size, float facing) { this.shape = shape; this.x = x; this.y = y; this.size = size; this.facing = facing; }
     static final Hand NOTHING = new Hand(NONE, .5f, .5f, 0, 0);
@@ -25,6 +34,7 @@ final class Hand {
         int shape = out >= 3 ? OPEN : shut ? FIST : BETWEEN;
         if (pinch) { double palm = far(w, 9), gap = apart(w, 4, 8) / (palm == 0 ? 1 : palm); shape = gap < .28 ? FIST : gap > .42 ? OPEN : BETWEEN; }   // thumb tip to finger tip, against the length of the palm
         Hand h = new Hand(shape, x, y, (float) Math.hypot((p.get(0).x() - p.get(9).x()) * wide, (p.get(0).y() - p.get(9).y()) * tall) / Math.max(wide, tall), facing(w));
+        h.loose = !pinch && shape == FIST && !tucked(w);
         h.show = shown(w, p, tall / wide); h.world = w; h.wide = wide; h.tall = tall; h.points = new float[42]; for (int i = 0; i < 21; i++) { h.points[i * 2] = p.get(i).x() * wide; h.points[i * 2 + 1] = p.get(i).y() * tall; } h.knuckles = new float[8]; int n = 0; for (int i : new int[]{5, 9, 13, 17}) { h.knuckles[n++] = p.get(i).x(); h.knuckles[n++] = p.get(i).y(); }
         return h;
     }
