@@ -71,4 +71,11 @@ public class AimTest {
         assertSame(a, Start.aimed(all, "tv", true));   // a TV sees no hand, so a phone leads and the TV is marked
         assertSame(tv, Start.aimed(List.of(tv), "tv", true));
     }
+
+    @Test public void aPhoneThatCantSeeIsMeantAtOnce() {
+        Aim a = row("");
+        a.mark("tv");
+        move(a, .5, .5, 1);
+        assertEquals("tv", a.chosen());
+    }
 }

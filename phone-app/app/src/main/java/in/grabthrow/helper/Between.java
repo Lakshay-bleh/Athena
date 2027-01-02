@@ -60,6 +60,7 @@ final class Between {
     /** The devices without a camera in this throw. alone: the other phone isn't in it, so only one of these can get the thing. */
     private final Aim aim = new Aim();
     private volatile boolean alone;
+    private boolean straight;   // this phone can't see, so it asks for a tap
     private volatile double asked;   // when the other phone last said that its person is being asked
 
     private static final class Event {
@@ -80,6 +81,7 @@ final class Between {
         if (names[0].equals(names[1])) names[0] = "this phone";
         String last = last(c);
         if (Door.known(c)) aim.add(Aim.LAPTOP, "Laptop", last);
+        aim.add(f.id, f.name, "");   // also for the phone that looks: it may stand where it can't see the hand
         for (Friends.One o : Friends.all(c)) if (!o.id.equals(f.id)) aim.add(o.id, o.name, last);
     }
 
@@ -453,6 +455,10 @@ final class Between {
         if (!id.equals(Aim.LAPTOP)) {
             Friends.One f = Friends.all(c).stream().filter(o -> o.id.equals(id)).findFirst().orElse(null);
             String wrong = f == null ? "This phone doesn't know it any more." : Send.one(c, f, whole);
+            for (int i = 0; i < 8 && f != null && id.equals(friend.id) && Send.turned(f.name, "busy").equals(wrong); i++) {   // it is just closing its camera
+                SystemClock.sleep(300);
+                wrong = Send.one(c, f, whole);
+            }
             if (wrong != null) throw new Ends(wrong + " It stays here.");
             return;
         }
@@ -488,8 +494,11 @@ final class Between {
             case "asking": moved = now() + Let.PATIENCE - OPENS + 4; break;   // the same here, about what has just arrived
             case "looking": looks[e.side] = true; break;
             case "locked": if (e.side == THERE && without()) break; throw new Ends(name + " is locked. Unlock it, then grab again.");
-            case "nocamera": if (e.side == THERE && without()) break; throw new Ends("Allow the camera in the Athena app on " + name + ".");
-            case "blindfold": if (e.side == THERE && without()) break; throw new Ends("Another app is using the camera of " + name + ", so it can't see your hand.");
+            case "nocamera": if (e.side == THERE && without()) { aim.mark(friend.id); break; } throw new Ends("Allow the camera in the Athena app on " + name + ".");
+            case "blindfold":
+                if (e.side == THERE && without()) { aim.mark(friend.id); break; }
+                if (e.side == HERE && from < 0) straight = true;
+                throw new Ends(straight ? "" : "Another app is using the camera of " + name + ", so it can't see your hand.");
             case "away": if (!ready[THERE] && !alone && !without()) throw new Ends(e.said.optString("why")); break;
             case "quit": throw new Ends("");
             case "left": if (e.side == THERE && (alone || without())) break; throw new Ends(e.said.optBoolean("quit") || from < 0 ? "" : name + " let go of it, so it is back on " + names[from] + ".");
@@ -539,6 +548,19 @@ final class Between {
             for (Wire w : wires) if (w != null) w.close();
         }
         on = null;
+        if (straight) ask();
+    }
+
+    /** This phone's camera is somebody's webcam just now, so a tap does what the hand would. */
+    private void ask() {
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            Grabber g = Grabber.on;
+            if (g == null) return;
+            java.util.Map<String, Runnable> rows = new java.util.LinkedHashMap<>();
+            rows.put("Send to " + friend.name, () -> Everyone.start(c, List.of(friend)));
+            rows.put(Aim.STAY, () -> { });
+            Choose.ask(g, "The camera is taken", rows, () -> { }, 15);
+        }, 500);
     }
 
     private JSONObject known(String app) { return known(c, app); }

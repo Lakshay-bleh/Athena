@@ -31,7 +31,7 @@ public class Grabber extends AccessibilityService {
         void pause() { try { if (own() && media.getPlaybackState() != null && media.getPlaybackState().getState() == PlaybackState.STATE_PLAYING) { paused = true; media.getTransportControls().pause(); } } catch (RuntimeException e) { /* it ended */ } }
         void play() { try { if (paused) media.getTransportControls().play(); paused = false; } catch (RuntimeException e) { /* it ended */ } }
     }
-    @Override protected void onServiceConnected() { on = this; Board.listen(this); Ring.asBefore(this); Line.start(this); Later.go(this); new Thread(() -> Links.apps(this), "list").start(); }   // read once now, so no throw waits for it
+    @Override protected void onServiceConnected() { on = this; Rest.over(this); Board.listen(this); Ring.asBefore(this); Line.start(this); Later.go(this); new Thread(() -> Links.apps(this), "list").start(); }   // read once now, so no throw waits for it
     /** Whether this app is only a small window over the others now. */
     boolean small(String app) {
         try { for (var w : getWindows()) if (w.isInPictureInPictureMode()) { var r = w.getRoot(); if (r != null && app.contentEquals(r.getPackageName())) return true; } } catch (RuntimeException e) { Log.w(Catch.TAG, "small", e); }
@@ -39,8 +39,10 @@ public class Grabber extends AccessibilityService {
     }
     @Override protected boolean onKeyEvent(android.view.KeyEvent e) { if (Ring.on()) { Ring.stop(); return true; } Start.key(this, e); return false; }   // every key goes on to where it was meant
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); Choose.turned(this); }
-    @Override public boolean onUnbind(Intent i) { Ring.stop(); Keys.stop(); on = null; Line.stop(); return super.onUnbind(i); }
-    @Override public void onDestroy() { Ring.stop(); Keys.stop(); on = null; Line.stop(); super.onDestroy(); }
+    @Override public boolean onUnbind(Intent i) { Ring.stop(); Keys.stop(); on = null; quiet(); return super.onUnbind(i); }
+    @Override public void onDestroy() { Ring.stop(); Keys.stop(); on = null; quiet(); super.onDestroy(); }
+    /** The laptop still reaches this phone while only the screen is out of bounds. */
+    private static void quiet() { if (Opener.on == null) Line.stop(); }
     /** Only the name of the last app that came to the front. With a question of the system over it, Android no longer tells what is behind. */
     static volatile long pressed;   // when this throw was asked for, by the clock on the wall
     static volatile long since;   // when the app in front came there, by the clock on the wall
@@ -50,7 +52,7 @@ public class Grabber extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (Board.heard(this, e)) return;
         CharSequence p = e.getPackageName(); if (p == null || over(p) || getPackageName().contentEquals(p)) return;
-        String keys = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD); if (keys == null || !keys.startsWith(p + "/")) last = p.toString(); else return; if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { if (!last.equals(shown)) since = System.currentTimeMillis(); shown = last; }
+        String keys = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD); if (keys == null || !keys.startsWith(p + "/")) last = p.toString(); else return; if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { if (!last.equals(shown)) since = System.currentTimeMillis(); shown = last; Rest.seen(this, last, label(last)); if (on == null) return; }
         What w = seen; if (w == null || !w.read || w.lifted || w.said.has("app") || home(last)) return;   // it was still starting when the screen was read, so nothing was known
         try { w.said.put("app", last).put("label", label(last)); w.shot = null; shoot(w, () -> {}, 0); } catch (JSONException x) { /* cannot be */ }
     }

@@ -211,3 +211,9 @@ If another app on the phone is using its camera, only the laptop's camera watche
 - Private browser windows stay too: "This is a private window, so it stays on the laptop."
 
 The public list marks these apps. If yours is missing, please [add it](first-change.md).
+
+### While you pay
+
+Payment apps may refuse to open while another app can read the screen. So Athena rests: when such an app comes to the front, it gives up its Accessibility access, and switches Wireless debugging off if it was on. If the app complained first, open it once more. Athena comes back when the screen goes dark, when you tap its notification, or when you start a throw. Files and links still arrive meanwhile.
+
+It can do this by itself once you have used "Allow the phone's screen" on the laptop. Without that, it asks first, and you switch it on again under Accessibility. "Rest while I pay" on the Help page turns it off, and there is a tile with that name for the quick settings.
