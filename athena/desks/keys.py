@@ -169,7 +169,11 @@ class Window:
         )
         at = None
         if seen and self.win.get_window():
-            g = Gdk.Display.get_default().get_monitor_at_window(self.win.get_window()).get_geometry()
+            g = (
+                Gdk.Display.get_default()
+                .get_monitor_at_window(self.win.get_window())
+                .get_geometry()
+            )
             x, y, w, h = seen["rect"]
             if g.x <= x + w / 2 < g.x + g.width and g.y <= y + h / 2 < g.y + g.height:
                 at = (x - g.x, y - g.y, w, h)

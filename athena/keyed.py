@@ -51,9 +51,7 @@ def fit(rect, ratio, last=37):
     r = 1 / ratio if turned else ratio
     top = max(0, bar(r)) if like(bar(r)) else min(last, max(0, h - 40))
     wide, high = min(w, (h - top) * r), min(h - top, w / r)
-    return tuple(
-        round(v) for v in (x + (w - wide) / 2, y + top + (h - top - high) / 2, wide, high)
-    )
+    return tuple(round(v) for v in (x + (w - wide) / 2, y + top + (h - top - high) / 2, wide, high))
 
 
 class Keyed:
