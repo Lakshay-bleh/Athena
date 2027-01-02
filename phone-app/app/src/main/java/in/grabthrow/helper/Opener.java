@@ -8,8 +8,9 @@ import android.service.notification.StatusBarNotification;
 /** Hears this phone's notifications, for {@link News} and to know when a call is on, and starts the catch screen when the laptop calls. */
 public class Opener extends NotificationListenerService {
     static volatile Opener on;
-    @Override public void onListenerConnected() { on = this; }
-    @Override public void onListenerDisconnected() { on = null; }
+    private final Rest.Dark dark = new Rest.Dark();
+    @Override public void onListenerConnected() { if (on == null) registerReceiver(dark, new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF)); on = this; Line.start(this); }
+    @Override public void onListenerDisconnected() { if (on != null) try { unregisterReceiver(dark); } catch (IllegalArgumentException e) { /* it is gone already */ } on = null; if (Grabber.on == null) Line.stop(); }
     interface Words { void hear(CharSequence t) throws org.json.JSONException; }
     private static final String[] LINES = {Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT, Notification.EXTRA_BIG_TEXT};
     private static final java.util.regex.Pattern TO = java.util.regex.Pattern.compile("(?i)^(?:navigating to|heading to|directions to|destination:?|arriving at) (.{2,80})$");
@@ -40,6 +41,7 @@ public class Opener extends NotificationListenerService {
     /** The laptop calls. The same call may come twice, when the first answer got lost. Android can take "appear on top" away for a while, for example during a call; the accessibility service may start a screen all the same. */
     static void answer(android.content.Context c, String call) {
         synchronized (Opener.class) { if (call.equals(heard)) return; heard = call; }
+        if (Rest.resting(c)) Rest.woken(c);   // you are asking for a throw, so the paying is over
         android.content.Context a = Grabber.on != null ? Grabber.on : c; if (Grabber.on == null && !Settings.canDrawOverlays(c)) return;
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             if (!call.endsWith(" K") && !call.endsWith(" Q")) { Warm.up(a); androidx.camera.lifecycle.ProcessCameraProvider.getInstance(a); }   // both take a moment, so they start before anything else

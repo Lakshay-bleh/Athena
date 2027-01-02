@@ -29,7 +29,9 @@ final class Care {
         }
 
         String on = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (Grabber.on == null) {
+        if (Rest.resting(c)) {
+            add(all, "ok", "Athena rests on your phone while you pay");
+        } else if (Grabber.on == null) {
             boolean asleep = on != null && on.contains(c.getPackageName() + "/");
             add(all, "you", asleep ? "Switch Athena off and on again under Accessibility on your phone" : "Switch Athena on under Accessibility on your phone");
         } else if (Line.port() == 0) {

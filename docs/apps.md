@@ -24,6 +24,7 @@ Athena knows apps from one list: [`phone-app/app/src/main/assets/apps.json`](../
 | `window` | For a laptop app without a website: `[pattern of its window's title, address for the app]`. `$1` and `$2` are filled in from the title, such as the note and the vault in Obsidian. The phone needs the same address under `links`. |
 | `install` | Its official package for Linux: `{"snap": "...", "flatpak": "..."}`. The laptop offers it when the app is missing. Only packages from the app's own maker or the store's verified team. |
 | `private` | `true` for banks, payments, identity and passwords: only the app or its front page opens, and no picture is kept or offered. No `find`. |
+| `rest` | `true` for banks, payments and identity apps, which may refuse to open while Athena can read the screen. The phone app then [rests](guide/usage.md#while-you-pay). |
 | `picture` | `true` when a picture of the screen says more than the website's front page, as with photos |
 | `books` | `true` for trips and tickets: a step of booking or paying stays on the device it is on, and no picture of it is kept |
 | `hides` | `true` for chat apps that tell no other app which chat is open: the app opens, and Athena says so |
