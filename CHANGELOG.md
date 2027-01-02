@@ -4,21 +4,13 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-02
+
 ### Added
 
 - "Connect a device" has two halves on the phone and on the laptop, always in reach: show my code, and scan a code. A connection can begin on either side. The laptop reads a code with its camera, or takes 24 typed letters. Needs the new phone app.
 - More than one phone with a laptop, and more than one laptop with a phone. Throws and calls belong to one at a time, and a click changes which. [What connects with what](docs/computers.md).
 - A list of everything that is connected, whether it answers, and "Remove" for each.
-
-### Changed
-
-- A second phone no longer takes the place of the first. Existing connections stay as they are.
-- A code ends after five minutes, one use, or five wrong tries on the laptop.
-
-## [0.3.0] - 2027-01-01
-
-### Added
-
 - One app instead of twelve entries: "Athena" opens a window with everything in it, and each part is a page there. install.sh takes the old entries away; going back to the version before brings them back.
 - One command for the terminal, `athena`: alone it opens the window, and `athena scan`, `athena check`, `athena notes`, `athena cameras` and more. `athena --help` lists them. install.sh puts it into `~/.local/bin`, and `--remove` takes it out again.
 - All Python code is one package, `athena/`, and the tests are in `tests/`. Other programs can use the hand tracking: `from athena import eyes, hand`. `pip install .` works too. An installation from before goes on working until its next update has run.
@@ -55,7 +47,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - Two computers can throw to each other: links at their place, tabs, text, files and folders. Pair them by typing a short code; no camera is needed. The other one asks first, and a throw waits while it sleeps. Tried only with two copies on one computer.
 - With another computer paired, its name stands below the card: move the hand left or right to choose where it goes. The last choice is remembered.
 - Athena now brings files, links and copied text over her own line, both ways, and needs no other program for it. What stopped halfway goes on where it was. An older phone app still works the way it did. Not yet tried between a real phone and a laptop.
-- "Send to your laptop" stands in the share menu of every phone app. Needs the newest phone app; not yet tried on a real phone.
+- "Send to your laptop" stands in the share menu of every phone app. Needs the newest phone app.
 - "Athena: Phone" on the laptop: the phone's battery and music, ringing it, and sending files. The phone has buttons for the laptop's music and volume. Not yet tried with a real phone.
 - The phone as touchpad and keyboard for the laptop, on GNOME. It is off until you switch on "Phone as touchpad and keyboard" in Athena's settings, and a sign shows while it is in use. Not yet tried with a real phone.
 - Commands the phone may start on the laptop. There are none until you write one down in "Athena: Phone"; the phone only hears its name. Not yet tried with a real phone.
@@ -144,10 +136,18 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - A folder open in Files, with nothing selected, goes as a zip (up to 200 MB). A mail open in Thunderbird goes as text.
 - Every browser that tells its page, such as Chromium from the Snap store, works like Firefox: one tab goes and only that tab closes.
 
+### Changed
+
+- A second phone no longer takes the place of the first. Existing connections stay as they are.
+- A code ends after five minutes, one use, or a few wrong tries.
+
 ### Fixed
 
+- GNOME 51: hand control, the phone as touchpad and typing on the phone work again.
+- On a freshly installed Linux, install.sh finds the two libraries OpenCV needs, fetches the package list first on Debian and Ubuntu, and says so when the hand finding can't load.
+- On the phone, mobile data with the same addresses as the Wi-Fi no longer keeps it from reaching the laptop.
 - `install.sh --help` says what it can do. Until now that, and every mistyped option, installed Athena.
-- Files sent to the phone without a hand could fail at once, and the laptop then said that the phone hadn't answered. The phone asked for the length of a file that wasn't written yet. Now it also says what went wrong, and so does the laptop. Needs the phone app 3.28; not yet tried on a real phone.
+- Files sent to the phone without a hand could fail at once, and the laptop then said that the phone hadn't answered. The phone asked for the length of a file that wasn't written yet. Now it also says what went wrong, and so does the laptop. Needs the phone app 3.28.
 - "Check & fix" sends a small file to the phone and one back, instead of only looking whether the phone is there. Both are thrown away again.
 - Searching OLX for more than one word opens the results. Threads, Zoom, OneNote, Cricinfo, NotebookLM and Copilot are known at their new addresses.
 - When the camera that watches the hand loses its connection in the middle of a throw, Athena gets it back by itself, and what is in the hand stays there meanwhile. Before, the throw ended.
