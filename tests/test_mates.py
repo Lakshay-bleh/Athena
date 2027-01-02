@@ -411,13 +411,13 @@ class Two(unittest.TestCase):
         text = cv2.QRCodeDetector().detectAndDecode(
             cv2.imdecode(numpy.frombuffer(base64.b64decode(w.until("code")["png"]), numpy.uint8), 1)
         )[0]
-        self.assertTrue(text.startswith("ATHENA1 127.0.0.1 "))
+        self.assertTrue(text.startswith("ATHENA1 laptop,127.0.0.1 "))
         w2 = Window(self.a)
         w2.until("code")
         w2.p.stdin.write(f"join {text}\n")
         w2.p.stdin.flush()
         self.assertEqual(w2.until("mate")["name"], "Shelf")
-        self.assertEqual([c["name"] for c in w2.until("computers")["all"]], ["Shelf"])
+        self.assertEqual([c["name"] for c in w2.until("connected")["all"]], ["Shelf"])
 
     def test_the_window_of_windows_and_mac(self):
         p = self.b.start("panel")

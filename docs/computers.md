@@ -1,15 +1,34 @@
-# Computer to computer
+# Connect a device
 
-Two computers with Athena can throw to each other, with or without a phone. Linux, Windows and Mac speak the same line. So far it was tried with two copies of the Linux side on one computer, not between two real ones.
+Every phone and computer with Athena has "Connect a device", in the same place whether something is connected already or not. On the laptop it is a page in the Athena window, or `athena scan`. In the phone app it stands at the top of each of the four pages. It has two halves:
 
-## Pair them
+- **Show my code.** The other device scans it.
+- **Scan a code.** The other device shows it.
 
-1. On the first one, open Athena > Connect a device > Android phone or computer. On Windows and the Mac: Settings, then Computers. A code of 24 letters and numbers stands there, in groups of four.
-2. Open the same on the second one, type the code, press Connect.
+It doesn't matter which device does which. Both have to be on the same Wi-Fi. Below the two halves stands what is connected, whether it answers now, and "Remove" for each.
 
-Pasting the long text of the picture code works too. A code is good for one device, and only while its window is open. No camera is needed.
+A laptop without a good camera needs none: under the picture on the phone stand 24 letters and numbers. Type them on the laptop and press Connect. Another computer takes the letters under the laptop's picture the same way.
 
-## Throw
+## What connects with what
+
+| | Phone | Linux laptop | TV |
+|---|---|---|---|
+| **Phone** | yes, as many as you like | yes, from either side | the phone scans the TV |
+| **Linux laptop** | yes, from either side | yes, as many as you like | through the phone |
+
+iPhones and iPads have [a page of their own](iphone.md). Windows and Mac show a code and take a typed one from another computer. They know one phone, and can't read a phone's code yet.
+
+Three limits remain:
+
+- **A laptop throws to one phone at a time.** The same is true for calls, notifications, the shared clipboard and the phone's screen. Other connected phones can send files, links, text and pages to it. "Throw to this one" changes which phone it is, and the one before stays connected. "Allow the phone's screen" belongs to the phone it was done with; do it again after a change.
+- **A phone works with one laptop at a time.** The others stay in its list, and a tap changes to one of them.
+- **Removing is done on both sides.** The side that removed the other doesn't let it in any more, but the other still shows it in its list.
+
+A phone with app 3.26 or older can scan a laptop's code as before. For the laptop to read the phone's code, the phone needs the newer app.
+
+## Throw from computer to computer
+
+Two computers can throw to each other, with or without a phone. Linux, Windows and Mac speak the same line. So far it was tried with two copies of the Linux side on one computer, not between two real ones.
 
 - **By hand:** grab as always. After half a second the names of your computers stand below the card. Move the hand left or right to choose, and open it. "Stay here" puts it back. The last choice is marked the next time. When the phone's camera sees the hand better, the phone gets it, as before.
 - **Without a hand:** the shortcut for that goes to the computer that got the last throw. Without a phone, a computer that has no camera does the same with the usual shortcut.
@@ -24,4 +43,12 @@ The other computer asks before it lets something in, until you choose "Always" t
 
 ## How it is kept safe
 
-Each pair has a key of its own, made while pairing. Every visit makes a new key out of it, and every message is sealed with AES-GCM. Another computer can only bring something, ask whether this one is awake, and undo what it has just thrown. It can't read notes, files or the clipboard. The typed code holds 64 random bits and is stretched with scrypt, because it is shorter than the picture's.
+Nobody gets in without something done on both sides: one shows a code, the other reads it. A connection made that way stays, also through updates, until you remove it.
+
+**The picture** holds the addresses at home, a port, what kind of device it is, and a secret. On a laptop the secret is 256 random bits.
+
+**The letters** hold the first address, the port, 64 random bits, and one byte that finds a typing mistake. They are as long as they are for a reason. A code of six digits would be quick to type, but somebody who records the Wi-Fi could try all million of them at home. That can only be prevented with a password-authenticated key exchange, which the library Athena uses doesn't have, and Athena doesn't invent one. 64 random bits can't be tried out, and each try is made slow besides: with scrypt for a laptop's code, and with PBKDF2 (100,000 rounds of HMAC-SHA256) for a phone's, because Android has no scrypt. A phone's picture holds the same stretched secret as its letters.
+
+**A code ends** when it was used once, after five minutes, after a few wrong tries, and when its page is left. On a phone the wrong tries aren't counted yet. The secret is never written to a log or a notification.
+
+**After that** the code is worth nothing. Each pair has a key of its own, every visit makes a new key out of it with HMAC-SHA256, and every message is sealed with AES-GCM. A second phone never learns the first one's key. Another computer can only bring something, ask whether this one is awake, and undo what it has just thrown. It can't read notes, files or the clipboard.

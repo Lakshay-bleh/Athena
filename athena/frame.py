@@ -43,13 +43,15 @@ class Page(Adw.NavigationPage):
     def shade(self):
         (self.add_css_class if self.look.get_dark() else self.remove_css_class)("dark")
 
-    def fill(self, inside):
+    def fill(self, inside, wide=WIDE):
         """For a page without a title above it: only the way back, and it scrolls when it must."""
         whole = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         whole.append(Adw.HeaderBar(css_classes=["flat"], show_title=False))
         whole.append(
             Gtk.ScrolledWindow(
-                child=Adw.Clamp(child=inside, maximum_size=WIDE),
+                child=Adw.Clamp(
+                    child=inside, maximum_size=wide, tightening_threshold=wide
+                ),
                 vexpand=True,
                 hscrollbar_policy=Gtk.PolicyType.NEVER,
             )

@@ -209,6 +209,9 @@ public class Main extends Activity {
         laptop.setPadding(dp(6), 0, 0, 0);
         row.addView(laptop, new LinearLayout.LayoutParams(0, -2, 1));
         says.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        TextView connect = step("Connect a device", false, v -> startActivity(new Intent(this, Pairing.class)));   // here on each of the four pages, whatever is connected already
+        connect.setCompoundDrawablesRelative(null, null, connect.getCompoundDrawablesRelative()[2], null);
+        says.addView(connect, new LinearLayout.LayoutParams(-1, -2));
         cloth.addView(says, tight ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         return cloth;
     }
@@ -298,9 +301,9 @@ public class Main extends Activity {
         box.addView(words("Phone to phone", 26, R.color.ink));
         Runnable pair = () -> startActivity(new Intent(this, Pairing.class));
         if (all.isEmpty()) {
-            box.addView(words("Throw to another phone with Athena. Pair them once.", 16, R.color.ink));
+            box.addView(words("Throw to another phone with Athena. Connect them once.", 16, R.color.ink));
             blocked(box);
-            return button(box, "Phone to phone. Pair with another phone.", v -> pair.run());
+            return button(box, "Phone to phone. Connect another phone.", v -> pair.run());
         }
         box.addView(words("Open what you want to throw, come back here and tap:", 16, R.color.ink));
         for (Friends.One f : all) {
@@ -484,7 +487,7 @@ public class Main extends Activity {
                 try {
                     org.json.JSONArray mine = Care.look(getApplicationContext());
                     for (int i = 0; i < mine.length(); i++) heard.step(mine.getJSONObject(i));
-                    if (!Door.known(this)) heard.step(new org.json.JSONObject().put("state", "you").put("text", "Open Athena on your laptop, choose \"Connect a device\" and scan the code"));
+                    if (!Door.known(this)) heard.step(new org.json.JSONObject().put("state", "you").put("text", "Tap \"Connect a device\" here and on your laptop, and scan the code"));
                     else if (!Door.check(this, heard)) heard.step(new org.json.JSONObject().put("state", "you").put("text", "Your laptop didn't answer. Wake it and join the same Wi-Fi"));
                 } catch (Exception e) {
                     android.util.Log.w(Catch.TAG, "care", e);

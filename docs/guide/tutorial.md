@@ -160,9 +160,11 @@ Some phone makers add switches of their own, such as "Stay awake" or "Start by h
 
 ## Step 6: Connect the phone and choose your camera
 
-On the laptop, open "Athena" from your apps, or run `athena`. Choose **Connect a device**, then **Android phone or computer**. A picture code appears.
+On the laptop, open "Athena" from your apps, or run `athena`. Choose **Connect a device**. A picture code appears under "Show my code".
 
-On the phone, open Athena and scan the code.
+On the phone, open Athena, tap **Connect a device**, then **Scan a code**, and point it at the picture.
+
+It works the other way round too: the phone shows its code, and the laptop scans it or takes the letters below it. More phones and computers are connected the same way, see [Connect a device](../computers.md).
 
 **You should see** both devices say that they are connected. You do this only once.
 
@@ -171,7 +173,7 @@ A webcam is found by itself. To choose another one, run `gnome-extensions prefs 
 **If this didn't happen**
 
 - The phone can't reach the laptop: see [step 2](#step-2-put-both-on-the-same-wi-fi).
-- The code ran out: open "Connect a device" again for a new one.
+- The code ran out: each one works once and for five minutes. Scan the one that is on the screen now.
 
 ## Step 7: Throw from the laptop to the phone
 

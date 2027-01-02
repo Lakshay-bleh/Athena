@@ -22,13 +22,13 @@ What lands is the real thing: the same web page at the same place, the same seco
 
 **The phone's screen.** In hand control, make a frame with both hands, thumb and finger out like two corners. The phone's screen opens in a window, where you can click and type; the same sign closes it. **Super+Shift+M** does it without a hand. It needs `scrcpy`, Connect a device > Allow the phone's screen done once in Athena, and Wireless debugging on: Athena doesn't switch that on for this, and leaves the phone's sound alone.
 
-**Another computer.** Two computers throw to each other too, once one has typed the short code of the other. [How it works](docs/computers.md)
+**Another computer.** Two computers throw to each other too, once one has read the code of the other. [How it works](docs/computers.md)
 
 **Type on the phone.** **Super+K** (on GNOME; [elsewhere](docs/desktops.md) you choose the keys) gives this keyboard and mouse to the phone: click to tap, turn the wheel to scroll, and type into the box you tapped. Both screens show it. Esc is "back" there; hold Esc, or press **Super+K** again, to have the keyboard back. It works only while the phone is unlocked, never in password fields or banking apps, ends after three minutes without use, and nothing you type is kept.
 
 **Without a throw.** "Send to your laptop" is in every phone app's share menu, and Athena > Music & files on the laptop sends files the other way. On GNOME the phone can be the laptop's touchpad and keyboard too; that is off until you switch it on in Athena > Music & files there, or tap "Allow" when the phone asks.
 
-**A TV.** The same app has a small receiving screen for Android TV. Open Athena there, scan its code from the phone app (Phone to phone, then Scan), and choose the TV when you throw. Videos, pictures, PDFs and web pages open on it, without a hand, while Athena is open there; **Super+Shift+G** reaches it from the laptop. The arrows turn pages, OK brings a PDF closer. Most TVs are 32-bit and need an app built with `gradle assembleRelease -Ptv`.
+**A TV.** The same app has a small receiving screen for Android TV. Open Athena there, scan its code from the phone app (Connect a device, then Scan a code), and choose the TV when you throw. Videos, pictures, PDFs and web pages open on it, without a hand, while Athena is open there; **Super+Shift+G** reaches it from the laptop. The arrows turn pages, OK brings a PDF closer. Most TVs are 32-bit and need an app built with `gradle assembleRelease -Ptv`.
 
 > [!NOTE]
 > This is an early version, built around one desk: one laptop, one Galaxy S26 and an old Redmi phone as the laptop's camera. Ordinary webcams are newly supported and little tested. Expect rough edges, and please [say what broke](https://github.com/Lakshay-bleh/Athena/issues/new/choose).
@@ -72,7 +72,7 @@ Firefox tells the address of its page once this is switched on, and Firefox star
 
 **3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases/latest) and install it. Android asks whether your browser may install apps.
 
-Then connect the two, both in the same Wi-Fi. On the laptop open "Athena" and choose "Connect a device", then "Android phone or computer". On the phone open Athena and scan the code. They know each other from then on, and the phone lists what Android still has to allow.
+Then connect the two, both in the same Wi-Fi. On the laptop open "Athena" and choose "Connect a device". On the phone open Athena, choose the same, and scan the code. The laptop can also read the phone's code: see [Connect a device](docs/computers.md). They know each other from then on, and the phone lists what Android still has to allow.
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 

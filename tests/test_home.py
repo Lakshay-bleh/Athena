@@ -24,7 +24,7 @@ class List(unittest.TestCase):
 
     def test_the_old_ways_in_lead_to_their_page(self):
         for cmd, page in (
-            (["meet.py"], "android"),
+            (["meet.py"], "connect"),
             (["iphone.py"], "iphone"),
             (["direct.py", "pair"], "wireless"),
             (["mine.py"], "signs"),
@@ -200,12 +200,14 @@ class Window(unittest.TestCase):
 
     def test_leaving_a_page_ends_what_it_began(self):
         self.run_("""
-w.open("connect"); w.open("android"); assert names() == ["connect", "android"]
+w.open("connect"); assert names() == ["connect"]
 until(lambda: ran() == ["start meet.py"])
-w.open("android"); assert names() == ["connect", "android"], "it goes on"
-w.nav.pop(); until(lambda: ran()[1:] == ["end meet.py"]); assert names() == ["connect"]
-w.open("iphone"); until(lambda: "start iphone.py" in ran())
-w.open("notes"); until(lambda: "end iphone.py" in ran()); assert names() == ["notes"]
+w.open("android"); assert names() == ["connect"], "its old name; it goes on"
+w.open("iphone"); until(lambda: {"end meet.py", "start iphone.py"} <= set(ran())), "no code behind another page"
+w.nav.pop(); until(lambda: ran().count("start meet.py") == 2); assert names() == ["connect"]
+w.nav.pop(); until(lambda: ran().count("end meet.py") == 2); assert names() == []
+w.open("iphone"); until(lambda: ran().count("start iphone.py") == 2)
+w.open("notes"); until(lambda: ran().count("end iphone.py") == 2); assert names() == ["notes"]
 w.open("signs"); assert names() == ["signs"]
 press(w.nav.get_visible_page(), "Teach a sign"); until(lambda: "start mine.py" in ran())
 assert "end mine.py" not in ran(); w.nav.get_visible_page().close(); until(lambda: "end mine.py" in ran())
@@ -216,7 +218,7 @@ n = len(asked); time.sleep(.3); assert len(asked) <= n + 1, "nobody waits for th
 
     def test_closing_the_window_ends_the_page_too(self):
         self.run_("""
-w.open("android"); until(lambda: ran() == ["start meet.py"])
+w.open("connect"); until(lambda: ran() == ["start meet.py"])
 w.close(); until(lambda: ran()[1:] == ["end meet.py"])
 """)
 
