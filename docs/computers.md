@@ -49,6 +49,6 @@ Nobody gets in without something done on both sides: one shows a code, the other
 
 **The letters** hold the first address, the port, 64 random bits, and one byte that finds a typing mistake. They are as long as they are for a reason. A code of six digits would be quick to type, but somebody who records the Wi-Fi could try all million of them at home. That can only be prevented with a password-authenticated key exchange, which the library Athena uses doesn't have, and Athena doesn't invent one. 64 random bits can't be tried out, and each try is made slow besides: with scrypt for a laptop's code, and with PBKDF2 (100,000 rounds of HMAC-SHA256) for a phone's, because Android has no scrypt. A phone's picture holds the same stretched secret as its letters.
 
-**A code ends** when it was used once, after five minutes, after a few wrong tries, and when its page is left. On a phone the wrong tries aren't counted yet. The secret is never written to a log or a notification.
+**A code ends** when it was used once, after five minutes, after a few wrong tries, and when its page is left. The secret is never written to a log or a notification.
 
 **After that** the code is worth nothing. Each pair has a key of its own, every visit makes a new key out of it with HMAC-SHA256, and every message is sealed with AES-GCM. A second phone never learns the first one's key. Another computer can only bring something, ask whether this one is awake, and undo what it has just thrown. It can't read notes, files or the clipboard.
