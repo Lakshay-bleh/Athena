@@ -47,7 +47,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - Two computers can throw to each other: links at their place, tabs, text, files and folders. Pair them by typing a short code; no camera is needed. The other one asks first, and a throw waits while it sleeps. Tried only with two copies on one computer.
 - With another computer paired, its name stands below the card: move the hand left or right to choose where it goes. The last choice is remembered.
 - Athena now brings files, links and copied text over her own line, both ways, and needs no other program for it. What stopped halfway goes on where it was. An older phone app still works the way it did. Not yet tried between a real phone and a laptop.
-- "Send to your laptop" stands in the share menu of every phone app. Needs the newest phone app.
+- "Send to your laptop" stands in the share menu of every phone app. Needs the newest phone app; not yet tried on a real phone.
 - "Athena: Phone" on the laptop: the phone's battery and music, ringing it, and sending files. The phone has buttons for the laptop's music and volume. Not yet tried with a real phone.
 - The phone as touchpad and keyboard for the laptop, on GNOME. It is off until you switch on "Phone as touchpad and keyboard" in Athena's settings, and a sign shows while it is in use. Not yet tried with a real phone.
 - Commands the phone may start on the laptop. There are none until you write one down in "Athena: Phone"; the phone only hears its name. Not yet tried with a real phone.
