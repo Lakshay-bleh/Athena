@@ -1,7 +1,8 @@
 """The carry: the card on the laptop, the encrypted line to the S26, and who holds the window right
 now."""
 
-import base64, errno, json, math, os, queue, secrets, socket, struct, subprocess, sys, threading, time
+import base64, collections, errno, json, math, os, queue, secrets, socket, struct, subprocess, sys
+import threading, time
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from athena import (
@@ -853,6 +854,8 @@ class Held:
         self.since = self.start = time.time()
         self.answered = phone.state == "ready" or getattr(phone, "nobody", False)
         self.trace = []
+        # for the diary: what the phone's camera saw, and how often that was somebody else's hand
+        self.told = collections.Counter()
 
     def heard(self, e):
         return None
@@ -1043,7 +1046,9 @@ class Held:
                     score * hands[i]["size"] / (hands[0]["size"] or 1),
                 )
             self.changed(now)
+            self.told[shape] += 1
             if not self.whose.lets("phone", now):
+                self.told["not counted"] += 1
                 return
         self.judge.feed("phone", shape, score, now, x)
         self.far = x

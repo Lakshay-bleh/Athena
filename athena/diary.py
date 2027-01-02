@@ -1,4 +1,4 @@
-import json, sys, time
+import json, math, sys, time
 from pathlib import Path
 
 
@@ -27,8 +27,11 @@ FINGERS = []
 
 def finger(t, shape, at, score, w):
     """How far each finger is out in this picture and where the hand was, as numbers: no picture,
-    and not enough to tell whose hand it is."""
-    d = lambda i: sum(c * c for c in (w[i][k] - w[0][k] for k in range(3))) ** 0.5
+    and not enough to tell whose hand it is. The last one is how near the tips are to their
+    knuckles, see tucked in hand.py."""
+    far = lambda i, j: math.dist(w[i], w[j])
+    d = lambda i: far(i, 0)
+    tips = sum(far(a, b) for a, b in ((8, 5), (12, 9), (16, 13), (20, 17))) / 4
     if len(FINGERS) < 3000:
         FINGERS.append(
             [
@@ -38,6 +41,7 @@ def finger(t, shape, at, score, w):
                 round(at[1], 2),
                 round(score, 3),
                 *(round(d(a) / (d(b) or 1), 2) for a, b in ((8, 6), (12, 10), (16, 14), (20, 18))),
+                round(tips / (d(9) or 1), 2),
             ]
         )
 

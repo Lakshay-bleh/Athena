@@ -4,6 +4,16 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+### Fixed
+
+- With two people in front of the camera, a hand that was only half closed, held a mug or belonged to the other person could grab. Now it takes the hand that was open, with its finger tips down at the knuckles, and the eyes stay with the hand that closes. Measured on photos, two people put side by side: the right hand grabbed in 93 of 98 instead of 66, the other person's in none instead of 9. A hand that is half closed or holds a mug still passes for a fist in about 1 of 5, before it was 3 of 5.
+- Fingers that flicker between open and closed are no grab any more.
+- On the way to the phone, somebody else's open hand in front of the laptop no longer puts the window back within the first 2 seconds.
+
+### Added
+
+- The diary says how the phone's camera saw the hand (`told`), to find out why a throw came back.
+
 ## [0.3.0] - 2027-01-02
 
 ### Added

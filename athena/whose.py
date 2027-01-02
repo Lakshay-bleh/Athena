@@ -123,6 +123,9 @@ class Whose:
     # a doubt
     SOON = 20
     CLASHES = 0.5  # the same for an opening hand
+    # seconds the right hand must be out of every picture before a new open one counts as it. Longer
+    # where it came from: it may be on its way to the other screen, past somebody else's open hand
+    AWAY, LEFT_HOME = 0.7, 2.0
     AT_ONCE = 0.35  # both cameras see a hand close at the same moment: that is one hand
     # fist bump, in palms from knuckle to knuckle: so near at least once, so near all the time,
     # apart again; seconds; and how long one may be hidden behind the other
@@ -152,6 +155,7 @@ class Whose:
             self.gave,
         ) = {"laptop": [], "phone": []}, {}, {}, None, None, None, False, {}, None
         self.begun = self.handed = 0
+        self.home = None  # the camera that saw the grab
         # seen, for the diary: pictures with a second hand, how close it came in palms, and in how
         # many it was open
         self.place, self.seen, self.brushed = (
@@ -274,6 +278,7 @@ class Whose:
         """The grab: the hand this camera follows has it from now on."""
         k = self.main.get(camera)
         self.held = True
+        self.home = camera
         self.last = self.begun = t
         if k and t - k.t <= self.GAP:
             self.shut = k.shut
@@ -368,7 +373,8 @@ class Whose:
             )
         ):
             return True  # the other camera sees the right hand open at the same moment
-        return bool(k) and k.opened > 0.3 and t - (self.last or 0) > 0.7 and self.alone(camera, t)
+        away = self.LEFT_HOME if camera == self.home else self.AWAY
+        return bool(k) and k.opened > 0.3 and t - (self.last or 0) > away and self.alone(camera, t)
 
     def lets(self, camera, t):
         """Whether this hand counts at all for where the thing is."""

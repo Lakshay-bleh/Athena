@@ -407,8 +407,78 @@ class T(unittest.TestCase):
         g = throw.Gesture()
         self.assertEqual(
             [g.feed(s) for s in ("open", "open", "fist", "open", "fist", "fist")][-3:],
-            ["ready", "grabbed", "grabbed"],
+            ["ready", "ready", "grabbed"],
         )
+
+    def test_a_flickering_hand_grabs_nothing(self):
+        """Half-closed fingers are read as open and fist by turns. That was taken for a grab."""
+        from athena import throw
+
+        for way in (("open", "fist"), ("fist", "open"), ("open", "fist", "none")):
+            g = throw.Gesture()
+            self.assertNotIn("grabbed", [g.feed(s) for s in way * 20])
+        g = throw.Gesture()
+        for s in ("open", "open", "fist", "none"):
+            g.feed(s)
+        self.assertEqual(g.feed("fist"), "grabbed")  # one lost picture doesn't matter
+
+    def test_only_the_hand_that_was_open_grabs(self):
+        from athena import throw, whose
+
+        def play(*looks):
+            """looks: what each hand in the picture is and where, the followed one first."""
+            g, who = throw.Gesture(), whose.Whose()
+            for i, hands in enumerate(looks):
+                all = [dict(shape=s, x=x, y=0.5, size=0.1) for s, x in hands]
+                who.feed("laptop", all, 100 + i / 20)
+                g.feed(hands[0][0], who.main["laptop"])
+            return g.stage
+
+        mine, other = ("open", 0.3), ("fist", 0.7)
+        self.assertEqual(play(*[[mine, other]] * 5, *[[("fist", 0.3), other]] * 3), "grabbed")
+        # the eyes go over to the fist beside it
+        self.assertEqual(play(*[[mine, other]] * 5, *[[other, mine]] * 9), "ready")
+        self.assertEqual(play(*[[mine]] * 5, *[[other]] * 9), "ready")
+        # that one was open as well, so it means it
+        self.assertEqual(play(*[[mine, ("open", 0.7)]] * 5, *[[other, mine]] * 3), "grabbed")
+
+    def test_the_hand_that_closes_is_followed(self):
+        """Two people: the open hand is easier to see, but the one that just closed means it."""
+        from athena import eyes
+
+        flat = [(i % 5 - 2, i % 3 - 1, 0) for i in range(21)]
+        out, shut = list(flat), list(flat)
+        for knuckle in (5, 9, 13, 17):
+            out[knuckle + 3] = tuple(3 * v + 3 for v in flat[knuckle + 1])
+            shut[knuckle + 3] = flat[knuckle]
+
+        def find(x, w, size):
+            way = lambda i: -size / 2 if i == 9 else size / 2 if i == 0 else 0
+            return [(x, 0.5 + way(i)) for i in range(21)], w
+
+        m = eyes.Moving()
+        for i in range(20):
+            x = i * 0.006
+            m.pick([find(0.2 + x, out, 0.1), find(0.9 - x, out, 0.15)], i / 20)
+        self.assertGreater(m.mine["x"], 0.5)
+        for i in range(20, 25):
+            x = i * 0.006
+            closed, other = find(0.2 + x, shut, 0.1), find(0.9 - x, out, 0.15)
+            self.assertIs(m.pick([closed, other], i / 20), closed)
+
+    def test_a_loose_hand_is_no_grab(self):
+        """The finger tips of a real fist lie at the knuckles; around a mug they don't."""
+        from athena import hand as measure, throw
+
+        hand = [[0.0, 0.0, 0.0] for _ in range(21)]
+        for knuckle, x in ((5, -0.02), (9, 0.0), (13, 0.02), (17, 0.04)):
+            hand[knuckle] = [x, 0.09, 0]
+            hand[knuckle + 1] = [x, 0.11, 0.03]
+            hand[knuckle + 3] = [x, 0.08, 0.02]
+        self.assertEqual((throw.classify(hand, False), measure.tucked(hand)), ("fist", True))
+        for knuckle in (5, 9, 13, 17):
+            hand[knuckle + 3][1:] = [0.07, 0.07]
+        self.assertEqual((throw.classify(hand, False), measure.tucked(hand)), ("fist", False))
 
     def test_seen_as_well_by_both(self):
         self.assertLess(

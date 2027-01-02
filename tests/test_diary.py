@@ -70,9 +70,9 @@ class Diary(unittest.TestCase):
         for knuckle, tip, out in ((6, 8, 2), (10, 12, 1), (14, 16, 0.5), (18, 20, 0)):
             hand[knuckle], hand[tip] = (1, 0, 0), (out, 0, 0)
         diary.finger(1.234, "open", (0.123, 0.456), 0.98765, hand)
-        self.assertEqual(diary.FINGERS, [[1.23, "open", 0.12, 0.46, 0.988, 2, 1, 0.5, 0]])
+        self.assertEqual(diary.FINGERS, [[1.23, "open", 0.12, 0.46, 0.988, 2, 1, 0.5, 0, 0.88]])
         diary.finger(2, None, (0, 0), 0, [(0, 0, 0)] * 21)
-        self.assertEqual(diary.FINGERS[1][5:], [0] * 4, "a hand in one point is no reason to stop")
+        self.assertEqual(diary.FINGERS[1][5:], [0] * 5, "a hand in one point is no reason to stop")
 
     def test_a_long_carry_stays_small(self):
         for i in range(3100):

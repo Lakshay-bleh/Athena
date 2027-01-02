@@ -152,6 +152,9 @@ class Moving:
         0.4,
     )
 
+    # seconds a hand that was open and closed is looked at before any other
+    CLOSED = 1.0
+
     def __init__(self):
         self.holds = False
         # elsewhere: the phone holds it, so whatever carries has yet to arrive here
@@ -231,6 +234,8 @@ class Moving:
                     still=t,
                     parked=False,
                     came=False,
+                    opens=0,
+                    shut=None,
                 )
                 s["from"] = None
                 self.spots.append(s)
@@ -241,6 +246,8 @@ class Moving:
                     came=old["came"] or self.elsewhere,
                     show=old["show"],
                     holder=old.get("holder", False),
+                    opens=old["opens"],
+                    shut=old["shut"],
                 )
                 self.spots.remove(old)
                 if self.mine is old:
@@ -252,7 +259,11 @@ class Moving:
             s["y"] += (y - s["y"]) * k
             s["size"] += (size - s["size"]) * 0.2
             s["show"] += (shown(*f) - s["show"]) * 0.3
-            s["t"] = t
+            fresh, s["t"] = t > s["t"], t  # close-ups may find it twice in one picture
+            if Eyes.open(f[1]):
+                s["opens"], s["shut"] = s["opens"] + fresh, None
+            elif s["opens"] and hand.tucked(f[1]):
+                s["opens"], s["shut"] = 0, t
             s["low"] = min(s["low"][0], s["x"]), min(s["low"][1], s["y"])
             s["high"] = max(s["high"][0], s["x"]), max(s["high"][1], s["y"])
             if math.dist(s["low"], s["high"]) > 0.06:
@@ -283,6 +294,9 @@ class Moving:
                         and s is self.mine
                         and not s["rest"]
                         and s["alive"],
+                        # two people: whoever closes an open hand means it, though the other one's
+                        # open hand is easier to see
+                        not self.holds and s["shut"] is not None and t - s["shut"] < self.CLOSED,
                         s["alive"],
                         round(s["show"] * 3),
                         s is self.mine and not s["rest"],
@@ -296,9 +310,9 @@ class Moving:
                 )
         if not good:
             return None
-        best = max(good, key=lambda g: g[:7])
-        self.mine = best[9]
-        return best[8]
+        best = max(good, key=lambda g: g[:8])
+        self.mine = best[10]
+        return best[9]
 
     def resting(self):
         return bool(self.mine and self.mine["rest"])

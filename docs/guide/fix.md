@@ -223,7 +223,7 @@ It never holds page titles, links or file names. It keeps the last 300 lines. Us
 |---|---|
 | `ready` | The sound was played. `laptop` and `phone` are the seconds until each camera saw. |
 | `no throw` | Nobody made a fist. `pictures` counts what was seen: none, open, fist, between. |
-| `carried` | A window was in the hand. `at` is where it ended. |
+| `carried` | A window was in the hand. `at` is where it ended, `told` what the phone's camera saw on the way. |
 | `by key` | A throw without a hand |
 | `nothing to throw` | What was in front when nothing fitted |
 | `crash` | A fault in the code |

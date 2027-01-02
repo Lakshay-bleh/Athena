@@ -47,6 +47,8 @@ A laptop that needs more than `Eyes.SLOW` (0.05 seconds) for a picture does less
 | 1 or 2 | `between` |
 | 0 | `fist` |
 
+That is right while something is carried, but a half-closed hand or one around a mug is called a fist too. So a grab asks for more: `tucked()` in `hand.py` wants the finger tips at their own knuckles, on average at most 0.5 palms away.
+
 **Pinch.** With `"grab": "pinch"` it takes the gap between the tips of thumb and first finger, divided by the length of the palm.
 
 | Gap | Shape |
@@ -68,6 +70,8 @@ stateDiagram-v2
   ready --> grabbed: fist
   grabbed --> thrown: open hand, or 5 pictures without a hand
 ```
+
+An open hand starts the count of fists again, so fingers that flicker grab nothing. And the fist must be the hand that was open. With two people in the picture, `Moving` follows the hand that closed for a second (`CLOSED`), even when another open hand is easier to see.
 
 `thrown` is only used when there is no floating window. Normally the carry takes over at `grabbed`.
 
@@ -142,7 +146,7 @@ While both cameras see the hand, an open hand never changes the screen. Otherwis
 
 ### Whose hand
 
-`whose.py` lets only the hand that grabbed put the window down, or one that it was given to with a fist bump. It compares left and right, the path of each hand, and when each closed. What it knows is forgotten after the throw. This is a safeguard, not a proof of who somebody is. `"same_hand": false` turns it off.
+`whose.py` lets only the hand that grabbed put the window down, or one that it was given to with a fist bump. It compares left and right, the path of each hand, and when each closed. What it knows is forgotten after the throw. When the right hand is in no picture, a new open hand counts as it after 0.7 seconds, and after 2 at the screen it was grabbed from (`AWAY`, `LEFT_HOME`). This is a safeguard, not a proof of who somebody is. `"same_hand": false` turns it off.
 
 ### When nobody sees the hand
 

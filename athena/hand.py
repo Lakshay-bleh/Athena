@@ -12,6 +12,19 @@ def facing(w):
     return abs(n[2]) / (math.hypot(*n) or 1)
 
 
+# palms between a finger's tip and its knuckle, on average. On photos 214 of 223 people could still
+# grab with a fist (218 without this), and 28 of 208 with a hand half closed or around a mug (111)
+TUCKED = 0.5
+
+
+def tucked(w):
+    """Whether the finger tips lie at their own knuckles, as in a real fist. A hand around a mug or
+    half closed also has its tips nearer to the wrist than the middle joints, so it counts as a fist
+    while something is carried. To grab, that is not enough."""
+    tips = ((8, 5), (12, 9), (16, 13), (20, 17))
+    return sum(math.dist(w[a], w[b]) for a, b in tips) / 4 <= TUCKED * math.dist(w[0], w[9])
+
+
 def face(eye1, eye2, nose):
     """1: the face looks straight here, with the nose halfway between the eyes. 0: turned away. In
     pixels."""

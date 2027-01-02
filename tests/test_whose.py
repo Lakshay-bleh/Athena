@@ -71,6 +71,15 @@ class Rules(unittest.TestCase):
         self.see("phone", 2, one("open", side=-0.98))
         self.assertFalse(self.w.lets("phone", self.t))
 
+    def test_on_the_way_past_another_open_hand(self):
+        """The right hand has left for the phone, and somebody else's is open at the laptop. That
+        put it back before the phone could see the right one."""
+        self.grab()
+        self.see("laptop", 1.5, one("open", x=0.8))
+        self.assertFalse(self.w.lets("laptop", self.t))
+        self.see("laptop", 1, one("open", x=0.8))
+        self.assertTrue(self.w.lets("laptop", self.t))  # nobody else came, so it is taken for it
+
     def test_beside_the_one_that_has_it(self):
         """No proper bump, but the second hand was right there and opens: that is what it came for.
         The first can't take it back."""

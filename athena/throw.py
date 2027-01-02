@@ -63,16 +63,36 @@ def palm(p):
 class Gesture:
     """open -> fist = grab. Throw = the fist leaves the picture (carried to the phone), or opens in
     view.
-    Two of the last three frames must agree; GONE frames without a hand mean it really left."""
+    Two of the last three frames must agree; GONE frames without a hand mean it really left.
+    A fist is counted from the last open hand on: fingers that are half out flicker between the two,
+    and that is no grab. Only the hand that was open can take it, not the one beside it."""
 
     GONE = 5
+    # picture widths a hand may be from where the open one was last seen, when its track broke off
+    REACH = 0.2
 
     def __init__(self, of=3):
         self.recent = collections.deque(maxlen=of)
         self.stage = "show"
         self.gone = 0  # of: 1 for the phone, which has compared three pictures already
+        self.hand = None  # the one that was shown open
 
-    def feed(self, s):
+    def other(self, hand):
+        """Surely not the hand that was shown open, and never open itself. Two that were there at
+        the same time are two hands."""
+        mine = self.hand
+        if not hand or not mine or hand is mine or hand.shut:
+            return False
+        return hand.born <= mine.t or math.hypot(hand.x - mine.x, hand.y - mine.y) > self.REACH
+
+    def feed(self, s, hand=None):
+        """hand: its track in whose.py, when that is known."""
+        if self.stage == "ready" and s != "open" and self.other(hand):
+            return self.stage
+        if self.stage == "show" and s == "fist" and hand and hand.shut:
+            self.stage, self.hand = "ready", hand  # it was open while the eyes were on another one
+        if self.stage == "ready" and s == "open":
+            self.recent.clear()
         self.recent.append(s)
         self.gone = self.gone + 1 if s == "none" else 0
         top, k = collections.Counter(self.recent).most_common(1)[0]
@@ -80,7 +100,8 @@ class Gesture:
             self.stage = "thrown"
         elif k >= min(2, self.recent.maxlen):
             if self.stage == "show" and top == "open":
-                self.stage = "ready"
+                self.stage, self.hand = "ready", hand
+                self.recent.clear()
             elif self.stage == "ready" and top == "fist":
                 self.stage = "grabbed"
             elif self.stage == "grabbed" and top == "open":
@@ -1014,6 +1035,7 @@ def main():
                     both=[(round(a - going.start, 1), *b) for a, *b in going.trace],
                     motion=getattr(going.card, "stats", None),
                     pictures=dict(count),
+                    told=dict(going.told),
                     at=going.at,
                     kind=held["kind"],
                     closing=getattr(going, "closing", None),
@@ -1050,7 +1072,11 @@ def main():
                     else or_later(how, held, ctx, going_was.sends and going_was.away)
                 )
             else:
-                now = g.feed(seen_now)
+                loose = seen_now == "fist" and not own.PINCH and not hand.tucked(seen[1])
+                now = g.feed(
+                    "between" if loose else seen_now,
+                    who.main.get("laptop") if who and seen else None,
+                )
                 t = time.time()
                 if judge and seen and not (sight.moving.resting() and g.stage == "show"):
                     judge.feed("laptop", steady, points, t, raw)
