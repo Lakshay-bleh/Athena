@@ -142,9 +142,10 @@ def move(m):
             else None
         )
 
-    for k, most in (("move", 4000), ("scroll", 400)):
+    for k, most in (("move", 4000), ("scroll", 400), ("at", 1)):
         if xy := two(k, most):
-            return {k: xy}
+            # at: a place on the screen, from 0 to 1. Only who sees the screen can say it, see show.py
+            return {k: [max(0, x) for x in xy] if k == "at" else xy}
     if m.get("button") in ("left", "right", "middle") and m.get("is") in ("tap", "down", "up"):
         return {"button": m["button"], "is": m["is"]}
     if m.get("key") in NAMED:

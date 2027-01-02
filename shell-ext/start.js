@@ -18,7 +18,7 @@ const PRESS = {next: Clutter.KEY_Page_Down, previous: Clutter.KEY_Page_Up, loude
 const soon = (p, ms) => Promise.race([p, new Promise((ok) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { ok(null); return GLib.SOURCE_REMOVE; }))]);
 
 export default class GrabThrow {
-  constructor(base, card, undo, board, away, keys) { this._typings = keys; this._undos = undo; this._boards = board; this._aways = away; this.getSettings = () => base.getSettings(); this._cards = card; }
+  constructor(base, card, undo, board, away, keys, shown) { this._showns = shown; this._typings = keys; this._undos = undo; this._boards = board; this._aways = away; this.getSettings = () => base.getSettings(); this._cards = card; }
   enable() {
     this._settings = this.getSettings();
     try { // drop the temporary shortcut used before the first login
@@ -32,6 +32,7 @@ export default class GrabThrow {
     this._card.copy = (text) => { const set = () => St.Clipboard.get_default().set_text(CLIP, text); if (this._board) this._board.quietly(set, text); else set(); this._copiedAt = null; return true; };   // it came from the phone, so it is no copy of the laptop's to throw next
     this._card.hand = (act) => this._hand(act);
     this._card.touch = (m) => this._touch(m);
+    this._card.shown = this._showns ? (text, stopped) => new this._showns.Shown(text, stopped) : null;
     try { this._wait(); } catch (e) { logError(e, 'grab-throw'); }
     this._card.fill = (set) => { if (this._board) this._board.quietly(set, this._board._last); else set(); this._copiedAt = null; };
     this._board = this._boards ? new this._boards.Board() : null; this._away = this._aways ? new this._aways.Away(this._boards) : null;
@@ -119,6 +120,7 @@ export default class GrabThrow {
     const button = (which, down) => { this._wheel.notify_button(time, which, down ? Clutter.ButtonState.PRESSED : Clutter.ButtonState.RELEASED); this._holds = down ? which : null; };
     const key = (k) => { this._keyboard.notify_keyval(time, k, PRESSED); this._keyboard.notify_keyval(time + 1000, k, RELEASED); };
     if (m.end) { if (this._holds) button(this._holds, false); }   // the phone went away while it dragged something
+    else if (m.at) { const a = Main.layoutManager.primaryMonitor; if (!a) return false; this._wheel.notify_absolute_motion(time, a.x + m.at[0] * (a.width - 1), a.y + m.at[1] * (a.height - 1)); }   // the screen that screencast.py shows
     else if (m.move) this._wheel.notify_relative_motion(time, ...m.move);
     else if (m.scroll) this._wheel.notify_scroll_continuous(time, ...m.scroll, Clutter.ScrollSource.FINGER, Clutter.ScrollFinishFlags.NONE);
     else if (m.button) {

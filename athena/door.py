@@ -483,7 +483,7 @@ def arrive(plane, w, show=None, load=None):
 def visit(c, key, add, there=None):
     """One visitor: a new key for this visit, then pages. Somebody without the key fails at the
     first message and hears nothing."""
-    from athena import asone
+    from athena import asone, own
     from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -677,6 +677,16 @@ def visit(c, key, add, there=None):
                         import importlib
 
                         importlib.import_module("athena." + w["t"]).arrive(w, hear, say)
+                        return
+                    if w.get("t") == "screen":  # a phone wants to see this screen
+                        from athena import mates, others, screens, show
+
+                        key_ = other["key"] if other else key.hex()
+                        name = other["name"] if other else own.fresh("phone_name") or "Your phone"
+                        c.settimeout(6)  # it says something every second
+                        show.arrive(
+                            w, mates.Wire.going(c, box, sent, got), screens.who(key_, name, "phone")
+                        )
                         return
                     if w.get("t") in asone.DOES:
                         a = box.encrypt(

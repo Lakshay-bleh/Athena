@@ -244,6 +244,13 @@ class Wire:
 
         self.s, self.box, self.side, self.sent, self.got = s, AESGCM(key), side, 0, 0
 
+    @classmethod
+    def going(cls, s, box, sent, got):
+        """A line that door.py has begun, and that goes on here."""
+        w = cls.__new__(cls)
+        w.s, w.box, w.side, w.sent, w.got = s, box, 0, sent, got
+        return w
+
     def send(self, body, kind=0):
         c = self.box.encrypt(struct.pack(">IQ", self.side, self.sent), bytes([kind]) + body, None)
         self.sent += 1
