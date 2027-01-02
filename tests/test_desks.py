@@ -221,6 +221,12 @@ class Install(unittest.TestCase):
             self.assertEqual(script, f"{code}/athena")
             self.assertTrue(not word or word[0] in WORDS, word)
 
+    def test_remove_knows_everything_the_installer_makes(self):
+        gone = (HERE / "athena/desks/remove.sh").read_text()
+        for f in (HERE / "shell-ext").glob("*.js"):
+            with self.subTest(f.name):
+                self.assertIn(f"$ext/{f.name}", gone)
+
     def test_remove_leaves_everything_of_yours(self):
         h = Path(tempfile.mkdtemp())
         self.home = str(h)
