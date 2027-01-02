@@ -16,6 +16,7 @@ CACHE = Path.home() / ".cache/grab-throw"
 NOTE = CACHE / "update.json"
 UNITS = Path.home() / ".config/systemd/user"
 COMMAND = Path.home() / ".local/bin/athena"
+APPS = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "applications"
 
 
 def wanted():
@@ -194,15 +195,29 @@ def units():
         f.write_text(now)
 
 
-def no_command():
-    """A version from before the command "athena" doesn't know it, so it goes before that one
-    comes."""
-    f = COMMAND
+def not_known():
+    """A version from before the command "athena", or from before its one window, doesn't know what
+    starts them, so that goes before that one comes."""
+    mine = [] if packed() else [COMMAND]
+    if not (ROOT / "athena/desks/entries.sh").exists():
+        mine += APPS / "in.grabthrow.Athena.desktop", desktop() / "Athena.desktop"
+    for f in mine:
+        try:
+            if f'"{ROOT}/athena"' in f.read_text():
+                f.unlink()
+        except (OSError, ValueError):
+            pass
+
+
+def desktop():
+    """The folder that lies on the desktop, as install.sh asks for it."""
     try:
-        if not packed() and f'"{ROOT}/athena"' in f.read_text():
-            f.unlink()
-    except (OSError, ValueError):
+        r = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True, text=True, timeout=5)
+        if r.returncode == 0 and r.stdout.strip():
+            return Path(r.stdout.strip())
+    except (OSError, subprocess.TimeoutExpired):
         pass
+    return Path.home() / "Desktop"
 
 
 def place():
@@ -307,7 +322,7 @@ def undo():
     good = s.get("before") and git("reset", "-q", "--keep", s["before"]) is not None
     if good:
         units()
-        no_command()
+        not_known()
         place()
         keep(before=None, new=None, at=None, bad=s.get("at") or s.get("bad"))
         app()

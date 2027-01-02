@@ -12,7 +12,7 @@ are.
 
 systemd holds the port and starts this when somebody knocks, like door.py; it ends after a few quiet
 minutes.
-athena iphone                the window with the code
+athena iphone                the page with the code, in Athena's window
 athena iphone send THING...  files, a link or text for the page"""
 
 import base64, contextlib, fcntl, hashlib, hmac, ipaddress, json, mimetypes, os, queue, re, secrets, shutil, socket, struct, subprocess, sys, threading, time
@@ -890,7 +890,7 @@ def things(item):
 def send(args):
     """From the command line. Waits until the page shows it, for a minute."""
     if not devices():
-        print("Open “Athena: iPhone” first and scan its code.")
+        print("First open Athena > Connect a device > iPhone or iPad and scan its code.")
         return 1
     all_ = [
         {"kind": "file", "path": pick.zipped(a) if os.path.isdir(a) else a}
@@ -965,29 +965,12 @@ def behind(say, orders):
         rest()
 
 
-def window():
-    import gi
+def window(Page):
+    """Fills a page of Athena's window, see frame.py."""
+    from gi.repository import Gdk, GLib, Gtk
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gdk, GLib, Gtk
-
-    app = Adw.Application(application_id="in.grabthrow.IPhone")
-
-    def show(app):
-        if app.get_active_window():
-            app.get_active_window().present()
-            return
-        css = Gtk.CssProvider()
-        css.load_from_data(meet.STYLE, -1)
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
-        w = Adw.ApplicationWindow(
-            application=app,
-            title="iPhone or iPad",
-            default_width=480,
-            default_height=680,
-            css_classes=["meet"],
-        )
+    def show():
+        w = Page("iPhone or iPad", meet.STYLE, ["meet"])
         text = lambda cls: Gtk.Label(
             css_classes=[cls],
             wrap=True,
@@ -1013,10 +996,7 @@ def window():
         )
         for x in (big, picture, say, rows):
             inner.append(x)
-        whole = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        whole.append(Adw.HeaderBar(css_classes=["flat"], show_title=False))
-        whole.append(inner)
-        w.set_content(Gtk.WindowHandle(child=whole))
+        w.fill(inner)
         p = subprocess.Popen(
             [
                 os.environ.get("ATHENA_PYTHON") or python(),
@@ -1088,8 +1068,7 @@ def window():
         w.present()
         threading.Thread(target=read, daemon=True).start()
 
-    app.connect("activate", show)
-    app.run([])
+    show()
 
 
 if __name__ == "__main__":
@@ -1101,7 +1080,9 @@ if __name__ == "__main__":
     elif what == ["send"] and sys.argv[2:]:
         sys.exit(send(sys.argv[2:]))
     elif not what:
-        window()
+        from athena import home
+
+        sys.exit(home.main(["--page", "iphone"]))
     else:
         print(__doc__)
         sys.exit(2)

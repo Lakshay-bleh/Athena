@@ -1,4 +1,5 @@
-"""The command athena: one word for each thing somebody starts by hand or the desktop starts.
+"""The command athena: its window, or one word for each thing somebody starts by hand or the desktop
+starts.
 python3 athena post.py FILE runs a part as a program of its own; Athena does that itself, always in
 the Python that it chose."""
 
@@ -15,22 +16,23 @@ if sys.path and Path(sys.path[0] or ".").resolve() == HERE:
 WINDOW = "/usr/bin/python3"  # the system's own, which has GTK
 # word: (the part, what it is told, in which Python, what it does)
 WORDS = {
-    "setup": (
-        "meet.py",
-        (),
+    "scan": (
+        "home.py",
+        ("--page", "android"),
         WINDOW,
-        "set up a phone: one picture code, and the two know each other",
+        "set up a phone or another computer: one picture code to scan",
     ),
-    "connect": (
+    "connect": ("home.py", ("--page", "connect"), WINDOW, "connect a device: which one?"),
+    "wireless": (
         "direct.py",
         ("pair",),
         WINDOW,
-        "connect the phone once, so thrown apps close there",
+        "allow the phone's screen here, once; thrown apps close there then",
     ),
     "check": (
-        "heal.py",
-        ("--show",),
-        None,
+        "home.py",
+        ("--page", "check"),
+        WINDOW,
         "check the laptop and the phones, and repair what it can",
     ),
     "phone": (
@@ -77,7 +79,7 @@ def run(part, *more):
 
 
 def usage():
-    print("Athena. One word says what to do:\n")
+    print("athena opens the window. One word more says what to do:\n")
     for word, (_, _, _, what) in WORDS.items():
         print(f"  athena {word:10} {what}")
     print("\nathena WORD --help says more about one of them.")
@@ -96,11 +98,15 @@ def main():
         from athena.laptop import start
 
         return start.main()
-    word, *more = sys.argv[1:] or ["--help"]
+    if not sys.argv[1:]:
+        os.execv(WINDOW, [WINDOW, str(HERE), "home.py"])
+    word, *more = sys.argv[1:]
     if word.endswith(".py") and (HERE / word).is_file():
         return run(word, *more)
     if word in ("--help", "-h", "help"):
         return usage()
+    if word == "setup":
+        word = "scan"  # its name for a few days; an entry among the apps may still say it
     if word not in WORDS:
         sys.exit(f"Athena doesn't know the word {word}. athena --help lists them.")
     if more[:1] in (["--help"], ["-h"]):

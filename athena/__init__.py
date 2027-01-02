@@ -15,7 +15,6 @@ ELSEWHERE = {
     "apps": "phone-app/app/src/main/assets",
     "font": "phone-app/app/src/main/res/font",
     "iphone": "iphone",
-    "stickers": "docs/stickers",
 }
 
 

@@ -3,6 +3,10 @@
 #   ./install.sh            sets up      ./install.sh --check    only says what this computer has and lacks
 #   ./install.sh --remove   takes everything out again, but not your notes, settings and files
 set -e
+case "${1:-}" in
+  ''|--check|--remove) ;;
+  *) sed -n '2,4s/^# //p' "$0"; case "$1" in -h|--help) exit 0 ;; *) exit 2 ;; esac ;;   # a typing mistake installs nothing
+esac
 cd "$(dirname "$0")"; here=$(pwd -P)
 conf_home="${XDG_CONFIG_HOME:-$HOME/.config}"; data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 
@@ -22,6 +26,8 @@ fi
 
 [ -x .venv/bin/pip ] || /usr/bin/python3 -m venv .venv
 cmp -s requirements.txt .venv/requirements.txt || { .venv/bin/pip install -q -r requirements.txt && cp requirements.txt .venv/; }   # an update that needs nothing new asks nobody
+
+why=$(.venv/bin/python -c 'import cv2, mediapipe' 2>&1) || { echo "The hand can't be found on this computer, so nothing was set up:"; echo "$why" | tail -n 1; exit 1; }
 
 settings="$conf_home/grab-throw"
 ext="$HOME/.local/share/gnome-shell/extensions/grab-throw@local"
@@ -53,136 +59,10 @@ for b in .mozilla/native-messaging-hosts:.mozilla .librewolf/native-messaging-ho
 J
 done
 
-apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; mkdir -p "$apps"
-fonts="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"; mkdir -p "$fonts" && cp phone-app/app/src/main/res/font/patrick_hand.ttf "$fonts/PatrickHand.ttf"
-cat > "$apps/in.grabthrow.Book.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena Notes
-Comment=All pages you captured: your own and written again
-Exec=/usr/bin/python3 "$here/athena" notes
-Icon=$here/docs/booklet.svg
-Categories=Office;Viewer;
-J
-
-# the notes also stand on the desktop, where everybody looks first
-folder=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
-if [ -d "$folder" ] && [ "$folder" != "$HOME" ]; then
-  cp "$apps/in.grabthrow.Book.desktop" "$folder/Athena Notes.desktop"; chmod +x "$folder/Athena Notes.desktop"
-  gio set "$folder/Athena Notes.desktop" metadata::trusted true 2>/dev/null || true
-fi
-
-cat > "$apps/in.grabthrow.Check.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Check & fix
-Comment=Checks the laptop and both phones and repairs what it can
-Exec=/usr/bin/python3 "$here/athena" check
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Recent.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Recent throws
-Comment=What you threw, which way and when
-Exec=/usr/bin/python3 "$here/athena" recent
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Meet.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Set up phone
-Comment=One picture code, and the phone and this laptop know each other
-Keywords=scan;scanner;qr;code;connect;pair;link;laptop;phone;
-Exec=/usr/bin/python3 "$here/athena" setup
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.IPhone.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: iPhone or iPad
-Comment=A page for Safari there, without an app
-Exec=/usr/bin/python3 "$here/athena" iphone
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Pair.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Connect phone
-Comment=Once, so that thrown apps close on the phone
-Exec=/usr/bin/python3 "$here/athena" connect
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.News.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: My phone
-Exec=/usr/bin/python3 "$here/athena" news.py
-Icon=$here/docs/athena.svg
-NoDisplay=true
-J
-
-cat > "$apps/in.grabthrow.Mine.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: My hand signs
-Comment=Teach hand control a sign of your own
-Exec=/usr/bin/python3 "$here/athena" signs
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Mirror.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Phone's screen
-Comment=The phone's screen in a window here. Open it again to end it
-Exec=/usr/bin/python3 "$here/athena" mirror
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Keys.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Type on the phone
-Comment=This keyboard and mouse on the phone, until you hold Esc
-Exec=/usr/bin/python3 "$here/athena" keys
-Icon=$here/docs/athena.svg
-Categories=Utility;
-J
-
-cat > "$apps/in.grabthrow.Find.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Find my phone
-Comment=Rings your phone, also when it is silent
-Exec=/usr/bin/python3 "$here/athena" find
-Icon=$here/docs/athena.svg
-Categories=Utility;
-Keywords=ring;lost;where;
-J
-
-cat > "$apps/in.grabthrow.Phone.desktop" <<J
-[Desktop Entry]
-Type=Application
-Name=Athena: Phone
-Comment=Its battery, its music, files for it, and what it may start here
-Exec=/usr/bin/python3 "$here/athena" phone
-Icon=$here/docs/athena.svg
-Categories=Utility;
-Keywords=battery;music;send;files;commands;
-J
+fonts="$data_home/fonts"; mkdir -p "$fonts" && cp phone-app/app/src/main/res/font/patrick_hand.ttf "$fonts/PatrickHand.ttf"
+. "$here/athena/desks/entries.sh"
+write_entry
+clear_old_entries
 
 # the command athena, for the terminal. Another program of that name stays as it is
 order="$HOME/.local/bin/athena"
@@ -210,9 +90,9 @@ fi
 .venv/bin/python athena door.py setup 2>/dev/null || echo "The button \"Send to laptop\" on the phone will not work: it needs systemd."   # throwing works without it
 .venv/bin/python athena update.py setup 2>/dev/null || true   # the daily look for a newer version
 
-# the first time, the code for the phone comes by itself; later it is "Athena: Set up phone" among the apps
+# the first time, the code for the phone comes by itself; later it is in Athena, under Connect a device
 if ! grep -qs '"phone": "[0-9a-f]' "$settings/door.json" "$settings/config.json" && [ ! -s "$HOME/.cache/grab-throw/phone-line" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-  setsid /usr/bin/python3 "$here/athena" setup >/dev/null 2>&1 </dev/null &
+  setsid /usr/bin/python3 "$here/athena" scan >/dev/null 2>&1 </dev/null &
 fi
 
 if [ "$desk" = gnome ]; then
@@ -238,7 +118,7 @@ Type=Application
 Name=Athena
 Comment=Hears the shortcut and draws the window in your hand
 Exec=$start
-Icon=$here/docs/athena.svg
+Icon=$here/athena/data/athena.png
 NotShowIn=GNOME;
 J
   ;;
@@ -249,4 +129,4 @@ while [ ! -S "$sock" ] && [ $n -lt 50 ]; do sleep .1; n=$((n + 1)); done
 [ -S "$sock" ] || { echo "The helper doesn't start. This says why:"; echo "  $start"; exit 1; }
 keys=$(/usr/bin/python3 "$here/athena" desk keys)
 echo "Done. The shortcut is $keys. Another one: write {\"throw\": \"<Super><Alt>g\"} into $settings/desk.json and log in again."
-echo "The phone is set up with the code on the screen. Later it is \"Athena: Set up phone\" among the apps."
+echo "The phone is set up with the code on the screen. Later it is in Athena, under Connect a device."

@@ -70,8 +70,11 @@ class Base(unittest.TestCase):
             self.got += 1
             return m
 
-        for m in say:
-            send(m)
+        try:
+            for m in say:
+                send(m)
+        except BrokenPipeError:
+            pass  # it said no to the first and hung up; the answer is still there to be heard
         self.send, self.line = send, a
         return hear()
 

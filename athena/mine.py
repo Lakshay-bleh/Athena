@@ -3,8 +3,8 @@
 far the parts of the hand are from each other. No picture is saved, and nothing leaves this laptop.
 The signs that are built in always come first. One of your own is only looked for when the hand has
 none of their shapes.
-athena signs: the window. mine.py learn: watches for a new sign, one line of JSON for each thing it
-sees."""
+athena signs: its page in Athena's window. mine.py learn: watches for a new sign, one
+line of JSON for each thing it sees."""
 
 import collections, json, math, os, signal, subprocess, sys, threading, time
 from pathlib import Path
@@ -230,10 +230,11 @@ def watch(say=lambda m: print(json.dumps(m), flush=True)):
 
 # the window
 
-STYLE = """window.mine { background: #FFF6F1; color: #3B1F33; }
-.mine .big { font-family: "Patrick Hand", "Noto Sans"; font-size: 30px; } .mine .say { font-size: 16px; }
-.mine .row { background: white; border-radius: 16px; padding: 10px 16px; font-size: 16px; } .mine .hand { background: white; border-radius: 18px; }
-.mine button.go { background: #FF9DB5; color: #3B1F33; font-family: "Patrick Hand", "Noto Sans"; font-size: 19px; border-radius: 16px; padding: 3px 20px; }"""
+STYLE = """.mine { background: #FFF6F1; color: #3B1F33; }
+.mine .big { font-family: "Patrick Hand", "Noto Sans"; font-size: 22.5pt; } .mine .say { font-size: 12pt; }
+.mine .row { background: white; border-radius: 16px; padding: 10px 16px; font-size: 12pt; } .mine .hand { background: white; border-radius: 18px; }
+.mine button.go { background: #FF9DB5; color: #3B1F33; font-family: "Patrick Hand", "Noto Sans"; font-size: 14.25pt; border-radius: 16px; padding: 3px 20px; }
+.mine.dark { background: #2A2028; color: #FBEDE8; } .mine.dark .row { background: #3D2937; }"""
 BONES = (
     (0, 1, 2, 3, 4),
     (0, 5, 6, 7, 8),
@@ -255,31 +256,15 @@ WORDS = {
 }
 
 
-def window():
-    import gi
+def window(Page):
+    """Fills a page of Athena's window, see frame.py."""
+    from gi.repository import GLib, Gtk
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gdk, GLib, Gtk
-
-    app = Adw.Application(application_id="in.grabthrow.Mine")
     acts = list(dict.fromkeys(signs.DOES.values()))
     run = [None]
 
-    def show(app):
-        if app.get_active_window():
-            app.get_active_window().present()
-            return
-        css = Gtk.CssProvider()
-        css.load_from_data(STYLE, -1)
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
-        w = Adw.ApplicationWindow(
-            application=app,
-            title="My hand signs",
-            default_width=480,
-            default_height=640,
-            css_classes=["mine"],
-        )
+    def show():
+        w = Page("My hand signs", STYLE, ["mine"])
         text = lambda cls: Gtk.Label(
             css_classes=[cls], wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=42
         )
@@ -313,10 +298,7 @@ def window():
         )
         for x in (big, say, hand, form, rows, go):
             box.append(x)
-        whole = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        whole.append(Adw.HeaderBar(css_classes=["flat"], show_title=False))
-        whole.append(Gtk.ScrolledWindow(child=box, vexpand=True))
-        w.set_content(whole)
+        w.fill(box)
 
         def draw(_a, c, W, H):
             """The hand as lines, the way it is remembered. The bar below fills while it stands
@@ -452,12 +434,16 @@ def window():
 
         go.connect("clicked", lambda _b: go.does())
         home()
-        w.connect("close-request", lambda _w: (end(), False)[1])
+        w.connect("close-request", lambda _w: end())
         w.present()
 
-    app.connect("activate", show)
-    app.run([])
+    show()
 
 
 if __name__ == "__main__":
-    watch() if sys.argv[1:] == ["learn"] else window()
+    if sys.argv[1:] == ["learn"]:
+        watch()
+    else:
+        from athena import home
+
+        sys.exit(home.main(["--page", "signs"]))

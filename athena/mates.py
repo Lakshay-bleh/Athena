@@ -170,6 +170,43 @@ def home(a):
 ALONE = bool(os.environ.get("ATHENA_ALONE"))  # two copies on one computer
 
 
+def phones(short):
+    """The key behind a code that a phone shows for typing. Android has PBKDF2 and no scrypt."""
+    return hashlib.pbkdf2_hmac("sha256", short.encode(), b"athena phone code", 100_000)
+
+
+def letters(text):
+    """What was typed, as the other side wrote it: 24 letters, or None."""
+    t = re.sub(r"[\s-]", "", str(text or "").upper()).translate(str.maketrans("OIL", "011"))
+    return t if len(t) == 24 and not set(t) - set(LETTERS) else None
+
+
+def unpacked(t):
+    """(address, port, secret, "laptop" or "phone"), or None when a letter is wrong. The last byte
+    checks the rest, and differs for the two kinds."""
+    n = 0
+    for c in t:
+        n = n << 5 | LETTERS.index(c)
+    b = n.to_bytes(15, "big")
+    host, (port,) = socket.inet_ntoa(b[:4]), struct.unpack(">H", b[4:6])
+    if not home(host) or port < 1024:
+        return None
+    for kind, label in (("laptop", b"athena code"), ("phone", b"athena phone code")):
+        if hashlib.sha256(label + b[:14]).digest()[:1] == b[14:]:
+            return host, port, b[6:14], kind
+
+
+def kind(text):
+    """What a code belongs to: "phone", "laptop", "" when it doesn't say, None when it is none."""
+    a = str(text or "").split()
+    if a[:1] == ["ATHENA1"] and len(a) == 6:
+        first = a[1].split(",")[0]
+        return first if first in ("phone", "laptop") else ""
+    t = letters(text)
+    got = t and unpacked(t)
+    return got[3] if got else None
+
+
 def read(text):
     """({hosts}, port, key) of either kind of code, or None when it isn't a whole one."""
     text = str(text or "").strip()
@@ -186,21 +223,12 @@ def read(text):
                 base64.urlsafe_b64decode(a[3] + "=" * (-len(a[3]) % 4)),
             )
             return (hosts, port, key) if hosts and 1023 < port < 65536 and len(key) == 32 else None
-        t = re.sub(r"[\s-]", "", text.upper()).translate(str.maketrans("OIL", "011"))
-        if len(t) != 24 or set(t) - set(LETTERS):
+        t = letters(text)
+        got = t and unpacked(t)
+        if not got:
             return None
-        n = 0
-        for c in t:
-            n = n << 5 | LETTERS.index(c)
-        b = n.to_bytes(15, "big")
-        host, port = socket.inet_ntoa(b[:4]), struct.unpack(">H", b[4:6])[0]
-        if (
-            hashlib.sha256(b"athena code" + b[:14]).digest()[:1] != b[14:]
-            or not home(host)
-            or port < 1024
-        ):
-            return None
-        return [host], port, stretched(b[6:14], host, port)
+        host, port, short, whose = got
+        return [host], port, stretched(short, host, port) if whose == "laptop" else phones(t)
     except (ValueError, OSError):
         return None
 

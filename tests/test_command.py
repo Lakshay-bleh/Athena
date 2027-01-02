@@ -2,7 +2,7 @@
 
 import os, subprocess, sys, tempfile, unittest
 from unittest import mock
-from athena import ELSEWHERE, HERE, ROOT, data, ready, update
+from athena import ELSEWHERE, HERE, ROOT, __main__, data, home, ready, update
 from athena.__main__ import WORDS
 
 
@@ -27,6 +27,31 @@ class Command(unittest.TestCase):
         r = self.athena("sned")
         self.assertEqual((r.returncode, "doesn't know the word sned" in r.stderr), (1, True))
 
+    def test_every_page_has_its_word(self):
+        started = {(part, *told) for part, told, *_ in WORDS.values()}
+        for page in home.PAGES:
+            word = "scan" if page == "android" else page
+            self.assertIn(word, WORDS)
+        for page in ("android", "connect", "check"):
+            self.assertIn(("home.py", "--page", page), started)
+
+    def test_without_a_word_it_is_the_window(self):
+        for words, more in (
+            ([], ["home.py"]),
+            (["check"], ["home.py", "--page", "check"]),
+            (["setup"], ["home.py", "--page", "android"]),
+        ):
+            with (
+                mock.patch.object(sys, "argv", ["athena", *words]),
+                mock.patch.object(sys, "platform", "linux"),
+                mock.patch.object(os, "execv", side_effect=SystemExit) as start,
+                self.assertRaises(SystemExit),
+            ):
+                __main__.main()
+            start.assert_called_once_with(
+                "/usr/bin/python3", ["/usr/bin/python3", str(HERE), *more]
+            )
+
     def test_a_part_gets_what_it_is_told(self):
         for r in (
             self.athena("booklet.py", "/nowhere"),
@@ -35,7 +60,13 @@ class Command(unittest.TestCase):
             self.assertEqual((r.returncode, r.stdout), (1, "No booklet found.\n"), r.stderr)
 
     def test_what_comes_along(self):
-        for f in ("hand_landmarker.task", "face.tflite", "sounds/on.wav", "athena.png"):
+        for f in (
+            "hand_landmarker.task",
+            "face.tflite",
+            "sounds/on.wav",
+            "stickers/bell.svg",
+            "athena.png",
+        ):
             self.assertTrue(data(f).is_file(), f)
         for f in ("apps/apps.json", "font/patrick_hand.ttf", "iphone/page.js", *ELSEWHERE):
             self.assertTrue(data(f).exists(), f)
@@ -65,6 +96,30 @@ class Command(unittest.TestCase):
                 os.rename(d / "athena/__main__.py", d / "gone")
                 update.units()
                 self.assertEqual(unit.read_text(), old)
+
+    def test_going_back_takes_what_that_version_does_not_know(self):
+        """And nothing that starts an Athena in another folder."""
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            files = d / "athena-command", d / "in.grabthrow.Athena.desktop", d / "Athena.desktop"
+            with (
+                mock.patch.multiple(update, ROOT=d, COMMAND=files[0], APPS=d),
+                mock.patch.object(update, "desktop", return_value=d),
+            ):
+                for where, there in ((d, False), ("/elsewhere", True)):
+                    for f in files:
+                        f.write_text(f'/usr/bin/python3 "{where}/athena"')
+                    update.not_known()
+                    self.assertEqual([f.exists() for f in files], [there] * 3)
+                # it knows the command, but not the one window
+                (d / "athena").mkdir()
+                (d / "athena/__main__.py").write_text("")
+                for f in files:
+                    f.write_text(f'/usr/bin/python3 "{d}/athena"')
+                update.not_known()
+                self.assertEqual([f.exists() for f in files], [True, False, False])
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ README = """Athena
 
 1. Keep this folder where it is and start Athena.exe. Windows does not know it yet: More info, Run anyway.
 2. When Windows asks, allow Athena on private networks.
-3. On the phone, in Athena: Phone to phone, Scan. Point it at the code.
+3. On the phone, in Athena: Connect a device, Scan a code. Point it at the code.
 4. Ctrl+Alt+G, open hand, fist, carry it to the phone, open.
 
 To remove Athena: click it beside the clock, Quit, then delete this folder.

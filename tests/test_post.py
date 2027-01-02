@@ -66,6 +66,7 @@ class Phone:
             self.said,
             self.spoil,
         ) = key, new, list(drop), {}, None, [], [], [], 0
+        self.hang, self.no, self.trial, self.back = False, None, True, ""
         threading.Thread(target=self.run, daemon=True).start()
 
     def run(self):
@@ -86,7 +87,10 @@ class Phone:
         m = w.hear()
         self.asked.append(m)
         if m["ask"] == "awake":
-            return w.send({"t": "awake", "ok": False, **({"post": 1} if self.new else {})})
+            can = {**({"post": 1} if self.new else {}), **({"trial": 1} if self.trial else {})}
+            return w.send({"t": "awake", "ok": False, **can})
+        if m["ask"] == "trial":
+            return w.send({"t": "trial", "why": self.back})
         if m["ask"] != "post" or not self.new:
             return  # an old app hangs up
         if "link" in m or "text" in m:
@@ -94,6 +98,10 @@ class Phone:
             return w.send({"t": "kept"})
         self.list, got = m, 0
         w.send({"t": "wait"})
+        if self.hang:
+            return  # the app stumbled and said nothing
+        if self.no:
+            return w.send({"t": "no", "why": self.no})
         for n, f in enumerate(m["files"]):
             while hashlib.sha256(self.files.get(n, b"")).hexdigest() != self.files.get((n, "sha")):
                 have = bytearray(self.files.get(n, b""))
@@ -423,6 +431,57 @@ class Post(unittest.TestCase):
         self.assertGreater(p.starts[2][1], p.starts[1][1])
         self.assertEqual(seen[-1], 1)
         self.assertTrue(door.note()["post"])
+
+    def test_it_answers_and_hangs_up(self):
+        """Nobody is sent to look at the Wi-Fi when the phone was there all the time."""
+        p = self.phone()
+        p.hang, began = True, time.monotonic()
+        said = post.go({}, [(self.file("a", b"1"), "a", "")])
+        self.assertIn("answered, but", said)
+        self.assertLess(time.monotonic() - began, 10)
+        p.hang, p.no = False, "The phone is full."
+        self.assertEqual(post.go({}, [(self.file("a", b"1"), "a", "")]), "The phone is full.")
+
+    def test_check_and_fix_really_sends(self):
+        p = self.phone()
+        self.assertEqual(post.trial()[0], True)
+        self.assertTrue(p.list["trial"])
+        self.assertIn(b"Athena", p.files[0])
+        p.back = "The laptop's disk is full."
+        good, said = post.trial()
+        self.assertFalse(good)
+        self.assertIn("disk is full", said)
+        p.no = "The phone is full."
+        good, said = post.trial()
+        self.assertFalse(good)
+        self.assertIn("phone is full", said)
+        p.trial = False
+        self.assertIn("Update Athena", post.trial()[1])
+        p.srv.close()
+        with mock.patch.object(post, "there", lambda patience=0: (None, None)):
+            self.assertIsNone(post.trial())
+
+    def test_a_trial_from_the_phone_leaves_nothing(self):
+        said = []
+        b = b"Athena looks"
+        heard = iter(
+            [
+                b"\2" + b,
+                b"\0" + json.dumps({"t": "end", "sha": hashlib.sha256(b).hexdigest()}).encode(),
+            ]
+        )
+        post.arrive(
+            {
+                "t": "post",
+                "id": "7" * 32,
+                "trial": True,
+                "files": [{"name": "Athena test.txt", "size": len(b), "in": ""}],
+            },
+            lambda: next(heard),
+            said.append,
+        )
+        self.assertEqual(said[-1], {"t": "kept"})
+        self.assertEqual((self.here(), self.told), ([], []))
 
     def test_a_folder_to_the_phone(self):
         for n in ("Trip/a.txt", "Trip/day/b.txt"):

@@ -19,7 +19,7 @@
     </ul>
     <p>It needs the Athena app on an Android phone.</p>
   </description>
-  <launchable type="desktop-id">in.grabthrow.Phone.desktop</launchable>
+  <launchable type="desktop-id">in.grabthrow.Athena.desktop</launchable>
   <url type="homepage">https://athena.escanor.in</url>
   <url type="bugtracker">https://github.com/Lakshay-bleh/Athena/issues</url>
   <url type="help">https://github.com/Lakshay-bleh/Athena#readme</url>
@@ -40,6 +40,11 @@
     <control>pointing</control>
   </recommends>
   <releases>
+    <release version="0.3.0" date="2027-01-02" type="development">
+      <description>
+        <p>One app for the laptop, a new phone app, and the two are connected by scanning a code once.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-28" type="development">
       <description>
         <p>An ordinary webcam works as the laptop's camera, and the phone app can be installed from the release page.</p>

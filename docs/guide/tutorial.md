@@ -51,31 +51,11 @@ Your numbers may differ. Python must be 3.12 or newer, and GNOME 46 to 51. A web
 - `gnome-shell: command not found`: you use another desktop. `echo $XDG_CURRENT_DESKTOP` says which one.
 - GNOME 45 or older: it isn't supported.
 
-## Step 2: Pair the phone in KDE Connect
+## Step 2: Put both on the same Wi-Fi
 
-[KDE Connect](https://kdeconnect.kde.org/) links phones and computers. Athena uses it to find your phone.
+Connect the laptop and the phone to the same Wi-Fi. Guest networks often keep devices apart, so use the normal one.
 
-On the laptop:
-
-```sh
-sudo apt install kdeconnect
-```
-
-On the phone, install KDE Connect from the Play Store or F-Droid and open it. Your laptop appears in its list. Tap it, choose the button to pair, and accept on the laptop.
-
-Now check:
-
-```sh
-kdeconnect-cli --list-available
-```
-
-**You should see** your phone, with the words `(paired and reachable)`.
-
-**If this didn't happen**
-
-- The list is empty: see that both devices are on the same Wi-Fi. Guest networks often keep devices apart. Then run `kdeconnect-cli --refresh` and check again.
-- The phone is there but not paired: run `kdeconnect-cli --list-devices` to see its id, then `kdeconnect-cli --pair -d THE_ID`, and accept on the phone.
-- You use a firewall: allow ports 1714 to 1764, TCP and UDP. Athena itself also needs incoming TCP connections from your phone, on a port that changes with each throw.
+If your laptop has a firewall, let your phone reach it: Athena listens on a TCP port of its own, the number at `port` in `~/.config/grab-throw/door.json` once a phone is connected, and each throw uses one more port that changes.
 
 ## Step 3: Install the laptop side
 
@@ -157,49 +137,43 @@ adb install app/build/outputs/apk/release/app-release.apk
 `adb` needs a cable and USB debugging. On Ubuntu, `sudo apt install adb` gets it.
 
 > [!NOTE]
-> The app in release 0.2.0 (app version 3.2) is older than this guide. It can grab and catch, which is all this tutorial needs. Paper, key-only throws, starting from the phone, continuing videos, calls and the new home screen are only in the newer source (app version 3.26). The two apps can have different signatures. If Android refuses to replace one with the other, uninstall the old one first.
+> The two apps can have different signatures. If Android refuses to replace one with the other, uninstall the old one first.
 
 Open Athena on the phone. It lists what it still needs. Tap each line and allow it:
 
-| Newer app | App in release 0.2.0 | What it is for |
-|---|---|---|
-| Hear your notifications | 1. Notification access | The older app notices a throw this way. The newer one uses it to know when a call is on, and to show notifications on the laptop if you ask for that. |
-| Float on top | 2. Appear on top | Shows the thrown window over other apps |
-| See your hand | 3. Camera | Finds your hand with the front camera |
-| Grab from this screen | 4. Read this screen | Knows what is open, so you can grab it |
-| Find the PDF you're reading | not there | Finds the real file behind a PDF on the screen |
+| It asks for | What it is for |
+|---|---|
+| Hear your notifications | To know when a call is on, and to show notifications on the laptop if you ask for that |
+| Float on top | Shows the thrown window over other apps |
+| See your hand | Finds your hand with the front camera |
+| Grab from this screen | Knows what is open, so you can grab it |
+| Find the PDF you're reading | Finds the real file behind a PDF on the screen |
 
-Some phone makers add switches of their own, such as "Stay awake" or "Start by herself". The newer app lists them when your phone has them.
+Some phone makers add switches of their own, such as "Stay awake" or "Start by herself". The app lists them when your phone has them.
 
-**You should see** the list disappear when everything is on. The older app says "Ready. Press Win+G on the laptop, then grab on either screen." Win is the Super key.
+**You should see** the list get shorter with every switch. Connecting to the laptop comes in the next step.
 
 **If this didn't happen**
 
-- "Grab from this screen" is greyed out: Android protects this switch for apps from outside the store. Hold Athena's icon, tap ⓘ, then ⋮ at the top right, then **Allow restricted settings**. Then go to Accessibility, Installed apps, Athena ("Grab and Throw" in the older app), and turn it on.
+- "Grab from this screen" is greyed out: Android protects this switch for apps from outside the store. Hold Athena's icon, tap ⓘ, then ⋮ at the top right, then **Allow restricted settings**. Then go to Accessibility, Installed apps, Athena, and turn it on.
 - The app doesn't install: your phone may have a 32-bit processor, which isn't supported.
 
-## Step 6: Choose your phone and camera
+## Step 6: Connect the phone and choose your camera
 
-```sh
-gnome-extensions prefs grab-throw@local
-```
+On the laptop, open "Athena" from your apps, or run `athena`. Choose **Connect a device**. A picture code appears under "Show my code".
 
-A window opens. Under **Phone**, choose your phone at "Throw to". Under **Camera**, "Watch with" says "Any webcam", which takes the best one it finds. You can choose one by name. It saves by itself. On another desktop, `python3 lens.py` in the Athena folder lists the cameras and chooses one.
+On the phone, open Athena, tap **Connect a device**, then **Scan a code**, and point it at the picture.
 
-**You should see** both names in the lists. To be sure, look at the file it wrote:
+It works the other way round too: the phone shows its code, and the laptop scans it or takes the letters below it. More phones and computers are connected the same way, see [Connect a device](../computers.md).
 
-```sh
-cat ~/.config/grab-throw/config.json
-```
+**You should see** both devices say that they are connected. You do this only once.
 
-```json
-{"phone": "your phone's id", "camera": "auto"}
-```
+A webcam is found by itself. To choose another one, run `gnome-extensions prefs grab-throw@local` on GNOME and pick it at "Watch with". On another desktop, `athena cameras` lists them.
 
 **If this didn't happen**
 
-- "Install KDE Connect first" or "Pair it in KDE Connect, then open this window again": go back to step 2.
-- "No phone yet": the phone isn't paired. Step 2 again.
+- The phone can't reach the laptop: see [step 2](#step-2-put-both-on-the-same-wi-fi).
+- The code ran out: each one works once and for five minutes. Scan the one that is on the screen now.
 
 ## Step 7: Throw from the laptop to the phone
 

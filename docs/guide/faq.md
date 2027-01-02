@@ -64,7 +64,7 @@ There is no Athena server and no account. But to open the same thing, the laptop
 - Once a day GitHub, to see whether there is a new version. "Look for updates" in the settings turns this off.
 - Whatever your browser opens in the end.
 
-Handwriting is read on your laptop. KDE Connect works inside your Wi-Fi.
+Handwriting is read on your laptop.
 
 ### Can someone in my Wi-Fi listen?
 
@@ -76,7 +76,7 @@ Each is for one thing. The [tutorial](tutorial.md#step-5-install-the-phone-app) 
 
 ### What about my bank and my passwords?
 
-Only the name of such an app is used to open it. Version 3.2 of the phone app still sends the laptop a picture of the screen for the card in your hand, if the app allows screenshots. The next version sends no picture. This needs the app to be in the list, or to be recognised as private. See [Private apps](usage.md#private-apps).
+Only the name of such an app is used, never its screen. This needs the app to be in the list, or to be recognised as private. See [Private apps](usage.md#private-apps).
 
 ### Is it safe?
 
@@ -92,9 +92,9 @@ Athena sends a copy. It never moves or deletes files. A window closes only after
 
 Between throws, no camera and no hand finding runs. The phone app waits for a call from the laptop. During a throw both cameras and processors work hard, for a few seconds. Nobody has measured it yet.
 
-### Why does it need KDE Connect?
+### Do I need KDE Connect?
 
-It already knows how to pair devices and find them in your Wi-Fi. Athena uses it to find your phone's address and to call the phone the first time. The throw itself goes over Athena's own line. Doing without KDE Connect is planned.
+No. Athena has its own connection: the phone scans a code once, and the two know each other. Only the phone app from release 0.2.0 or older still needs KDE Connect.
 
 ### Do both devices need the same Wi-Fi?
 
@@ -102,7 +102,7 @@ They must be in the same network, because they talk to each other directly. That
 
 ### Can I throw to a second laptop or a tablet?
 
-Yes to a [second computer](../computers.md) with Athena: you choose it with your hand. It was tried with two copies on one computer, not yet between two real ones. A laptop has one phone at a time. An Android tablet should work like a phone; it was not tried.
+Yes to a [second computer](../computers.md) with Athena: you choose it with your hand. It was tried with two copies on one computer, not yet between two real ones. Several phones can be connected to a laptop, but it throws to one at a time. An Android tablet should work like a phone; it was not tried.
 
 ### Why does it look at my face?
 

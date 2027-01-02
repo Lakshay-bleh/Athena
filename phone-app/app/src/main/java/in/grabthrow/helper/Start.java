@@ -46,7 +46,8 @@ public class Start extends TileService {
         c.getSystemService(Vibrator.class).vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE));
         if (Between.quit() || Catch.quit()) return;
         if (Grabber.on == null) {
-            say(c, "Switch Athena on under Accessibility first.");
+            if (Rest.resting(c) && Rest.can(c)) new Thread(() -> { if (Rest.woken(c)) new Handler(Looper.getMainLooper()).post(() -> { last = 0; go(c, list); }); }, "wake").start();
+            else say(c, "Switch Athena on under Accessibility first.");
             return;
         }
         java.util.List<Friends.One> phones = Friends.all(c);

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 # and the entries among the apps come from install.sh.
 [project]
 name = "athena-throw"
-version = "0.2.0"
+version = "0.3.0"
 description = "Grab something on one screen with your hand, and it goes on at the other one"
 readme = "README.md"
 license = "MIT"
@@ -23,22 +23,20 @@ athena = "athena.__main__:main"
 [tool.setuptools]
 packages = [
     "athena", "athena.data", "athena.desks", "athena.laptop", "athena.mac", "athena.windows",
-    "athena.data.apps", "athena.data.font", "athena.data.iphone", "athena.data.stickers",
+    "athena.data.apps", "athena.data.font", "athena.data.iphone",
 ]
 
-# These stay with the phone app, the page and the docs; the package gets a copy, see athena/__init__.py
+# These stay with the phone app and the page; the package gets a copy, see athena/__init__.py
 [tool.setuptools.package-dir]
 "athena.data.apps" = "phone-app/app/src/main/assets"
 "athena.data.font" = "phone-app/app/src/main/res/font"
 "athena.data.iphone" = "iphone"
-"athena.data.stickers" = "docs/stickers"
 
 [tool.setuptools.package-data]
-"athena.data" = ["*", "sounds/*"]
+"athena.data" = ["*", "sounds/*", "stickers/*"]
 "athena.data.apps" = ["apps.json"]
 "athena.data.font" = ["*.ttf"]
 "athena.data.iphone" = ["*"]
-"athena.data.stickers" = ["*.png"]
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}

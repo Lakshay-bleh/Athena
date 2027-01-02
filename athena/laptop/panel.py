@@ -125,7 +125,7 @@ class Panel(tk.Tk):
                 anchor="w"
             )
             return
-        self.words("In Athena on the phone: Phone to phone, then Scan.", color=SOFT)
+        self.words("In Athena on the phone: Connect a device, then Scan a code.", color=SOFT)
         self.pairing = phones.Pairing(lambda name: self.after(0, self.friends, name))
         self.pairing.start()
         self.code = photo(codes(self.pairing.text(), round(330 * self.k)))

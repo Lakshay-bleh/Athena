@@ -122,7 +122,7 @@ public class Tv extends Activity {
         ImageView side = new ImageView(this);
         side.setAdjustViewBounds(true);
         left.addView(words(news.isEmpty() ? pairing ? "Throw to this TV" : "Ready to catch" : news, 38));
-        left.addView(words(lost ? "Join the same Wi-Fi as your phone, then open Athena here again." : pairing ? "In Athena on your phone, tap Phone to phone, then Scan, and point it at the code." : "Open something on your phone, press both volume buttons and choose this TV. A video, a picture, a PDF or a web page.", 21));
+        left.addView(words(lost ? "Join the same Wi-Fi as your phone, then open Athena here again." : pairing ? "In Athena on your phone, tap Connect a device, then Scan a code, and point it at the code." : "Open something on your phone, press both volume buttons and choose this TV. A video, a picture, a PDF or a web page.", 21));
         if (pairing) side.setImageBitmap(Pairing.drawn(mine.text())); else side.setImageResource(R.drawable.athena);
         side.setContentDescription(pairing ? "Code for the phone" : "Athena");
         View first = null;

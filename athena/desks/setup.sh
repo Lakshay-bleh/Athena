@@ -40,6 +40,7 @@ esac
 lack=""
 has() { command -v "$1" >/dev/null 2>&1; }
 gir() { /usr/bin/python3 -c "import gi; gi.require_version('$1', '$2'); from gi.repository import $1" >/dev/null 2>&1; }
+so() { /usr/bin/python3 -c "import ctypes; ctypes.CDLL('$1')" 2>/dev/null; }
 # need APT DNF PACMAN ZYPPER, after a check that failed
 need() {
   case $family in apt) p=$1 ;; dnf) p=$2 ;; pacman) p=$3 ;; zypper) p=$4 ;; *) p=$2 ;; esac
@@ -49,13 +50,17 @@ need() {
 look() {
   lack=""
   /usr/bin/python3 -c 'import ensurepip, venv' 2>/dev/null || need python3-venv python3 python python3
-  /usr/bin/python3 -c 'import gi' 2>/dev/null || need python3-gi python3-gobject python-gobject python3-gobject
+  /usr/bin/python3 -c 'from gi import require_version' 2>/dev/null || need python3-gi python3-gobject python-gobject python3-gobject   # an empty "gi" is there as soon as another package has something to add to it
   gir Atspi 2.0 || need gir1.2-atspi-2.0 at-spi2-core at-spi2-core typelib-1_0-Atspi-2_0
+  [ -e /usr/share/dbus-1/services/org.a11y.Bus.service ] || need at-spi2-core at-spi2-core at-spi2-core at-spi2-core   # answers what the line above asks
   gir Gtk 4.0 || need gir1.2-gtk-4.0 gtk4 gtk4 typelib-1_0-Gtk-4_0
   gir Adw 1 || need gir1.2-adw-1 libadwaita libadwaita typelib-1_0-Adw-1
   has gdbus && has gio || need libglib2.0-bin glib2 glib2 glib2-tools
   has notify-send || need libnotify-bin libnotify libnotify libnotify-tools
   has pdftoppm || need poppler-utils poppler-utils poppler poppler-tools
+  # OpenCV wants these two and doesn't bring them along
+  so libgthread-2.0.so.0 || need libglib2.0-0t64 glib2 glib2 libgthread-2_0-0
+  so libGL.so.1 || need libgl1 libglvnd-glx libglvnd libglvnd
   has xdg-open || need xdg-utils xdg-utils xdg-utils xdg-utils
   if [ "$desk" = gnome ]; then
     has glib-compile-schemas || need libglib2.0-bin glib2 glib2 glib2-tools
@@ -87,7 +92,9 @@ fetch() {   # what is missing, in one go
   esac
   # shellcheck disable=SC2086
   set -- "$@" $lack
-  [ "$(id -u)" = 0 ] || set -- sudo "$@"
-  echo "Still missing. This installs it:"; echo "  $*"
-  "$@"
+  root=sudo; [ "$(id -u)" != 0 ] || root=""
+  echo "Still missing. This installs it:"
+  if [ "$family" = apt ]; then echo "  ${root:+$root }apt-get update"; $root apt-get update -q || true; fi   # a list that is old or was never fetched names files that aren't there
+  echo "  ${root:+$root }$*"
+  $root "$@" || { [ "$family" != pacman ] || echo "If files weren't found, the system is behind its package list. Bring it up to date with \"sudo pacman -Syu\", then run this again."; return 1; }
 }

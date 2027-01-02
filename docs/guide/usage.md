@@ -71,7 +71,7 @@ Athena sends the first of these that fits:
 | A YouTube video | The same video at the same second | The tab closes |
 | Several tabs, selected together | The same pages. Needs the newer phone app. | Those tabs close |
 | Selected files | Saved in `Downloads/Athena`; the first one opens | Nothing. Files stay. |
-| A folder | The folder with its files. The app in release 0.2.0 gets a zip file. | Nothing |
+| A folder | The folder with its files. The app from release 0.2.0 gets a zip file. | Nothing |
 | An open PDF or document | The file, a PDF at the page you were on | The window closes, unless something isn't saved or other tabs are open |
 | A video or song file in a player | The file, from the same second | The player closes, or stays open and pauses |
 | An app the list knows on both sides | The phone's app | The window closes |
@@ -127,7 +127,7 @@ Which app reaches how far is in one list: [Apps](../apps.md).
 
 ## Send without a throw
 
-The newer phone app has buttons for this. **Snap a page** takes a picture of [a page on paper](paper.md). **Send a file**, **Send photos** and **Send what I copied** go over Athena's own encrypted line. "Send to your laptop" is also in the share menu of every app. On the laptop, **Athena: Phone** in the app list sends the other way.
+The newer phone app has buttons for this. **Snap a page** takes a picture of [a page on paper](paper.md). **Send a file**, **Send photos** and **Send what I copied** go over Athena's own encrypted line. "Send to your laptop" is also in the share menu of every app. On the laptop, **Athena**, then **Music & files** sends the other way.
 
 ## When the phone is away
 
@@ -135,7 +135,7 @@ A link, a text or a file can wait, for up to a day. You see "Waiting for" and yo
 
 ## Other devices
 
-- **Another computer** with Athena: a row of names appears below the window. Move your hand left or right to choose. See [Computer to computer](../computers.md). It was tried with two copies on one computer, not yet between two real ones.
+- **Another computer** with Athena: a row of names appears below the window. Move your hand left or right to choose. See [Throw from computer to computer](../computers.md#throw-from-computer-to-computer). It was tried with two copies on one computer, not yet between two real ones.
 - **An iPhone or iPad** opens a page instead of an app. See [iPhone and iPad](../iphone.md). No real one has tried it yet.
 - **Another Android phone**, and **a TV**: with the newer phone app.
 
@@ -172,12 +172,12 @@ Wireless debugging is Android's own way for a computer to work with the phone. Y
    sudo apt install adb python3-opencv
    ```
 
-2. Open **Athena: Connect phone** in the laptop's app list. A window with a picture code opens.
+2. Open **Athena** in the laptop's app list, then **Connect a device** and **Allow the phone's screen**. A picture code appears.
 3. On the phone, turn on Developer options: Settings, About phone, tap "Build number" seven times. On some phones it is under "Software information".
 4. Open Settings, Developer options, **Wireless debugging**, and turn it on.
 5. Tap **Pair device with QR code** and hold the phone in front of the picture code.
 
-**You should see** "Connected!" in the window. If it says "That didn't work", close the window and try again with both devices on the same Wi-Fi.
+**You should see** "Connected!" in the window. If it says "That didn't work", go back and try again with both devices on the same Wi-Fi.
 
 Android turns Wireless debugging off after a restart.
 
@@ -206,8 +206,14 @@ If another app on the phone is using its camera, only the laptop's camera watche
 
 ## Private apps
 
-- Banks, payments, sign-in codes and passwords: from the phone, only the app's name is used to open it. Version 3.2 of the phone app still sends the laptop a picture of the screen for the card in your hand, if the app allows screenshots. The next version sends no picture. The laptop opens the app or its website's front page, or nothing.
+- Banks, payments, sign-in codes and passwords: from the phone, only the app's name is sent, never its screen. The laptop opens the app or its website's front page, or nothing.
 - From a password manager on the laptop, nothing on the screen is sent. If the list knows the same app on the phone, that app opens there. Otherwise you see "This app keeps your passwords, so it stays on the laptop."
 - Private browser windows stay too: "This is a private window, so it stays on the laptop."
 
 The public list marks these apps. If yours is missing, please [add it](first-change.md).
+
+### While you pay
+
+Payment apps may refuse to open while another app can read the screen. So Athena rests: when such an app comes to the front, it gives up its Accessibility access, and switches Wireless debugging off if it was on. If the app complained first, open it once more. Athena comes back when the screen goes dark, when you tap its notification, or when you start a throw. Files and links still arrive meanwhile.
+
+It can do this by itself once you have used "Allow the phone's screen" on the laptop. Without that, it asks first, and you switch it on again under Accessibility. "Rest while I pay" on the Help page turns it off, and there is a tile with that name for the quick settings.

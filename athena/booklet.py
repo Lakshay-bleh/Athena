@@ -1,8 +1,8 @@
 #!/usr/bin/python3
 """An open book on the screen for the pages of a booklet: a folder with 01.jpg, 02.jpg ... Pages
 lift, bend and turn over, by key, by wheel or by hand.
-athena notes [folder] [page]. Without a folder it opens the shelf with all of them. New pages may
-arrive while it is open.
+athena notes [folder] [page]. Without a folder it opens the shelf with all of them, a page in
+Athena's window. New pages may arrive while it is open.
 Drawn with OpenGL on the ordinary graphics chip. Needs GTK 4.14; without it, book.py opens the PDF
 instead."""
 
@@ -1355,7 +1355,7 @@ def app():
             )
             self.srv.connect("incoming", self.asked)
             self.srv.start()
-            self.open_(*self.first) if self.first else self.shelf()
+            self.open_(*self.first)
 
         def open_(self, folder, page):
             w = Book(self, folder, page)
@@ -1363,12 +1363,11 @@ def app():
             return w  # not present(): that only asks for attention when nobody clicked
 
         def shelf(self):
-            w = next(
-                (w for w in self.get_windows() if not isinstance(w, Book)), None
-            ) or shelf.window(
-                self, lambda f: self.do_({"do": "page", "folder": str(f), "page": 1, "front": True})
+            subprocess.Popen(
+                ["/usr/bin/python3", str(HERE), "home.py", "--page", "notes"],
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
             )
-            w.present()
 
         def asked(self, _s, con, _o):
             i = Gio.DataInputStream.new(con.get_input_stream())
@@ -1452,17 +1451,17 @@ def main(args):
     if folder and not folder.is_dir():
         print("No booklet found.")
         return 1
-    if (
-        a := say(do="page", folder=str(folder), page=page, front=True)
-        if folder
-        else say(do="shelf")
-    ) and a.get("ok"):
+    if not folder:
+        from athena import home
+
+        return home.main(["--page", "notes"])
+    if (a := say(do="page", folder=str(folder), page=page, front=True)) and a.get("ok"):
         return 0
     if os.path.exists(m := "/usr/share/glvnd/egl_vendor.d/50_mesa.json"):
         # the chip that runs the desktop, never the second card
         os.environ.setdefault("__EGL_VENDOR_LIBRARY_FILENAMES", m)
     a = app()()
-    a.first = folder and (folder, page)
+    a.first = (folder, page)
     return a.run([])
 
 

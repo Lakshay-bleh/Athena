@@ -167,7 +167,7 @@ def ready():
 
 def main(say=lambda m: print(json.dumps(m), flush=True), lines=sys.stdin):
     if not ready():
-        return say({"t": "over", "text": "Set up your phone first, with “Athena: Set up phone”"})
+        return say({"t": "over", "text": "Set up your phone first, in Athena > Connect a device"})
     far = call()
     if not far:
         return say(

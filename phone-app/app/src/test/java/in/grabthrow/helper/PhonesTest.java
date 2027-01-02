@@ -197,6 +197,45 @@ public class PhonesTest {
         for (String s : new String[]{null, "", "https://example.com", good.replace("192.168.1.7", "8.8.8.8"), good.replace("192.168.1.7", "evil.example.com"), good.replace("40001", "80"), good.replace("0123456789abcdef", "xyz"), good + " more"}) assertNull(s, Invite.read(s));
     }
 
+    @Test public void theCodeSaysWhatShowsIt() {
+        Invite i = invite();
+        assertEquals("", Invite.read(i.text()).kind);   // an older Athena, or a TV
+        i.kind = "phone";
+        Invite o = Invite.read(i.text());
+        assertEquals("phone", o.kind);
+        assertEquals(i.hosts, o.hosts);
+        assertEquals("laptop", Invite.read(i.text().replace("phone,", "laptop,")).kind);
+    }
+
+    /** The same numbers stand in tests/test_meet.py. */
+    @Test public void theCodeForTypingIsTheLaptops() throws Exception {
+        byte[] b = {(byte) 192, (byte) 168, 1, 7, (byte) 0x9c, 0x41, 1, 2, 3, 4, 5, 6, 7, 8};
+        assertEquals("R2M021WW840G40R40M30E22R", Invite.letters(b));
+        assertEquals("6d621b931d193395ed86a52b43c6b2e1d3cc377297aa97f8c2d1e6b369b9826c", Friends.hex(Invite.stretched("R2M021WW840G40R40M30E22R")));
+        Invite i = invite();
+        i.typed();
+        assertTrue(i.shown(), i.shown().matches("([0-9A-Z]{4}-){5}[0-9A-Z]{4}"));
+        assertArrayEquals(Invite.stretched(i.letters), Invite.read(i.text()).secret);   // the picture holds the same secret
+        assertEquals("R2M021WW840G40R40M30E22R".substring(0, 9), i.letters.substring(0, 9));   // the same place
+    }
+
+    @Test public void otherCodesAreExplained() {
+        for (String[] s : new String[][]{{"WIFI:T:ADB;S:x;;", "Wi-Fi"}, {"https://example.com", "web address"}, {"ATHENA2 x", "newer"}, {"ATHENA1 10.0.0.2", "isn't whole"}, {"890123", "isn't a code from Athena"}})
+            assertTrue(s[0], Invite.wrong(s[0]).contains(s[1]));
+    }
+
+    private static Laptops.One laptop(String id, String key) { return new Laptops.One(id, key, 5000, "desk.local", "192.168.1.9"); }
+
+    @Test public void aLaptopFromBeforeTheListStays() {
+        Laptops.One old = laptop("", "aa"), two = laptop("22", "bb");
+        assertEquals(List.of(old), Laptops.joined(List.of(), old));
+        assertEquals(List.of(two, old), Laptops.joined(List.of(old), two));
+        assertEquals(List.of(old, two), Laptops.joined(List.of(two, old), old));
+        assertEquals(List.of(two, old), Laptops.joined(List.of(old, two), laptop("", "bb")));   // a throw tells no number
+        assertEquals(List.of(laptop("22", "cc"), old), Laptops.joined(List.of(two, old), laptop("22", "cc")));   // the same laptop with a new key
+        assertEquals("desk", old.called());
+    }
+
     @Test public void onlyAKnownKeyIsHeard() throws Exception {
         byte[] a = new byte[32], b = new byte[32], c = new byte[32];
         b[0] = 1;

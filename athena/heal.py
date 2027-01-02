@@ -1,6 +1,6 @@
 """Checks the laptop, the camera phone and the other phone, and repairs what it can. It starts by
-itself after a throw that went wrong, and from "Check & fix" in the phone app or among the laptop's
-apps.
+itself after a throw that went wrong, and from "Check & fix" in the phone app or in Athena's
+window.
 Never touches files, windows or Chrome itself. A throw always comes first: it stops a check that is
 running.
 heal.py: a quiet look, it only speaks when it repaired something or needs you. --show, which is
@@ -238,7 +238,7 @@ def link():
     from athena import door, where
 
     if not where.line() or not door.note():
-        return YOU, 'Open "Athena: Set up phone" on the laptop and scan its code with the phone'
+        return YOU, "Open Athena > Connect a device on the laptop and scan its code with the phone"
     if ready.s26_ok():
         return OK, own.words("{phone} is connected")
     if ready.link_s26(True):
@@ -246,6 +246,15 @@ def link():
     return YOU, own.words(
         "Can't reach {phone}. See that it is on and on the same Wi-Fi or hotspot, and open Athena there once"
     )
+
+
+def sending():
+    """A connection says little: a few bytes really go there and back."""
+    from athena import post
+
+    r = post.trial()
+    if r:
+        return (OK if r[0] else YOU), r[1]
 
 
 def health():
@@ -283,7 +292,7 @@ def calls():
 DEVICES = (
     ("laptop", (stuck, windows, services, sound, chrome, webcam)),
     ("camera", (camera,)),
-    ("phone", (link, health, calls)),
+    ("phone", (link, sending, health, calls)),
 )
 
 

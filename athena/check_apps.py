@@ -23,6 +23,7 @@ TYPES = {
     "find": str,
     "route": str,
     "private": bool,
+    "rest": bool,
     "stays": bool,
     "exact": bool,
     "books": bool,

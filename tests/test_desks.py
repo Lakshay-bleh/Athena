@@ -1,9 +1,10 @@
-import json, os, shutil, subprocess, sys, tempfile, unittest
+import configparser, json, os, shlex, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
 from athena.desks import ask, hypr, kwin_keys, sway
 from athena import ROOT
+from athena.__main__ import WORDS
 
 
 def leaf(id, **more):
@@ -18,6 +19,10 @@ def leaf(id, **more):
         "floating_nodes": [],
         **more,
     }
+
+
+# each was an app of its own once
+OLD = "Book Check Recent Pair Meet IPhone Find News Keys Mine Mirror Phone".split()
 
 
 class Shortcuts(unittest.TestCase):
@@ -107,6 +112,18 @@ class Install(unittest.TestCase):
             self.assertIn(word, r.stdout)
         self.assertEqual(os.listdir(self.home), [])
 
+    def test_a_question_or_a_typing_mistake_installs_nothing(self):
+        with tempfile.TemporaryDirectory() as home:
+            for option, ends in (("--help", 0), ("-h", 0), ("--chekc", 2)):
+                r = subprocess.run(
+                    ["sh", str(ROOT / "install.sh"), option],
+                    env={"PATH": os.environ["PATH"], "HOME": home},
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual((r.returncode, os.listdir(home)), (ends, []), option)
+                self.assertIn("--remove", r.stdout)
+
     def test_each_desktop_gets_its_own_ending(self):
         """The whole installer in a home of its own. Downloads, systemd and the helper itself are
         stand-ins."""
@@ -129,6 +146,8 @@ class Install(unittest.TestCase):
             (code / ".venv/bin/python", ""),
             (h / "bin/gnome-shell", "echo GNOME Shell 46.0"),
             (h / "bin/systemctl", ""),
+            (h / "bin/gsettings", ""),
+            (h / "bin/gnome-extensions", ""),
         ):
             p.write_text("#!/bin/sh\n" + says + "\n")
             p.chmod(0o755)
@@ -153,6 +172,15 @@ class Install(unittest.TestCase):
                 continue  # nothing is installed for a test
             shutil.rmtree(h / ".local", True)
             shutil.rmtree(h / "grab-throw", True)
+            apps = h / ".local/share/applications"
+            apps.mkdir(parents=True)
+            entry = lambda where: f'[Desktop Entry]\nExec=/usr/bin/python3 "{where}/x.py"\n'
+            for n in OLD:
+                (apps / f"in.grabthrow.{n}.desktop").write_text(entry(code))
+            (h / "Desktop/Athena Notes.desktop").write_text(entry(code))
+            # carries our name, but starts something somewhere else
+            (apps / "in.grabthrow.Find.desktop").write_text(entry("/elsewhere"))
+            (apps / "other.desktop").write_text(entry(code))
             r = run()
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn(word, r.stdout)
@@ -163,17 +191,48 @@ class Install(unittest.TestCase):
             # GNOME needs no helper
             self.assertEqual((h / "grab-throw/card.sock").exists(), not extension, name)
             self.assertFalse((h / ".config/autostart").exists())
-            self.assertTrue((h / "Desktop/Athena Notes.desktop").exists())
+            self.assertEqual(os.listdir(h / "Desktop"), ["Athena.desktop"])
+            left = ["in.grabthrow.Athena.desktop", "in.grabthrow.Find.desktop", "other.desktop"]
+            self.assertEqual(sorted(os.listdir(apps)), left)
+            self.entry(apps / left[0], code)
             said = subprocess.run(
                 [str(h / ".local/bin/athena"), "--help"], env=env, capture_output=True, text=True
             )
-            self.assertIn("athena setup", said.stdout, said.stderr)
+            self.assertIn("athena scan", said.stdout, said.stderr)
+            r = run("--remove")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(os.listdir(h / "Desktop"), [])
+            self.assertEqual(sorted(os.listdir(apps)), left[1:])
+
+    def entry(self, file, code):
+        """Whole, found by everyday words, and everything it starts exists."""
+        d = configparser.RawConfigParser(delimiters="=", interpolation=None)
+        d.optionxform = str
+        d.read(file)
+        main = d["Desktop Entry"]
+        self.assertEqual(main["Name"], "Athena")
+        words = main["Keywords"].split(";")
+        for w in ("scan", "qr", "connect", "notes", "check", "find", "mirror"):
+            self.assertIn(w, words)
+        acts = [a for a in main["Actions"].split(";") if a]
+        self.assertEqual(["Desktop Entry", *(f"Desktop Action {a}" for a in acts)], d.sections())
+        for s in d.sections():
+            _, script, *word = shlex.split(d[s]["Exec"])
+            self.assertEqual(script, f"{code}/athena")
+            self.assertTrue(not word or word[0] in WORDS, word)
+
+    def test_remove_knows_everything_the_installer_makes(self):
+        gone = (ROOT / "athena/desks/remove.sh").read_text()
+        for f in (ROOT / "shell-ext").glob("*.js"):
+            with self.subTest(f.name):
+                self.assertIn(f"$ext/{f.name}", gone)
 
     def test_remove_leaves_everything_of_yours(self):
         h = Path(tempfile.mkdtemp())
         self.home = str(h)
         ours = [
             ".local/share/gnome-shell/extensions/grab-throw@local/card.js",
+            ".local/share/applications/in.grabthrow.Athena.desktop",
             ".local/share/applications/in.grabthrow.Book.desktop",
             ".config/autostart/in.grabthrow.Desk.desktop",
             ".config/grab-throw/folder",
@@ -191,7 +250,8 @@ class Install(unittest.TestCase):
         ]
         for f in ours + yours:
             (h / f).parent.mkdir(parents=True, exist_ok=True)
-            (h / f).write_text("# put here by the install.sh of Athena" if "bin" in f else "x")
+            mark = "# put here by the install.sh of Athena" if "bin" in f else ""
+            (h / f).write_text(f'{mark}Exec=/usr/bin/python3 "{ROOT}/booklet.py"\n')
         # nothing here may reach the systemd or the desktop of the computer that runs the tests
         r = self.sh(
             "--remove", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere", XDG_CURRENT_DESKTOP="none"

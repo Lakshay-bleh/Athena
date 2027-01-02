@@ -18,17 +18,17 @@ Athena lets you pick up what's on one screen with your bare hand and put it down
 
 What lands is the real thing: the same web page at the same place, the same second of the song or video, the route on the map, the file itself, or the matching app. A mail or message you were still writing goes along as a draft. It is never sent for you. A picture of the screen is only the last resort. Changed your mind? Open your hand where you started and it goes back. Pressing **Super+G** again cancels at any moment.
 
-**Hand control.** Press **Super+J**, then point: right and left turn the slides, up and down change the volume. Two fingers up or down scroll, two fingers to the side take a screenshot, a thumb up plays or pauses. A small card shows what was understood. It ends with **Super+J**, after 45 seconds without a hand, or after four minutes, and the camera with it. Teach it a sign of your own with "Athena: My hand signs": show it for two seconds and choose what it does. Only numbers of its shape are kept, on your laptop.
+**Hand control.** Press **Super+J**, then point: right and left turn the slides, up and down change the volume. Two fingers up or down scroll, two fingers to the side take a screenshot, a thumb up plays or pauses. A small card shows what was understood. It ends with **Super+J**, after 45 seconds without a hand, or after four minutes, and the camera with it. Teach it a sign of your own in Athena, under My hand signs: show it for two seconds and choose what it does. Only numbers of its shape are kept, on your laptop.
 
-**The phone's screen.** In hand control, make a frame with both hands, thumb and finger out like two corners. The phone's screen opens in a window, where you can click and type; the same sign closes it. **Super+Shift+M** does it without a hand. It needs `scrcpy`, "Athena: Connect phone" done once, and Wireless debugging on: Athena doesn't switch that on for this, and leaves the phone's sound alone.
+**The phone's screen.** In hand control, make a frame with both hands, thumb and finger out like two corners. The phone's screen opens in a window, where you can click and type; the same sign closes it. **Super+Shift+M** does it without a hand. It needs `scrcpy`, Connect a device > Allow the phone's screen done once in Athena, and Wireless debugging on: Athena doesn't switch that on for this, and leaves the phone's sound alone.
 
-**Another computer.** Two computers throw to each other too, once one has typed the short code of the other. [How it works](docs/computers.md)
+**Another computer.** Two computers throw to each other too, once one has read the code of the other. [How it works](docs/computers.md)
 
 **Type on the phone.** **Super+K** (on GNOME; [elsewhere](docs/desktops.md) you choose the keys) gives this keyboard and mouse to the phone: click to tap, turn the wheel to scroll, and type into the box you tapped. Both screens show it. Esc is "back" there; hold Esc, or press **Super+K** again, to have the keyboard back. It works only while the phone is unlocked, never in password fields or banking apps, ends after three minutes without use, and nothing you type is kept.
 
-**Without a throw.** "Send to your laptop" is in every phone app's share menu, and "Athena: Phone" on the laptop sends files the other way. On GNOME the phone can be the laptop's touchpad and keyboard too; that is off until you switch it on in "Athena: Phone" there, or tap "Allow" when the phone asks.
+**Without a throw.** "Send to your laptop" is in every phone app's share menu, and Athena > Music & files on the laptop sends files the other way. On GNOME the phone can be the laptop's touchpad and keyboard too; that is off until you switch it on in Athena > Music & files there, or tap "Allow" when the phone asks.
 
-**A TV.** The same app has a small receiving screen for Android TV. Open Athena there, scan its code from the phone app (Phone to phone, then Scan), and choose the TV when you throw. Videos, pictures, PDFs and web pages open on it, without a hand, while Athena is open there; **Super+Shift+G** reaches it from the laptop. The arrows turn pages, OK brings a PDF closer. Most TVs are 32-bit and need an app built with `gradle assembleRelease -Ptv`.
+**A TV.** The same app has a small receiving screen for Android TV. Open Athena there, scan its code from the phone app (Connect a device, then Scan a code), and choose the TV when you throw. Videos, pictures, PDFs and web pages open on it, without a hand, while Athena is open there; **Super+Shift+G** reaches it from the laptop. The arrows turn pages, OK brings a PDF closer. Most TVs are 32-bit and need an app built with `gradle assembleRelease -Ptv`.
 
 > [!NOTE]
 > This is an early version, built around one desk: one laptop, one Galaxy S26 and an old Redmi phone as the laptop's camera. Ordinary webcams are newly supported and little tested. Expect rough edges, and please [say what broke](https://github.com/Lakshay-bleh/Athena/issues/new/choose).
@@ -42,7 +42,7 @@ What lands is the real thing: the same web page at the same place, the same seco
 - Away from home it works the same: on another Wi-Fi, on the phone's hotspot or on the laptop's. They look for each other in the network they share, and nothing has to be paired again. Some guest networks, as in hotels, keep devices apart; then use a hotspot.
 - To open the same thing, the laptop may look it up: a video's title on YouTube, a song's title on JioSaavn, or the website of an app that isn't in our list. Everything else is asked only when the page opens in your browser.
 - The add-on reads only chat sites. Switch on "Go on at the same place on every page" in its options (right-click its button, Options) and it may read other pages too, but does so only for the page you grab: what plays, the words in the middle of the screen, and what you were writing in Gmail or a chat. A draft goes straight to your own other device. It is never stored, logged or put in an address, and never goes to somebody else's phone.
-- Banks, payments, sign-in codes and passwords: only the app's name is used to open it. Version 3.2 of the phone app still sends the laptop a picture of the screen for the card in your hand, if the app allows screenshots. The next version sends no picture.
+- Banks, payments, sign-in codes and passwords: only the app's name is used, never its screen.
 - The phone reads its screen only after the shortcut, and sends the name of what is open, never passwords or what you type in forms. Once a day it also tells your laptop which apps it has; the list stays in one file on the laptop.
 
 ## Set it up
@@ -52,7 +52,7 @@ New here? The [step-by-step tutorial](https://athena.escanor.in/docs/tutorial) s
 You need:
 
 - Linux with Python 3.12 or newer and Chrome. Desktop: GNOME 46 to 51, Plasma 6, Cinnamon (Mint), XFCE, Sway or Hyprland. [What works where](docs/desktops.md), [what goes along from which program](docs/programs.md)
-- An Android 11+ phone. The app that can be downloaded today also needs [KDE Connect](https://kdeconnect.kde.org/) on both; the next one won't
+- An Android 11+ phone with a 64-bit ARM processor
 - A webcam. No webcam? An [old Android phone](#use-an-old-phone-as-the-camera) can be the camera
 
 **1. The laptop**
@@ -70,18 +70,9 @@ Once a day it asks GitHub whether there is a new release. If so, one quiet notic
 
 Firefox tells the address of its page once this is switched on, and Firefox started again: `gsettings set org.gnome.desktop.interface toolkit-accessibility true`. For the exact chat in WhatsApp, Telegram, Instagram, Teams or Google Messages, and to close the thrown tab, it needs the add-on too. Open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on", pick `chrome-addon/manifest.json`, and say yes if Ubuntu asks whether it may talk to Athena. Firefox forgets it when it closes; to keep it, the add-on has to be [signed by Mozilla](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/).
 
-**3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases) and install it. Open it once and allow the camera. To grab things from the phone too, turn on its accessibility service.
+**3. The phone.** Download `athena.apk` from the [latest release](https://github.com/Lakshay-bleh/Athena/releases/latest) and install it. Android asks whether your browser may install apps.
 
-**This app, 3.2, can't scan the laptop's code yet.** Close the window with the picture code, which waits for the next app, and connect the two like this:
-
-1. Install KDE Connect on the laptop (`sudo apt install kdeconnect`, or your system's own way) and on the phone, and pair them there.
-2. `kdeconnect-cli -a --id-only` shows the phone's id. Write it into `~/.config/grab-throw/config.json`:
-
-```json
-{"phone": "your phone's id", "camera": "auto"}
-```
-
-The next app needs neither: it scans the code once, and the two know each other.
+Then connect the two, both in the same Wi-Fi. On the laptop open "Athena" and choose "Connect a device". On the phone open Athena, choose the same, and scan the code. The laptop can also read the phone's code: see [Connect a device](docs/computers.md). They know each other from then on, and the phone lists what Android still has to allow.
 
 To build it yourself instead, you need Gradle 9.3 or newer and the Android SDK: `cd phone-app && gradle :app:assembleRelease`.
 
@@ -148,6 +139,8 @@ The laptop's side is the Python package `athena/`. A file named here without a f
 | `shelf.py` | All booklets on one shelf |
 | `recent.py` | The list of recent throws, kept only on this laptop, and its window |
 | `booklet.py` | The open book on the screen: `athena notes [folder] [page]`. Without a folder, the shelf |
+| `home.py`, `frame.py` | Athena's one window, and the pages in it |
+| `checkup.py` | Check & fix as a page |
 | `meet.py` | One picture code that makes the laptop and the phone know each other |
 | `iphone.py`, `iphone/` | A page for Safari on an iPhone or iPad, without an app: [how it works](docs/iphone.md) |
 | `webcam.py` | The phone as this laptop's webcam and microphone: [what it needs](docs/webcam.md) |
@@ -189,7 +182,7 @@ Athena was built on one desk, so the most useful help right now is trying it on 
 - **Code.** Pick a [good first issue](https://github.com/Lakshay-bleh/Athena/labels/good%20first%20issue) and read [CONTRIBUTING.md](CONTRIBUTING.md). The tests run without a phone or a camera:
 
 ```sh
-.venv/bin/python -m unittest test_judge
+.venv/bin/python -m unittest tests.test_judge
 ```
 
 Found a security problem? [Report it privately](SECURITY.md).
