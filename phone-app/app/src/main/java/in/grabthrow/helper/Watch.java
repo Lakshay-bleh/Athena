@@ -198,7 +198,8 @@ public class Watch extends Activity {
             boolean steer = a.optBoolean("steer"), able = a.optBoolean("able", true);
             int wide = a.optInt("w"), high = a.optInt("h");
             runOnUiThread(() -> { if (over) return; pane.size(wide, high); steers(steer || !able); });
-            film = new Decoder(to, (x, y) -> runOnUiThread(() -> { if (!over) pane.size(x, y); }));
+            film = new Decoder(to);
+            film.size(wide, high);
             new Thread(() -> send(line), "watch fingers").start();
             boolean first = true;
             long asked = 0;
@@ -216,6 +217,12 @@ public class Watch extends Activity {
                 }
                 JSONObject j = new JSONObject(new String(p, 1, p.length - 1, "UTF-8"));
                 switch (j.optString("t")) {
+                    case "size":
+                        int x = j.optInt("w"), y = j.optInt("h");
+                        if (x < 1 || y < 1) break;
+                        film.size(x, y);
+                        runOnUiThread(() -> { if (!over) pane.size(x, y); });
+                        break;
                     case "over": return j.optString("why");
                     case "steer": runOnUiThread(() -> { if (over) return; steers(j.optBoolean("ok")); brief(j.optBoolean("ok") ? null : j.optString("why")); }); break;
                     case "why": runOnUiThread(() -> { if (!over) brief(j.optString("text")); }); break;

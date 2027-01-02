@@ -10,10 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** H.264 on its way to this screen. What the decoder has ready is shown at once; nothing waits for its turn. */
 final class Decoder {
-    interface Size { void is(int wide, int high); }
-
     private final Surface to;
-    private final Size size;
+    private int wide, high;
     private final ConcurrentHashMap<Long, Long> came = new ConcurrentHashMap<>();
     private MediaCodec coder;
     private boolean lost = true;
@@ -21,7 +19,15 @@ final class Decoder {
     private volatile int shown;
     private volatile float took;   // milliseconds from a picture's arrival until it is on the screen
 
-    Decoder(Surface to, Size size) { this.to = to; this.size = size; }
+    Decoder(Surface to) { this.to = to; }
+
+    /** How large the pictures are from now on. The next one stands alone. */
+    void size(int wide, int high) {
+        if (wide == this.wide && high == this.high) return;
+        close();
+        this.wide = wide;
+        this.high = high;
+    }
 
     int shown() { return shown; }
     int took() { return Math.round(took); }
@@ -53,7 +59,7 @@ final class Decoder {
     }
 
     private void open() throws java.io.IOException {
-        MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, 1920, 1200);   // it finds the real size in the pictures
+        MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, wide, high);
         f.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 1 << 21);
         f.setInteger(MediaFormat.KEY_PRIORITY, 0);
         f.setInteger(MediaFormat.KEY_OPERATING_RATE, 120);
@@ -75,11 +81,6 @@ final class Decoder {
         try {
             while (true) {
                 int i = c.dequeueOutputBuffer(about, 100_000);
-                if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    MediaFormat f = c.getOutputFormat();
-                    boolean cut = f.containsKey("crop-right") && f.containsKey("crop-bottom");   // the picture can be smaller than what the decoder keeps
-                    size.is(cut ? f.getInteger("crop-right") - f.getInteger("crop-left") + 1 : f.getInteger(MediaFormat.KEY_WIDTH), cut ? f.getInteger("crop-bottom") - f.getInteger("crop-top") + 1 : f.getInteger(MediaFormat.KEY_HEIGHT));
-                }
                 if (i < 0) continue;
                 c.releaseOutputBuffer(i, about.size > 0);
                 Long at = came.remove(about.presentationTimeUs);
