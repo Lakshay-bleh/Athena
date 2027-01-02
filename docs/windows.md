@@ -7,9 +7,11 @@ For Windows 10 (2004 or later) and 11. **Early: it has only been tried on a stan
 1. Unzip `Athena-…-windows.zip` where it can stay and start `Athena.exe`.
 2. Windows doesn't know the program, because it isn't signed: *More info*, *Run anyway*. The version from the Microsoft Store will not ask.
 3. Windows Firewall asks once: allow Athena on private networks. The laptop and the phone have to be in the same network. If you said no, Settings of Windows, *Allow an app through firewall*.
-4. The code appears. Scan it with Athena on the phone.
+4. The page "Connect a device" appears. Scan its code with Athena on the phone, or type the letters the phone shows.
 
 Then **Ctrl+Alt+G**: open hand, fist, carry it to the phone, open. The same keys again cancel. The keys, the camera and starting with Windows are in Athena beside the clock, under Settings.
+
+More phones and computers: **Connect a device** in the menu beside the clock. It lists what is connected, and you choose there which phone throws go to. See [Connect a device](computers.md).
 
 The Chrome add-on is in the folder `chrome-addon`; it works in Chrome and Edge: extensions page, *Developer mode*, *Load unpacked*.
 

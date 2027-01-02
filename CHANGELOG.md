@@ -9,6 +9,7 @@ Notable changes to Athena. The format follows [Keep a Changelog](https://keepach
 - "Connect a device" has two halves on the phone and on the laptop, always in reach: show my code, and scan a code. A connection can begin on either side. The laptop reads a code with its camera, or takes 24 typed letters. Needs the new phone app.
 - More than one phone with a laptop, and more than one laptop with a phone. Throws and calls belong to one at a time, and a click changes which. [What connects with what](docs/computers.md).
 - A list of everything that is connected, whether it answers, and "Remove" for each.
+- Windows and Mac have the same page, in the menu beside the clock or in the menu bar: several phones and computers, which phone throws go to, and reading a phone's code with the camera or from its letters. Tried on stand-ins only, not on a real Windows computer or Mac. A phone connected before stays connected.
 
 ### Changed
 

@@ -7,7 +7,7 @@ For macOS 13 or later, on Apple's chips and on Intel. **Early: it has only been 
 1. Open the disk image for your Mac, *apple* or *intel*, and drag Athena into Applications. Start it from there.
 2. The Mac doesn't know the program, because Apple hasn't checked it: System Settings, *Privacy & Security*, *Open Anyway*.
 3. Athena shows what the Mac still has to allow. Press *Allow* at each line; a line goes away once it is done.
-4. The code appears. Scan it with Athena on the phone. Both have to be in the same network.
+4. The page "Connect a device" appears. Scan its code with Athena on the phone, or type the letters the phone shows. Both have to be in the same network.
 
 Then **Ctrl+Option+G**: open hand, fist, carry it to the phone, open. The same keys again cancel. The keys, the camera and starting at login are in the menu bar, under Settings.
 
@@ -15,11 +15,13 @@ Then **Ctrl+Option+G**: open hand, fist, carry it to the phone, open. The same k
 |---|---|
 | Accessibility | puts the window out of sight while it is in your hand, and closes it once the phone has it |
 | Screen Recording | the picture on the card, and the names of windows |
-| Camera | your hand |
+| Camera | your hand, and a code when you connect a device |
 | Browser and Finder | the page in front, the files you chose |
 | Local Network | the way to the phone (macOS 15 and later) |
 
 After an update the Mac may ask for these again, as long as Athena isn't signed by a developer Apple knows.
+
+More phones and computers: **Connect a device** in the menu bar. It lists what is connected, and you choose there which phone throws go to. See [Connect a device](computers.md).
 
 The Chrome add-on is in `Athena.app/Contents/Resources/chrome-addon`; it works in Chrome, Edge, Brave and Vivaldi: extensions page, *Developer mode*, *Load unpacked*.
 

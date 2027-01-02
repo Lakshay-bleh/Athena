@@ -1,6 +1,6 @@
 # Connect a device
 
-Every phone and computer with Athena has "Connect a device", in the same place whether something is connected already or not. On the laptop it is a page in the Athena window, or `athena scan`. In the phone app it stands at the top of each of the four pages. It has two halves:
+Every phone and computer with Athena has "Connect a device", in the same place whether something is connected already or not. On a Linux laptop it is a page in the Athena window, or `athena scan`. On Windows it is in the menu beside the clock, on a Mac in the menu bar. In the phone app it stands at the top of each of the four pages. It has two halves:
 
 - **Show my code.** The other device scans it.
 - **Scan a code.** The other device shows it.
@@ -11,12 +11,14 @@ A laptop without a good camera needs none: under the picture on the phone stand 
 
 ## What connects with what
 
-| | Phone | Linux laptop | TV |
+| | Phone | Linux, Windows or Mac | TV |
 |---|---|---|---|
 | **Phone** | yes, as many as you like | yes, from either side | the phone scans the TV |
-| **Linux laptop** | yes, from either side | yes, as many as you like | through the phone |
+| **Linux, Windows or Mac** | yes, from either side | yes, as many as you like | through the phone |
 
-iPhones and iPads have [a page of their own](iphone.md). Windows and Mac show a code and take a typed one from another computer. They know one phone, and can't read a phone's code yet.
+iPhones and iPads have [a page of their own](iphone.md).
+
+Windows and Mac use the same code for this as Linux. Their page was tried on stand-ins only, not on a real Windows computer or Mac yet. If the camera there doesn't read a code, type the letters. A phone that was connected before an update stays connected.
 
 Three limits remain:
 
