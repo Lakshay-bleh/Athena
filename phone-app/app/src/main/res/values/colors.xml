@@ -13,4 +13,5 @@
     <color name="lilac">#DCCDFB</color>
     <color name="tape">#CCFFD15C</color>
     <bool name="day">true</bool>
+    <color name="night">#2A2028</color>
 </resources>

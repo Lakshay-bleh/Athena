@@ -6,9 +6,7 @@ import android.graphics.*;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.SystemClock;
-import android.text.InputType;
 import android.view.*;
-import android.view.inputmethod.*;
 import android.widget.*;
 import java.util.concurrent.*;
 import org.json.JSONArray;
@@ -275,19 +273,10 @@ public class Remote extends Activity {
         private void say(String why) { runOnUiThread(() -> { if (!isDestroyed() && !why.isEmpty()) says.setText(why); }); }
     }
 
-    /** The pad. It is also the place where the phone's keyboard writes: every letter goes on at once and none stays here. */
-    private final class Keyboard extends View {
+    /** The pad. It is also the place where the phone's keyboard writes, see {@link Typist}. */
+    private final class Keyboard extends Typist {
         private final Pad pad = new Pad(getResources().getDisplayMetrics().density, Remote.this::tell);
-        Keyboard(Context c) {
-            super(c);
-            setFocusable(true);
-            setFocusableInTouchMode(true);
-        }
-
-        void type() {
-            requestFocus();
-            getSystemService(InputMethodManager.class).showSoftInput(this, 0);
-        }
+        Keyboard(Context c) { super(c, Remote.this::tell); }
 
         @SuppressWarnings("ClickableViewAccessibility")   // the buttons below do the same for who can't see it
         @Override public boolean onTouchEvent(MotionEvent e) {
@@ -301,50 +290,6 @@ public class Remote extends Activity {
                 }
                 case MotionEvent.ACTION_CANCEL -> pad.cancel();
                 default -> { }
-            }
-            return true;
-        }
-
-        @Override public boolean onCheckIsTextEditor() { return true; }
-
-        @Override public InputConnection onCreateInputConnection(EditorInfo i) {
-            i.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;
-            i.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_ACTION_NONE;
-            return new BaseInputConnection(this, false) {
-                private String half = "";
-                @Override public boolean commitText(CharSequence t, int at) { half = ""; return text(t); }
-                @Override public boolean setComposingText(CharSequence t, int at) { half = t.toString(); return true; }
-                @Override public boolean finishComposingText() { String t = half; half = ""; return text(t); }
-                @Override public boolean deleteSurroundingText(int before, int after) {
-                    for (int n = 0; n < Math.min(50, before); n++) key("BackSpace");
-                    return true;
-                }
-                @Override public boolean sendKeyEvent(KeyEvent e) { return e.getAction() == KeyEvent.ACTION_DOWN ? onKeyDown(e.getKeyCode(), e) : true; }
-            };
-        }
-
-        @Override public boolean onKeyDown(int code, KeyEvent e) {
-            String k = switch (code) {
-                case KeyEvent.KEYCODE_DEL -> "BackSpace";
-                case KeyEvent.KEYCODE_FORWARD_DEL -> "Delete";
-                case KeyEvent.KEYCODE_ENTER -> "Return";
-                case KeyEvent.KEYCODE_TAB -> "Tab";
-                case KeyEvent.KEYCODE_DPAD_LEFT -> "Left";
-                case KeyEvent.KEYCODE_DPAD_RIGHT -> "Right";
-                case KeyEvent.KEYCODE_DPAD_UP -> "Up";
-                case KeyEvent.KEYCODE_DPAD_DOWN -> "Down";
-                default -> null;
-            };
-            if (k != null) { key(k); return true; }
-            return e.getUnicodeChar() > 31 ? text(new String(Character.toChars(e.getUnicodeChar()))) : super.onKeyDown(code, e);
-        }
-
-        private void key(String k) { tell("{\"key\":\"" + k + "\"}"); }
-        private boolean text(CharSequence t) {
-            String[] lines = t.toString().split("\n", -1);
-            for (int n = 0; n < lines.length; n++) {
-                if (n > 0) key("Return");
-                for (int at = 0; at < lines[n].length(); at += 400) try { tell(new JSONObject().put("text", lines[n].substring(at, Math.min(lines[n].length(), at + 400))).toString()); } catch (JSONException e) { /* cannot be */ }
             }
             return true;
         }

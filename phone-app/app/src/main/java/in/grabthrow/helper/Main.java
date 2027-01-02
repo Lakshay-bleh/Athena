@@ -18,7 +18,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.ArrayList;
 
-/** Home: four pages with a bar below. Each of them fits a phone's screen without scrolling. */
+/** Home: five pages with a bar below. Each of them fits a phone's screen without scrolling. */
 public class Main extends Activity {
     private static final int FILES = 2, CALLS = 3;
     private static final int LEFT = Gravity.START | Gravity.CENTER_VERTICAL;
@@ -31,9 +31,9 @@ public class Main extends Activity {
     private ScrollView all;
     private int top;
 
-    private static final int THROW = 0, LAPTOP = 1, NOTES = 2, HELP = 3;
-    private static final String[] TABS = {"Throw", "Laptop", "Notes", "Help"};
-    private static final int[] SIGNS = {R.drawable.hand_grab, R.drawable.laptop, R.drawable.camera, R.drawable.icon_face};
+    private static final int THROW = 0, LAPTOP = 1, SCREENS = 2, NOTES = 3, HELP = 4;
+    private static final String[] TABS = {"Throw", "Laptop", "Screens", "Notes", "Help"};
+    private static final int[] SIGNS = {R.drawable.hand_grab, R.drawable.laptop, R.drawable.screen, R.drawable.camera, R.drawable.icon_face};
     private final View[] tabs = new View[TABS.length];
     private int tab = THROW;
 
@@ -91,7 +91,7 @@ public class Main extends Activity {
         else turn(THROW);
     }
 
-    /** The four pages, always in reach of the thumb. */
+    /** The five pages, always in reach of the thumb. */
     private View bar() {
         LinearLayout row = new LinearLayout(this);
         row.setBackgroundColor(getColor(R.color.cloth));
@@ -136,6 +136,8 @@ public class Main extends Activity {
         put(LAPTOP, webcam(), 16, true);
         put(LAPTOP, more(), 26, true);
         put(LAPTOP, calls(), 16, true);
+        put(SCREENS, new Screens(this).devices(), 14, false);
+        put(SCREENS, new Screens(this).lookers(this::recreate), 18, true);
         put(NOTES, snap(), 40, false);
         put(NOTES, notebooks(), 18, true);
         put(NOTES, recent(), 18, true);
@@ -209,7 +211,7 @@ public class Main extends Activity {
         laptop.setPadding(dp(6), 0, 0, 0);
         row.addView(laptop, new LinearLayout.LayoutParams(0, -2, 1));
         says.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        TextView connect = step("Connect a device", false, v -> startActivity(new Intent(this, Pairing.class)));   // here on each of the four pages, whatever is connected already
+        TextView connect = step("Connect a device", false, v -> startActivity(new Intent(this, Pairing.class)));   // here on each of the five pages, whatever is connected already
         connect.setCompoundDrawablesRelative(null, null, connect.getCompoundDrawablesRelative()[2], null);
         says.addView(connect, new LinearLayout.LayoutParams(-1, -2));
         cloth.addView(says, tight ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));

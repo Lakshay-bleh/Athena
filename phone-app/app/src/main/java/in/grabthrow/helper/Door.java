@@ -44,14 +44,16 @@ final class Door {
         return last instanceof javax.crypto.AEADBadTagException || last instanceof EOFException ? "The laptop doesn't know this phone any more. Scan its code again in the Athena app, then send again." : "The laptop didn't answer. It must be on and on the same Wi-Fi.";
     }
     /** A line to the laptop, or null when it isn't there. */
-    static Wire open(Context c, int patience) {
-        SharedPreferences n = notes(c);
-        for (String host : Around.laptop(c)) {
+    static Wire open(Context c, int patience) { SharedPreferences n = notes(c); return open(Around.laptop(c), n.getInt("port", 0), n.getString("key", ""), patience); }
+    /** The same to one of several. Only the one in use is looked for all around; another one is where it was last, or answers to its name. */
+    static Wire open(Context c, Laptops.One o, int patience) { return o.key().equals(key(c)) ? open(c, patience) : open(java.util.List.of(o.host(), o.name()), o.port(), o.key(), patience); }
+    private static Wire open(Iterable<String> hosts, int port, String key, int patience) {
+        for (String host : hosts) {
             Socket s = null;
             try {
-                InetAddress a = InetAddress.getByName(host); s = Around.socket(a); s.connect(new InetSocketAddress(a, n.getInt("port", 0)), 2500); s.setSoTimeout(patience); s.setTcpNoDelay(true);
+                InetAddress a = InetAddress.getByName(host); s = Around.socket(a); s.connect(new InetSocketAddress(a, port), 2500); s.setSoTimeout(patience); s.setTcpNoDelay(true);
                 DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream())); byte[] theirs = new byte[16], mine = new byte[16]; in.readFully(theirs); new SecureRandom().nextBytes(mine);
-                Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(n.getString("key", "")), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
+                Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(bytes(key), "HmacSHA256")); m.update("athena door".getBytes("UTF-8")); m.update(theirs); m.update(mine);
                 s.getOutputStream().write(mine); return new Wire(m.doFinal(), s, in);
             } catch (Exception e) { try { if (s != null) s.close(); } catch (IOException x) { /* closed */ } }
         }
