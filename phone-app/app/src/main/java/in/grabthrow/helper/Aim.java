@@ -23,6 +23,9 @@ final class Aim {
         names.add(name);
     }
 
+    /** This one is meant unless the hand moves to another. */
+    void mark(String id) { if (ids.contains(id)) on = ids.indexOf(id); }
+
     boolean empty() { return ids.size() < 2; }
 
     /** The card comes in from somewhere else, so the hand begins anew. */

@@ -127,6 +127,7 @@ public class Main extends Activity {
     @Override protected void onResume() {
         super.onResume();
         Share.offer(getApplicationContext());
+        if (Rest.resting(this) && Rest.end(this)) all.postDelayed(() -> { if (!isFinishing() && Grabber.on != null) onResume(); }, 900);   // you are here, so nobody is paying now
         pieces.clear();
         put(THROW, Setup.card(this), 14, false);   // what this phone still needs. Once it is all there, never seen again
         if (Newer.name(this) != null) put(THROW, newer(), 14, false);
@@ -142,6 +143,7 @@ public class Main extends Activity {
         put(NOTES, notebooks(), 18, true);
         put(NOTES, recent(), 18, true);
         put(HELP, care(), 14, false);
+        put(HELP, paying(), 18, true);
         if (Door.known(this)) put(HELP, new Side(this), 18, true);
         arrange();
     }
@@ -327,6 +329,9 @@ public class Main extends Activity {
             row.addView(off, size(96, 48));
             box.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
+        TextView eye = step(Eye.back(this) ? "Looks with the back camera" : "Looks with the front camera", false, v -> { Eye.turn(this); onResume(); });
+        eye.setCompoundDrawablesRelative(null, null, eye.getCompoundDrawablesRelative()[2], null);
+        box.addView(eye);
         TextView add = step("Add another phone", false, v -> pair.run());
         add.setCompoundDrawablesRelative(null, null, add.getCompoundDrawablesRelative()[2], null);
         box.addView(add);
@@ -460,6 +465,14 @@ public class Main extends Activity {
         Headset.begin(getApplicationContext());
     }
     @Override public void onRequestPermissionsResult(int which, String[] names, int[] said) { super.onRequestPermissionsResult(which, names, said); if (which == CALLS) startCalls(false); }
+
+    private View paying() {
+        LinearLayout all = panel(Ink.Is.PANEL, R.color.card);
+        boolean on = Rest.wanted(this);
+        all.addView(words("Rest while I pay", 26, R.color.ink));
+        all.addView(words(!on ? "Off. Payment apps may refuse to open." : Rest.can(this) ? "On. Athena switches itself off for payment apps, and on again after." : "On. Athena asks when a payment app opens.", 16, R.color.ink));
+        return button(all, "Rest while I pay. " + (on ? "On" : "Off"), v -> { Rest.want(this, !on); onResume(); });
+    }
 
     private boolean checking;
 

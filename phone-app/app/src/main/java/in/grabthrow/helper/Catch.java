@@ -150,7 +150,7 @@ public class Catch extends ComponentActivity {
         f.addListener(() -> { try {
             if (done) return; camera = f.get();
             ImageAnalysis a = new ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setTargetResolution(new Size(480, 640)).build();
-            (sight = a).setAnalyzer(eyes, this::see); var c = camera.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, a);
+            (sight = a).setAnalyzer(eyes, this::see); var c = camera.bindToLifecycle(this, Eye.back(this) && camera.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) ? CameraSelector.DEFAULT_BACK_CAMERA : CameraSelector.DEFAULT_FRONT_CAMERA, a);
             c.getCameraInfo().getCameraState().observe(this, n -> { if (n.getError() != null) lost(); });
             var z = c.getCameraInfo().getZoomState().getValue(); if (z != null) c.getCameraControl().setZoomRatio(z.getMinZoomRatio());   // as wide as it can see
         } catch (Exception e) { Log.e(TAG, "camera", e); tell("{\"t\":\"nocamera\"}"); } }, getMainExecutor());
